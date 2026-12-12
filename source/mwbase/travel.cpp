@@ -115,6 +115,10 @@ void Session::finishTravel()
 		w.freeAll();
 		w.current = -1;
 		cleanForLoad();
+		// (what freeAll let go is handed back only once the GE is done with it: now, before the next cell is read. The
+		// enterCell reclaim below covers cells it unloads itself, not this, and a door that emptied the world arrived at
+		// its destination with nothing left: `cellmem: Seyda Neen entered, 0 KB linear free`)
+		linearReclaim();
 	}
 	// Outdoors the cells to load follow the player's position
 	w.player.feet[0] = travelPos[0];

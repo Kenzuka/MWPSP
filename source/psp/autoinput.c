@@ -216,7 +216,15 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 		{
 			const float dx = step->goto_x - px, dy = step->goto_y - py;
 			const float distance = sqrtf(dx * dx + dy * dy);
-			if (distance < 30.0f)
+			// (a door that moved the player to another cell leaves this point behind: the step is over, not a wall ahead)
+			if (s_goto_last_index == s_index && distance > s_goto_best + 2000.0f)
+			{
+				pspLogf("autoinput: left the area (%.0f %.0f, %.0f units from %.0f %.0f): step done", px, py, distance,
+					step->goto_x, step->goto_y);
+				s_until = s_elapsed;
+				stick_x = stick_y = 0.0f;
+			}
+			else if (distance < 30.0f)
 			{
 				// Arrived: end this step now (the next one, usually a tap, takes over)
 				s_until = s_elapsed;
