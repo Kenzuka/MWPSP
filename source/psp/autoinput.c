@@ -45,6 +45,9 @@ static int s_goto_stuck;
 static int s_goto_detour;
 static int s_goto_detour_dir = 1;
 static float s_goto_best;
+// (a shut door stops a walk like a wall does: press Use once - a tap, so the game reads it as Use - then go on)
+static int s_goto_tap;
+static int s_goto_tapped;
 static uint32_t s_elapsed;
 static uint32_t s_until;
 static unsigned int s_previous_held;
@@ -229,6 +232,7 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 					s_goto_stuck = 0;
 					s_goto_detour = 0;
 					s_goto_best = distance;
+					s_goto_tapped = 0;
 				}
 				// (a frame that moved the feet less than a unit with the move stick pushed is a frame against furniture,
 				// an NPC or a rock: walk along it for a dozen frames, one side then the other, and try again)
@@ -248,24 +252,36 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 					stick_x = turnAside * 2.0f;
 					if (stick_x > 1.0f) stick_x = 1.0f;
 					if (stick_x < -1.0f) stick_x = -1.0f;
-					stick_y = (turnAside > -0.5f && turnAside < 0.5f) ? 1.0f : 0.0f;
+					stick_y = (turnAside > -0.35f && turnAside < 0.35f) ? 1.0f : 0.0f;
 				}
 				else if (moved < 0.5f)
 				{
 					if (++s_goto_stuck > 2)
 					{
 						s_goto_stuck = 0;
-						s_goto_detour = 8;
-						// (the side that got closer last time is the one to keep; the other only when it did not)
-						if (distance > s_goto_best - 50.0f)
-							s_goto_detour_dir = -s_goto_detour_dir;
+						if (!s_goto_tapped)
+						{
+							// (whatever is in the way might be a door: one Use tap, then walk on once it has swung)
+							s_goto_tapped = 1;
+							s_goto_tap = 1;
+						}
 						else
-							s_goto_best = distance;
-						pspLogf("autoinput: detour at %.0f %.0f toward %.0f %.0f", px, py, step->goto_x, step->goto_y);
+						{
+							s_goto_detour = 8;
+							// (the side that got closer last time is the one to keep; the other only when it did not)
+							if (distance > s_goto_best - 50.0f)
+								s_goto_detour_dir = -s_goto_detour_dir;
+							else
+								s_goto_best = distance;
+							pspLogf("autoinput: detour at %.0f %.0f toward %.0f %.0f", px, py, step->goto_x, step->goto_y);
+						}
 					}
 				}
 				else
+				{
 					s_goto_stuck = 0;
+					s_goto_tapped = 0;
+				}
 				if (s_goto_detour <= 0)
 				{
 					const float kPi = 3.14159265f;
@@ -276,12 +292,17 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 					stick_x = turn * 2.0f;
 					if (stick_x > 1.0f) stick_x = 1.0f;
 					if (stick_x < -1.0f) stick_x = -1.0f;
-					stick_y = (turn > -0.45f && turn < 0.45f) ? 1.0f : 0.0f;
+					stick_y = (turn > -0.20f && turn < 0.20f) ? 1.0f : 0.0f;
 				}
 			}
 		}
 	}
-	const unsigned int held = s_finished ? 0 : step->held;
+	unsigned int held = s_finished ? 0 : step->held;
+	if (s_goto_tap)
+	{
+		held |= PSP_CTRL_CROSS;
+		--s_goto_tap;
+	}
 	snapshot->held = held;
 	snapshot->pressed = held & ~s_previous_held;
 	snapshot->released = s_previous_held & ~held;
