@@ -114,6 +114,12 @@ constexpr unsigned int kMaxCachedBatches = 2048;
 CachedBatch s_cachedBatches[kMaxCachedBatches];
 unsigned int s_cachedBatchCount;
 const Cell* s_cachedCell;
+// (what the cache was built from: a cell unloaded and another loaded can land on the same address with the same batch
+// count - the cell arena hands back the block it just took - and then the cached vertices are the wrong cell's. Every
+// field that identifies the geometry is in the key, and a reload of the same cell still matches, which is what the
+// cache is for)
+float s_cachedKey[8];
+bool s_cachedKeySet;
 size_t s_staticGeometryEnd;
 
 struct SpriteSource { float x, y, z, u, v; std::uint32_t color; };
@@ -996,8 +1002,21 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	if (!(fovDegrees > 0.0f && fovDegrees < 180.0f) || !(nearPlane > 0.0f) || !(farPlane > nearPlane))
 		return -1;
 	// (a new cell's unchanging batches are expanded once, now, and reused every frame)
-	if (s_cachedCell != &cell || s_cachedBatchCount != static_cast<unsigned int>(cell.batches.size()))
+	const float key[8] = { (float)cell.numTris, (float)cell.geometryBytes, cell.spawn[0], cell.spawn[1],
+		cell.spawn[2], cell.waterZ, (float)(std::uintptr_t)cell.batches.data(),
+		(float)cell.batches.size() };
+	bool same = s_cachedKeySet && s_cachedCell == &cell
+		&& s_cachedBatchCount == static_cast<unsigned int>(cell.batches.size());
+	for (int k = 0; same && k < 8; ++k)
+		if (s_cachedKey[k] != key[k])
+			same = false;
+	if (!same)
+	{
 		buildStaticCache(cell);
+		for (int k = 0; k < 8; ++k)
+			s_cachedKey[k] = key[k];
+		s_cachedKeySet = true;
+	}
 	s_frameGeometryUsed = s_staticGeometryEnd;
 	if (!s_waterFrames.empty() && world)
 	{
