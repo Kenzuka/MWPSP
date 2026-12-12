@@ -1,5 +1,19 @@
 #pragma once
 
+#include "platform/render_types.hpp"
+
+#if defined(PSP)
+#include <cstddef>
+
+void* lockedLinearAlloc(size_t size);
+void lockedLinearFree(void* p);
+bool linearReclaim();
+void linearRetire();
+size_t linearSpaceFree();
+void deferredTexDelete(PlatformTexture* tex);
+bool texImportFile(PlatformTexture* tex, const char* path);
+bool texImportMemory(PlatformTexture* tex, const void* bytes, size_t size);
+#else
 #include <3ds.h>
 #include <citro3d.h>
 
@@ -41,3 +55,4 @@ struct LinearGuard
 	LinearGuard();
 	~LinearGuard();
 };
+#endif

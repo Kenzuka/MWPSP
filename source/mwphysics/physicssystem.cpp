@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <limits>
 #include "mwphysics/physicssystem.hpp"
 
 #include <cmath>
@@ -10,8 +11,11 @@
 // Reads n indices stored as u16 (width 2) or u32 (width 4), padded to 4 bytes; planes of
 // differences in format 7. These arrays are a cell's single biggest heap blocks: tryResize, so a
 // fragmented heap fails the load cleanly (the cell waits) instead of retrying the allocation forever
-static bool readIndices(FILE* f, IndexList& out, u32 n, u32 width, bool planar)
+static bool readIndices(BoundedFileReader& f, IndexList& out, u32 n, u32 width, bool planar)
 {
+	if ((width != 2 && width != 4) || n > f.remaining() / width
+		|| (width == 4 ? n > out.wide.max_size() : n > out.narrow.max_size()))
+		return false;
 	out.isWide = width == 4;
 	CellVec<u32>().swap(out.wide);
 	CellVec<u16>().swap(out.narrow);
@@ -19,19 +23,35 @@ static bool readIndices(FILE* f, IndexList& out, u32 n, u32 width, bool planar)
 	{
 		if (!tryResize(out.wide, n))
 			return false;
-		bool ok = fread(out.wide.data(), 4, n, f) == n;
+		bool ok = f.read(out.wide.data(), static_cast<size_t>(n) * 4);
 		if (planar)
 			unpackInts((u8*)out.wide.data(), n, 4);
 		return ok;
 	}
 	if (!tryResize(out.narrow, n))
 		return false;
-	bool ok = fread(out.narrow.data(), 2, n, f) == n;
+	bool ok = f.read(out.narrow.data(), static_cast<size_t>(n) * 2);
 	if (planar)
 		unpackInts((u8*)out.narrow.data(), n, 2);
 	if (n & 1)
-		fseek(f, 2, SEEK_CUR);
+		if (!f.skip(2)) return false;
 	return ok;
+}
+
+static bool readU32(BoundedFileReader& f, u32& value) { return f.read(&value, sizeof(value)); }
+static bool checkedProduct(u32 a, u32 b, size_t& result)
+{
+	const uint64_t wide = static_cast<uint64_t>(a) * b;
+	if (wide > std::numeric_limits<size_t>::max()) return false;
+	result = static_cast<size_t>(wide);
+	return true;
+}
+
+static bool finiteValues(const float* values, size_t count)
+{
+	for (size_t i = 0; i < count; ++i)
+		if (!std::isfinite(values[i])) return false;
+	return true;
 }
 
 // A query's visit marks: a new number each query, the marks cleared when it runs past 16 bits
@@ -46,67 +66,95 @@ static void nextQuery(CollisionMesh& m)
 	}
 }
 
-bool collisionRead(CollisionMesh& m, FILE* f, u32 version)
+bool collisionRead(CollisionMesh& m, BoundedFileReader& f, u32 version)
 {
 	bool packed = version >= 6, planar = version >= 7;
 	u32 numVerts = 0, numTris = 0;
-	if (fread(&numVerts, 4, 1, f) != 1)
+	size_t vertCount = 0;
+	if (!readU32(f, numVerts) || !checkedProduct(numVerts, 3, vertCount) || vertCount > m.verts.max_size()
+		|| vertCount > f.remaining() / (packed ? sizeof(s16) : sizeof(float)))
 		return false;
-	if (!tryResize(m.verts, numVerts * 3))
+	if (!tryResize(m.verts, vertCount))
 		return false;
 	if (packed)
 	{
 		// Cell format 6: welded vertices as s16 on one grid (offset + value * scale), narrow indices
 		float offset[3], scale[3];
-		fread(offset, 4, 3, f);
-		fread(scale, 4, 3, f);
+		if (!f.read(offset, sizeof(offset)) || !f.read(scale, sizeof(scale))
+			|| !finiteValues(offset, 3) || !finiteValues(scale, 3)
+			|| scale[0] < 0 || scale[1] < 0 || scale[2] < 0) return false;
 		std::vector<s16> q;
-		if (!tryResize(q, numVerts * 3))
+		if (!tryResize(q, vertCount))
 			return false;
-		fread(q.data(), 2, q.size(), f);
-		if (q.size() & 1)
-			fseek(f, 2, SEEK_CUR);
+		if (q.size() > f.remaining() / 2 || !f.read(q.data(), q.size() * 2)) return false;
+		if (q.size() & 1) if (!f.skip(2)) return false;
 		if (planar)
 		{
 			unplane((u8*)q.data(), numVerts, 6);
 			for (int k = 0; k < 3; k++)
 				undelta16((u8*)q.data(), numVerts, 6, k * 2);
 		}
-		for (u32 i = 0; i < numVerts * 3; i++)
+		for (size_t i = 0; i < vertCount; i++)
+		{
 			m.verts[i] = offset[i % 3] + q[i] * scale[i % 3];
+			if (!std::isfinite(m.verts[i])) return false;
+		}
 		u32 widths = 0;
-		fread(&numTris, 4, 1, f);
-		fread(&widths, 4, 1, f);      // byte 0: triangle index width, byte 1: grid list width
-		readIndices(f, m.tris, numTris * 3, widths & 0xFF, planar);
+		size_t triIndexCount = 0;
+		if (!readU32(f, numTris) || !checkedProduct(numTris, 3, triIndexCount)
+			|| triIndexCount > std::numeric_limits<u32>::max() || !readU32(f, widths)) return false;
+		const u32 triWidth = widths & 0xFF;
+		if ((triWidth != 2 && triWidth != 4)
+			|| triIndexCount > (triWidth == 2 ? m.tris.narrow.max_size() : m.tris.wide.max_size())
+			|| !readIndices(f, m.tris, static_cast<u32>(triIndexCount), triWidth, planar)) return false;
 		float grid[3];
-		fread(grid, 4, 3, f);
+		if (!f.read(grid, sizeof(grid))) return false;
+		if (!finiteValues(grid, 3) || grid[2] <= 0.0f) return false;
 		m.originX = grid[0];
 		m.originY = grid[1];
 		m.cellSize = grid[2];
-		fread(&m.nx, 4, 1, f);
-		fread(&m.ny, 4, 1, f);
-		if (!tryResize(m.cellStart, m.nx * m.ny + 1))
+		if (!readU32(f, m.nx) || !readU32(f, m.ny) || !m.nx || !m.ny
+			|| static_cast<uint64_t>(m.nx) * m.ny >= m.cellStart.max_size()) return false;
+		const size_t gridCount = static_cast<size_t>(m.nx) * m.ny + 1;
+		if (gridCount > f.remaining() / sizeof(u32) || !tryResize(m.cellStart, gridCount))
 			return false;
-		fread(m.cellStart.data(), 4, m.cellStart.size(), f);
+		if (!f.read(m.cellStart.data(), m.cellStart.size() * sizeof(u32))) return false;
 		if (planar)
 			unpackInts((u8*)m.cellStart.data(), m.cellStart.size(), 4);
-		return readIndices(f, m.cellTris, m.cellStart.back(), (widths >> 8) & 0xFF, planar);
+		if (m.cellStart.front() != 0) return false;
+		for (size_t i = 1; i < m.cellStart.size(); ++i)
+			if (m.cellStart[i] < m.cellStart[i - 1]) return false;
+		if (!readIndices(f, m.cellTris, m.cellStart.back(), (widths >> 8) & 0xFF, planar)) return false;
+		for (size_t i = 0; i < m.tris.size(); ++i) if (m.tris[i] >= numVerts) return false;
+		for (size_t i = 0; i < m.cellTris.size(); ++i) if (m.cellTris[i] >= numTris) return false;
+		return true;
 	}
-	fread(m.verts.data(), 4, numVerts * 3, f);
-	fread(&numTris, 4, 1, f);
-	if (!readIndices(f, m.tris, numTris * 3, 4, false))
+	if (vertCount > f.remaining() / sizeof(float) || !f.read(m.verts.data(), vertCount * sizeof(float))
+		|| !finiteValues(m.verts.data(), vertCount)) return false;
+	size_t triIndexCount = 0;
+	if (!readU32(f, numTris) || !checkedProduct(numTris, 3, triIndexCount)
+		|| triIndexCount > m.tris.wide.max_size() || triIndexCount > std::numeric_limits<u32>::max()
+		|| !readIndices(f, m.tris, static_cast<u32>(triIndexCount), 4, false))
 		return false;
 	float grid[3];
-	fread(grid, 4, 3, f);
+	if (!f.read(grid, sizeof(grid))) return false;
+	if (!finiteValues(grid, 3) || grid[2] <= 0.0f) return false;
 	m.originX = grid[0];
 	m.originY = grid[1];
 	m.cellSize = grid[2];
-	fread(&m.nx, 4, 1, f);
-	fread(&m.ny, 4, 1, f);
-	if (!tryResize(m.cellStart, m.nx * m.ny + 1))
+	if (!readU32(f, m.nx) || !readU32(f, m.ny) || !m.nx || !m.ny
+		|| static_cast<uint64_t>(m.nx) * m.ny >= m.cellStart.max_size()) return false;
+	const size_t gridCount = static_cast<size_t>(m.nx) * m.ny + 1;
+	if (gridCount > f.remaining() / sizeof(u32) || !tryResize(m.cellStart, gridCount))
 		return false;
-	fread(m.cellStart.data(), 4, m.cellStart.size(), f);
-	return readIndices(f, m.cellTris, m.cellStart.back(), 4, false);
+	if (!f.read(m.cellStart.data(), m.cellStart.size() * sizeof(u32))) return false;
+	if (m.cellStart.front() != 0) return false;
+	for (size_t i = 1; i < m.cellStart.size(); ++i)
+		if (m.cellStart[i] < m.cellStart[i - 1]) return false;
+	if (!readIndices(f, m.cellTris, m.cellStart.back(), 4, false)) return false;
+	for (size_t i = 0; i < m.tris.size(); ++i) if (m.tris[i] >= numVerts) return false;
+	for (size_t i = 0; i < m.cellTris.size(); ++i) if (m.cellTris[i] >= numTris) return false;
+	return true;
 }
 
 // Calls fn(triangle index) once for every triangle in grid cells overlapping the XY box.

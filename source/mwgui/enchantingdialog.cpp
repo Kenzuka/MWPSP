@@ -6,38 +6,6 @@
 #include "mwbase/session.hpp"
 #include "mwmechanics/enchantinghelpers.hpp"
 
-void Session::openEnchanting(int enchanter)
-{
-	enchanterRef = enchanter;
-	makeEffects.clear();
-	makeSel = -1;
-	makeName.clear();
-	makeNameItem.clear();
-	enchantItem = enchantGem = -1;
-	enchantType = -1;
-	enchantPick = 0;
-	list2 = UiList();
-	std::vector<int> items, gems;
-	enchantChoices(items, gems);
-	if (!items.empty())
-		enchantItem = items[0];
-	if (!gems.empty())
-		enchantGem = gems[0];
-	screen = SCR_ENCHANT;
-}
-
-// The new item's name starts as the chosen item's own name, again whenever another item is chosen (OpenMW's
-// EnchantingDialog::setItem); a name typed in is kept while the item stays
-void Session::syncEnchantName()
-{
-	const std::string id = enchantItem >= 0 && enchantItem < (int)w.inventory.size() ? w.inventory[enchantItem].id : "";
-	if (id == makeNameItem)
-		return;
-	const Object* o = id.empty() ? nullptr : w.game.object(id);
-	makeName = o ? o->name : "";
-	makeNameItem = id;
-}
-
 // A slot as Morrowind's window has one: a framed box with the chosen thing's picture in it (empty: what goes there), its
 // caption, name and a note beside it; a tap anywhere on it is the slot's
 static bool craftSlot(float x, float y, float w, int icon, const std::string& caption, const std::string& name,

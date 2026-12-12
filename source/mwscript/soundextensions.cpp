@@ -12,7 +12,7 @@
 #include "mwworld/worldimp.hpp"
 #include "components/interpreter/interpreterhelpers.hpp"
 
-std::optional<float> soundExtensions(Ctx& c, const Node& n, World& w, bool onPlayer, int ref, Ref* r)
+std::optional<float> soundExtensions(Ctx& c, const Node& n, World&, bool, int ref, Ref*)
 {
 	switch (n.func)
 	{

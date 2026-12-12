@@ -4,14 +4,25 @@
 #include "components/files/datapath.hpp"
 
 #include <cstdio>
+#include <cmath>
 #include <cstring>
-#include <tex3ds.h>
+#include <limits>
 
 #include "platform/console.hpp"
 #include "platform/linear.hpp"
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
+#include "platform/cache.hpp"
 #include "platform/memstat.hpp"
+#include "platform/threadid.hpp"
 #include "components/files/zfile.hpp"
+#include "platform/mwc1_format.hpp"
+
+#if !defined(PSP)
+#include <3ds.h>
+#include <citro3d.h>
+#include <tex3ds.h>
+#include "components/debug/debuglog.hpp"
+#endif
 
 struct __attribute__((packed)) CellHeader
 {
@@ -36,6 +47,7 @@ struct __attribute__((packed)) BatchHeader
 	u32 numVerts, numIndices;
 };
 
+#if !defined(PSP)
 bool texImportFile(C3D_Tex* tex, const char* path)
 {
 	MarkScope mark("texture read");
@@ -58,6 +70,7 @@ static bool loadTexture(C3D_Tex* tex, const char* path)
 	C3D_TexSetFilterMipmap(tex, GPU_LINEAR);
 	return true;
 }
+#endif
 
 // A blended batch's triangles whose three corners are fully see-through add nothing to the picture but cost the GPU
 // their fill: the sky dome's rings below the horizon (its share of the sky's colour is 0 there) cover half the screen.
@@ -80,14 +93,32 @@ static void trimClearTriangles(CellBatch& b)
 	if (kept == b.numIndices)
 		return;
 	b.numIndices = kept;
-	GSPGPU_FlushDataCache(b.indices, kept * 2);
+	platformWritebackDataCache(b.indices, kept * 2);
+}
+
+static bool checkedBytes(u32 count, size_t stride, size_t& bytes)
+{
+	const uint64_t wide = static_cast<uint64_t>(count) * stride;
+	if (wide > std::numeric_limits<size_t>::max())
+		return false;
+	bytes = static_cast<size_t>(wide);
+	return true;
+}
+
+static bool finiteValues(const float* values, size_t count)
+{
+	for (size_t i = 0; i < count; ++i)
+		if (!std::isfinite(values[i])) return false;
+	return true;
 }
 
 // shared: a shared model's batches (format 11), 12-byte vertices without colour
-static bool readBatches(FILE* f, std::vector<CellBatch>& out, Cell& cell, u32 version, bool shared = false)
+static bool readBatches(BoundedFileReader& f, std::vector<CellBatch>& out, Cell& cell, u32 version,
+	bool shared = false)
 {
 	u32 count = 0;
-	if (fread(&count, 4, 1, f) != 1)
+	if (!f.read(&count, sizeof(count)) || count > f.remaining() / sizeof(BatchHeader)
+		|| count > out.max_size() - out.size())
 		return false;
 	// (a big interior's are one 160 KB block: if the heap has none, the load fails and waits, rather than `new` stopping the game)
 	if (!tryReserve(out, out.size() + count))
@@ -95,37 +126,51 @@ static bool readBatches(FILE* f, std::vector<CellBatch>& out, Cell& cell, u32 ve
 	for (u32 i = 0; i < count; i++)
 	{
 		BatchHeader bh;
-		if (fread(&bh, sizeof(bh), 1, f) != 1)
+		if (!f.read(&bh, sizeof(bh)))
 		{
 			logf("cell: truncated at batch %lu", i);
+			return false;
+		}
+		if (bh.tex < -1 || (bh.tex >= 0 && static_cast<size_t>(bh.tex) >= cell.textures.size()))
+		{
+			logf("cell: invalid texture index %ld in batch %lu", (long)bh.tex, (unsigned long)i);
+			return false;
+		}
+		if (!mwc1::supportedBatchIndexCount(bh.numIndices))
+		{
+			logf("cell: batch %lu has an incomplete triangle index list", (unsigned long)i);
 			return false;
 		}
 		CellBatch b = { bh.tex, bh.flags, bh.alphaRef, bh.numVerts, bh.numIndices, nullptr, nullptr, {}, {},
 			version >= 4 ? bh.pad * 8.0f : 0.0f };
 		if (version >= 4)
 		{
-			fread(b.bmin, 4, 3, f);
-			fread(b.bmax, 4, 3, f);
+			if (!f.read(b.bmin, sizeof(b.bmin)) || !f.read(b.bmax, sizeof(b.bmax)))
+				return false;
+			if (!finiteValues(b.bmin, 3) || !finiteValues(b.bmax, 3)
+				|| b.bmin[0] > b.bmax[0] || b.bmin[1] > b.bmax[1] || b.bmin[2] > b.bmax[2])
+				return false;
 		}
 		if (version >= 5)
 		{
 			// Quantized vertices: pos = offset + s16 * scale, uv = s16 * uvScale
-			fread(b.posOffset, 4, 3, f);
-			fread(b.posScale, 4, 3, f);
-			fread(b.uvScale, 4, 2, f);
+			if (!f.read(b.posOffset, sizeof(b.posOffset)) || !f.read(b.posScale, sizeof(b.posScale))
+				|| !f.read(b.uvScale, sizeof(b.uvScale)))
+				return false;
+			if (!finiteValues(b.posOffset, 3) || !finiteValues(b.posScale, 3) || !finiteValues(b.uvScale, 2)
+				|| b.posScale[0] < 0 || b.posScale[1] < 0 || b.posScale[2] < 0) return false;
 			b.stride = shared ? CELL_VERTEX_SIZE_SHARED : CELL_VERTEX_SIZE_PACKED;
 			if (version >= 8)
 			{
-				fread(&b.flipFrames, 1, 1, f);
-				fread(&b.flipCols, 1, 1, f);
-				fread(&b.flipRows, 1, 1, f);
-				fread(&b.flipFps, 1, 1, f);
+				if (!f.read(&b.flipFrames, 1) || !f.read(&b.flipCols, 1)
+					|| !f.read(&b.flipRows, 1) || !f.read(&b.flipFps, 1))
+					return false;
 			}
 			if (version >= 9)
 			{
 				s16 su = 0, sv = 0;
-				fread(&su, 2, 1, f);
-				fread(&sv, 2, 1, f);
+				if (!f.read(&su, sizeof(su)) || !f.read(&sv, sizeof(sv)))
+					return false;
 				b.scrollU = su / 256.0f;
 				b.scrollV = sv / 256.0f;
 			}
@@ -133,7 +178,8 @@ static bool readBatches(FILE* f, std::vector<CellBatch>& out, Cell& cell, u32 ve
 			{
 				// The lamp light's colour; the vertices' w is its brightness (convert_cell.py lamp_channel)
 				u8 lamp[4] = { 0, 0, 0, 0 };
-				fread(lamp, 1, 4, f);
+				if (!f.read(lamp, sizeof(lamp)))
+					return false;
 				for (int k = 0; k < 3; k++)
 					b.lamp[k] = lamp[k] / 255.0f;
 				b.side = lamp[3] != 0;     // (the colours' alpha is the side light's facing: convert_cell.py side_facing)
@@ -145,12 +191,22 @@ static bool readBatches(FILE* f, std::vector<CellBatch>& out, Cell& cell, u32 ve
 			b.bmin[0] = b.bmin[1] = b.bmin[2] = -1e9f;
 			b.bmax[0] = b.bmax[1] = b.bmax[2] = 1e9f;
 		}
-		u32 vbytes = bh.numVerts * b.stride, ibytes = bh.numIndices * 2;
+		size_t vbytes = 0, ibytes = 0;
+		if (!checkedBytes(bh.numVerts, b.stride, vbytes) || !checkedBytes(bh.numIndices, 2, ibytes))
+			return false;
+		const size_t padding = (bh.numIndices & 1) ? 2 : 0;
+		if (vbytes > f.remaining() || ibytes > f.remaining() - vbytes
+			|| padding > f.remaining() - vbytes - ibytes)
+		{
+			logf("cell: batch %lu payload exceeds file bounds", i);
+			return false;
+		}
 		if (bh.numIndices < 3 || bh.numVerts == 0)
 		{
 			// Nothing to draw (a draw of no triangles would hang the GPU): kept without buffers, so
 			// references' batch numbers still match, and never drawn
-			fseek(f, vbytes + ibytes + ((bh.numIndices & 1) ? 2 : 0), SEEK_CUR);
+			if (!f.skip(vbytes + ibytes + padding))
+				return false;
 			logf("cell: empty batch %lu", i);
 			b.numIndices = 0;
 			out.push_back(b);
@@ -160,13 +216,18 @@ static bool readBatches(FILE* f, std::vector<CellBatch>& out, Cell& cell, u32 ve
 		b.indices = (u16*)lockedLinearAlloc(ibytes);
 		if (!b.verts || !b.indices)
 		{
-			logf("cell: out of linear memory at batch %lu (%lu KB free)", i, linearSpaceFree() / 1024);
+			logf("cell: out of linear memory at batch %lu (%lu KB free)", (unsigned long)i,
+				(unsigned long)(linearSpaceFree() / 1024));
 			lockedLinearFree(b.verts);
 			lockedLinearFree(b.indices);
 			return false;
 		}
-		fread(b.verts, vbytes, 1, f);
-		fread(b.indices, ibytes, 1, f);
+		if (!f.read(b.verts, vbytes) || !f.read(b.indices, ibytes))
+		{
+			lockedLinearFree(b.verts);
+			lockedLinearFree(b.indices);
+			return false;
+		}
 		if (version >= 7)
 		{
 			// Planes, positions and indices as differences (components/misc/planes.hpp)
@@ -175,12 +236,31 @@ static bool readBatches(FILE* f, std::vector<CellBatch>& out, Cell& cell, u32 ve
 				undelta16((u8*)b.verts, bh.numVerts, b.stride, k * 2);
 			unpackInts((u8*)b.indices, bh.numIndices, 2);
 		}
+		for (u32 index = 0; index < bh.numIndices; ++index)
+			if (b.indices[index] >= bh.numVerts)
+			{
+				logf("cell: invalid vertex index %u in batch %lu", (unsigned)b.indices[index], (unsigned long)i);
+				lockedLinearFree(b.verts);
+				lockedLinearFree(b.indices);
+				return false;
+			}
 		// The CPU wrote them through its data cache: the GPU reads memory, so write it back first
 		// (without this a real 3DS draws from stale memory and can hang; emulators have no cache)
-		GSPGPU_FlushDataCache(b.verts, vbytes);
-		GSPGPU_FlushDataCache(b.indices, ibytes);
-		if (bh.numIndices & 1)
-			fseek(f, 2, SEEK_CUR);
+		platformWritebackDataCache(b.verts, vbytes);
+		platformWritebackDataCache(b.indices, ibytes);
+		if (padding && !f.skip(padding))
+		{
+			lockedLinearFree(b.verts);
+			lockedLinearFree(b.indices);
+			return false;
+		}
+		if (vbytes + ibytes > std::numeric_limits<size_t>::max() - cell.geometryBytes
+			|| bh.numIndices / 3 > std::numeric_limits<u32>::max() - cell.numTris)
+		{
+			lockedLinearFree(b.verts);
+			lockedLinearFree(b.indices);
+			return false;
+		}
 		cell.geometryBytes += vbytes + ibytes;
 		cell.numTris += bh.numIndices / 3;
 		out.push_back(b);
@@ -189,10 +269,12 @@ static bool readBatches(FILE* f, std::vector<CellBatch>& out, Cell& cell, u32 ve
 }
 
 // Format 11's shared models (objects.hpp SharedModel): each one's batches, its placements, then their colours
-static bool readShared(FILE* f, Cell& cell, u32 version)
+static bool readShared(BoundedFileReader& f, Cell& cell, u32 version)
 {
 	u32 count = 0;
-	if (fread(&count, 4, 1, f) != 1 || !tryReserve(cell.models, count))
+	if (!f.read(&count, sizeof(count)) || count > f.remaining() / sizeof(u32)
+		|| count > cell.models.max_size() - cell.models.size()
+		|| !tryReserve(cell.models, cell.models.size() + count))
 		return false;
 	for (u32 k = 0; k < count; k++)
 	{
@@ -203,46 +285,60 @@ static bool readShared(FILE* f, Cell& cell, u32 version)
 		sm.numBatches = cell.shared.size() - sm.firstBatch;
 		for (u32 j = sm.firstBatch; j < cell.shared.size(); j++)
 		{
+			if (cell.shared[j].numVerts > std::numeric_limits<u32>::max() - sm.numVerts) return false;
 			cell.shared[j].colorAt = sm.numVerts;
 			sm.numVerts += cell.shared[j].numVerts;
 		}
 		u32 n = 0;
-		fread(&n, 4, 1, f);
-		if (!tryReserve(cell.places, cell.places.size() + n))
+		if (!f.read(&n, sizeof(n)) || n > cell.places.max_size() - cell.places.size()
+			|| n > f.remaining() / (19 * sizeof(float) + sizeof(u32))
+			|| !tryReserve(cell.places, cell.places.size() + n))
 			return false;
 		sm.firstPlace = cell.places.size();
 		sm.numPlaces = n;
 		for (u32 i = 0; i < n; i++)
 		{
 			SharedPlace p;
-			fread(p.m, 4, 12, f);
-			fread(p.bmin, 4, 3, f);
-			fread(p.bmax, 4, 3, f);
-			fread(&p.maxDist, 4, 1, f);
+			if (!f.read(p.m, sizeof(p.m)) || !f.read(p.bmin, sizeof(p.bmin))
+				|| !f.read(p.bmax, sizeof(p.bmax)) || !f.read(&p.maxDist, sizeof(p.maxDist))
+				|| !finiteValues(p.m, 12) || !finiteValues(p.bmin, 3) || !finiteValues(p.bmax, 3)
+				|| !std::isfinite(p.maxDist) || p.bmin[0] > p.bmax[0] || p.bmin[1] > p.bmax[1]
+				|| p.bmin[2] > p.bmax[2]) return false;
 			u32 ref = 0;
-			fread(&ref, 4, 1, f);
+			if (!f.read(&ref, sizeof(ref))) return false;
 			p.ref = (int)ref;
 			p.model = k;
 			cell.places.push_back(p);
 		}
-		fread(&sm.sets, 4, 1, f);
+		if (!f.read(&sm.sets, sizeof(sm.sets))) return false;
 		if (sm.sets != 1 && sm.sets != n)
 		{
 			logf("cell: shared model %lu has %lu colour sets for %lu placements", k, sm.sets, n);
 			return false;
 		}
-		u32 bytes = sm.sets * sm.numVerts * 4;
+		size_t bytes = 0;
+		const uint64_t wideColorCount = static_cast<uint64_t>(sm.sets) * sm.numVerts;
+		if (wideColorCount > std::numeric_limits<u32>::max()
+			|| wideColorCount > std::numeric_limits<size_t>::max() / 4) return false;
+		bytes = static_cast<size_t>(wideColorCount * 4);
+		if (bytes > std::numeric_limits<size_t>::max() - cell.geometryBytes) return false;
+		if (bytes > f.remaining()) return false;
 		if (bytes)
 		{
 			sm.colors = (u8*)lockedLinearAlloc(bytes);
 			if (!sm.colors)
 			{
-				logf("cell: out of linear memory at shared model %lu (%lu KB free)", k, linearSpaceFree() / 1024);
+				logf("cell: out of linear memory at shared model %lu (%lu KB free)", (unsigned long)k,
+					(unsigned long)(linearSpaceFree() / 1024));
 				return false;
 			}
-			fread(sm.colors, bytes, 1, f);
+			if (!f.read(sm.colors, bytes))
+			{
+				lockedLinearFree(sm.colors);
+				return false;
+			}
 			unplane(sm.colors, sm.sets * sm.numVerts, 4);
-			GSPGPU_FlushDataCache(sm.colors, bytes);
+			platformWritebackDataCache(sm.colors, bytes);
 			cell.geometryBytes += bytes;
 		}
 		cell.models.push_back(sm);
@@ -252,44 +348,66 @@ static bool readShared(FILE* f, Cell& cell, u32 version)
 
 volatile bool g_streamCancel = false;
 
+struct TextureCache::Entry
+{
+	TextureHandle tex{};
+	bool ok = false;
+	int refs = 0;
+	int fails = 0;
+	bool missing = false;       // no such file (never tried again)
+};
+
 // Holds a TextureCache's own lock for a scope (the map and the entries are shared between the
 // main and the streaming thread). Taken before any linear-heap lock, never after one.
 struct CacheGuard
 {
-	LightLock* l;
-	CacheGuard(LightLock* lock) : l(lock) { LightLock_Lock(l); }
-	~CacheGuard() { LightLock_Unlock(l); }
+#if !defined(PSP)
+	PlatformMutex* l;
+	explicit CacheGuard(PlatformMutex* lock) : l(lock) { l->lock(); }
+	~CacheGuard() { l->unlock(); }
+#else
+	// The PSP cell loader is synchronous (finishStreamJob has no PSP worker), so this cache is main-thread-only.
+	explicit CacheGuard(PlatformMutex*) {}
+#endif
 };
 
 // A failed texture is tried again up to 3 times: the first failure is often linear memory full at that
 // moment, and a cached failure kept the weapon or hair white for good.
-// Called with the cache's lock held; the SD read runs without it (the main thread takes it for
-// first-person pieces, the sky and the retries, and waited out the streaming thread's reads). The
-// texture loads into a copy that goes in under the lock. The caller holds a reference, so the entry
-// outlives the read; when both threads loaded it meanwhile, the second copy is dropped
+// On threaded builds, called with the cache lock held; the SD read runs without it, then the texture
+// loads into a copy that goes in under the lock. On PSP the synchronous loader is main-thread-only,
+// so the cache guard is a no-op. The caller holds a reference, so the entry outlives the read; when
+// both threads loaded it meanwhile, the second copy is dropped.
 static void tryLoad(TextureCache& c, TextureCache::Entry* e, const char* dataDir, const std::string& name)
 {
 	// (the quit waited for the streaming thread to read every texture of a cell it then threw away: up to 5 s on
 	// hardware after the save, on a screen that looked frozen)
-	if (g_streamCancel && threadGetCurrent())
+	if (g_streamCancel && !platformIsMainThread())
 		return;
 	char path[256];
 	snprintf(path, sizeof(path), "%s", shardedPath(dataDir, "tex", name).c_str());
-	C3D_Tex tex = {};
-	LightLock_Unlock(&c.lock);
+	TextureHandle tex = {};
+	#if !defined(PSP)
+	c.lock.unlock();
 	bool ok = loadTexture(&tex, path);
-	LightLock_Lock(&c.lock);
+	c.lock.lock();
+	#else
+	bool ok = texImportFile(&tex, path);
+	#endif
 	if (e->ok)
 	{
 		if (ok)
-			C3D_TexDelete(&tex);      // never drawn
+			deferredTexDelete(&tex);      // never drawn
 		return;
 	}
 	if (ok)
 	{
 		e->tex = tex;
 		e->ok = true;
+		#if defined(PSP)
+		c.bytes += e->tex.stride * e->tex.height * 2;
+		#else
 		c.bytes += C3D_TexCalcTotalSize(e->tex.size, e->tex.maxLevel);
+		#endif
 	}
 	else
 	{
@@ -301,7 +419,7 @@ static void tryLoad(TextureCache& c, TextureCache::Entry* e, const char* dataDir
 	}
 }
 
-C3D_Tex* TextureCache::acquire(const char* dataDir, const std::string& name)
+TextureHandle* TextureCache::acquire(const char* dataDir, const std::string& name)
 {
 	CacheGuard guard(&lock);      // not the linear heap's lock: every allocation in the game waited on it
 	CellScopeOff heap;            // (the cache outlives the cell reading it)
@@ -316,7 +434,7 @@ C3D_Tex* TextureCache::acquire(const char* dataDir, const std::string& name)
 	return e->ok ? &e->tex : nullptr;
 }
 
-C3D_Tex* TextureCache::recheck(const char* dataDir, const std::string& name)
+TextureHandle* TextureCache::recheck(const char* dataDir, const std::string& name)
 {
 	CacheGuard guard(&lock);
 	auto it = entries.find(name);
@@ -327,7 +445,7 @@ C3D_Tex* TextureCache::recheck(const char* dataDir, const std::string& name)
 	return it->second->ok ? &it->second->tex : nullptr;
 }
 
-C3D_Tex* TextureCache::retry(const char* dataDir, const std::string& name)
+TextureHandle* TextureCache::retry(const char* dataDir, const std::string& name)
 {
 	static const u32 kRoom = 2 * 1024 * 1024;     // free linear memory to try with
 	CacheGuard guard(&lock);
@@ -347,7 +465,11 @@ void TextureCache::release(const std::string& name)
 		return;
 	if (it->second->ok)
 	{
+		#if defined(PSP)
+		bytes -= it->second->tex.stride * it->second->tex.height * 2;
+		#else
 		bytes -= C3D_TexCalcTotalSize(it->second->tex.size, it->second->tex.maxLevel);
+		#endif
 		deferredTexDelete(&it->second->tex);
 	}
 	delete it->second;
@@ -365,26 +487,52 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 	}
 	std::string p = cellPath(dataDir, name, ext.c_str());
 	const char* path = p.c_str();
+#if !defined(PSP)
 	MarkScope mark("cell read");
-	FILE* f = zopen(path);
+#endif
+	size_t fileSize = 0;
+	FILE* f = zopen(path, &fileSize);
 	if (!f)
 	{
 		logf("cell: cannot open %s", path);
 		return false;
 	}
 
+	BoundedFileReader reader(f, fileSize);
 	CellHeader h;
-	if (fread(&h, sizeof(h), 1, f) != 1 || memcmp(h.magic, "MWC1", 4) != 0 || h.version < 1 || h.version > 11)
+	if (!reader.read(&h, sizeof(h)))
 	{
 		logf("cell: bad header in %s", path);
 		zclose(f);
 		return false;
 	}
-	cell.flags = h.version >= 4 ? h.flags : CELL_INTERIOR;
+	float spawn[3];
+	memcpy(spawn, h.spawn, sizeof(spawn));
+	if (memcmp(h.magic, "MWC1", 4) != 0 || h.version < 1 || h.version > 11
+		|| !finiteValues(spawn, 3) || !std::isfinite(h.yaw) || !std::isfinite(h.pitch)
+		|| !std::isfinite(h.fogDensity))
+	{
+		logf("cell: bad header in %s", path);
+		zclose(f);
+		return false;
+	}
+	cell.flags = h.version >= 4 ? h.flags : static_cast<u32>(CELL_INTERIOR);
 	if (h.version >= 4)
 	{
 		CellHeaderV4 h4;
-		fread(&h4, sizeof(h4), 1, f);
+		if (!reader.read(&h4, sizeof(h4)))
+		{
+			zclose(f);
+			return false;
+		}
+		float bounds[4];
+		memcpy(bounds, h4.bounds, sizeof(bounds));
+		if (!std::isfinite(h4.fogStart) || !std::isfinite(h4.fogEnd) || !std::isfinite(h4.waterZ)
+			|| !finiteValues(bounds, 4) || bounds[0] > bounds[2] || bounds[1] > bounds[3])
+		{
+			zclose(f);
+			return false;
+		}
 		cell.fogStart = h4.fogStart;
 		cell.fogEnd = h4.fogEnd;
 		// Outdoors the view reaches past the loaded cells now (distant land): the converter's
@@ -413,19 +561,27 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 	}
 
 	u32 numTextures = 0;
-	fread(&numTextures, 4, 1, f);
-	cell.textures.resize(numTextures);
-	cell.textureNames.resize(numTextures);
+	if (!reader.read(&numTextures, sizeof(numTextures)) || numTextures > reader.remaining() / 64
+		|| numTextures > cell.textures.max_size() || numTextures > cell.textureNames.max_size())
+	{
+		zclose(f);
+		return false;
+	}
+	if (!tryResize(cell.textures, numTextures) || !tryResize(cell.textureNames, numTextures))
+	{
+		zclose(f);
+		return false;
+	}
 	int missing = 0;
 	u32 before = cache.bytes;
 	for (u32 i = 0; i < numTextures; i++)
 	{
 		char name[65] = {};
-		fread(name, 64, 1, f);
+		if (!reader.read(name, 64)) { zclose(f); return false; }
 		cell.textureNames[i] = name;
 		cell.textures[i] = cache.acquire(dataDir, name);
 		missing += cell.textures[i] == nullptr;
-		if (!cell.textures[i] && !(g_streamCancel && threadGetCurrent()))     // (a cancelled read skips them: not missing)
+		if (!cell.textures[i] && !(g_streamCancel && !platformIsMainThread()))     // (a cancelled read skips them: not missing)
 		{
 			CellScopeOff heap;        // (the warnings' list outlives the cell)
 			monitorOnce((std::string("tex:") + name).c_str(), "missing texture %s (first seen in %s)", name, cellFile);
@@ -434,10 +590,10 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 	// newly loaded; the rest was shared (textures freed meanwhile by the main thread can make it negative)
 	cell.textureBytes = cache.bytes > before ? cache.bytes - before : 0;
 
-	bool ok = readBatches(f, cell.batches, cell, h.version);
+	bool ok = readBatches(reader, cell.batches, cell, h.version);
 	if (ok && h.version >= 2)
 	{
-		if (!collisionRead(cell.collision, f, h.version))
+		if (!collisionRead(cell.collision, reader, h.version))
 		{
 			// No block of heap for it: the cell fails (a cell without its collision would let the player fall through the
 			// floor) and waits for room; a short file is only logged, as ever
@@ -452,10 +608,12 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 		u32 numActors = 0;
 		if (ok)
 		{
-			fread(&numActors, 4, 1, f);
-			std::vector<CellActorFile> file(numActors);
-			fread(file.data(), sizeof(CellActorFile), numActors, f);
-			cell.actors.resize(numActors);
+			if (!reader.read(&numActors, sizeof(numActors)) || numActors > reader.remaining() / sizeof(CellActorFile)
+				|| numActors > cell.actors.max_size()) ok = false;
+			std::vector<CellActorFile> file;
+			if (ok && (!tryResize(file, numActors) || !reader.read(file.data(), static_cast<size_t>(numActors) * sizeof(CellActorFile))
+				|| !tryResize(cell.actors, numActors))) ok = false;
+			if (!ok) { zclose(f); return false; }
 			for (u32 k = 0; k < numActors; k++)
 			{
 				CellActor& a = cell.actors[k];
@@ -471,21 +629,23 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 	if (ok && h.version >= 3)
 	{
 		u32 numDoors = 0;
-		fread(&numDoors, 4, 1, f);
+		if (!reader.read(&numDoors, sizeof(numDoors)) || numDoors > reader.remaining() / sizeof(u32)
+			|| numDoors > cell.doors.max_size() - cell.doors.size()
+			|| !tryReserve(cell.doors, cell.doors.size() + numDoors)) ok = false;
 		for (u32 i = 0; i < numDoors && ok; i++)
 		{
 			DoorMesh d;
 			u32 ref = 0;
-			fread(&ref, 4, 1, f);
+			if (!reader.read(&ref, sizeof(ref))) { ok = false; break; }
 			d.ref = ref;
-			ok = readBatches(f, d.batches, cell, h.version);
-			cell.doors.push_back(std::move(d));
+			ok = readBatches(reader, d.batches, cell, h.version);
+			cell.doors.push_back(std::move(d)); // retain partial allocations so cellFree can release them on failure
 		}
 	}
 	if (ok && h.version >= 4)
-		ok = readBatches(f, cell.sky, cell, h.version);
+		ok = readBatches(reader, cell.sky, cell, h.version);
 	if (ok && h.version >= 11)
-		ok = readShared(f, cell, h.version);
+		ok = readShared(reader, cell, h.version);
 	if (ok)
 		for (CellBatch& b : cell.sky)
 			trimClearTriangles(b);

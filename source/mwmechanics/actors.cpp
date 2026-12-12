@@ -4,18 +4,14 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "components/debug/profile.hpp"
 #include "mwbase/session.hpp"
 #include "mwmechanics/combathelpers.hpp"
-#include <3ds.h>
+#include "mwgui/savegamedialog.hpp"
 #include <cstdio>
-#include <malloc.h>
 #include <array>
 #include <functional>
-#include <sys/stat.h>
-#include <tex3ds.h>
-#include <citro2d.h>
 
 void Session::makeHostile(int ri)
 {
@@ -607,14 +603,17 @@ bool World::trapSoul(const std::string& creature, int soul)
 		return false;
 	std::string gem = inventory[best].id;
 	removeItem(gem, 1);
-	InventoryItem filled = { gem, 1, false };
+	InventoryItem filled;
+	filled.id = gem;
+	filled.count = 1;
+	filled.equipped = false;
 	filled.soul = lower(creature);
 	addStack(filled);
 	return true;
 }
 
 // NPCs greet the player with a "Hello" voice line when they come close
-void Session::greetings(float dt)
+void Session::greetings(float)
 {
 	// (looked up once per game data: a scan of every topic)
 	static const Topic* hello = nullptr;

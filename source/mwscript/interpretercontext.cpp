@@ -1,22 +1,33 @@
 // What the interpreter asks of the game (ScriptHost): message boxes, menus, greetings, notices
-#include <algorithm>
-#include <array>
-#include <functional>
-#include <sys/stat.h>
-#include <tex3ds.h>
-#include <citro2d.h>
 #include "mwbase/session.hpp"
 
 #include <cmath>
-#include <cstdlib>
 #include <cstring>
 
-#include "components/debug/debuglog.hpp"
-#include <malloc.h>
+#include "components/debug/log.hpp"
 
-// The tutorial's console wording (Xbox returns 1), said with the 3DS's controls
-static std::string for3ds(std::string t)
+// Adapt controller instructions in the tutorial without changing the saved dialogue text.
+static std::string forPlatform(std::string t)
 {
+#if defined(PSP)
+	const char* const swap[][2] = {
+		{ "The LEFT THUMBSTICK moves you, and the RIGHT THUMBSTICK looks around.",
+		  "Move and turn with the analog nub; use the D-pad to strafe and look up or down." },
+		{ "Press B to use your menus. When you are done with them, press B again to close them.",
+		  "Hold Circle to open your menus. Use the D-pad to move through a menu and Cross to choose." },
+		{ "Press the WHITE button to use your journal", "Open the Journal from your menus." },
+		{ "Press the X button to pull out your weapon. Once your weapon is readied, hold and release the RIGHT TRIGGER to swing it.",
+		  "Press Square to ready your weapon, then hold and release R to swing." },
+		{ "Equip the dagger by dropping it on your picture in your inventory menu.",
+		  "Equip the dagger from your inventory menu." },
+		{ "Like all menus, press B to use your new menu. The triggers cycle between menus. Press B again to exit your menus.",
+		  "Use the D-pad to navigate the menu and Cross to select an option." },
+		{ "Press Y to ready your Active Magic, then the RIGHT TRIGGER to cast.",
+		  "Choose Active Magic in the Magic menu, then press L to cast." },
+		{ "Press BLACK to rest", "Open your menus and choose Rest / Wait." },
+		{ "Then select 'Take' to pick them up.", "Select Take and press Cross to pick them up." },
+	};
+#else
 	// (GoldenEye keeps the Skyrim layout's buttons, and the stylus layout GoldenEye's. Classic is Morrowind's own Xbox
 	// layout: its lines stay nearly as written, with the 3DS's names for the buttons)
 	bool stylus = stylusLayout();
@@ -45,6 +56,7 @@ static std::string for3ds(std::string t)
 			: "Press START and choose Rest / Wait to rest" },
 		{ "Then select 'Take' to pick them up.", "Then tap Take to pick them up." },
 	};
+#endif
 	for (auto& s : swap)
 	{
 		size_t at = t.find(s[0]);
@@ -56,7 +68,7 @@ static std::string for3ds(std::string t)
 
 void Session::messageBox(const std::string& text0, const std::vector<std::string>& buttons)
 {
-	std::string text = for3ds(text0);
+	std::string text = forPlatform(text0);
 	if (buttons.empty())
 	{
 		notify(text);

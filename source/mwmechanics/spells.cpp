@@ -1,21 +1,13 @@
 // Spells known, diseases and curses on actors and the player
 
-#include <3ds.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
-extern "C" u32 __ctru_heap_size;
-#include <malloc.h>
 #include <unordered_set>
 #include "mwbase/session.hpp"
-#include <array>
-#include <functional>
-#include <sys/stat.h>
-#include <tex3ds.h>
-#include <citro2d.h>
 
 bool World::pcHasDisease(int type) const
 {

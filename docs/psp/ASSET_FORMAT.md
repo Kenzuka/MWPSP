@@ -1,0 +1,33 @@
+# Asset format audit and PSP profile decision
+
+## Current 3DS data format (observed)
+
+- `tools/convert/convert_cell.py::write_cell` writes little-endian `MWC1` headers. The current cell writer emits format 10, or 11 when shared models are present. `source/mwrender/objects.cpp::cellLoad` accepts versions 1 through 11.
+- Cell batches hold texture names, render flags, bounds, quantized positions/UVs and RGBA bytes, 16-bit indices, plus collision, actor and door data. Format 11 adds shared geometry placements and color sets. The converter and runtime layouts are coupled.
+- `tools/convert/textures.py::TextureSet` names cell textures as `.t3x` and uses `tex3ds` for ETC1/ETC1A4 output. `source/mwrender/objects.cpp::texImportFile` loads those through `Tex3DS_TextureImportStdio` into `C3D_Tex`.
+- Additional `.t3x` payloads are emitted by `worldmap.py`, `uiassets.py`, `artassets.py`, `movies.py`, and `particles.py`. Their pixel encodings include ETC, RGB565, RGBA4, LA8, and movie-frame T3X containers; filename substitution alone cannot convert them.
+- Textures are sharded by CRC32 of their names (`tools/convert/textures.py::shard_dir`, `source/components/files/datapath.hpp::shardedPath`). Cell and game data refer to texture names and paths, so the profile must be selected consistently by conversion and loading.
+
+## PSP evidence and constraint
+
+Installed PSPSDK header `/opt/pspdev/psp/sdk/include/pspgu.h` declares `GU_PSM_5650`, `GU_PSM_4444`, `GU_PSM_8888` and `sceGuTexImage`. The current 3DS ETC/T3X payload is not a PSP texture representation. PSP texture dimensions, stride, alignment, swizzle choice, alpha behavior, cache maintenance and VRAM lifetime still need synthetic verification against PSPSDK and execution evidence.
+
+## PSP PTX1 texture foundation
+
+`tools/convert/psptexture.py` defines a direct-color `PTX1` file for a single texture. The 20-byte little-endian header is `<4sHBBHHHHI`: magic, version, format, flags, width, height, row stride in pixels, reserved, and payload byte count. Version 1 accepts power-of-two dimensions from 1 to 512. Format 1 is RGB565 for opaque input; format 2 is RGBA4444 when alpha is requested and any texel is translucent. Rows are linear, tightly packed, little-endian 16-bit pixels. The standalone command accepts an input image and output file; `--opaque` forces RGB565.
+
+Set `MW3DS_PROFILE=psp` before running the level converter to select `.ptx` names, the PTX1 encoder, a 512-texel side cap, and a profile-specific texture cache. `MW3DS_PROFILE=3ds` remains the default and keeps the existing T3X names and cache key. Cell, particle and global world-map textures use PTX1 on PSP; the PSP runtime draws the global map and its detail tiles with saved cell/place discovery overlays. UI, art and movie assets remain omitted pending PSP conversion. `python3 tools/test/psp_map_profile.py` checks synthetic map/detail PTX1 bounds and headers. The PTX1 encoder does not swizzle or emit mipmaps. Color channel order and GU sampling still need PPSSPP/physical PSP verification before this schema is accepted for runtime assets.
+
+## PSP package manifest
+
+The PSP converter emits an uncompressed root `manifest.json` with `magic: "MWPSP"`, `manifest_version: 1`, `profile: "psp"`, cell format `MWC1` and supported cell versions `[10, 11]`, texture format `PTX1` and version `1`, the configured maximum texture edge, and audio format `SND1-PCM16`. The PSP runtime reads this file with a 512-byte bound and rejects a missing, malformed, incompatible or out-of-range manifest before loading the game database. The 3DS profile removes a stale PSP manifest from a reused output directory and retains its existing T3X path. Synthetic converter checks live in `tools/test/psp_asset_manifest.py`; runtime parser checks live in `tools/test/psp_asset_manifest.cpp`; the complete converter has emitted this manifest in a local opening-area package. The runtime validator builds for PSP, but has not yet been executed against that package in PPSSPP or on hardware. Older PSP conversion output without `manifest.json` must be regenerated.
+
+## Audio files
+
+The inherited sound reader accepts `SND1` mono PCM16, `SND2` IMA-ADPCM and `SND3` DSP-ADPCM. `tools/convert/level.py::convert_sound` emits `SND1` for `MW3DS_PROFILE=psp`, while the default 3DS profile continues to emit `SND3`. The PSP converter verifies cached PCM file length against its header before reuse. PSP profile sound payloads therefore need four times the PCM bytes of `SND3`; this trades Memory Stick/package size and cache memory for avoiding the 3DS DSP codec on the Allegrex. The PSP mixer and sound manager have bounded effects caching and a three-block streamed music path and are initialized by the EBOOT; playback and underruns remain runtime-unverified.
+
+## Current status
+
+`source/platform/psp_texture.cpp` now reads PTX1 files for the shared cell texture cache and also exposes a bounded in-memory decoder. Both paths validate magic/version, reserved fields, dimensions, format, stride and payload size; file loads reject trailing bytes. The decoder allocates aligned storage and writes it back from the CPU cache. The PSP EBOOT requires a valid PSP package manifest before attempting to load a configured MWC1 cell and PTX1 textures, and falls back to an in-memory synthetic PTX1 checker cell if package loading fails. This is build/link evidence only: the EBOOT has not run on PPSSPP or a PSP, and no converted original mesh has been loaded or drawn.
+
+The local opening-area conversion produced a version-10 `imperial_prison_ship.cel` with 117 main batches; its largest batch has 9,583 vertices and 25,023 indices. The PSP renderer's fixed scratch array is 16,384 vertices, enough for that batch. The largest main batch among the 57 converted cells was also the ship's. This bound has not been measured across all Morrowind cells or plugin content.

@@ -1,18 +1,9 @@
 // Doors: locks, load doors, opening and closing
-#include <algorithm>
-#include <array>
-#include <functional>
-#include <sys/stat.h>
-#include <tex3ds.h>
-#include <citro2d.h>
 #include "mwbase/session.hpp"
 
-#include <cmath>
-#include <cstdlib>
 #include <cstring>
 
-#include "components/debug/debuglog.hpp"
-#include <malloc.h>
+#include "components/debug/log.hpp"
 
 // The lock and the trap of a door or container, as OpenMW's Door::activate / Container::activate: the key (carried by the
 // player) unlocks it, says so, and disarms a trap; with no key a locked one only gives its sound; an unlocked trapped one

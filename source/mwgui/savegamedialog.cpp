@@ -103,12 +103,7 @@ void writeSaveMeta(const char* savePath, const std::string& name, const std::str
 	}
 	char line[320];
 	snprintf(line, sizeof(line), "%s\t%s\t%d\t%llu\t%lu\n", name.c_str(), place.c_str(), level, timeMs, (unsigned long)order);
-	std::string meta = std::string(savePath) + ".meta";
-	if (FILE* f = fopen(meta.c_str(), "w"))
-	{
-		fputs(line, f);
-		fclose(f);
-	}
+	writeSaveMetaFile(savePath, name, place, level, timeMs, order);
 	if (order)
 		appendIndex(fileOf(savePath) + "\t" + line);
 	// the kept list as a fresh read would now find it: the save at the top of the player's own, the autosave first

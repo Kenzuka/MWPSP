@@ -4,7 +4,7 @@
 #include <cmath>
 #include <functional>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwbase/session.hpp"
 
 const char* kCastNames[4] = { "Cast Once", "Cast When Strikes", "Cast When Used", "Constant Effect" };

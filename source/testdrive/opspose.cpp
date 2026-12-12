@@ -45,12 +45,12 @@ std::optional<bool> opsPose(Session& s, const std::vector<std::string>& a)
 		for (size_t k = 0; k < ac->meshes.size(); k++)
 		{
 			const ActorMesh& me = ac->meshes[k];
-			C3D_Mtx mm;
-			actorMeshMatrix(*ac, me, &mm);
+			float mm[12];
+			actorMeshMatrix(*ac, me, mm);
 			float p[3] = { me.src.size() >= 3 ? me.src[0] : 0.0f, me.src.size() >= 3 ? me.src[1] : 0.0f, me.src.size() >= 3 ? me.src[2] : 0.0f };
-			float wx = mm.r[0].x * p[0] + mm.r[0].y * p[1] + mm.r[0].z * p[2] + mm.r[0].w;
-			float wy = mm.r[1].x * p[0] + mm.r[1].y * p[1] + mm.r[1].z * p[2] + mm.r[1].w;
-			float wz = mm.r[2].x * p[0] + mm.r[2].y * p[1] + mm.r[2].z * p[2] + mm.r[2].w;
+			float wx = mm[0] * p[0] + mm[1] * p[1] + mm[2] * p[2] + mm[3];
+			float wy = mm[4] * p[0] + mm[5] * p[1] + mm[6] * p[2] + mm[7];
+			float wz = mm[8] * p[0] + mm[9] * p[1] + mm[10] * p[2] + mm[11];
 			logf("test:   mesh %2u bone %-24s flags %02x %s %s verts %lu at %.0f %.0f %.0f", (unsigned)k,
 				me.bone >= 0 && me.bone < (int)sk.bones.size() ? sk.bones[me.bone].name : "(root)", me.flags,
 				actorMeshShown(*ac, me) ? "shown" : "hidden", me.palBone.empty() ? "rigid" : "skinned",

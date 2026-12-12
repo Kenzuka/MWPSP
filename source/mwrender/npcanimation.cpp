@@ -6,13 +6,12 @@
 #include <strings.h>
 
 #include "platform/linear.hpp"
-#include "components/debug/debuglog.hpp"
+#include "platform/cache.hpp"
+#include "components/debug/log.hpp"
 #include <algorithm>
 #include <array>
 #include <functional>
 #include <sys/stat.h>
-#include <tex3ds.h>
-#include <citro2d.h>
 #include "mwbase/session.hpp"
 #include <cstdlib>
 #include <malloc.h>
@@ -436,6 +435,7 @@ const char* PlayerBody::playing() const
 	return a.group >= 0 && a.group < (int)sk.groups.size() ? sk.groups[a.group].name : "";
 }
 
+#if !defined(PSP)
 void PlayerBody::draw(World& w, bool deform)
 {
 	(void)w;
@@ -449,6 +449,7 @@ void PlayerBody::draw(World& w, bool deform)
 	}
 	rendererDrawActor(a, textures, false);
 }
+#endif
 
 void PlayerBody::free(World& w)
 {
@@ -756,7 +757,7 @@ void npcGear(World& w, LoadedCell& l, Actor& a, const Ref& r)
 					c[k] = v > 255 ? 255 : (u8)v;
 				}
 			}
-			GSPGPU_FlushDataCache(m.verts, m.numVerts * 24);
+			platformWritebackDataCache(m.verts, m.numVerts * 24);
 		}
 	// What it held goes (a torch is the other hand's, hand 1). A creature's library hangs its shield on its Shield Bone
 	// unmarked (creature.py): its rigid meshes there

@@ -1,10 +1,10 @@
 #pragma once
 
-#include <3ds.h>
 #include <string>
 #include <vector>
 
-#include "mwgui/widgets.hpp"
+#include "mwgui/savegamedialog_state.hpp"
+#include "mwstate/savemeta.hpp"
 
 // Save files on the SD card and saves shipped with the game data.
 //   sdmc:/3ds/mw3ds/save.json         autosave (cell changes, end of scripted runs)
@@ -13,22 +13,14 @@
 // Each save has a one-line "<file>.meta" beside it: name \t place \t level \t time (ms since 1900, the console's
 // clock) \t save count (newest highest), so the list doesn't have to parse whole saves.
 
+#if defined(__PSP__)
+static const char* const kAutosavePath = "ms0:/PSP/GAME/MWPSP/save.json";
+static const char* const kSaveDir = "ms0:/PSP/GAME/MWPSP/saves";
+#else
 static const char* const kAutosavePath = "sdmc:/3ds/mw3ds/save.json";
 static const char* const kSaveDir = "sdmc:/3ds/mw3ds/saves";
+#endif
 
-struct SaveInfo
-{
-	std::string path;
-	std::string title;       // "Tester - Balmora"
-	std::string detail;      // "Level 3, 24 Sep 2026 14:02" / "Autosave" / "Starting point"
-	std::string name, place; // from the .meta (empty for a save without one)
-	int level = 0;
-	u64 time = 0;
-	u32 order = 0;           // the .meta's save count: higher was saved later (0: older saves without one)
-	bool autosave = false, bundled = false;
-};
-
-void writeSaveMeta(const char* savePath, const std::string& name, const std::string& place, int level, u64 timeMs);
 // The test driver's CLOCKSHIFT: added to the time saves record (a console whose clock was reset or set back)
 extern s64 g_saveClockShiftMs;
 // The last of the player's own saves written (not the autosave), and its list row as savesList would read it back
@@ -57,12 +49,6 @@ int uiSaveList(UiList& list, const std::vector<SaveInfo>& saves, float x, float 
 // Whose saves the list shows: every character's (All, as it opens) or one character's, chosen from the list of the
 // characters the saves are of, which the "Character" button over the save list opens (3DS UI: Morrowind's own load
 // menu has no such filter)
-struct SaveFilter
-{
-	std::string name;        // the character shown ("": all of them)
-	bool picking = false;    // the list of characters is open
-	UiList list;
-};
 // The characters the saves are of, each once, in the list's order (the one saved last first)
 std::vector<std::string> saveCharacters(const std::vector<SaveInfo>& saves);
 // The saves the filter lets through, as indexes into saves (all of them on All)

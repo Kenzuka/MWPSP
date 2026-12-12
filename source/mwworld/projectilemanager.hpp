@@ -1,6 +1,6 @@
 #pragma once
 
-#include <3ds/types.h>
+#include "components/misc/types.hpp"
 #include <string>
 
 // Something in flight (mwworld/projectilemanager.cpp): an arrow, bolt or thrown weapon, or a spell bolt.

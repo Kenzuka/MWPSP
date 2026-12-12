@@ -7,6 +7,7 @@
 #include "components/debug/debuglog.hpp"
 #include "mwgui/windowmanagerimp.hpp"
 #include "mwbase/session.hpp"
+#include "mwbase/sessionhelpers.hpp"
 
 void Session::drawClassMethod()
 {
@@ -79,37 +80,6 @@ void Session::drawClassList()
 		logf("chargen: class %s", c->id.c_str());
 		closeScreen();
 	}
-}
-
-// Class from the question answers (combat / magic / stealth counts), as the original engine picks it
-static std::string generatedClass(const int* n)
-{
-	int combat = n[0], magic = n[1], stealth = n[2];
-	if (combat > 7) return "Warrior";
-	if (magic > 7) return "Mage";
-	if (stealth > 7) return "Thief";
-	switch (combat)
-	{
-	case 4: return "Rogue";
-	case 5: return stealth == 3 ? "Scout" : "Archer";
-	case 6: return stealth == 1 ? "Barbarian" : stealth == 3 ? "Crusader" : "Knight";
-	case 7: return "Warrior";
-	}
-	switch (magic)
-	{
-	case 4: return "Spellsword";
-	case 5: return "Witchhunter";
-	case 6: return combat == 2 ? "Sorcerer" : combat == 3 ? "Healer" : "Battlemage";
-	case 7: return "Mage";
-	}
-	switch (stealth)
-	{
-	case 3: return magic == 3 ? "Bard" : "Warrior";
-	case 5: return magic == 3 ? "Monk" : "Pilgrim";
-	case 6: return magic == 1 ? "Agent" : magic == 3 ? "Assassin" : "Acrobat";
-	case 7: return "Thief";
-	}
-	return "Warrior";
 }
 
 void Session::drawClassQuiz()

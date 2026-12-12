@@ -10,7 +10,7 @@ Exteriors add terrain (terrain.py), a water plane and a sky dome.
 Output under out/data/:
   cells/<cell>.cel       see write_cell() for the layout
   cells/<cell>.act       animated NPCs (actors.py)
-  textures/<name>.t3x    encoded later by textures.TextureSet
+  textures/<name>.t3x or .ptx    encoded later by textures.TextureSet for the selected profile
 """
 import hashlib
 import json
@@ -871,7 +871,7 @@ class Converter:
         tools = Path(__file__).parent
         code = b"".join((tools / f).read_bytes() for f in ("convert_cell.py", "meshes.py", "nif.py", "actors.py",
                         "npc.py", "creature.py", "terrain.py", "textures.py", "mwfiles.py",
-                        "particles.py", "npcstats.py"))
+                        "particles.py", "npcstats.py", "psptexture.py"))
         # (and the mod folders laid over Data Files: another overlay is other meshes; and the plugins: a plugin's
         # record can give an object another mesh without touching the cell)
         code += ";".join(str(d) for d in OVERLAYS).encode() + content_key().encode()
@@ -943,7 +943,7 @@ class Converter:
         file = env.get("file") or cell_file_name(cell_name)
         base = OUT / "cells" / file
         plain = {k: v for k, v in env.items() if k not in ("terrain", "weather")}
-        key = hashlib.sha1(json.dumps([self.code_hash, cell_name, refs, plain, env.get("weather"), spawn],
+        key = hashlib.sha1(json.dumps([self.code_hash, self.textures.profile, cell_name, refs, plain, env.get("weather"), spawn],
                                       default=str, sort_keys=True).encode()).hexdigest()
         meta_path = self.cache_dir / (file + ".json")
         if meta_path.exists() and base.with_suffix(".cel").exists() and base.with_suffix(".act").exists():

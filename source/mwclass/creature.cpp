@@ -1,5 +1,9 @@
 // Creatures (OpenMW's MWClass::Creature): activating one
+#if defined(PSP)
+#include "components/debug/log.hpp"
+#else
 #include "components/debug/debuglog.hpp"
+#endif
 #include "mwbase/session.hpp"
 #include "mwclass/classes.hpp"
 

@@ -466,6 +466,14 @@ struct World
 	void recomputeStats();
 	void refreshStats();                          // recomputeStats keeping current health / magicka / fatigue
 	float encumbrance() const;                    // the player's load: the pack less Feather plus Burden (0 as a werewolf)
+	float fatigueTerm(float fatigue, float fatigueMax) const;
+	float raceWeight(const std::string& race, bool female) const;
+	float walkSpeedFor(int speed) const;
+	float runSpeedFor(int speed, int athletics) const;
+	float jumpSpeedFor(int acrobatics, float jump, float load, bool running, float fatigueTerm) const;
+	struct PlayerMovementState { bool overEncumbered; float load; };
+	PlayerMovementState preparePlayerMovement(PlayerInput& in, bool menu, bool weaponDrawn);
+	bool clampPlayerToBounds(float margin = 64.0f);
 	// Bound effects of worn constant enchantments: their items conjured while worn, gone when taken off (refreshStats)
 	void wornBoundItems();
 	std::vector<std::pair<std::string, std::string>> wornBound;   // item conjured that way, what it replaced (not saved)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mwbase/sessiontypes.hpp"
+#include "platform/render_types.hpp"
 #include "mwgui/windowmanagerstate.hpp"
 #include "mwmechanics/mechanicsstate.hpp"
 #include "mwrender/renderstate.hpp"
@@ -109,8 +110,8 @@ struct Session : ScriptHost, WindowManagerState, MechanicsState, RenderState, So
 	void spellVfx(const SpellDef& sp, int kind, const float pos[3], int follow = -2, float yaw = 0.0f, int range = 2);
 	void castVfx(const SpellDef& sp, int caster);  // the cast's visual on its caster (-1 the player), as long as it casts
 	std::string boltPiece(const SpellDef& sp, int* effect = nullptr);   // what a bolt of it flies as ("" none: a glow), for which effect
-	C3D_Tex* fxTexture(const ActorMesh& m, C3D_Tex* own, int effect);  // a visual's mesh texture: an fx shape the effect's own
-	C3D_Tex* skyTex(const std::string& name);      // acquired once, kept
+	PlatformTexture* fxTexture(const ActorMesh& m, PlatformTexture* own, int effect);  // a visual's mesh texture: an fx shape the effect's own
+	PlatformTexture* skyTex(const std::string& name);      // acquired once, kept
 	void startRest(int hours);
 	void drawPrecipitation(const float eye[3], bool secondEye);   // after the world, in each eye
 
@@ -552,6 +553,8 @@ struct Session : ScriptHost, WindowManagerState, MechanicsState, RenderState, So
 	const char* dataDir = "";
 	void openRest(bool bed);
 	bool restEnabled();                           // the rest menu may open (EnableRest, or character creation over)
+	int hoursToHeal() const;
+	void restUpdate(bool cancel);                  // advance the shared rest/wait state by one UI frame
 	void cycleWeapon(int dir);                    // Next / Previous Weapon: -1 the previous, 1 the next (mwgui/inventorywindow.cpp)
 	void cycleSpell(int dir);                     // Next / Previous Spell (mwgui/spellwindow.cpp)
 	void drawRest();

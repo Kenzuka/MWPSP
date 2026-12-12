@@ -4,6 +4,7 @@
 // options (OpenMW's WindowManager)
 // Session derives from it: the members are Session's (s.console), kept here beside the code that uses them
 #include "mwbase/sessiontypes.hpp"
+#include "platform/render_types.hpp"
 
 struct WindowManagerState
 {
@@ -34,7 +35,7 @@ struct WindowManagerState
 	int barterRef = -1;
 	bool barterSell = false;
 	// map
-	C3D_Tex mapTex;                   // world map (stays loaded: the HUD shows it)
+	PlatformTexture mapTex;           // world map (stays loaded: the HUD shows it)
 	bool mapLoaded = false, mapFailed = false;
 	// The map screen: zoom step (kMapZooms), the view's centre in map pixels, panned by D-pad or finger
 	static constexpr int kMapZoomSteps = 5;
@@ -53,11 +54,11 @@ struct WindowManagerState
 	std::string mapNoteCell;
 	bool mapNoteAsk = false;
 	// Interior fog of war (World::mapFog) as a texture over the local map, filled from it each time it is drawn
-	C3D_Tex fogTex;
+	PlatformTexture fogTex;
 	bool fogTexReady = false;
 	// The 2x-detail map's tiles: read only while the map screen shows the zoomed-in view (up to 2 stay
 	// when out of view, 4 at most, 512 KB each), freed when it closes
-	struct MapTileTex { C3D_Tex tex; bool loaded = false, failed = false; };
+	struct MapTileTex { PlatformTexture tex; bool loaded = false, failed = false; };
 	MapTileTex mapTiles[4];
 	// Local map: the interior rendered from above on arrival (renderer texture), again when the player
 	// changes floor; outdoors (localMapCell -2) the cells round the player, while the map screen shows it
@@ -183,7 +184,7 @@ struct WindowManagerState
 	u32 movieFrames = 0, movieFps100 = 1000, movieW = 0, movieH = 0;
 	int movieFrame = -1;
 	float movieTime = 0.0f;
-	C3D_Tex movieTex;
+	PlatformTexture movieTex;
 	bool movieTexOk = false;
 	bool containerPutting = false;                    // the container screen shows the player's items (to put in)
 	int promptRows = 1;                                    // the lines it took last (the attack hint under it moves down for two)

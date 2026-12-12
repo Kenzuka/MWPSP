@@ -3,8 +3,10 @@
 #include <array>
 #include <functional>
 #include <sys/stat.h>
+#if !defined(PSP)
 #include <tex3ds.h>
 #include <citro2d.h>
+#endif
 #include "mwrender/objectpaging.hpp"
 #include "mwbase/session.hpp"
 
@@ -13,7 +15,12 @@
 #include <cstring>
 
 #include "mwsound/soundmanagerimp.hpp"
+#include "platform/linear.hpp"
+#if defined(PSP)
+#include "components/debug/log.hpp"
+#else
 #include "components/debug/debuglog.hpp"
+#endif
 #include "components/debug/profile.hpp"
 #include <malloc.h>
 

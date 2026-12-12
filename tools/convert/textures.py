@@ -1,4 +1,4 @@
-"""Texture conversion sized for the 3DS top screen.
+"""Texture conversion for the 3DS and PSP target profiles.
 
 The top screen is 400x240 with a 60 degree vertical field of view, so at a close
 viewing distance of CLOSE_DISTANCE units one screen pixel covers PIXEL_WORLD units.
@@ -8,9 +8,8 @@ at that distance. Sizes are the next power of two above that, between MIN_SIZE a
 the level's maximum, and never above the source. Mipmaps cover farther views (which textures carry them, and how they
 are made: texencode.py).
 
-Output: out/data/textures/<name>.t3x (ETC1, or ETC1A4 when alpha matters).
-Sizes chosen per run are cached in out/texture_cache.json so unchanged textures
-are not re-encoded, and .t3x files no level cell uses any more are removed.
+Output: out/data/tex/<shard>/<name>.t3x for 3DS or .ptx for PSP. The PSP profile
+uses the PTX1 direct-color encoder and its own conversion cache.
 """
 import errno
 import hashlib
@@ -35,10 +34,18 @@ import texencode
 
 # Converted data goes here (MW3DS_OUT overrides it, e.g. out/world for a whole-island trial run)
 OUT = Path(os.environ.get("MW3DS_OUT") or Path(__file__).resolve().parents[2] / "out" / "data")
+PROFILE = os.environ.get("MW3DS_PROFILE", "3ds").lower()
+if PROFILE not in ("3ds", "psp"):
+    raise SystemExit("MW3DS_PROFILE must be '3ds' or 'psp'")
+TEXTURE_EXT = ".ptx" if PROFILE == "psp" else ".t3x"
 # (one per converted data folder: out/data and out/world share the first, as they always have; another folder, say the
 # Old 3DS build's smaller textures, keeps its own so the two don't re-encode each other's)
-CACHE = Path(__file__).resolve().parents[2] / "out" / ("texture_cache.json" if OUT.name in ("data", "world")
-                                                       else f"texture_cache_{OUT.name}.json")
+if PROFILE == "3ds":
+    CACHE = Path(__file__).resolve().parents[2] / "out" / (
+        "texture_cache.json" if OUT.name in ("data", "world") else f"texture_cache_{OUT.name}.json")
+else:
+    CACHE = Path(__file__).resolve().parents[2] / "out" / (
+        "texture_cache_psp.json" if OUT.name in ("data", "world") else f"texture_cache_psp_{OUT.name}.json")
 
 SCREEN_HEIGHT = 240
 FOV_Y = math.radians(60.0)
@@ -46,7 +53,41 @@ CLOSE_DISTANCE = 96.0          # arm's length: items on a table, a face in dialo
 PIXEL_WORLD = CLOSE_DISTANCE * 2 * math.tan(FOV_Y / 2) / SCREEN_HEIGHT
 MIN_SIZE = 32
 # The 3DS's largest texture side
-MAX_SIDE = 1024
+MAX_SIDE = 512 if PROFILE == "psp" else 1024
+
+
+def extension():
+    return TEXTURE_EXT
+
+
+def encoded_bytes(size, alpha):
+    return int(size[0] * size[1] * 2) if PROFILE == "psp" else etc_bytes(size, alpha)
+
+
+def encode_profile(tex3ds, img, out, limit, want_alpha, sheet=False, mips=True, padded=False):
+    if PROFILE == "3ds":
+        return encode_one(tex3ds, img, out, limit, want_alpha, sheet, mips, padded)
+    w, h = img.size
+    pot = lambda v: 1 << max(0, math.ceil(math.log2(max(v, 1))))
+    tw, th = pot(w), pot(h)
+    while ((min(tw, th) if sheet else max(tw, th)) > min(limit, MAX_SIDE)
+           or max(tw, th) > MAX_SIDE):
+        tw, th = max(1, tw // 2), max(1, th // 2)
+    if (tw, th) != (w, h):
+        small = img.resize((tw, th), Image.LANCZOS)
+        if padded and img.mode == "RGBA":
+            small = Image.merge("RGBA", (*img.convert("RGB").resize((tw, th), Image.LANCZOS).split(),
+                                         img.getchannel("A").resize((tw, th), Image.LANCZOS)))
+        elif img.mode == "RGBA" and img.getextrema()[3][0] == 0:
+            px = np.asarray(small).copy()
+            clear = px[..., 3] == 0
+            px[clear, :3] = np.asarray(img.convert("RGB").resize((tw, th), Image.LANCZOS))[clear]
+            small = Image.fromarray(px, "RGBA")
+        img = small
+    from psptexture import encode as encode_psp
+    result = encode_psp(img, out, alpha=want_alpha)
+    return {"size": [tw, th], "source_pot": [pot(w), pot(h)], "alpha": result["alpha"],
+            "mips": False, "clear_kept": True, "format": result["format"], "bytes": result["bytes"]}
 
 
 def is_sheet(path):
@@ -95,7 +136,7 @@ def migrate_flat(old_dir, new_dir, pattern):
 def texture_out_name(path):
     stem = path[len("textures\\"):] if path.startswith("textures\\") else path
     stem = re.sub(r"\.[^.]+$", "", stem)
-    return re.sub(r"[^a-z0-9_]", "_", stem.lower()) + ".t3x"
+    return re.sub(r"[^a-z0-9_]", "_", stem.lower()) + TEXTURE_EXT
 
 
 def world_per_repeat(pos, uv, tris):
@@ -133,6 +174,7 @@ class TextureSet:
     def __init__(self, arch, max_size=256, force=False, mips="all"):
         # (mips: texencode's mode, all / few / none)
         self.arch, self.max_size, self.force, self.mips = arch, max_size, force, mips
+        self.profile = PROFILE
         self.req = {}                  # source path -> {"px": texels, "alpha": bool}
         self.whitened = {}             # output name -> {"src", "px", "alpha", "amount"}: a picture drawn whiter
         self.made = set()              # output names encoded elsewhere (particles.py's flipbook sheets): kept
@@ -151,7 +193,7 @@ class TextureSet:
     def request_whitened(self, path, texels, alpha, amount):
         """A whiter copy of the picture (whiten_image), its own output name ('<name>_w'): a spell visual's thin strip
         whose white core is lost on the 3DS's small screen (firstperson.VFX_BOLD)."""
-        name = texture_out_name(path)[:-4] + "_w.t3x"
+        name = texture_out_name(path)[:-4] + "_w" + TEXTURE_EXT
         r = self.whitened.setdefault(name, {"src": path, "px": 0.0, "alpha": False, "amount": amount})
         r["px"] = max(r["px"], texels)
         r["alpha"] = r["alpha"] or bool(alpha)
@@ -166,7 +208,8 @@ class TextureSet:
     def encode(self):
         cache = json.loads(CACHE.read_text()) if CACHE.exists() and not self.force else {}
         tex3ds = None
-        migrate_flat(OUT / "textures", OUT / "tex", "*.t3x")
+        if PROFILE == "3ds":
+            migrate_flat(OUT / "textures", OUT / "tex", "*.t3x")
         (OUT / "tex").mkdir(parents=True, exist_ok=True)
         stats = {"count": 0, "encoded": 0, "bytes": 0, "full_bytes": 0, "failed": [], "broken": []}
         # the mod folders laid over Data Files (mwfiles.OVERLAYS): with others, the same path can be another picture
@@ -176,7 +219,8 @@ class TextureSet:
         islands = actor_texture_islands(OUT)
         creatures = creature_textures(OUT)
         items = sorted(self.req.items())
-        print(f"textures: checking {len(items)} (new or resized ones are encoded with tex3ds; the first run takes a while)",
+        encoder_name = "PTX1" if PROFILE == "psp" else "tex3ds"
+        print(f"textures: checking {len(items)} (new or resized ones are encoded with {encoder_name}; the first run takes a while)",
               flush=True)
         for i, (path, r) in enumerate(items):
             if i and i % 50 == 0:
@@ -193,7 +237,7 @@ class TextureSet:
                 want = texencode.wants_mips(self.mips, path, sheet)
                 if not (entry and entry.get("src") == path and entry.get("limit") == limit
                         and entry.get("want_alpha") == r["alpha"] and entry.get("overlay", "") == overlay
-                        and entry.get("sheet", False) == sheet and entry.get("enc") == texencode.cache_key(want)
+                        and entry.get("sheet", False) == sheet and entry.get("enc") == texencode.cache_key(want, PROFILE)
                         and entry.get("padded", 0) == (PAD_VERSION if name in islands else 0)
                         and (not entry.get("alpha") or entry.get("clear_kept")) and tex_path(name).exists()):
                     img = Image.open(io.BytesIO(self.arch.read(path)))
@@ -202,12 +246,13 @@ class TextureSet:
                     if name in islands:
                         # (grown far enough for the shrink and its first smaller copies: 4 texels of the console's a side)
                         img = pad_islands(img, islands[name], 4 * max(1, img.size[0] // max(1, limit)) + 8)
-                    tex3ds = tex3ds or tex3ds_path()
+                    if PROFILE == "3ds":
+                        tex3ds = tex3ds or tex3ds_path()
                     tex_path(name).parent.mkdir(parents=True, exist_ok=True)
-                    entry = encode_one(tex3ds, img, tex_path(name), limit, r["alpha"], sheet, want, name in islands)
+                    entry = encode_profile(tex3ds, img, tex_path(name), limit, r["alpha"], sheet, want, name in islands)
                     entry.update({"src": path, "limit": limit, "want_alpha": r["alpha"], "overlay": overlay,
                                   "sheet": sheet, "padded": PAD_VERSION if name in islands else 0,
-                                  "enc": texencode.cache_key(want)})
+                                  "enc": texencode.cache_key(want, PROFILE)})
                     cache[name] = entry
                     stats["encoded"] += 1
             except Exception as e:           # missing or unreadable: the cell draws it untextured
@@ -217,8 +262,8 @@ class TextureSet:
                     stats["broken"].append(f"{path}: {e}")
                 continue
             stats["count"] += 1
-            stats["bytes"] += etc_bytes(entry["size"], entry["alpha"])
-            stats["full_bytes"] += etc_bytes(entry["source_pot"], entry["alpha"], cap=self.max_size)
+            stats["bytes"] += entry.get("bytes", encoded_bytes(entry["size"], entry["alpha"]))
+            stats["full_bytes"] += encoded_bytes(entry["source_pot"], entry["alpha"])
         for name, r in sorted(self.whitened.items()):
             wanted.add(name)
             limit = self.limit(r["px"])
@@ -226,17 +271,18 @@ class TextureSet:
             want = texencode.wants_mips(self.mips, r["src"], False)
             try:
                 if not (entry and entry.get("src") == r["src"] and entry.get("limit") == limit
-                        and entry.get("whiten") == r["amount"] and entry.get("enc") == texencode.cache_key(want)
+                        and entry.get("whiten") == r["amount"] and entry.get("enc") == texencode.cache_key(want, PROFILE)
                         and entry.get("overlay", "") == overlay and (not entry.get("alpha") or entry.get("clear_kept"))
                         and tex_path(name).exists()):
                     img = Image.open(io.BytesIO(self.arch.read(r["src"])))
                     img.load()
-                    tex3ds = tex3ds or tex3ds_path()
+                    if PROFILE == "3ds":
+                        tex3ds = tex3ds or tex3ds_path()
                     tex_path(name).parent.mkdir(parents=True, exist_ok=True)
-                    entry = encode_one(tex3ds, whiten_image(img.convert("RGBA"), r["amount"]), tex_path(name), limit,
-                                       r["alpha"], mips=want)
+                    entry = encode_profile(tex3ds, whiten_image(img.convert("RGBA"), r["amount"]), tex_path(name), limit,
+                                           r["alpha"], mips=want)
                     entry.update({"src": r["src"], "limit": limit, "want_alpha": r["alpha"], "whiten": r["amount"],
-                                  "overlay": overlay, "enc": texencode.cache_key(want)})
+                                  "overlay": overlay, "enc": texencode.cache_key(want, PROFILE)})
                     cache[name] = entry
                     stats["encoded"] += 1
             except Exception as e:
@@ -245,7 +291,7 @@ class TextureSet:
                     stats["broken"].append(f"{r['src']} (whitened): {e}")
                 continue
             stats["count"] += 1
-            stats["bytes"] += etc_bytes(entry["size"], entry["alpha"])
+            stats["bytes"] += entry.get("bytes", encoded_bytes(entry["size"], entry["alpha"]))
         wanted |= self.made
         # (pictures the converter made, at their own size: a world spray's looping flipbook sheet)
         for name, img in sorted(self.generated.items()):
@@ -253,22 +299,24 @@ class TextureSet:
             digest = hashlib.sha1(img.tobytes()).hexdigest()
             entry = cache.get(name)
             want = texencode.wants_mips(self.mips, name, False)
-            if not (entry and entry.get("digest") == digest and entry.get("enc") == texencode.cache_key(want)
+            if not (entry and entry.get("digest") == digest and entry.get("enc") == texencode.cache_key(want, PROFILE)
                     and (not entry.get("alpha") or entry.get("clear_kept")) and tex_path(name).exists()):
-                tex3ds = tex3ds or tex3ds_path()
+                if PROFILE == "3ds":
+                    tex3ds = tex3ds or tex3ds_path()
                 tex_path(name).parent.mkdir(parents=True, exist_ok=True)
-                entry = encode_one(tex3ds, img, tex_path(name), max(img.size), True, mips=want)
-                entry.update({"src": "generated", "digest": digest, "enc": texencode.cache_key(want)})
+                entry = encode_profile(tex3ds, img, tex_path(name), max(img.size), True, mips=want)
+                entry.update({"src": "generated", "digest": digest, "enc": texencode.cache_key(want, PROFILE)})
                 cache[name] = entry
                 stats["encoded"] += 1
             stats["count"] += 1
-            stats["bytes"] += etc_bytes(entry["size"], entry["alpha"])
-        for p in (OUT / "tex").rglob("*.t3x"):
+            stats["bytes"] += entry.get("bytes", encoded_bytes(entry["size"], entry["alpha"]))
+        for p in (OUT / "tex").rglob(f"*{TEXTURE_EXT}"):
             if p.name not in wanted:
                 p.unlink()
                 cache.pop(p.name, None)
+        CACHE.parent.mkdir(parents=True, exist_ok=True)
         CACHE.write_text(json.dumps(cache, indent=0, sort_keys=True))
-        stats["sizes"] = {name: etc_bytes(e["size"], e["alpha"]) for name, e in cache.items() if name in wanted}
+        stats["sizes"] = {name: encoded_bytes(e["size"], e["alpha"]) for name, e in cache.items() if name in wanted}
         return stats
 
 

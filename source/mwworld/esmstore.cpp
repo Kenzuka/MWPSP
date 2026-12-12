@@ -8,13 +8,14 @@
 #include <malloc.h>
 
 #include "extern/cjson/cJSON.h"
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "components/files/zfile.hpp"
 #include "mwworld/containerstore.hpp"
 #include <strings.h>
 #include "mwworld/esmhelpers.hpp"
 #include "mwdialogue/dialoguemanagerimp.hpp"
 #include "mwscript/scriptstore.hpp"
+#include "platform/threadid.hpp"
 
 std::string lower(const std::string& s)
 {
@@ -164,7 +165,7 @@ float GameData::gmstf(const char* name, float fallback) const
 {
 	struct Slot { const char* ptr; const GameData* data; u32 gen; bool found; float value; char text[40]; };
 	static Slot s_slots[256];
-	bool cache = !threadGetCurrent() && strlen(name) < sizeof(s_slots[0].text);
+	bool cache = platformIsMainThread() && strlen(name) < sizeof(s_slots[0].text);
 	Slot* slot = nullptr;
 	if (cache)
 	{
@@ -467,14 +468,25 @@ bool gameLoad(GameData& g, const char* path)
 		logf("game: JSON parse error near %.40s", cJSON_GetErrorPtr());
 		return false;
 	}
-	CardText::loadBegin();
+	logf("game: JSON parsed, %d cells, heap used %d KB", cJSON_GetArraySize(arr(root, "cells")),
+		mallinfo().uordblks / 1024);
+	if (!CardText::loadBegin())
+	{
+		cJSON_Delete(root);
+		return false;
+	}
+	logf("game: long-text store ready, heap used %d KB", mallinfo().uordblks / 1024);
 
 	const cJSON* it0;
 	g.cellName = str(root, "cell");
 	g.chargen = !cJSON_IsFalse(cJSON_GetObjectItem(root, "chargen"));
+	int cellIndex = 0;
 	cJSON_ArrayForEach(it0, arr(root, "cells"))
 	{
-		CellDef c{ str(it0, "name"), str(it0, "file"), cJSON_IsTrue(cJSON_GetObjectItem(it0, "interior")) != 0 };
+		if ((cellIndex & 7) == 0)
+			logf("game: reading cell row %d", cellIndex);
+		CellDef c{ str(it0, "name"), str(it0, "file"), cJSON_IsTrue(cJSON_GetObjectItem(it0, "interior")) != 0,
+			0, 0, 0.0f, false, false, {} };
 		if (const cJSON* g = cJSON_GetObjectItem(it0, "grid"))
 		{
 			c.gx = cJSON_GetArrayItem(g, 0)->valueint;
@@ -485,11 +497,17 @@ bool gameLoad(GameData& g, const char* path)
 		c.sky = cJSON_IsTrue(cJSON_GetObjectItem(it0, "sky"));
 		c.region = str(it0, "region");
 		g.cells.push_back(c);
+		cellIndex++;
 	}
+	logf("game: cell table loaded, heap used %d KB", mallinfo().uordblks / 1024);
 	const cJSON* it;
 	// (as many as there are: grown by doubling it held half a megabyte of slack on an Old 3DS)
-	if (const cJSON* list = section(root, "actors"))
+	logf("game: loading actor section, heap used %d KB", mallinfo().uordblks / 1024);
+	const cJSON* actorList = section(root, "actors");
+	logf("game: actor section parsed (%d), heap used %d KB", cJSON_GetArraySize(actorList), mallinfo().uordblks / 1024);
+	if (const cJSON* list = actorList)
 		g.actors.reserve(cJSON_GetArraySize(list));
+	logf("game: actor storage reserved, heap used %d KB", mallinfo().uordblks / 1024);
 	forSection(root, "actors", [&](const cJSON* it) {
 		ActorDef a;
 		a.id = str(it, "id"); a.name = str(it, "name"); a.race = str(it, "race"); a.cls = str(it, "class");
@@ -611,6 +629,7 @@ bool gameLoad(GameData& g, const char* path)
 		}
 		g.actors.push_back(a);
 	});
+	logf("game: actors loaded (%d), heap used %d KB", (int)g.actors.size(), mallinfo().uordblks / 1024);
 
 	forSection(root, "objects", [&](const cJSON* it) {
 		Object o;
@@ -653,6 +672,7 @@ bool gameLoad(GameData& g, const char* path)
 			o.items.emplace_back((int)cJSON_GetArrayItem(item, 0)->valuedouble, cJSON_GetArrayItem(item, 1)->valuestring);
 		g.objects[Atom(it->string)] = o;
 	});
+	logf("game: objects loaded (%d), heap used %d KB", (int)g.objects.size(), mallinfo().uordblks / 1024);
 
 	// (each tree to the card as soon as it is built: mwscript/scriptstore.cpp)
 	scriptsSpillBegin();
@@ -809,7 +829,11 @@ bool gameLoad(GameData& g, const char* path)
 	cJSON_ArrayForEach(it, arr(root, "magic_effects"))
 	{
 		MagicEffectDef& me = g.magicEffects[atoi(it->string)];
-		me = { (int)num(it, "school"), (float)num(it, "cost", 1.0), (int)num(it, "flags"), str(it, "name") };
+		me = MagicEffectDef{};
+		me.school = (int)num(it, "school");
+		me.cost = (float)num(it, "cost", 1.0);
+		me.flags = (int)num(it, "flags");
+		me.name = str(it, "name");
 		// Which work on a skill (0x1) or an attribute (0x2): set in code by OpenMW's loader (loadmgef.cpp HardcodedFlags), not
 		// in the record: Drain, Damage, Restore, Fortify and Absorb Skill / Attribute. Without them two ingredients with
 		// Fortify Strength and Fortify Agility counted as sharing an effect, and spellmaking couldn't ask which

@@ -2,8 +2,10 @@
 #include <array>
 #include <functional>
 #include <sys/stat.h>
+#if !defined(PSP)
 #include <tex3ds.h>
 #include <citro2d.h>
+#endif
 #include "mwscript/scriptstore.hpp"
 #include "mwbase/session.hpp"
 #include "components/debug/profile.hpp"
@@ -14,7 +16,13 @@
 
 #include "mwsound/soundmanagerimp.hpp"
 #include "platform/linear.hpp"
+#if defined(PSP)
+#include "components/debug/log.hpp"
+#include "platform/time.hpp"
+#define MARK(where) ((void)0)
+#else
 #include "components/debug/debuglog.hpp"
+#endif
 #include <malloc.h>
 #include "mwbase/sessionhelpers.hpp"
 
@@ -22,7 +30,7 @@
 void Session::shutdown()
 {
 	// (each part marked and timed: the quit and a save's load run this)
-	u64 t0 = osGetTime();
+	u64 t0 = platformMonotonicMilliseconds();
 	MARK("shutdown: sounds");
 	if (waterChannel >= 0)
 		audioStop(waterChannel);
@@ -33,53 +41,46 @@ void Session::shutdown()
 	MARK("shutdown: hands and body");
 	vm.free(w);
 	body.free(w);
-	u64 t1 = osGetTime();
+	// PSP VFX material overrides are acquired lazily into the Session's shared texture-name cache.
+#if defined(PSP)
+	for (auto& texture : skyTextures)
+		w.textures.release(texture.first);
+	skyTextures.clear();
+#endif
+	u64 t1 = platformMonotonicMilliseconds();
 	MARK("shutdown: cells");
 	w.freeAll();
-	u64 t2 = osGetTime();
+	u64 t2 = platformMonotonicMilliseconds();
 	// what outlives a session in globals: freed now, before a loaded save's session reads its own (the
 	// skeletons and sounds of two sessions at once ran out of memory loading a save). The distant land
 	// stays: the next session reuses it (distantLoad), its ~20 MB read being the hard part of a reload.
 	MARK("shutdown: skeletons and sounds");
 	skeletonsFree();
 	audioCacheClear();
-	u64 t3 = osGetTime();
+	u64 t3 = platformMonotonicMilliseconds();
 	MARK("shutdown: game data");
 	w.keepGame();
-	u64 t4 = osGetTime();
+	u64 t4 = platformMonotonicMilliseconds();
 	MARK("shutdown: map");
 	if (mapLoaded)
 	{
+#if defined(PSP)
+		deferredTexDelete(&mapTex);
+#else
 		LinearGuard guard;
 		deferredTexDelete(&mapTex);
+#endif
 		mapLoaded = false;
 	}
 	freeMapTiles();
 	logf("shutdown: %llu ms (sounds, hands and body %llu, cells %llu, skeletons and sounds %llu, game data %llu, map %llu)",
-		osGetTime() - t0, t1 - t0, t2 - t1, t3 - t2, t4 - t3, osGetTime() - t4);
+		platformMonotonicMilliseconds() - t0, t1 - t0, t2 - t1, t3 - t2, t4 - t3,
+		platformMonotonicMilliseconds() - t4);
 }
 
 // Per-frame time of each part of the update, summed until main logs them once a second; the hot paths' call counts
 // beside them (components/debug/profile.hpp)
 float g_profParts[PROF_COUNT];
-int g_profCalls[PCALL_COUNT];
-
-bool cadenceOn(int which)
-{
-	static int off = -1;
-	if (off < 0)
-	{
-		const char* e = getenv("MW3DS_NOCADENCE");
-		off = e ? atoi(e) : 0;
-	}
-	// The cadences that move when a person reacts (a sighting, a greeting a few frames later) are the slow CPU's: a fast
-	// one keeps every frame, and the scripted questlines keep their timing. The floor walk and the monitor gate change
-	// nothing a person does
-	if (!g_profile.slowCpu && which != CAD_FLOOR && which != CAD_MONITOR)
-		return false;
-	return !(off & which);
-}
-
 
 // The menus that stop the world (OpenMW: a GUI mode stops the simulation). Talk, barter and the other
 // services with an NPC don't (he keeps moving, as in Morrowind), nor do rest, travel, death or creation.
@@ -99,6 +100,7 @@ bool Session::worldPaused() const
 
 void Session::update(const PlayerInput& inRaw, float dt)
 {
+#if !defined(PSP)
 	// Gyro aim's calibration, as it went (main's gyroInput)
 	extern int g_gyroCalNotice;
 	if (g_gyroCalNotice)
@@ -106,6 +108,7 @@ void Session::update(const PlayerInput& inRaw, float dt)
 		notify(g_gyroCalNotice > 0 ? "Gyro calibrated." : "The 3DS moved, so the gyro wasn't calibrated: lay it down and choose the speed again.");
 		g_gyroCalNotice = 0;
 	}
+#endif
 	u64 t = profTick();
 	MARK("world update");
 	w.pcWeaponDrawn = weaponDrawn;
@@ -141,7 +144,9 @@ void Session::update(const PlayerInput& inRaw, float dt)
 	if (in.openMenus && !menu && !playerDead && (w.menusEnabled & MENU_INVENTORY))
 	{
 		// (the B that opens the menus isn't also the inventory's B, which closes it)
+#if !defined(PSP)
 		uiConsume(KEY_B);
+#endif
 		openScreen(SCR_INVENTORY);
 	}
 	else if (in.rest && !menu && !playerDead && restEnabled())
@@ -150,22 +155,12 @@ void Session::update(const PlayerInput& inRaw, float dt)
 	playerMove(in, dt, t);
 
 	// The converted land ends at the walkable bounds
-	Cell& here = w.here();
-	if (here.bounded() && !w.player.flying)
+	if (w.clampPlayerToBounds())
 	{
-		const float margin = 64.0f;
-		float* f = w.player.feet;
-		float cx = fmaxf(here.bounds[0] + margin, fminf(f[0], here.bounds[2] - margin));
-		float cy = fmaxf(here.bounds[1] + margin, fminf(f[1], here.bounds[3] - margin));
-		if (cx != f[0] || cy != f[1])
+		if (w.time > boundsNoteUntil)
 		{
-			f[0] = cx;
-			f[1] = cy;
-			if (w.time > boundsNoteUntil)
-			{
-				notify("The land beyond here is not converted yet.");
-				boundsNoteUntil = w.time + 8.0f;
-			}
+			notify("The land beyond here is not converted yet.");
+			boundsNoteUntil = w.time + 8.0f;
 		}
 	}
 	// Outdoors: follow the player into other grid cells, loading one missing neighbour per frame

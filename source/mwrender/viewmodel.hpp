@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "mwrender/animation.hpp"
+#include "platform/render_types.hpp"
 
 struct World;
 
@@ -14,7 +15,7 @@ struct FpPiece
 {
 	std::vector<ActorMesh> meshes;
 	std::vector<std::string> texNames;       // what each mesh's tex indexes
-	std::vector<C3D_Tex*> textures;
+	std::vector<PlatformTexture*> textures;
 	u32 bytes = 0;
 	float length = 0.0f;                     // seconds its meshes' tracks run (a spell visual's animation)
 	float lo[3] = { 0.0f, 0.0f, 0.0f }, hi[3] = { 0.0f, 0.0f, 0.0f };   // its meshes' bounds, in the piece's own space
@@ -52,7 +53,7 @@ struct ViewModel
 {
 	bool ready = false;                       // skeleton loaded
 	ActorSet set;                             // skeletons[0]: the first-person skeleton; actors[0]: the arms
-	std::vector<C3D_Tex*> textures;           // indexed by the arm meshes' tex
+	std::vector<PlatformTexture*> textures;   // indexed by the arm meshes' tex
 	std::unordered_map<std::string, FpPiece*> pieces;
 	std::string builtFor;                     // equipment key the meshes were put together for
 	std::string inputsFor;                    // what that key was worked out from (race, sex, in hand, worn)

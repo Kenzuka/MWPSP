@@ -4,6 +4,7 @@
 // stereo 3D, the view distance (OpenMW's RenderingManager)
 // Session derives from it: the members are Session's (s.thirdPerson), kept here beside the code that uses them
 #include "mwbase/sessiontypes.hpp"
+#include "platform/render_types.hpp"
 
 struct RenderState
 {
@@ -49,7 +50,7 @@ struct RenderState
 	static constexpr float kVfxRange = 4096.0f;    // farther from the player none starts (many casters at once: their visuals are the cost)
 	float armsEye[3] = { 0.0f, 0.0f, 0.0f };      // where the first-person arms were last drawn from (vfxBonePos)
 	bool armsEyeSet = false;
-	std::unordered_map<std::string, C3D_Tex*> skyTextures;
+	std::unordered_map<std::string, PlatformTexture*> skyTextures;
 	float precipDt = 0.0f;                       // game time since the rain and ash last moved
 	bool farRainOff = false;                     // the far rain's farther band left out while frames run slow (sky.cpp)
 	float renderCost = 0.0f;          // smoothed per-frame render time (ms) of one eye

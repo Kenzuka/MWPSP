@@ -2,7 +2,7 @@
 // player's own Armorer skill (Morrowind's rules as OpenMW has them)
 #include <cmath>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwbase/session.hpp"
 
 // One repair of a carried weapon or armor piece, as the screen's row does: at the smith (repairRef) for his price,

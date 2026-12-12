@@ -1,0 +1,107 @@
+#include "log.h"
+
+#include <pspiofilemgr.h>
+#include <pspthreadman.h>
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+#define PSP_LOG_PATH "ms0:/PSP/GAME/MWPSP/logs/boot.log"
+#define PSP_LOG_PREVIOUS_PATH "ms0:/PSP/GAME/MWPSP/logs/boot.previous.log"
+#define PSP_LOG_DIR "ms0:/PSP/GAME/MWPSP/logs"
+#define PSP_LOG_LIMIT (64 * 1024)
+#define PSP_LOG_LINE 256
+
+static SceUID s_log_fd = -1;
+static unsigned int s_log_bytes;
+static int s_log_disabled;
+
+int pspLogHealthy(void)
+{
+	return s_log_fd >= 0 && !s_log_disabled;
+}
+
+int pspLogInit(void)
+{
+	SceIoStat st;
+	memset(&st, 0, sizeof(st));
+	if (sceIoGetstat(PSP_LOG_DIR, &st) < 0 && sceIoMkdir(PSP_LOG_DIR, 0777) < 0)
+		return 0;
+
+	if (sceIoGetstat(PSP_LOG_PATH, &st) >= 0)
+	{
+		SceIoStat previous;
+		if (sceIoGetstat(PSP_LOG_PREVIOUS_PATH, &previous) >= 0
+			&& sceIoRemove(PSP_LOG_PREVIOUS_PATH) < 0)
+			return 0;
+		if (sceIoRename(PSP_LOG_PATH, PSP_LOG_PREVIOUS_PATH) < 0)
+			return 0;
+	}
+
+	s_log_fd = sceIoOpen(PSP_LOG_PATH, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0666);
+	if (s_log_fd < 0)
+		return 0;
+
+	s_log_bytes = 0;
+	s_log_disabled = 0;
+	return 1;
+}
+
+void pspLogClose(void)
+{
+	if (s_log_fd >= 0)
+	{
+		sceIoClose(s_log_fd);
+		s_log_fd = -1;
+	}
+}
+
+void pspLogVf(const char *format, va_list args)
+{
+	char line[PSP_LOG_LINE];
+	const unsigned int tick = sceKernelGetSystemTimeLow();
+	int prefix = snprintf(line, sizeof(line), "%08u ", tick);
+	if (prefix < 0 || prefix >= (int)sizeof(line))
+		return;
+
+	int body = vsnprintf(line + prefix, sizeof(line) - (size_t)prefix, format, args);
+	if (body < 0)
+		return;
+
+	size_t length = (size_t)prefix + (size_t)body;
+	if (length >= sizeof(line) - 1)
+		length = sizeof(line) - 2;
+	line[length++] = '\n';
+
+	if (s_log_fd < 0 || s_log_disabled)
+		return;
+	if (length > PSP_LOG_LIMIT - s_log_bytes)
+	{
+		s_log_disabled = 1;
+		return;
+	}
+
+	size_t written = 0;
+	while (written < length)
+	{
+		int n = sceIoWrite(s_log_fd, line + written, length - written);
+		if (n <= 0)
+		{
+			s_log_disabled = 1;
+			return;
+		}
+		written += (size_t)n;
+	}
+	s_log_bytes += (unsigned int)length;
+	if (sceIoSync("ms0:", 0) < 0)
+		s_log_disabled = 1;
+}
+
+void pspLogf(const char *format, ...)
+{
+	va_list args;
+	va_start(args, format);
+	pspLogVf(format, args);
+	va_end(args);
+}

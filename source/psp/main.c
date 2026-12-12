@@ -1,0 +1,387 @@
+#include <pspctrl.h>
+#include <pspdebug.h>
+#include <pspdisplay.h>
+#include <pspge.h>
+#include <pspgu.h>
+#include <pspkernel.h>
+#include <pspmodulemgr.h>
+#include <psppower.h>
+#include <pspmoduleinfo.h>
+#include <psptypes.h>
+#include <psputils.h>
+#include <pspgum.h>
+
+#include <stdlib.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <malloc.h>
+
+#include "input.h"
+#include "log.h"
+#include "../platform/psp_memory.h"
+
+extern void platformThreadInit(void);
+extern int pspRenderCellSmoke(float angle);
+extern int pspCellRuntimeInit(const char *data_root, const char *cell_file);
+extern int pspCellRuntimeUpdate(const PspInputSnapshot *pad, float dt);
+extern int pspCellRuntimeDraw(void);
+extern int pspCellRuntimeWantsQuit(void);
+extern void pspCellRuntimeShutdown(void);
+
+#ifndef MWPSP_DATA_ROOT
+#define MWPSP_DATA_ROOT "ms0:/PSP/GAME/MWPSP/data"
+#endif
+#ifndef MWPSP_START_CELL
+#define MWPSP_START_CELL "imperial_prison_ship"
+#endif
+
+PSP_MODULE_INFO("MWPSP", 0, 0, 1);
+PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);
+
+#define PSP_SCREEN_WIDTH 480
+#define PSP_SCREEN_HEIGHT 272
+#define PSP_BUFFER_STRIDE 512
+static unsigned int __attribute__((aligned(16))) gu_list[16384];
+static volatile int exit_requested;
+static void *gu_framebuffer;
+static void *gu_displaybuffer;
+static void *gu_depthbuffer;
+#if defined(MWPSP_CAPTURE_FRAME)
+static void *active_draw_buffer;
+#endif
+
+#if defined(MWPSP_CAPTURE_FRAME)
+static void capture_frame_once(void)
+{
+	void *framebuffer_address = NULL;
+	int stride = 0;
+	int pixel_format = -1;
+	if (sceDisplayGetFrameBuf(&framebuffer_address, &stride, &pixel_format, PSP_DISPLAY_SETBUF_IMMEDIATE) < 0
+		|| !framebuffer_address || stride < PSP_SCREEN_WIDTH || pixel_format != PSP_DISPLAY_PIXEL_FORMAT_8888)
+	{
+		pspLogf("frame capture skipped: unsupported display buffer stride %d format %d", stride, pixel_format);
+		return;
+	}
+	pspLogf("frame capture buffers: display=%p stride=%d format=%d active-draw=%p",
+		framebuffer_address, stride, pixel_format, active_draw_buffer);
+	const char *capture_path = "host0:/mwpsp-frame.ppm";
+	FILE *out = fopen(capture_path, "wb");
+	if (!out)
+	{
+		pspLogf("frame capture failed to open %s", capture_path);
+		return;
+	}
+	FILE *alternate = fopen("host0:/mwpsp-frame-alt.ppm", "wb");
+	if (alternate)
+		fprintf(alternate, "P6\n%d %d\n255\n", PSP_SCREEN_WIDTH, PSP_SCREEN_HEIGHT);
+	fprintf(out, "P6\n%d %d\n255\n", PSP_SCREEN_WIDTH, PSP_SCREEN_HEIGHT);
+	unsigned char row[PSP_SCREEN_WIDTH * 3];
+	const volatile uint32_t *pixels = (const volatile uint32_t *)framebuffer_address;
+	const uintptr_t framebuffer0 = 0x04000000U + (uintptr_t)gu_framebuffer;
+	const uintptr_t framebuffer1 = 0x04000000U + (uintptr_t)gu_displaybuffer;
+	const uintptr_t alternate_address = (uintptr_t)framebuffer_address == framebuffer0
+		? framebuffer1 : framebuffer0;
+	sceKernelDcacheInvalidateRange((void *)framebuffer_address,
+		(unsigned int)(stride * PSP_SCREEN_HEIGHT * sizeof(uint32_t)));
+	sceKernelDcacheInvalidateRange((void *)alternate_address,
+		(unsigned int)(PSP_BUFFER_STRIDE * PSP_SCREEN_HEIGHT * sizeof(uint32_t)));
+	const volatile uint32_t *other = (const volatile uint32_t *)alternate_address;
+	for (int y = 0; y < PSP_SCREEN_HEIGHT; ++y)
+	{
+		for (int x = 0; x < PSP_SCREEN_WIDTH; ++x)
+		{
+			const uint32_t pixel = pixels[y * stride + x];
+			row[x * 3] = (unsigned char)pixel;
+			row[x * 3 + 1] = (unsigned char)(pixel >> 8);
+			row[x * 3 + 2] = (unsigned char)(pixel >> 16);
+		}
+		if (fwrite(row, 1, sizeof(row), out) != sizeof(row))
+		{
+			fclose(out);
+			pspLogf("frame capture failed while writing scanline %d", y);
+			return;
+		}
+		if (alternate)
+		{
+			for (int x = 0; x < PSP_SCREEN_WIDTH; ++x)
+			{
+				const uint32_t pixel = other[y * stride + x];
+				row[x * 3] = (unsigned char)pixel;
+				row[x * 3 + 1] = (unsigned char)(pixel >> 8);
+				row[x * 3 + 2] = (unsigned char)(pixel >> 16);
+			}
+			fwrite(row, 1, sizeof(row), alternate);
+		}
+	}
+	const int alt_close = alternate ? fclose(alternate) : 0;
+	if (fclose(out) != 0 || alt_close != 0)
+		pspLogf("frame capture failed to close %s", capture_path);
+	else
+	pspLogf("frame capture saved %s (%d x %d)", capture_path, PSP_SCREEN_WIDTH, PSP_SCREEN_HEIGHT);
+}
+#endif
+
+static unsigned int probe_user_partition_block(void)
+{
+	static const unsigned int sizes[] = {
+		32u << 20, 16u << 20, 8u << 20, 4u << 20, 1u << 20, 512u << 10, 256u << 10, 64u << 10};
+	for (unsigned int i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i)
+	{
+		SceUID block = sceKernelAllocPartitionMemory(PSP_MEMORY_PARTITION_USER, "MWPSP heap probe", PSP_SMEM_Low, sizes[i], NULL);
+		if (block >= 0)
+		{
+			sceKernelFreePartitionMemory(block);
+			pspLogf("user-partition allocation %lu KiB succeeded", (unsigned long)(sizes[i] / 1024));
+			return sizes[i];
+		}
+		pspLogf("user-partition allocation %lu KiB failed: 0x%08lx",
+			(unsigned long)(sizes[i] / 1024), (unsigned long)block);
+	}
+	return 0;
+}
+
+static int exit_callback(int arg1, int arg2, void *common)
+{
+	(void)arg1;
+	(void)arg2;
+	(void)common;
+	exit_requested = 1;
+	return 0;
+}
+
+static int callback_thread(SceSize args, void *argp)
+{
+	(void)args;
+	(void)argp;
+	int callback = sceKernelCreateCallback("MWPSP exit", exit_callback, NULL);
+	if (callback >= 0)
+		sceKernelRegisterExitCallback(callback);
+	sceKernelSleepThreadCB();
+	return 0;
+}
+
+static void setup_callbacks(void)
+{
+	int thread = sceKernelCreateThread("MWPSP callbacks", callback_thread, 0x11, 0x1000, 0, NULL);
+	if (thread >= 0)
+		sceKernelStartThread(thread, 0, NULL);
+}
+
+static int initialize_graphics(void)
+{
+	gu_framebuffer = (void *)(uintptr_t)0x00000000U;
+	gu_displaybuffer = (void *)(uintptr_t)0x00088000U;
+	gu_depthbuffer = (void *)(uintptr_t)0x00110000U;
+	if (sceGuInit() < 0)
+		return 0;
+
+	sceGuStart(GU_DIRECT, gu_list);
+	sceGuDrawBuffer(GU_PSM_8888, gu_framebuffer, PSP_BUFFER_STRIDE);
+	sceGuDispBuffer(PSP_SCREEN_WIDTH, PSP_SCREEN_HEIGHT, gu_displaybuffer, PSP_BUFFER_STRIDE);
+	sceGuDepthBuffer(gu_depthbuffer, PSP_BUFFER_STRIDE);
+	sceGuOffset(2048 - (PSP_SCREEN_WIDTH / 2), 2048 - (PSP_SCREEN_HEIGHT / 2));
+	sceGuViewport(2048, 2048, PSP_SCREEN_WIDTH, PSP_SCREEN_HEIGHT);
+	sceGuScissor(0, 0, PSP_SCREEN_WIDTH, PSP_SCREEN_HEIGHT);
+	sceGuEnable(GU_SCISSOR_TEST);
+	sceGuAmbientColor(0xFFFFFFFF);
+	sceGuClearColor(0xFF17120C);
+	sceGuClearDepth(0);
+	sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
+	sceGuFinish();
+	sceGuSync(0, 0);
+	sceDisplayWaitVblankStart();
+	sceGuDisplay(GU_TRUE);
+	return 1;
+}
+
+int main(void)
+{
+	PspInputSnapshot input = { 0 };
+	uint32_t last_report = sceKernelGetSystemTimeLow();
+	uint32_t previous_frame = last_report;
+	uint32_t frames = 0;
+	int log_warning_shown = 0;
+#if defined(MWPSP_CAPTURE_FRAME)
+	int frame_captured = 0;
+	int capture_frame_delay = 0;
+#endif
+
+	platformThreadInit();
+	setup_callbacks();
+	const int log_ready = pspLogInit();
+	pspLogf("MWPSP bootstrap start; build %s %s", __DATE__, __TIME__);
+	const int firmware = sceKernelDevkitVersion();
+	const int cpu_clock = scePowerGetCpuClockFrequencyInt();
+	const int bus_clock = scePowerGetBusClockFrequencyInt();
+	pspLogf("firmware 0x%08lx, CPU %d MHz, bus %d MHz",
+		(unsigned long)firmware, cpu_clock, bus_clock);
+	pspLogf("kernel free memory total %lu KiB, largest %lu KiB",
+		(unsigned long)(sceKernelTotalFreeMemSize() / 1024),
+		(unsigned long)(sceKernelMaxFreeMemSize() / 1024));
+	pspLogf("largest allocatable user-partition block %lu KiB",
+		(unsigned long)(probe_user_partition_block() / 1024));
+	if (!pspInputInit(0.18f))
+	{
+		pspLogf("input initialization failed");
+#if !defined(MWPSP_CAPTURE_FRAME)
+		pspDebugScreenInit();
+		pspDebugScreenPrintf("invalid input dead zone\n");
+#endif
+		sceKernelDelayThread(2000000);
+		pspLogClose();
+		sceKernelExitGame();
+		return 1;
+	}
+#if !defined(MWPSP_CAPTURE_FRAME)
+	pspDebugScreenInit();
+	pspDebugScreenPrintf("MWPSP native bootstrap\n");
+	pspDebugScreenPrintf("PSP GU cell-batch renderer / controller / heap probe\n");
+	pspDebugScreenPrintf("firmware 0x%08lx, CPU %d MHz, bus %d MHz\n",
+		(unsigned long)firmware, cpu_clock, bus_clock);
+	if (!log_ready)
+		pspDebugScreenPrintf("persistent log unavailable: %s\n", "ms0:/PSP/GAME/MWPSP/logs/boot.log");
+#endif
+	const unsigned int free_user = (unsigned int)pspHeapFreeBytes();
+	const struct mallinfo heap = mallinfo();
+	const unsigned int largest_block = (unsigned int)pspHeapLargestAllocatableBlock();
+	pspLogf("free user memory %lu KiB, largest malloc block %lu KiB",
+		(unsigned long)(free_user / 1024), (unsigned long)(largest_block / 1024));
+	pspLogf("newlib heap: arena %lu KiB, used %lu KiB, free %lu KiB",
+		(unsigned long)(heap.arena / 1024), (unsigned long)(heap.uordblks / 1024),
+		(unsigned long)(heap.fordblks / 1024));
+
+	if (!initialize_graphics())
+	{
+#if !defined(MWPSP_CAPTURE_FRAME)
+		pspDebugScreenInit();
+		pspDebugScreenPrintf("GU initialization failed\n");
+#endif
+		pspLogf("GE initialization failed");
+		sceKernelDelayThread(2000000);
+		pspLogClose();
+		sceKernelExitGame();
+		return 1;
+	}
+	const int runtime_status = pspCellRuntimeInit(MWPSP_DATA_ROOT, MWPSP_START_CELL);
+	const int cell_ready = runtime_status > 0;
+	if (cell_ready)
+	{
+		pspLogf("loaded converted cell %s/%s", MWPSP_DATA_ROOT, MWPSP_START_CELL);
+		const struct mallinfo runtime_heap = mallinfo();
+		const unsigned int runtime_largest = (unsigned int)pspHeapLargestAllocatableBlock();
+		pspLogf("post-session newlib heap: arena %lu KiB, used %lu KiB, free %lu KiB, largest block %lu KiB",
+			(unsigned long)(runtime_heap.arena / 1024), (unsigned long)(runtime_heap.uordblks / 1024),
+			(unsigned long)(runtime_heap.fordblks / 1024), (unsigned long)(runtime_largest / 1024));
+	}
+	else if (runtime_status == 0)
+		pspLogf("PSP asset manifest absent at %s/manifest.json; drawing synthetic renderer fixture", MWPSP_DATA_ROOT);
+	else
+		pspLogf("PSP runtime initialization failed for package %s; refusing smoke fallback", MWPSP_DATA_ROOT);
+#if !defined(MWPSP_CAPTURE_FRAME)
+	pspDebugScreenSetXY(0, 6);
+	if (cell_ready)
+		pspDebugScreenPrintf("converted cell: %s\n", MWPSP_START_CELL);
+	else if (runtime_status == 0)
+		pspDebugScreenPrintf("asset manifest absent; using renderer smoke fixture\n");
+	else
+	{
+		pspDebugScreenPrintf("PSP runtime startup failed; check boot.log\n");
+	}
+#endif
+	if (runtime_status < 0)
+	{
+		sceKernelDelayThread(2000000);
+	}
+
+	while (!exit_requested && runtime_status >= 0)
+	{
+		uint32_t now = sceKernelGetSystemTimeLow();
+		const uint32_t frame_delta = (uint32_t)(now - previous_frame);
+		previous_frame = now;
+		pspInputSample(&input);
+		if ((input.pressed & PSP_CTRL_START) && !cell_ready)
+			break;
+		float frame_seconds = (float)frame_delta / 1000000.0f;
+		if (frame_seconds > 0.1f)
+			frame_seconds = 0.1f;
+		if (cell_ready)
+		{
+			if (!pspCellRuntimeUpdate(&input, frame_seconds))
+			{
+				pspLogf("PSP Session update failed; exiting runtime loop");
+				break;
+			}
+			if (pspCellRuntimeWantsQuit())
+				break;
+		}
+
+		sceGuStart(GU_DIRECT, gu_list);
+		sceGuClearColor(0xFF17120C);
+		sceGuClearDepth(0);
+		sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
+
+		const int draws = cell_ready
+			? pspCellRuntimeDraw()
+			: pspRenderCellSmoke((float)(now / 120000U) * (GU_PI / 180.0f));
+		if (draws < 0)
+		{
+			pspLogf("PSP cell renderer failed; stopping runtime");
+#if !defined(MWPSP_CAPTURE_FRAME)
+			pspDebugScreenSetXY(0, 7);
+			pspDebugScreenPrintf("PSP cell renderer failed\n");
+#endif
+			break;
+		}
+		sceGuFinish();
+		sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
+		sceDisplayWaitVblankStart();
+#if defined(MWPSP_CAPTURE_FRAME)
+		void *next_draw_buffer = sceGuSwapBuffers();
+		active_draw_buffer = next_draw_buffer;
+#else
+		sceGuSwapBuffers();
+#endif
+#if defined(MWPSP_CAPTURE_FRAME)
+		if (!frame_captured && ++capture_frame_delay >= 15)
+		{
+			sceDisplayWaitVblankStart();
+			capture_frame_once();
+			frame_captured = 1;
+		}
+#endif
+		frames++;
+
+		now = sceKernelGetSystemTimeLow();
+		if ((uint32_t)(now - last_report) >= 1000000U)
+		{
+#if !defined(MWPSP_CAPTURE_FRAME)
+			pspDebugScreenSetXY(0, 4);
+			pspDebugScreenPrintf("held:%08lx down:%08lx up:%08lx\n",
+				(unsigned long)input.held, (unsigned long)input.pressed, (unsigned long)input.released);
+			pspDebugScreenPrintf("nub: %+.2f,%+.2f   frames/s: %lu\n", input.stick_x, input.stick_y,
+				(unsigned long)frames);
+				pspDebugScreenPrintf("persistent log stopped: 64 KiB limit or storage write/sync failure\n");
+#endif
+			pspLogf("frames/s %lu; buttons held=%08lx down=%08lx up=%08lx; nub=%+.2f,%+.2f",
+				(unsigned long)frames, (unsigned long)input.held, (unsigned long)input.pressed,
+				(unsigned long)input.released, input.stick_x, input.stick_y);
+			if (log_ready && !log_warning_shown && !pspLogHealthy())
+			{
+#if !defined(MWPSP_CAPTURE_FRAME)
+				pspDebugScreenPrintf("persistent log stopped: 64 KiB limit or storage write/sync failure\n");
+#endif
+				log_warning_shown = 1;
+			}
+			frames = 0;
+			last_report = now;
+		}
+	}
+
+	pspCellRuntimeShutdown();
+	sceGuDisplay(GU_FALSE);
+	sceGuTerm();
+	pspLogf("bootstrap clean exit");
+	pspLogClose();
+	sceKernelExitGame();
+	return 0;
+}

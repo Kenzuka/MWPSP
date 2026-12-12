@@ -14,38 +14,6 @@
 #include <cstdlib>
 #include <malloc.h>
 
-// ---- names
-
-static const char* kAttrKeys[8] = { "sattributestrength", "sattributeintelligence", "sattributewillpower",
-	"sattributeagility", "sattributespeed", "sattributeendurance", "sattributepersonality", "sattributeluck" };
-
-static const char* kAttrFallback[8] = { "Strength", "Intelligence", "Willpower", "Agility", "Speed",
-	"Endurance", "Personality", "Luck" };
-
-static const char* kSkillKeys[27] = { "sskillblock", "sskillarmorer", "sskillmediumarmor", "sskillheavyarmor",
-	"sskillbluntweapon", "sskilllongblade", "sskillaxe", "sskillspear", "sskillathletics", "sskillenchant",
-	"sskilldestruction", "sskillalteration", "sskillillusion", "sskillconjuration", "sskillmysticism",
-	"sskillrestoration", "sskillalchemy", "sskillunarmored", "sskillsecurity", "sskillsneak", "sskillacrobatics",
-	"sskilllightarmor", "sskillshortblade", "sskillmarksman", "sskillmercantile", "sskillspeechcraft",
-	"sskillhandtohand" };
-
-static const char* kSpecKeys[3] = { "sspecializationcombat", "sspecializationmagic", "sspecializationstealth" };
-
-std::string attrName(const World& w, int i)
-{
-	return i >= 0 && i < 8 ? w.game.gmst(kAttrKeys[i], kAttrFallback[i]) : "?";
-}
-
-std::string skillName(const World& w, int i)
-{
-	return i >= 0 && i < 27 ? w.game.gmst(kSkillKeys[i], kSkillKeys[i] + 6) : "?";
-}
-
-std::string specName(const World& w, int i)
-{
-	return i >= 0 && i < 3 ? w.game.gmst(kSpecKeys[i]) : "?";
-}
-
 void header(const std::string& title, const std::string& note)
 {
 	uiCaption(title, note);
@@ -172,71 +140,6 @@ void Session::drawBottom()
 	case SCR_GAMEMENU: drawGameMenu(); break;
 	default: break;
 	}
-}
-
-void Session::openScreen(Screen s)
-{
-	// A werewolf has no inventory or magic to look at (OpenMW hides both windows in wolf form; the 3DS's Items and
-	// Magic buttons say so instead: differs, 3DS UI)
-	if (w.stats.werewolf && (s == SCR_INVENTORY || s == SCR_MAGIC || s == SCR_SPELLS))
-	{
-		notify(w.game.gmst("swerewolfrefusal", "You cannot do this as a werewolf."));
-		return;
-	}
-	screen = s;
-	// The race menu starts on the first race of its list (drawRace): the player is that race from the moment it opens,
-	// not a frame later, so the face drawn is the one read ahead behind the boat door's loading screen (preloadRacePreview)
-	// and not first the old race's, read for one frame
-	if (s == SCR_RACE)
-		for (auto& r : w.game.races)
-			if (r.playable)
-			{
-				if (lower(w.stats.race) != lower(r.id))
-				{
-					w.stats.race = r.id;
-					w.stats.head.clear();
-					w.stats.hair.clear();
-				}
-				break;
-			}
-	list = UiList();
-	list2 = UiList();
-	grid = UiGrid();
-	scroll = UiScroll();
-	focus = 0;
-	containerPutting = false;
-	bookFromItems = false;
-	if (s == SCR_SAVES)
-		saveFilter = SaveFilter();
-	playSound(-1, "Menu Click");
-}
-
-void Session::closeScreen()
-{
-	// (a talk left open under another screen, a guard's greeting that came up as the rest menu opened over it, closes with the
-	// screen: its state alone kept menuOpen() true, the world still, nothing aimed at and no step taken)
-	if (dlg.open || screen == SCR_DIALOGUE || screen == SCR_BARTER || screen == SCR_TRAVEL || screen == SCR_SPELLS
-		|| screen == SCR_TRAINING || screen == SCR_PERSUADE || screen == SCR_SPELLMAKE
-		|| (screen == SCR_REPAIR && repairRef >= 0)
-		|| (screen == SCR_ENCHANT && enchanterRef >= 0))
-		dialogueClose(dlg, w);
-	barterRef = -1;
-	// Walking away from someone's pockets: one last chance they notice
-	if (screen == SCR_CONTAINER && pickpocketing && containerRef >= 0 && pickpocketCaught(0.0f))
-	{
-		logf("pickpocket: caught leaving %s", w.refs[containerRef].id.c_str());
-		say(containerRef, "", w.game.gmst("scaughtstealingmessage", "Hey he's stealing my stuff!"));
-		crimeSeen(CRIME_PICKPOCKET, 0, containerRef), reportCrime(containerRef, (int)w.game.gmstf("icrimepickpocket", 25));
-	}
-	pickpocketing = false;
-	companionSharing = companionWarning = false;
-	dropCounting = false;
-	screen = SCR_NONE;
-	bookRef = containerRef = -1;
-	bookItem.clear();
-	bookPagesOf.clear();
-	bookSpread = 0;
-	uiIconsRelease();
 }
 
 void Session::updateWindows()

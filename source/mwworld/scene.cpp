@@ -2,7 +2,17 @@
 #include "mwworld/worldimp.hpp"
 #include "components/files/datapath.hpp"
 
+#if defined(PSP)
+#include "platform/psp_memory.h"
+#include "platform/time.hpp"
+#include "platform/threadid.hpp"
+#include "components/debug/log.hpp"
+#define MARK(where) ((void)0)
+#define osGetTime() platformMonotonicMilliseconds()
+#else
 #include <3ds.h>
+#include "components/debug/debuglog.hpp"
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -10,18 +20,22 @@
 #include <cstring>
 
 #include "platform/linear.hpp"
+#include "platform/console.hpp"
+#if !defined(PSP)
+#if !defined(PSP)
 extern "C" u32 __ctru_heap_size;
+#endif
+#endif
 #include "platform/memstat.hpp"
 #include <malloc.h>
-#include "components/debug/debuglog.hpp"
 #include "mwworld/worldhelpers.hpp"
 #include <array>
 #include <functional>
 #include <sys/stat.h>
+#if !defined(PSP)
 #include <tex3ds.h>
 #include <citro2d.h>
-#include "mwbase/session.hpp"
-#include "mwsound/soundmanagerimp.hpp"
+#endif
 
 int World::refsInMemory() const
 {
@@ -537,8 +551,13 @@ static bool cellLoadHasRoom()
 {
 	// (the arena's room counts only with some heap besides: a read's thread, its inflate and its object lists come from
 	// the heap. Down to a 16 KB block with the arena 3 MB free, an Old 3DS took every read for one there was room for)
+#if defined(PSP)
+	return pspHeapFreeBytes() > (5u << 20)
+		&& (heapLargestBlock() >= cellHeapBlockNeeded() || (g_cellArena.largest() >= (3u << 20) && heapLargestBlock() >= 512u * 1024u));
+#else
 	return heapInUse() + (5u << 20) < __ctru_heap_size
 		&& (heapLargestBlock() >= cellHeapBlockNeeded() || (g_cellArena.largest() >= (3u << 20) && heapLargestBlock() >= 512u * 1024u));
+#endif
 }
 
 // Reads a cell's files (safe on the streaming thread: touches nothing shared but the locked
@@ -547,7 +566,7 @@ static bool readLevelCell(const char* dataDir, const std::string& file, TextureC
 {
 	g_heapProbeFailed = false;
 	CellScope scope;                  // (all it builds goes with the cell: the cells' arena, platform/cellarena.hpp)
-	if (!cellLoad(l->cell, dataDir, (file + ".cel").c_str(), cache) || (g_streamCancel && threadGetCurrent()))
+	if (!cellLoad(l->cell, dataDir, (file + ".cel").c_str(), cache) || (g_streamCancel && !platformIsMainThread()))
 	{
 		cellFree(l->cell, cache);
 		return false;
@@ -563,8 +582,10 @@ static bool readLevelCell(const char* dataDir, const std::string& file, TextureC
 		cellFree(l->cell, cache);
 		return false;
 	}
-	if (threadGetCurrent())
+#if !defined(PSP)
+	if (!platformIsMainThread())
 		g_workerAt = "readLevelCell: actors read";
+#endif
 	return true;
 }
 
@@ -602,12 +623,15 @@ struct StreamJob
 	int level = 1;                    // ... their packs filled for this player level (World::fillLevel)
 	ParsedRefs objects;
 	bool objectsOk = false;
+#if !defined(PSP)
 	Thread thread = nullptr;
+#endif
 	volatile bool done = false;
 	bool ok = false;
 	u64 started = 0;
 };
 
+#if !defined(PSP)
 static void streamWorker(void* arg)
 {
 	StreamJob* j = (StreamJob*)arg;
@@ -621,10 +645,17 @@ static void streamWorker(void* arg)
 	__sync_synchronize();
 	j->done = true;
 }
+#endif
 
 // Takes in a finished (or, with wait, the running) job: integrates the cell if it's still wanted
 static void finishStreamJob(World& w, bool wait)
 {
+#if defined(PSP)
+	(void)wait;
+	// PSP currently loads cells synchronously in startStreamJob; no worker job may be pending here.
+	if (w.streamJob)
+		logf("world: unexpected PSP stream job; refusing to join a foreign thread");
+#else
 	StreamJob* j = w.streamJob;
 	if (!j || (!wait && !j->done))
 		return;
@@ -666,10 +697,22 @@ static void finishStreamJob(World& w, bool wait)
 		delete j->cell;
 	}
 	delete j;
+#endif
 }
 
 static void startStreamJob(World& w, int index)
 {
+#if defined(PSP)
+	// The PSP path is deliberately synchronous until a bounded, owned worker implementation is added.
+	if (!w.ensureRefs(index))
+		return;
+	LoadedCell* cell = new LoadedCell();
+	cell->index = index;
+	if (readLevelCell(w.dataDir, w.cells[index].file, w.textures, cell))
+		integrateLevelCell(w, index, cell);
+	else
+		delete cell;
+#else
 	StreamJob* j = new StreamJob();
 	j->index = index;
 	j->cell = new LoadedCell();
@@ -714,6 +757,7 @@ static void startStreamJob(World& w, int index)
 		return;
 	}
 	w.streamJob = j;
+#endif
 }
 
 static void unloadLevelCell(World& w, int index)
@@ -788,7 +832,11 @@ void World::freeAll()
 {
 	u64 t0 = osGetTime();
 	bool streaming = streamJob != nullptr;
+#if defined(PSP)
+	const char* streamAt = "synchronous PSP loader";
+#else
 	const char* streamAt = g_workerAt;
+#endif
 	g_streamCancel = true;
 	finishStreamJob(*this, true);
 	g_streamCancel = false;
@@ -827,7 +875,7 @@ bool World::enterCell(int index)
 		if (in)
 			loadCellsNear(player.feet, kExteriorFogStart);
 		logf("world: outside in %s (%d cells loaded), linear free %lu KB", cells[current].name.c_str(),
-			(int)loaded.size(), linearSpaceFree() / 1024);
+			(int)loaded.size(), (unsigned long)(linearSpaceFree() / 1024));
 		return in;
 	}
 	finishStreamJob(*this, true);
@@ -844,7 +892,7 @@ bool World::enterCell(int index)
 		linearReclaim();
 	bool ok = loadLevelCell(*this, index);
 	logf("world: entered %s (%d refs), textures %lu KB, linear free %lu KB", cells[index].name.c_str(),
-		cells[index].refCount, textures.bytes / 1024, linearSpaceFree() / 1024);
+		cells[index].refCount, (unsigned long)(textures.bytes / 1024), (unsigned long)(linearSpaceFree() / 1024));
 	return ok;
 }
 
@@ -1156,140 +1204,4 @@ void World::retryMissingTextures(float dt)
 		for (size_t i = 0; i < l->cell.textures.size(); i++)
 			if (!l->cell.textures[i] && !l->cell.textureNames[i].empty())
 				l->cell.textures[i] = textures.retry(dataDir, l->cell.textureNames[i]);
-}
-
-bool Session::refInUse(int ri) const
-{
-	if (ri == target || ri == enemyRef || ri == repairRef || ri == barterRef || ri == bookRef || ri == containerRef
-		|| ri == arrestingGuard || ri == dlg.ref || w.followsPlayer(ri))
-		return true;
-	// one fighting the player near enough to go on: their cell's objects stay (an assassin going for the player as the
-	// player goes out of Arrille's door). Left behind by a far trip the fight is over, as npcCombat ends it at
-	// kHostileGiveUp when they are loaded: kept, a cell with anyone fighting when the player Recalled away stayed in
-	// memory for the rest of the game
-	const Ref& r = w.refs[ri];
-	if (r.ai == AI_COMBAT && r.duelFoe < 0 && !r.dead && r.actor >= 0 && w.distanceToPlayer(ri) < 5000.0f)   // (npcCombat's kHostileGiveUp)
-		return true;
-	// speaking now (an entry stayed for everyone who ever said a line: a cell where someone once greeted the player was
-	// never let go of, so memory filled with them and saves carried them whole)
-	auto say = sayUntil.find(ri);
-	if (say != sayUntil.end() && w.time < say->second)
-		return true;
-	for (auto& p : projectiles)
-		if (p.owner == ri)
-			return true;
-	return false;
-}
-
-extern "C" u32 __ctru_heap_size;
-
-int Session::refBudget() const
-{
-	int budget = g_profile.refBudget;
-	// The heap filling up (past four fifths): fewer still, whatever the console. The heap outside the arenas: objects live
-	// there, not in a cell's arena room (counted as free, it kept an Old 3DS 5000 objects where it had kept 2000, and the
-	// heap the rest of the game has was cut into small pieces)
-	size_t arenas = g_cellArena.size() + g_scriptArena.size(), used = mallinfo().uordblks;
-	if (used > arenas && used - arenas > (__ctru_heap_size - arenas) / 5 * 4)
-		budget = std::min(budget, w.refsInMemory() * 3 / 4);
-	return budget;
-}
-
-// The skeletons no loaded actor uses go (read again when met). Returns the KB freed
-int Session::trimSkeletons()
-{
-	std::vector<int> keep;
-	for (LoadedCell* l : w.loaded)
-		for (const Actor& a : l->actors.actors)
-			keep.push_back(a.skeleton);
-	for (const Actor& a : body.set.actors)
-		keep.push_back(a.skeleton);
-	if (body.skel >= 0)
-		keep.push_back(body.skel);
-	int kb = skeletonsTrim(keep);
-	if (kb > 0)
-		logf("memory: %d KB of animation skeletons let go, heap used %d KB", kb, mallinfo().uordblks / 1024);
-	return kb;
-}
-
-void Session::cleanForLoad()
-{
-	int before = mallinfo().uordblks / 1024;
-	w.waitForStream();                 // (no cell streaming: its actors may be reading a skeleton)
-	// (behind the loading screen anything far goes, a cell a script asked for a moment ago or keeps asking for too: it
-	// is read back if asked again. Kept, an Old 3DS on a Recall held 7,500 objects of a 5,000 budget, the heap down to a
-	// 32 KB block, and Curio Manor couldn't be unpacked: the player stood in an empty cell)
-	evictFarCells(0, true);
-	freeMapTiles();
-	audioCacheClear();
-	trimSkeletons();
-	Atom::prefill();
-	logf("memory: cleaned for the load: heap used %d KB (was %d KB), biggest free block %u KB", mallinfo().uordblks / 1024, before,
-		(unsigned)(heapLargestBlock() / 1024));
-}
-
-void Session::relieveMemory(bool force)
-{
-	// (at most a few times a second: while nothing more can go, every frame would scan the cells again)
-	static u64 last = 0;
-	u64 now = osGetTime();
-	if (!force && now - last < 250)
-		return;
-	last = now;
-	int before = mallinfo().uordblks / 1024;
-	evictFarCells(0);
-	freeMapTiles();
-	memoryReserveTake();
-	// Still spent: the first round freed nothing contiguous (far cells were already gone). Escalate, or
-	// the streaming thread retries its allocation forever against the same holes — the step-631 freeze:
-	// unused skeletons first, then a loaded neighbour's geometry (its collision arrays are the large
-	// single blocks the loader wants; the cell streams back in once there is room)
-	if (!memoryReserveHeld())
-	{
-		trimSkeletons();
-		memoryReserveTake();
-		if (!memoryReserveHeld() && w.dropFarthestLiveNeighbour())
-			memoryReserveTake();
-	}
-	int after = mallinfo().uordblks / 1024;
-	static int lastLogged = -1;
-	if (after != lastLogged || memoryReserveHeld())
-		logf("memory: the heap ran out: far cells and map tiles freed, %d KB used (was %d KB), reserve %s", after,
-			before, memoryReserveHeld() ? "taken again" : "still spent");
-	lastLogged = after;
-}
-
-void Session::evictFarCells(int budget, bool now)
-{
-	if (budget < 0)
-		budget = refBudget();
-	// lines said and done are forgotten (their references' slots go to other cells' objects)
-	for (auto it = sayUntil.begin(); it != sayUntil.end();)
-		it = w.time >= it->second ? sayUntil.erase(it) : std::next(it);
-	dropDeadLoops();
-	auto inUse = [this](int ri) { return refInUse(ri); };
-	int n = w.evictCells(budget, inUse, now);
-	if (n)
-		logf("world: %d cells' objects out of memory, %d objects in memory, %d cells' changes kept",
-			n, w.refsInMemory(), (int)w.cellStates.size());
-	// Over the budget with nothing more to let go, on an Old 3DS: once a minute, what holds each cell (a console's log
-	// is all there is to go on: an Old 3DS crashed with thirteen far cells kept, and the log didn't say why)
-	static float lastHeld = -1e9f;
-	if (g_profile.cleanAtDoors && w.refsInMemory() > budget && w.time - lastHeld > 60.0f)
-	{
-		lastHeld = w.time;
-		int listed = 0;
-		for (size_t c = 0; c < w.cells.size() && listed < 12; c++)
-		{
-			if (!w.cells[c].refsLoaded || w.cells[c].live)
-				continue;
-			std::string why = w.holdReason((int)c, inUse);
-			if (!why.empty())
-			{
-				logf("world: %s (%d objects) stays: %s", w.cells[c].file.c_str(), w.cells[c].refCount, why.c_str());
-				listed++;
-			}
-		}
-		logf("world: %d objects in memory over the budget of %d", w.refsInMemory(), budget);
-	}
 }

@@ -1,5 +1,5 @@
 // Which dialogue response fits: the INFO conditions and filter functions, as OpenMW's Filter has them
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwdialogue/dialoguemanagerimp.hpp"
 
 #include <algorithm>

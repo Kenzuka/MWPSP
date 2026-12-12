@@ -1,0 +1,1097 @@
+#include "psp/cell_renderer.hpp"
+
+#include <pspgu.h>
+#include <pspgum.h>
+#include <pspkernel.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <strings.h>
+
+#include "mwrender/objects.hpp"
+#include "mwrender/animation.hpp"
+#include "mwrender/npcanimation.hpp"
+#include "mwrender/viewmodel.hpp"
+#include "mwbase/session.hpp"
+#include "mwworld/cellstore.hpp"
+#include "mwworld/livecellref.hpp"
+#include "components/debug/log.hpp"
+#include "platform/cache.hpp"
+#include "platform/render_types.hpp"
+#include "psp/uv_animation.hpp"
+#include "psp/effect_render.hpp"
+
+namespace
+{
+// The converted opening ship's largest batch has 9,583 vertices; leave headroom for its indexed draw.
+constexpr unsigned int kScratchVertices = 16384;
+constexpr size_t kFrameGeometryBytes = 4 * 1024 * 1024;
+constexpr unsigned int kMaxTransparentDraws = 1024;
+constexpr unsigned int kMaxParticleSprites = 400;
+
+struct GuVertex
+{
+	float u, v;
+	std::uint32_t color;
+	float x, y, z;
+};
+
+// sceGumDrawArray records pointers; the GE can read them after the next draw is
+// submitted. Keep each draw's expanded vertices and indices until frame sync.
+alignas(64) unsigned char s_frameGeometry[kFrameGeometryBytes];
+size_t s_frameGeometryUsed;
+bool s_frameGeometryOverflowLogged;
+struct SpriteSource { float x, y, z, u, v; std::uint32_t color; };
+alignas(64) SpriteSource s_spriteVertices[kMaxParticleSprites * 4];
+alignas(64) unsigned short s_spriteIndices[kMaxParticleSprites * 6];
+alignas(64) SpriteSource s_sortedSpriteVertices[100 * 4];
+alignas(64) unsigned short s_sortedSpriteIndices[100 * 6];
+unsigned int s_spriteCount;
+
+struct TransparentDraw
+{
+	const Cell* cell;
+	CellBatch batch;
+	float transform[12];
+	const unsigned char* colors;
+	float alpha;
+	float tint[3];
+	const PlatformTexture* texture;
+	float depth, uvOffsetU, uvOffsetV;
+	bool hasTransform, hasTint, useTexture, isSprite;
+};
+
+TransparentDraw s_transparent[kMaxTransparentDraws];
+unsigned short s_transparentOrder[kMaxTransparentDraws];
+unsigned int s_transparentCount;
+bool s_transparentOverflowLogged;
+float s_cameraForward[3];
+float s_worldTime;
+
+void setTexture(const PlatformTexture* texture, const CellBatch& batch)
+{
+	if (!texture || !texture->data)
+	{
+		sceGuDisable(GU_TEXTURE_2D);
+		return;
+	}
+	sceGuEnable(GU_TEXTURE_2D);
+	sceGuTexMapMode(GU_TEXTURE_COORDS, 0, 0);
+	sceGuTexScale(1.0f, 1.0f);
+	sceGuTexOffset(0.0f, 0.0f);
+	sceGuTexMode(texture->format, 0, 0, 0);
+	sceGuTexImage(0, texture->width, texture->height, texture->stride, texture->data);
+	sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
+	sceGuTexFilter(GU_LINEAR, GU_LINEAR);
+	sceGuTexWrap((batch.flags & BATCH_CLAMP) ? GU_CLAMP : GU_REPEAT,
+		(batch.flags & BATCH_CLAMP) ? GU_CLAMP : GU_REPEAT);
+}
+
+void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const float* transform,
+	const unsigned char* colors, float uvOffsetU, float uvOffsetV,
+	float alpha = 1.0f, const float* tint = nullptr)
+{
+	const unsigned char* src = static_cast<const unsigned char*>(batch.verts) + i * batch.stride;
+	if (batch.stride == CELL_VERTEX_SIZE_PACKED || batch.stride == CELL_VERTEX_SIZE_SHARED)
+	{
+		std::int16_t pos[4] = {};
+		std::int16_t uv[2] = {};
+		std::memcpy(pos, src, sizeof(pos));
+		std::memcpy(uv, src + sizeof(pos), sizeof(uv));
+		out.x = batch.posOffset[0] + pos[0] * batch.posScale[0];
+		out.y = batch.posOffset[1] + pos[1] * batch.posScale[1];
+		out.z = batch.posOffset[2] + pos[2] * batch.posScale[2];
+		out.u = uv[0] * batch.uvScale[0];
+		out.v = uv[1] * batch.uvScale[1];
+		if (batch.stride == CELL_VERTEX_SIZE_PACKED)
+			std::memcpy(&out.color, src + 12, sizeof(out.color));
+		else if (colors)
+			std::memcpy(&out.color, colors + i * 4, sizeof(out.color));
+		else
+			out.color = 0xFFFFFFFFu;
+	}
+	else
+	{
+		std::memcpy(&out.x, src, 3 * sizeof(float));
+		std::memcpy(&out.u, src + 3 * sizeof(float), 2 * sizeof(float));
+		std::memcpy(&out.color, src + 5 * sizeof(float), sizeof(out.color));
+	}
+	out.u += uvOffsetU;
+	out.v += uvOffsetV;
+	if (transform)
+	{
+		const float x = out.x, y = out.y, z = out.z;
+		out.x = transform[0] * x + transform[1] * y + transform[2] * z + transform[3];
+		out.y = transform[4] * x + transform[5] * y + transform[6] * z + transform[7];
+		out.z = transform[8] * x + transform[9] * y + transform[10] * z + transform[11];
+	}
+	if (alpha < 0.999f)
+	{
+		unsigned char* rgba = reinterpret_cast<unsigned char*>(&out.color);
+		rgba[3] = static_cast<unsigned char>(rgba[3] * alpha);
+	}
+	if (tint)
+	{
+		unsigned char* rgba = reinterpret_cast<unsigned char*>(&out.color);
+		for (int c = 0; c < 3; ++c)
+			rgba[c] = static_cast<unsigned char>(std::min(255.0f, rgba[c] * tint[c]));
+	}
+}
+
+void setBlend(const CellBatch& batch)
+{
+	if (!(batch.flags & (BATCH_BLEND | BATCH_ADDITIVE)))
+	{
+		sceGuDisable(GU_BLEND);
+		sceGuDepthMask((batch.flags & BATCH_DECAL) ? GU_TRUE : GU_FALSE);
+		return;
+	}
+	sceGuEnable(GU_BLEND);
+	if (batch.flags & BATCH_ADDITIVE)
+		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_FIX, 0, 0x00FFFFFF);
+	else
+		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+	sceGuDepthMask((batch.flags & BATCH_TEST) ? GU_FALSE : GU_TRUE);
+}
+
+bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform = nullptr,
+	const unsigned char* colors = nullptr, float alpha = 1.0f, const float* tint = nullptr,
+	const PlatformTexture* overrideTexture = nullptr, bool useOverride = false,
+	float extraUvU = 0.0f, float extraUvV = 0.0f)
+{
+	if (!batch.verts || !batch.indices || batch.numIndices < 3 || batch.numVerts == 0)
+		return true;
+	if (batch.numVerts > kScratchVertices)
+		return false;
+	float uvOffsetU = 0.0f, uvOffsetV = 0.0f;
+	if (batch.flipFrames && batch.flipCols && batch.flipRows)
+	{
+		const unsigned int frame = pspUV::flipbookFrame(s_worldTime, batch.flipFrames, batch.flipFps);
+		uvOffsetU = static_cast<float>(frame % batch.flipCols) / batch.flipCols;
+		uvOffsetV = -static_cast<float>(frame / batch.flipCols) / batch.flipRows;
+	}
+	else if (batch.scrollU != 0.0f || batch.scrollV != 0.0f)
+	{
+		uvOffsetU = pspUV::scrollOffset(s_worldTime, batch.scrollU);
+		uvOffsetV = pspUV::scrollOffset(s_worldTime, batch.scrollV);
+	}
+	uvOffsetU += extraUvU;
+	uvOffsetV += extraUvV;
+	if (batch.numIndices > kFrameGeometryBytes / sizeof(unsigned short))
+		return false;
+	const size_t vertexBytes = static_cast<size_t>(batch.numVerts) * sizeof(GuVertex);
+	const size_t indexBytes = static_cast<size_t>(batch.numIndices) * sizeof(unsigned short);
+	const size_t vertexOffset = (s_frameGeometryUsed + 63) & ~static_cast<size_t>(63);
+	const size_t indexOffset = (vertexOffset + vertexBytes + 15) & ~static_cast<size_t>(15);
+	if (vertexOffset > kFrameGeometryBytes || vertexBytes > kFrameGeometryBytes - vertexOffset
+		|| indexOffset > kFrameGeometryBytes || indexBytes > kFrameGeometryBytes - indexOffset)
+	{
+		if (!s_frameGeometryOverflowLogged)
+		{
+			logf("psp renderer: frame geometry exhausted (%lu of %lu bytes; draw needs %lu vertices and %lu indices)",
+				static_cast<unsigned long>(s_frameGeometryUsed), static_cast<unsigned long>(kFrameGeometryBytes),
+				static_cast<unsigned long>(vertexBytes), static_cast<unsigned long>(indexBytes));
+			s_frameGeometryOverflowLogged = true;
+		}
+		return false;
+	}
+	GuVertex* vertices = reinterpret_cast<GuVertex*>(s_frameGeometry + vertexOffset);
+	unsigned short* indices = reinterpret_cast<unsigned short*>(s_frameGeometry + indexOffset);
+	for (unsigned int i = 0; i < batch.numVerts; ++i)
+		makeVertex(batch, i, vertices[i], transform, colors, uvOffsetU, uvOffsetV, alpha, tint);
+	std::memcpy(indices, batch.indices, indexBytes);
+	platformWritebackDataCache(vertices, vertexBytes);
+	platformWritebackDataCache(indices, indexBytes);
+	s_frameGeometryUsed = indexOffset + indexBytes;
+	const PlatformTexture* texture = useOverride ? overrideTexture : nullptr;
+	if (!useOverride && batch.tex >= 0 && static_cast<size_t>(batch.tex) < cell.textures.size())
+		texture = cell.textures[batch.tex];
+	setTexture(texture, batch);
+	setBlend(batch);
+	// Match the inherited renderer: ordinary geometry needs a strict depth test;
+	// only coplanar decals may pass at the depth already stored by their base mesh.
+	sceGuDepthFunc((batch.flags & BATCH_DECAL) ? GU_GEQUAL : GU_GREATER);
+	if (batch.flags & BATCH_TEST)
+	{
+		sceGuEnable(GU_ALPHA_TEST);
+		sceGuAlphaFunc(GU_GREATER, batch.alphaRef, 0xFF);
+	}
+	else
+		sceGuDisable(GU_ALPHA_TEST);
+	if (batch.flags & BATCH_TWO_SIDED)
+		sceGuDisable(GU_CULL_FACE);
+	else
+	{
+		sceGuEnable(GU_CULL_FACE);
+		sceGuFrontFace(GU_CW);
+	}
+	sceGumDrawArray(GU_TRIANGLES,
+		GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_INDEX_16BIT | GU_TRANSFORM_3D,
+		batch.numIndices, indices, vertices);
+	return true;
+}
+
+float transparentDepth(const float center[3], const RenderCamera& camera)
+{
+	return (center[0] - camera.pos[0]) * s_cameraForward[0]
+		+ (center[1] - camera.pos[1]) * s_cameraForward[1]
+		+ (center[2] - camera.pos[2]) * s_cameraForward[2];
+}
+
+bool drawOrDefer(const Cell& cell, const CellBatch& batch, const RenderCamera& camera,
+	const float center[3], const float* transform = nullptr, const unsigned char* colors = nullptr,
+	float alpha = 1.0f, const float* tint = nullptr,
+	const PlatformTexture* overrideTexture = nullptr, bool useOverride = false,
+	float uvOffsetU = 0.0f, float uvOffsetV = 0.0f, bool isSprite = false)
+{
+	if (!batch.verts || !batch.indices || batch.numIndices < 3 || batch.numVerts == 0)
+		return true;
+	if (!(batch.flags & BATCH_BLEND))
+		return drawBatch(cell, batch, transform, colors, alpha, tint, overrideTexture, useOverride, uvOffsetU, uvOffsetV);
+	if (s_transparentCount >= kMaxTransparentDraws)
+	{
+		if (!s_transparentOverflowLogged)
+		{
+			logf("psp renderer: transparent draw queue exceeded %u entries", kMaxTransparentDraws);
+			s_transparentOverflowLogged = true;
+		}
+		return false;
+	}
+	TransparentDraw& item = s_transparent[s_transparentCount++];
+	item.cell = &cell;
+	item.batch = batch;
+	item.hasTransform = transform != nullptr;
+	if (transform)
+		std::memcpy(item.transform, transform, sizeof(item.transform));
+	item.colors = colors;
+	item.alpha = alpha;
+	item.hasTint = tint != nullptr;
+	if (tint)
+		std::memcpy(item.tint, tint, sizeof(item.tint));
+	item.texture = overrideTexture;
+	item.useTexture = useOverride;
+	item.isSprite = isSprite;
+	item.depth = transparentDepth(center, camera);
+	item.uvOffsetU = uvOffsetU;
+	item.uvOffsetV = uvOffsetV;
+	return true;
+}
+
+void transformPoint(const float transform[12], const float point[3], float out[3])
+{
+	for (int row = 0; row < 3; ++row)
+		out[row] = transform[row * 4] * point[0] + transform[row * 4 + 1] * point[1]
+			+ transform[row * 4 + 2] * point[2] + transform[row * 4 + 3];
+}
+
+bool drawTransparentQueue()
+{
+	for (unsigned int i = 0; i < s_transparentCount; ++i)
+		s_transparentOrder[i] = static_cast<unsigned short>(i);
+	std::sort(s_transparentOrder, s_transparentOrder + s_transparentCount,
+		[](unsigned short a, unsigned short b) {
+			const float da = s_transparent[a].depth, db = s_transparent[b].depth;
+			return da != db ? da > db : a < b;
+		});
+	for (unsigned int i = 0; i < s_transparentCount; ++i)
+	{
+		const TransparentDraw& item = s_transparent[s_transparentOrder[i]];
+		if (item.isSprite && item.useTexture)
+		{
+			const PlatformTexture* texture = item.texture;
+			const std::uint32_t flags = item.batch.flags;
+			unsigned int count = 0;
+			while (i + count < s_transparentCount && count < 100)
+			{
+				const TransparentDraw& next = s_transparent[s_transparentOrder[i + count]];
+				if (!next.isSprite || next.texture != texture || next.batch.flags != flags || !next.useTexture)
+					break;
+				const unsigned int v = count * 4, ix = count * 6;
+				std::memcpy(&s_sortedSpriteVertices[v], next.batch.verts, 4 * sizeof(SpriteSource));
+				const unsigned short indices[6] = { static_cast<unsigned short>(v), static_cast<unsigned short>(v+1),
+					static_cast<unsigned short>(v+2), static_cast<unsigned short>(v), static_cast<unsigned short>(v+2),
+					static_cast<unsigned short>(v+3) };
+				std::memcpy(&s_sortedSpriteIndices[ix], indices, sizeof(indices));
+				++count;
+			}
+			CellBatch batch = item.batch;
+			batch.numVerts = count * 4;
+			batch.numIndices = count * 6;
+			batch.verts = s_sortedSpriteVertices;
+			batch.indices = s_sortedSpriteIndices;
+			if (!drawBatch(*item.cell, batch, nullptr, nullptr, 1.0f, nullptr, texture, true))
+				return false;
+			i += count - 1;
+			continue;
+		}
+		if (!drawBatch(*item.cell, item.batch, item.hasTransform ? item.transform : nullptr, item.colors,
+			item.alpha, item.hasTint ? item.tint : nullptr, item.texture, item.useTexture,
+			item.uvOffsetU, item.uvOffsetV))
+			return false;
+	}
+	s_transparentCount = 0;
+	return true;
+}
+
+bool drawActors(World& world, const RenderCamera& camera, PlayerBody* playerBody)
+{
+	constexpr float actorDistance = 4000.0f;
+	const float actorDistance2 = actorDistance * actorDistance;
+	for (LoadedCell* loaded : world.loaded)
+	{
+		if (!loaded)
+			continue;
+		for (Actor& actor : loaded->actors.actors)
+		{
+			if (actor.ref < 0 || static_cast<size_t>(actor.ref) >= world.refs.size()
+				|| !world.refs[actor.ref].visible())
+				continue;
+			const float dx = actor.place[3] - camera.pos[0];
+			const float dy = actor.place[7] - camera.pos[1];
+			if (dx * dx + dy * dy > actorDistance2)
+				continue;
+			if (!actor.deformed || actor.skinSerial != actor.poseSerial || actor.frozen)
+			{
+				actorDeform(loaded->actors, actor);
+				actor.deformed = true;
+			}
+			for (ActorMesh& mesh : actor.meshes)
+			{
+				if (((mesh.flags & ACTOR_MESH_WEAPON) && !actor.showWeapon) || !actorMeshShown(actor, mesh))
+					continue;
+				CellBatch batch{};
+				batch.tex = mesh.tex;
+				batch.flags = mesh.flags & (BATCH_BLEND | BATCH_TEST | BATCH_TWO_SIDED | BATCH_CLAMP | BATCH_ADDITIVE);
+				batch.alphaRef = mesh.alphaRef;
+				batch.numVerts = mesh.numVerts;
+				batch.numIndices = mesh.numIndices;
+				batch.verts = mesh.verts;
+				batch.indices = mesh.indices;
+				batch.stride = 24;
+				float transform[12];
+				actorMeshMatrix(actor, mesh, transform);
+				const float alpha = actor.alpha * actorMeshFade(actor, mesh);
+				if (alpha < 0.999f)
+					batch.flags |= BATCH_BLEND;
+				const float center[3] = { transform[3], transform[7], transform[11] };
+				if (!drawOrDefer(loaded->cell, batch, camera, center, transform, nullptr, alpha))
+					return false;
+			}
+		}
+	}
+	if (playerBody && playerBody->ready && !playerBody->set.actors.empty())
+	{
+		Actor& actor = playerBody->set.actors[0];
+		if (!actor.deformed || actor.skinSerial != actor.poseSerial || actor.frozen)
+		{
+			actorDeform(playerBody->set, actor);
+			actor.deformed = true;
+		}
+		const Cell& textureCell = world.here();
+		for (ActorMesh& mesh : actor.meshes)
+		{
+			if (((mesh.flags & ACTOR_MESH_WEAPON) && !actor.showWeapon) || !actorMeshShown(actor, mesh))
+				continue;
+			CellBatch batch{};
+			batch.tex = mesh.tex;
+			batch.flags = mesh.flags & (BATCH_BLEND | BATCH_TEST | BATCH_TWO_SIDED | BATCH_CLAMP | BATCH_ADDITIVE);
+			batch.alphaRef = mesh.alphaRef;
+			batch.numVerts = mesh.numVerts;
+			batch.numIndices = mesh.numIndices;
+			batch.verts = mesh.verts;
+			batch.indices = mesh.indices;
+			batch.stride = 24;
+			float transform[12];
+			actorMeshMatrix(actor, mesh, transform);
+			const float alpha = actor.alpha * actorMeshFade(actor, mesh);
+			if (alpha < 0.999f)
+				batch.flags |= BATCH_BLEND;
+			const float center[3] = { transform[3], transform[7], transform[11] };
+			const PlatformTexture* texture = mesh.tex >= 0 && static_cast<size_t>(mesh.tex) < playerBody->textures.size()
+				? playerBody->textures[mesh.tex] : nullptr;
+			if (!drawOrDefer(textureCell, batch, camera, center, transform, nullptr, alpha, nullptr, texture, true))
+				return false;
+		}
+	}
+	return true;
+}
+
+void multiply34(const float a[12], const float b[12], float out[12])
+{
+	float result[12];
+	for (int row = 0; row < 3; ++row)
+	{
+		for (int col = 0; col < 3; ++col)
+			result[row * 4 + col] = a[row * 4] * b[col] + a[row * 4 + 1] * b[4 + col]
+				+ a[row * 4 + 2] * b[8 + col];
+		result[row * 4 + 3] = a[row * 4] * b[3] + a[row * 4 + 1] * b[7]
+			+ a[row * 4 + 2] * b[11] + a[row * 4 + 3];
+	}
+	std::memcpy(out, result, sizeof(result));
+}
+
+void rotationX(float angle, float out[12])
+{
+	const float c = std::cos(angle), s = std::sin(angle);
+	const float matrix[12] = { 1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0 };
+	std::memcpy(out, matrix, sizeof(matrix));
+}
+
+void rotationY(float angle, float out[12])
+{
+	const float c = std::cos(angle), s = std::sin(angle);
+	const float matrix[12] = { c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0 };
+	std::memcpy(out, matrix, sizeof(matrix));
+}
+
+void rotationZ(float angle, float out[12])
+{
+	const float c = std::cos(angle), s = std::sin(angle);
+	const float matrix[12] = { c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0 };
+	std::memcpy(out, matrix, sizeof(matrix));
+}
+
+void doorTransform(const Ref& ref, float out[12])
+{
+	const float identity[12] = { 1, 0, 0, ref.pos[0], 0, 1, 0, ref.pos[1], 0, 0, 1, ref.pos[2] };
+	float x[12], y[12], z[12], swing[12];
+	rotationX(-ref.rot[0], x);
+	rotationY(-ref.rot[1], y);
+	rotationZ(-ref.rot[2], z);
+	rotationZ(-ref.doorAngle, swing);
+	float transform[12], next[12];
+	std::memcpy(transform, identity, sizeof(transform));
+	multiply34(transform, x, next); std::memcpy(transform, next, sizeof(transform));
+	multiply34(transform, y, next); std::memcpy(transform, next, sizeof(transform));
+	multiply34(transform, z, next); std::memcpy(transform, next, sizeof(transform));
+	multiply34(transform, swing, next); std::memcpy(transform, next, sizeof(transform));
+	const float scale[12] = { ref.scale, 0, 0, 0, 0, ref.scale, 0, 0, 0, 0, ref.scale, 0 };
+	multiply34(transform, scale, out);
+}
+
+bool drawDoors(World& world, const RenderCamera& camera, float maxDistance = 7168.0f)
+{
+	const float doorDistance2 = maxDistance * maxDistance;
+	for (LoadedCell* loaded : world.loaded)
+	{
+		if (!loaded)
+			continue;
+		for (const DoorMesh& door : loaded->cell.doors)
+		{
+			if (door.ref < 0 || static_cast<size_t>(door.ref) >= world.refs.size())
+				continue;
+			const Ref& ref = world.refs[door.ref];
+			if (!ref.visible())
+				continue;
+			const float dx = ref.pos[0] - camera.pos[0];
+			const float dy = ref.pos[1] - camera.pos[1];
+			const float dz = ref.pos[2] - camera.pos[2];
+			if (dx * dx + dy * dy + dz * dz > doorDistance2)
+				continue;
+			float transform[12];
+			doorTransform(ref, transform);
+			for (const CellBatch& batch : door.batches)
+			{
+				const float objectCenter[3] = { (batch.bmin[0] + batch.bmax[0]) * 0.5f,
+					(batch.bmin[1] + batch.bmax[1]) * 0.5f, (batch.bmin[2] + batch.bmax[2]) * 0.5f };
+				float center[3];
+				transformPoint(transform, objectCenter, center);
+				if (!drawOrDefer(loaded->cell, batch, camera, center, transform))
+					return false;
+			}
+		}
+	}
+	return true;
+}
+
+bool drawSky(const Cell& cell, World& world, const RenderCamera& camera)
+{
+	if (cell.sky.empty() || world.underWater(camera.pos[2]))
+		return true;
+	sceGuDisable(GU_DEPTH_TEST);
+	const float centered[12] = { 1, 0, 0, camera.pos[0], 0, 1, 0, camera.pos[1], 0, 0, 1, camera.pos[2] };
+	const bool layered = cell.sky.size() >= 2 && cell.sky[1].tex < 0 && (cell.sky[1].flags & BATCH_BLEND);
+	for (size_t i = 0; i < cell.sky.size(); ++i)
+	{
+		float tint[3] = { 1.0f, 1.0f, 1.0f };
+		const float* tintPtr = nullptr;
+		if (layered && world.game.hasWeather && i < 2)
+		{
+			const int channel = i == 0 ? 1 : 0; // horizon/fog dome, then overhead/sky dome
+			for (int c = 0; c < 3; ++c)
+				tint[c] = world.weatherColour(channel, c);
+			tintPtr = tint;
+		}
+		else if (layered && world.game.hasWeather && i >= 2)
+		{
+			for (int c = 0; c < 3; ++c)
+				tint[c] = world.weatherColour(1, c) + 0.13f;
+			tintPtr = tint;
+		}
+		if (!drawBatch(cell, cell.sky[i], centered, nullptr, 1.0f, tintPtr))
+		{
+			sceGuEnable(GU_DEPTH_TEST);
+			return false;
+		}
+	}
+	sceGuEnable(GU_DEPTH_TEST);
+	return true;
+}
+
+void effectPlace(const World& world, const RenderState::Vfx& visual, const FpPiece& piece, float out[12])
+{
+	const float translated[12] = { 1, 0, 0, visual.pos[0], 0, 1, 0, visual.pos[1], 0, 0, 1, visual.pos[2] };
+	std::memcpy(out, translated, sizeof(translated));
+	if (visual.world && visual.follow >= 0 && static_cast<size_t>(visual.follow) < world.refs.size())
+	{
+		float x[12], y[12], next[12];
+		rotationX(-world.refs[visual.follow].rot[0], x);
+		rotationY(-world.refs[visual.follow].rot[1], y);
+		multiply34(out, x, next); std::memcpy(out, next, sizeof(next));
+		multiply34(out, y, next); std::memcpy(out, next, sizeof(next));
+	}
+	float z[12], next[12];
+	rotationZ(-visual.yaw, z);
+	multiply34(out, z, next); std::memcpy(out, next, sizeof(next));
+	const float grow = visual.scale * (piece.length > 0.0f
+		? 1.0f : 0.6f + 0.4f * std::min(1.0f, visual.age / 0.25f));
+	const float scale[12] = { grow, 0, 0, 0, 0, grow, 0, 0, 0, 0, grow, 0 };
+	multiply34(out, scale, next); std::memcpy(out, next, sizeof(next));
+}
+
+const PlatformTexture* effectTexture(Session& session, int effect, bool overrideTexture,
+	const PlatformTexture* own)
+{
+	if (!overrideTexture || effect < 0) return own;
+	auto name = session.w.game.firstPerson.ptex.find(effect);
+	if (name == session.w.game.firstPerson.ptex.end() || name->second.empty()) return own;
+	auto cached = session.skyTextures.find(name->second);
+	if (cached != session.skyTextures.end()) return cached->second ? cached->second : own;
+	PlatformTexture* texture = session.w.textures.acquire(session.w.dataDir, name->second);
+	session.skyTextures[name->second] = texture;
+	return texture ? texture : own;
+}
+
+bool drawEffectMeshes(const Cell& cell, Session& session, const RenderCamera& camera)
+{
+	World& world = session.w;
+	for (RenderState::Vfx& visual : session.vfx)
+	{
+		const float dx = visual.pos[0] - camera.pos[0], dy = visual.pos[1] - camera.pos[1], dz = visual.pos[2] - camera.pos[2];
+		const float range = visual.world ? RenderState::kWorldFxRange : RenderState::kVfxRange;
+		if (dx * dx + dy * dy + dz * dz > range * range)
+			continue;
+		FpPiece* piece = session.vm.piece(world, visual.piece);
+		if (!piece)
+			continue;
+		float base[12];
+		effectPlace(world, visual, *piece, base);
+		const float age = visual.loop && piece->length > 0.0f ? std::fmod(visual.age, piece->length) : visual.age;
+		const float trackTime = visual.loop && piece->length > 0.0f ? age : visual.age;
+		for (ActorMesh& mesh : piece->meshes)
+		{
+			if (!mesh.sprites.empty())
+			{
+				// MW3DS stores one emission record per loop cycle: birth, position, velocity, life, size.
+				// Keep the PSP's per-frame work bounded and append geometry until the shared sprite cap.
+				if (mesh.tex < 0 || static_cast<size_t>(mesh.tex) >= piece->textures.size())
+					continue;
+				const float cycle = visual.loop && piece->length > 0.0f ? std::fmod(visual.age, piece->length) : visual.age;
+				for (size_t r = 0; r + 9 <= mesh.sprites.size() && s_spriteCount < kMaxParticleSprites; r += 9)
+				{
+					const float* p = &mesh.sprites[r];
+					float particleAge = cycle - p[0];
+					if (visual.loop && particleAge < 0.0f) particleAge += piece->length;
+					if (particleAge < 0.0f || particleAge >= p[7] || p[7] <= 0.0f) continue;
+					float local[3];
+					for (int a = 0; a < 3; ++a) local[a] = p[1+a] + p[4+a]*particleAge + 0.5f*mesh.spriteAccel[a]*particleAge*particleAge;
+					float center[3]; transformPoint(base, local, center);
+					float half = p[8] * visual.scale;
+					if (mesh.spriteGrow > 0.0f && particleAge < mesh.spriteGrow) half *= particleAge / mesh.spriteGrow;
+					if (mesh.spriteFade > 0.0f && p[7] - particleAge < mesh.spriteFade) half *= (p[7] - particleAge) / mesh.spriteFade;
+					if (half <= 0.001f) continue;
+					std::uint32_t color = mesh.spriteKeyC.empty() ? 0xFFFFFFFFu : mesh.spriteKeyC[0];
+					float f = particleAge / p[7];
+					for (size_t k = 0; k + 1 < mesh.spriteKeyT.size() && k + 1 < mesh.spriteKeyC.size(); ++k)
+						if (f >= mesh.spriteKeyT[k]) { float t0=mesh.spriteKeyT[k], t1=mesh.spriteKeyT[k+1]; float w=t1>t0?std::min(1.0f,(f-t0)/(t1-t0)):1.0f; color=0; for(int ch=0;ch<4;++ch){float x0=(mesh.spriteKeyC[k]>>(8*ch))&255, x1=(mesh.spriteKeyC[k+1]>>(8*ch))&255; color |= static_cast<std::uint32_t>(x0+(x1-x0)*w)<<(8*ch);} }
+					const unsigned int q=s_spriteCount++, v=q*4, ix=q*6;
+					float right[3]={std::cos(camera.yaw),-std::sin(camera.yaw),0}, up[3]={std::sin(camera.yaw)*std::sin(camera.pitch),std::cos(camera.yaw)*std::sin(camera.pitch),std::cos(camera.pitch)};
+					const float signs[4][2]={{-1,-1},{1,-1},{1,1},{-1,1}};
+					for(unsigned int c=0;c<4;++c){SpriteSource& out=s_spriteVertices[v+c]; out.u=(c==1||c==2)?1:0; out.v=(c>=2)?1:0; out.color=color; out.x=center[0]+half*(right[0]*signs[c][0]+up[0]*signs[c][1]); out.y=center[1]+half*(right[1]*signs[c][0]+up[1]*signs[c][1]); out.z=center[2]+half*(right[2]*signs[c][0]+up[2]*signs[c][1]);}
+					const unsigned short inds[6]={static_cast<unsigned short>(v),static_cast<unsigned short>(v+1),static_cast<unsigned short>(v+2),static_cast<unsigned short>(v),static_cast<unsigned short>(v+2),static_cast<unsigned short>(v+3)}; std::memcpy(&s_spriteIndices[ix],inds,sizeof(inds));
+					CellBatch sprite{}; sprite.tex=mesh.tex; sprite.flags=BATCH_BLEND|BATCH_TEST|BATCH_TWO_SIDED|BATCH_CLAMP|(mesh.flags&BATCH_ADDITIVE); sprite.numVerts=4; sprite.numIndices=6; sprite.verts=&s_spriteVertices[v]; sprite.indices=&s_spriteIndices[ix]; sprite.stride=sizeof(GuVertex); sprite.uvScale[0]=sprite.uvScale[1]=1.0f;
+					const PlatformTexture* texture = effectTexture(session, visual.effect, mesh.fx, piece->textures[mesh.tex]);
+					if (!drawOrDefer(cell,sprite,camera,center,nullptr,nullptr,1.0f,nullptr,texture,true,0.0f,0.0f,true)) return false;
+				}
+				continue;
+			}
+			float transform[12];
+			if (!pspEffectRender::trackMatrix(mesh.track.data(), mesh.track.size() / 12, mesh.radius,
+				mesh.billboard, base, age, camera.yaw, camera.pitch, transform))
+				continue;
+			CellBatch batch{};
+			batch.tex = mesh.tex;
+			batch.flags = mesh.flags & (BATCH_BLEND | BATCH_TEST | BATCH_TWO_SIDED | BATCH_CLAMP | BATCH_ADDITIVE);
+			batch.alphaRef = mesh.alphaRef;
+			batch.numVerts = mesh.numVerts;
+			batch.numIndices = mesh.numIndices;
+			batch.verts = mesh.verts;
+			batch.indices = mesh.indices;
+			batch.stride = 24;
+			float alpha = 1.0f, uvU = 0.0f, uvV = 0.0f;
+			if (!mesh.alphaTrack.empty())
+			{
+				const size_t count = mesh.alphaTrack.size();
+				const size_t frame = pspEffectRender::frame(trackTime, kVfxFps, count, visual.loop);
+				alpha = mesh.alphaTrack[frame];
+			}
+			if (!mesh.uvTrack.empty())
+			{
+				const size_t count = mesh.uvTrack.size() / 2;
+				const size_t frame = pspEffectRender::frame(trackTime, kVfxFps, count, visual.loop);
+				uvU = mesh.uvTrack[frame * 2];
+				uvV = -mesh.uvTrack[frame * 2 + 1];
+			}
+			if (mesh.flipFrames && mesh.flipCols && mesh.flipRows)
+			{
+				const int frame = static_cast<int>(pspEffectRender::frame(visual.age, mesh.flipFps, mesh.flipFrames, visual.loop));
+				uvU = static_cast<float>(frame % mesh.flipCols) / mesh.flipCols;
+				uvV = -static_cast<float>(frame / mesh.flipCols) / mesh.flipRows;
+			}
+			if (alpha < 0.999f)
+				batch.flags |= BATCH_BLEND;
+			if (!mesh.pathFrames.empty())
+			{
+				const size_t frame = pspEffectRender::frame(visual.age, mesh.pathFps, mesh.pathFrames.size(), false);
+				batch.verts = mesh.pathFrames[frame];
+			}
+			const PlatformTexture* texture = mesh.tex >= 0 && static_cast<size_t>(mesh.tex) < piece->textures.size()
+				? piece->textures[mesh.tex] : nullptr;
+			texture = effectTexture(session, visual.effect, mesh.fx, texture);
+			const float center[3] = { transform[3], transform[7], transform[11] };
+			if (!drawOrDefer(cell, batch, camera, center, transform, nullptr, alpha, nullptr, texture, true, uvU, uvV))
+				return false;
+		}
+	}
+	// Creature spray state is simulated by Session in bone/world space. Draw only visible refs in range;
+	// the live list is already age-advanced and bounded per creature by updateCreatureFx.
+	for (auto& entry : session.creatureFx)
+	{
+		const int refIndex = entry.first;
+		if (refIndex < 0 || static_cast<size_t>(refIndex) >= world.refs.size()) continue;
+		const Ref& ref = world.refs[refIndex];
+		if (!ref.visible()) continue;
+		Actor* actor = world.actorOf(refIndex);
+		if (!actor) continue;
+		const float dx = actor->place[3] - camera.pos[0], dy = actor->place[7] - camera.pos[1], dz = actor->place[11] - camera.pos[2];
+		if (dx*dx + dy*dy + dz*dz > RenderState::kVfxRange * RenderState::kVfxRange) continue;
+		FpPiece* piece = session.vm.piece(world, entry.second.piece);
+		if (!piece) continue;
+		const std::vector<float>& live = entry.second.live;
+		for (size_t i = 0; i + 10 <= live.size() && s_spriteCount < kMaxParticleSprites; i += 10)
+		{
+			const size_t meshIndex = static_cast<size_t>(live[i]);
+			if (meshIndex >= piece->meshes.size()) continue;
+			const ActorMesh& mesh = piece->meshes[meshIndex];
+			if (mesh.tex < 0 || static_cast<size_t>(mesh.tex) >= piece->textures.size()) continue;
+			const float age = live[i+7], life = live[i+8];
+			if (age < 0.0f || life <= 0.0f || age >= life) continue;
+			float half = live[i+9];
+			if (mesh.spriteGrow > 0.0f && age < mesh.spriteGrow) half *= age / mesh.spriteGrow;
+			if (mesh.spriteFade > 0.0f && life-age < mesh.spriteFade) half *= (life-age) / mesh.spriteFade;
+			if (half <= 0.001f) continue;
+			const float fraction = age / life;
+			std::uint32_t color = mesh.spriteKeyC.empty() ? 0xFFFFFFFFu : mesh.spriteKeyC[0];
+			for (size_t k=0; k+1<mesh.spriteKeyT.size() && k+1<mesh.spriteKeyC.size(); ++k)
+				if (fraction >= mesh.spriteKeyT[k])
+				{
+					const float t0=mesh.spriteKeyT[k], t1=mesh.spriteKeyT[k+1];
+					const float weight=t1>t0 ? std::min(1.0f,(fraction-t0)/(t1-t0)) : 1.0f;
+					color=0;
+					for(int ch=0;ch<4;++ch)
+					{
+						const float a=(mesh.spriteKeyC[k]>>(8*ch))&255, b=(mesh.spriteKeyC[k+1]>>(8*ch))&255;
+						color |= static_cast<std::uint32_t>(a+(b-a)*weight)<<(8*ch);
+					}
+				}
+			const unsigned int q=s_spriteCount++, v=q*4, ix=q*6;
+			const float right[3]={std::cos(camera.yaw),-std::sin(camera.yaw),0};
+			const float up[3]={std::sin(camera.yaw)*std::sin(camera.pitch),std::cos(camera.yaw)*std::sin(camera.pitch),std::cos(camera.pitch)};
+			const float signs[4][2]={{-1,-1},{1,-1},{1,1},{-1,1}};
+			for(unsigned int c=0;c<4;++c)
+			{
+				SpriteSource& out=s_spriteVertices[v+c];
+				out.u=(c==1||c==2)?1:0; out.v=(c>=2)?1:0; out.color=color;
+				out.x=live[i+1]+half*(right[0]*signs[c][0]+up[0]*signs[c][1]);
+				out.y=live[i+2]+half*(right[1]*signs[c][0]+up[1]*signs[c][1]);
+				out.z=live[i+3]+half*(right[2]*signs[c][0]+up[2]*signs[c][1]);
+			}
+			const unsigned short inds[6]={static_cast<unsigned short>(v),static_cast<unsigned short>(v+1),static_cast<unsigned short>(v+2),static_cast<unsigned short>(v),static_cast<unsigned short>(v+2),static_cast<unsigned short>(v+3)};
+			std::memcpy(&s_spriteIndices[ix],inds,sizeof(inds));
+			CellBatch sprite{}; sprite.tex=mesh.tex; sprite.flags=BATCH_BLEND|BATCH_TEST|BATCH_TWO_SIDED|(mesh.flags&BATCH_ADDITIVE);
+			sprite.flags |= BATCH_CLAMP;
+			sprite.numVerts=4; sprite.numIndices=6; sprite.verts=&s_spriteVertices[v]; sprite.indices=&s_spriteIndices[ix];
+			sprite.stride=sizeof(GuVertex); sprite.uvScale[0]=sprite.uvScale[1]=1.0f;
+			const float center[3]={live[i+1],live[i+2],live[i+3]};
+			if (!drawOrDefer(cell,sprite,camera,center,nullptr,nullptr,1.0f,nullptr,piece->textures[mesh.tex],true,0.0f,0.0f,true)) return false;
+		}
+	}
+	return true;
+}
+
+void setupFog(const Cell& cell, const World* world, const RenderCamera& camera, float farPlane)
+{
+	sceGuDisable(GU_FOG);
+	if (cell.fogEnd <= 0.0f)
+		return;
+	float end = std::min(cell.fogEnd, farPlane);
+	float start = std::min(cell.fogStart, end);
+	const bool weather = world && world->game.hasWeather && cell.underSky();
+	if (weather && world->weatherFogStart() > -1.5f)
+		start = std::min(end, 7168.0f) * world->weatherFogStart();
+	if (world && world->underWater(camera.pos[2]))
+		start = end * (1.0f - world->underwaterFog());
+	start = fmaxf(0.0f, fminf(start, end));
+	unsigned int color = 0xFF000000u | (static_cast<unsigned int>(cell.fog[2]) << 16)
+		| (static_cast<unsigned int>(cell.fog[1]) << 8) | cell.fog[0];
+	if (weather)
+	{
+		unsigned int rgb[3];
+		for (int c = 0; c < 3; ++c)
+			rgb[c] = static_cast<unsigned int>(fminf(255.0f, fmaxf(0.0f, world->weatherColour(1, c) * 255.0f + 0.5f)));
+		color = 0xFF000000u | (rgb[2] << 16) | (rgb[1] << 8) | rgb[0];
+	}
+	sceGuFog(start, end, color);
+	sceGuEnable(GU_FOG);
+}
+}
+
+int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fovDegrees,
+	float nearPlane, float farPlane, World* world, PlayerBody* playerBody, Session* session)
+{
+	s_frameGeometryUsed = 0; // the preceding frame finished at main.c's sceGuSync
+	if (!(fovDegrees > 0.0f && fovDegrees < 180.0f) || !(nearPlane > 0.0f) || !(farPlane > nearPlane))
+		return -1;
+	s_transparentCount = 0;
+	s_spriteCount = 0;
+	const float cp = std::cos(camera.pitch);
+	s_cameraForward[0] = std::sin(camera.yaw) * cp;
+	s_cameraForward[1] = std::cos(camera.yaw) * cp;
+	s_cameraForward[2] = std::sin(camera.pitch);
+	s_worldTime = pspUV::sanitizeWorldTime(world ? world->time : 0.0f);
+	ScePspFVector3 eye = { camera.pos[0], camera.pos[1], camera.pos[2] };
+	ScePspFVector3 target = { camera.pos[0] + std::sin(camera.yaw) * cp,
+		camera.pos[1] + std::cos(camera.yaw) * cp, camera.pos[2] + std::sin(camera.pitch) };
+	ScePspFVector3 up = { 0.0f, 0.0f, 1.0f };
+	sceGumMatrixMode(GU_PROJECTION);
+	sceGumLoadIdentity();
+	sceGumPerspective(fovDegrees, 480.0f / 272.0f, nearPlane, farPlane);
+	sceGumMatrixMode(GU_VIEW);
+	sceGumLoadIdentity();
+	sceGumLookAt(&eye, &target, &up);
+	sceGumMatrixMode(GU_MODEL);
+	sceGumLoadIdentity();
+	sceGuDepthRange(65535, 0);
+	sceGuEnable(GU_DEPTH_TEST);
+	sceGuDepthFunc(GU_GEQUAL);
+	sceGuEnable(GU_SCISSOR_TEST);
+	sceGuScissor(0, 0, 480, 272);
+	sceGuDisable(GU_FOG);
+	if (world && world->current >= 0 && !drawSky(cell, *world, camera))
+		return -1;
+	setupFog(cell, world, camera, farPlane);
+	int draws = 0;
+	for (const CellBatch& batch : cell.batches)
+	{
+		const float center[3] = { (batch.bmin[0] + batch.bmax[0]) * 0.5f,
+			(batch.bmin[1] + batch.bmax[1]) * 0.5f, (batch.bmin[2] + batch.bmax[2]) * 0.5f };
+		if (!drawOrDefer(cell, batch, camera, center))
+			return -1;
+		if (batch.numIndices >= 3 && batch.verts && batch.indices)
+			++draws;
+	}
+	for (const SharedPlace& place : cell.places)
+	{
+		if (world && place.ref >= 0
+			&& (static_cast<size_t>(place.ref) >= world->refs.size()
+				|| world->refs[place.ref].at >= 0 || !world->refs[place.ref].visible()))
+			continue;
+		if (place.model >= cell.models.size())
+			continue;
+		if (place.maxDist > 0.0f)
+		{
+			const float dx = place.m[3] - camera.pos[0];
+			const float dy = place.m[7] - camera.pos[1];
+			const float dz = place.m[11] - camera.pos[2];
+			if (dx * dx + dy * dy + dz * dz > place.maxDist * place.maxDist)
+				continue;
+		}
+		const SharedModel& model = cell.models[place.model];
+		if (!model.colors || model.numVerts == 0)
+			continue;
+		const size_t placeIndex = &place - cell.places.data();
+		const size_t colorSet = model.sets == 1 ? 0 : placeIndex - model.firstPlace;
+		if (colorSet >= model.sets)
+			continue;
+		const unsigned char* placeColors = model.colors + colorSet * model.numVerts * 4;
+		const float center[3] = { (place.bmin[0] + place.bmax[0]) * 0.5f,
+			(place.bmin[1] + place.bmax[1]) * 0.5f, (place.bmin[2] + place.bmax[2]) * 0.5f };
+		for (unsigned int i = model.firstBatch; i < model.firstBatch + model.numBatches; ++i)
+		{
+			const CellBatch& batch = cell.shared[i];
+			if (batch.colorAt > model.numVerts || batch.numVerts > model.numVerts - batch.colorAt)
+				continue;
+			if (!drawOrDefer(cell, batch, camera, center, place.m, placeColors + batch.colorAt * 4))
+				return -1;
+			if (batch.numIndices >= 3 && batch.verts && batch.indices)
+				++draws;
+		}
+	}
+	if (world && !drawActors(*world, camera, playerBody))
+		return -1;
+	if (world && !drawDoors(*world, camera))
+		return -1;
+	if (session && !drawEffectMeshes(cell, *session, camera))
+		return -1;
+	if (!drawTransparentQueue())
+		return -1;
+	sceGuDisable(GU_ALPHA_TEST);
+	sceGuDisable(GU_BLEND);
+	sceGuDisable(GU_CULL_FACE);
+	sceGuDisable(GU_TEXTURE_2D);
+	sceGuDisable(GU_FOG);
+	sceGuDepthMask(GU_FALSE);
+	return draws;
+}
+
+int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& camera)
+{
+	if (!viewModel.ready || !viewModel.visible || viewModel.set.actors.empty())
+		return 0;
+	Actor& actor = viewModel.set.actors[0];
+	if (actor.skeleton < 0 || static_cast<size_t>(actor.skeleton) >= viewModel.set.skeletons.size())
+		return -1;
+	const Skeleton& skeleton = actorSkeleton(viewModel.set, actor.skeleton);
+	if (actor.pose.size() < skeleton.bones.size() * 12)
+		return -1;
+	float eyeOffset[3] = { 0.0f, 0.0f, 0.0f };
+	for (size_t i = 0; i < skeleton.bones.size(); ++i)
+		if (strcasecmp(skeleton.bones[i].name, "camera") == 0)
+		{
+			eyeOffset[0] = actor.pose[i * 12 + 3];
+			eyeOffset[1] = actor.pose[i * 12 + 7];
+			eyeOffset[2] = actor.pose[i * 12 + 11];
+			break;
+		}
+	const float cy = std::cos(camera.yaw), sy = std::sin(camera.yaw);
+	const float cp = std::cos(camera.pitch), sp = std::sin(camera.pitch);
+	const float place[12] = {
+		cy, sy * cp, -sy * sp, camera.pos[0] - cy * eyeOffset[0] - sy * cp * eyeOffset[1] + sy * sp * eyeOffset[2],
+		-sy, cy * cp, -cy * sp, camera.pos[1] + sy * eyeOffset[0] - cy * cp * eyeOffset[1] + cy * sp * eyeOffset[2],
+		0.0f, sp, cp, camera.pos[2] - sp * eyeOffset[1] - cp * eyeOffset[2]
+	};
+	std::memcpy(actor.place, place, sizeof(place));
+	if (!actor.deformed || actor.skinSerial != actor.poseSerial || actor.frozen)
+	{
+		actorDeform(viewModel.set, actor);
+		actor.deformed = true;
+	}
+	int shieldBone = -1;
+	const bool torchOnly = viewModel.action == VM_NONE && viewModel.torch;
+	if (torchOnly)
+		for (size_t i = 0; i < skeleton.bones.size(); ++i)
+			if (strcasecmp(skeleton.bones[i].name, "shield bone") == 0)
+			{
+				shieldBone = static_cast<int>(i);
+				break;
+			}
+	int draws = 0;
+	const Cell& textureCell = world.here();
+	for (ActorMesh& mesh : actor.meshes)
+	{
+		if (torchOnly && mesh.bone != shieldBone)
+			continue;
+		if (((mesh.flags & ACTOR_MESH_WEAPON) && !actor.showWeapon) || !actorMeshShown(actor, mesh))
+			continue;
+		CellBatch batch{};
+		batch.tex = mesh.tex;
+		batch.flags = mesh.flags & (BATCH_BLEND | BATCH_TEST | BATCH_TWO_SIDED | BATCH_CLAMP | BATCH_ADDITIVE);
+		batch.alphaRef = mesh.alphaRef;
+		batch.numVerts = mesh.numVerts;
+		batch.numIndices = mesh.numIndices;
+		batch.verts = mesh.verts;
+		batch.indices = mesh.indices;
+		batch.stride = 24;
+		const float alpha = actor.alpha * actorMeshFade(actor, mesh);
+		if (alpha < 0.999f)
+			batch.flags |= BATCH_BLEND;
+		float transform[12];
+		actorMeshMatrix(actor, mesh, transform);
+		const PlatformTexture* texture = mesh.tex >= 0 && static_cast<size_t>(mesh.tex) < viewModel.textures.size()
+			? viewModel.textures[mesh.tex] : nullptr;
+		if (!drawBatch(textureCell, batch, transform, nullptr, alpha, nullptr, texture, true))
+			return -1;
+		if (mesh.numIndices >= 3 && mesh.verts && mesh.indices)
+			++draws;
+	}
+	// First-person particle records use the animated mesh's bone transform. Evaluate their ages from
+	// the current animation clock, including the converter's bounded repeat schedule.
+	for (ActorMesh& mesh : actor.meshes)
+	{
+		if (mesh.sprites.empty() || mesh.tex < 0 || static_cast<size_t>(mesh.tex) >= viewModel.textures.size()) continue;
+		float transform[12]; actorMeshMatrix(actor, mesh, transform);
+		const float now = mesh.driven ? actor.driveT : actor.time;
+		const float period = mesh.spriteRepeat[0], from = mesh.spriteRepeat[1], until = mesh.spriteRepeat[2];
+		const unsigned int firstSprite = s_spriteCount;
+		for (size_t r=0; r+9<=mesh.sprites.size() && s_spriteCount<kMaxParticleSprites; r+=9)
+		{
+			const float* p=&mesh.sprites[r];
+			float age=now-p[0];
+			if (period>0.0f)
+			{
+				if (now<from || now>=until) continue;
+				const float offset=p[0]-from;
+				const float emission=offset+std::floor((now-offset)/period)*period;
+				age=now-emission;
+			}
+			if (age<0.0f || age>=p[7] || p[7]<=0.0f) continue;
+			float local[3];
+			for(int a=0;a<3;++a) local[a]=p[1+a]+p[4+a]*age+0.5f*mesh.spriteAccel[a]*age*age;
+			float center[3]; transformPoint(transform,local,center);
+			float half=p[8];
+			if(mesh.spriteGrow>0.0f && age<mesh.spriteGrow) half*=age/mesh.spriteGrow;
+			if(mesh.spriteFade>0.0f && p[7]-age<mesh.spriteFade) half*=(p[7]-age)/mesh.spriteFade;
+			if(half<=0.001f) continue;
+			std::uint32_t color=mesh.spriteKeyC.empty()?0xFFFFFFFFu:mesh.spriteKeyC[0];
+			const float fraction=age/p[7];
+			for(size_t k=0;k+1<mesh.spriteKeyT.size()&&k+1<mesh.spriteKeyC.size();++k) if(fraction>=mesh.spriteKeyT[k])
+			{
+				const float t0=mesh.spriteKeyT[k],t1=mesh.spriteKeyT[k+1],w=t1>t0?std::min(1.0f,(fraction-t0)/(t1-t0)):1.0f;
+				color=0;
+				for(int ch=0;ch<4;++ch){const float a=(mesh.spriteKeyC[k]>>(8*ch))&255,b=(mesh.spriteKeyC[k+1]>>(8*ch))&255;color|=static_cast<std::uint32_t>(a+(b-a)*w)<<(8*ch);}
+			}
+			const unsigned int q=s_spriteCount++,v=q*4;
+			const float right[3]={std::cos(camera.yaw),-std::sin(camera.yaw),0};
+			const float up[3]={std::sin(camera.yaw)*std::sin(camera.pitch),std::cos(camera.yaw)*std::sin(camera.pitch),std::cos(camera.pitch)};
+			const float signs[4][2]={{-1,-1},{1,-1},{1,1},{-1,1}};
+			for(unsigned int c=0;c<4;++c){SpriteSource& out=s_spriteVertices[v+c];out.x=center[0]+half*(right[0]*signs[c][0]+up[0]*signs[c][1]);out.y=center[1]+half*(right[1]*signs[c][0]+up[1]*signs[c][1]);out.z=center[2]+half*(right[2]*signs[c][0]+up[2]*signs[c][1]);out.u=(c==1||c==2)?1:0;out.v=(c>=2)?1:0;out.color=color;}
+		}
+		const unsigned int spriteTotal = s_spriteCount - firstSprite;
+		for (unsigned int offset = 0; offset < spriteTotal; offset += 100)
+		{
+			const unsigned int count = std::min(100u, spriteTotal - offset);
+			for (unsigned int q = 0; q < count; ++q)
+			{
+				std::memcpy(&s_sortedSpriteVertices[q * 4], &s_spriteVertices[(firstSprite + offset + q) * 4],
+					4 * sizeof(SpriteSource));
+				const unsigned int v = q * 4, ix = q * 6;
+				const unsigned short indices[6] = { static_cast<unsigned short>(v), static_cast<unsigned short>(v+1),
+					static_cast<unsigned short>(v+2), static_cast<unsigned short>(v), static_cast<unsigned short>(v+2),
+					static_cast<unsigned short>(v+3) };
+				std::memcpy(&s_sortedSpriteIndices[ix], indices, sizeof(indices));
+			}
+			CellBatch sprite{};
+			sprite.tex = mesh.tex;
+			sprite.flags = BATCH_BLEND | BATCH_TEST | BATCH_TWO_SIDED | BATCH_CLAMP | (mesh.flags & BATCH_ADDITIVE);
+			sprite.numVerts = count * 4;
+			sprite.numIndices = count * 6;
+			sprite.verts = s_sortedSpriteVertices;
+			sprite.indices = s_sortedSpriteIndices;
+			sprite.stride = sizeof(SpriteSource);
+			if (!drawBatch(world.here(), sprite, nullptr, nullptr, 1.0f, nullptr, viewModel.textures[mesh.tex], true))
+				return -1;
+		}
+	}
+	sceGuDisable(GU_ALPHA_TEST);
+	sceGuDisable(GU_BLEND);
+	sceGuDisable(GU_TEXTURE_2D);
+	return draws;
+}
+
+int pspRenderLocalMap(World& world, float centerX, float centerY, float extent, float topZ, float depth)
+{
+	if (world.current < 0 || !(extent > 0.0f) || !(depth > 0.5f))
+		return -1;
+	s_worldTime = pspUV::sanitizeWorldTime(world.time);
+	const float mapHeight = extent * (272.0f / 480.0f);
+	ScePspFVector3 eye = { centerX, centerY, topZ };
+	ScePspFVector3 target = { centerX, centerY, topZ - 1.0f };
+	ScePspFVector3 up = { 0.0f, 1.0f, 0.0f };
+	sceGuClearDepth(0);
+	sceGuClear(GU_DEPTH_BUFFER_BIT);
+	sceGuDisable(GU_FOG);
+	sceGuDisable(GU_ALPHA_TEST);
+	sceGuDepthRange(65535, 0);
+	sceGuEnable(GU_DEPTH_TEST);
+	sceGuDepthFunc(GU_GEQUAL);
+	sceGuDepthMask(GU_TRUE);
+	sceGuEnable(GU_SCISSOR_TEST);
+	sceGuScissor(0, 0, 480, 272);
+	sceGumMatrixMode(GU_PROJECTION);
+	sceGumLoadIdentity();
+	sceGumOrtho(-extent * 0.5f, extent * 0.5f, -mapHeight * 0.5f, mapHeight * 0.5f, 0.5f, depth);
+	sceGumMatrixMode(GU_VIEW);
+	sceGumLoadIdentity();
+	sceGumLookAt(&eye, &target, &up);
+	sceGumMatrixMode(GU_MODEL);
+	sceGumLoadIdentity();
+	sceGuDisable(GU_FOG);
+	const Cell& cell = world.here();
+	int draws = 0;
+	for (const CellBatch& batch : cell.batches)
+	{
+		if (!drawBatch(cell, batch))
+			return -1;
+		if (batch.verts && batch.indices && batch.numIndices >= 3)
+			++draws;
+	}
+	for (const SharedPlace& place : cell.places)
+	{
+		if (place.ref >= 0 && (static_cast<size_t>(place.ref) >= world.refs.size()
+			|| world.refs[place.ref].at >= 0 || !world.refs[place.ref].visible()))
+			continue;
+		if (place.model >= cell.models.size())
+			continue;
+		const SharedModel& model = cell.models[place.model];
+		if (!model.colors || model.numVerts == 0)
+			continue;
+		const size_t placeIndex = &place - cell.places.data();
+		const size_t colorSet = model.sets == 1 ? 0 : placeIndex - model.firstPlace;
+		if (colorSet >= model.sets)
+			continue;
+		const unsigned char* placeColors = model.colors + colorSet * model.numVerts * 4;
+		for (unsigned int i = model.firstBatch; i < model.firstBatch + model.numBatches; ++i)
+		{
+			const CellBatch& batch = cell.shared[i];
+			if (batch.colorAt > model.numVerts || batch.numVerts > model.numVerts - batch.colorAt)
+				continue;
+			if (!drawBatch(cell, batch, place.m, placeColors + batch.colorAt * 4))
+				return -1;
+			if (batch.verts && batch.indices && batch.numIndices >= 3)
+				++draws;
+		}
+	}
+	RenderCamera mapCamera{};
+	mapCamera.pos[0] = centerX;
+	mapCamera.pos[1] = centerY;
+	mapCamera.pos[2] = world.player.feet[2];
+	if (!drawDoors(world, mapCamera, std::max(7168.0f, extent)))
+		return -1;
+	sceGuDisable(GU_ALPHA_TEST);
+	sceGuDisable(GU_BLEND);
+	sceGuDisable(GU_CULL_FACE);
+	sceGuDisable(GU_TEXTURE_2D);
+	sceGuDisable(GU_FOG);
+	sceGuDepthMask(GU_FALSE);
+	sceGuDepthFunc(GU_GEQUAL);
+	sceGumMatrixMode(GU_PROJECTION);
+	sceGumLoadIdentity();
+	sceGumPerspective(60.0f, 480.0f / 272.0f, 0.5f, 7168.0f);
+	sceGumMatrixMode(GU_VIEW);
+	sceGumLoadIdentity();
+	sceGumMatrixMode(GU_MODEL);
+	sceGumLoadIdentity();
+	return draws;
+}

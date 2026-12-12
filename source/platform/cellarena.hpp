@@ -1,9 +1,11 @@
 #pragma once
 
-#include <3ds.h>
 #include <cstddef>
 #include <new>
 #include <vector>
+
+#include "platform/cellarena_sync.hpp"
+#include "platform/mutex.hpp"
 
 // A cell's big blocks (its collision: vertices, triangles, the grid's lists) in an arena of their own, set aside at start-up.
 // In the one heap they came and went between the small blocks that live longer (a reference's lists, an actor's state,
@@ -36,7 +38,7 @@ private:
 	Block* bins_[kBins] = {};
 	char* base_ = nullptr;
 	size_t size_ = 0, used_ = 0;
-	LightLock lock_ = 1;                     // unlocked (LightLock_Init sets 1)
+	PlatformMutex lock_{ "MWPSP cell arena" };
 };
 // The cells' collision; and the script trees read back from the card (mwscript/scriptstore.cpp), whose coming and
 // going every few seconds cut the heap the same way

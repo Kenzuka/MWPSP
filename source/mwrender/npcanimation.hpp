@@ -8,6 +8,7 @@
 
 #include "mwrender/animation.hpp"
 #include "mwrender/viewmodel.hpp"
+#include "platform/render_types.hpp"
 
 struct World;
 
@@ -51,7 +52,7 @@ struct PlayerBody
 	bool ready = false;
 	int skel = -1;                                // index into the shared NPC skeletons
 	ActorSet set;                                 // actors[0]: the player
-	std::vector<C3D_Tex*> textures;               // indexed by the meshes' tex
+	std::vector<PlatformTexture*> textures;       // indexed by the meshes' tex
 	std::unordered_map<std::string, FpPiece*> pieces;   // bones resolved against this skeleton
 	std::string builtFor, forRace;
 	std::string weapon;                           // the piece on the weapon bone ("" when none is out)

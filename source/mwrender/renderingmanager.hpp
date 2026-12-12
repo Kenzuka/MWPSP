@@ -3,6 +3,7 @@
 #include <3ds.h>
 #include <vector>
 
+#include "platform/render_types.hpp"
 #include "mwworld/worldimp.hpp"
 
 // The frame's drawing time by pass, summed until main logs it once a second ("profile draw"): the wait for the GPU
@@ -17,13 +18,6 @@ static inline void drawProfAdd(int pass, u64& since)
 	g_profDraw[pass] += (now - since) * 1000.0f / SYSCLOCK_ARM11;
 	since = now;
 }
-
-// Camera in Morrowind coordinates (Z up). Yaw 0 looks north (+Y), positive turns toward +X.
-struct RenderCamera
-{
-	float pos[3];
-	float yaw, pitch;
-};
 
 enum
 {

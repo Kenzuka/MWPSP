@@ -1,15 +1,11 @@
 // The journal: quest entries and indexes, and the topics log
 #include "mwworld/worldimp.hpp"
 
-#include <3ds.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-
-extern "C" u32 __ctru_heap_size;
-#include <malloc.h>
 
 void World::setJournal(const std::string& quest, int index)
 {

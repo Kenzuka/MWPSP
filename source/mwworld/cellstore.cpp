@@ -2,7 +2,6 @@
 #include "mwworld/worldimp.hpp"
 #include "components/files/datapath.hpp"
 
-#include <3ds.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -10,9 +9,7 @@
 #include <cstring>
 
 #include "extern/cjson/cJSON.h"
-extern "C" u32 __ctru_heap_size;
-#include <malloc.h>
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "components/files/zfile.hpp"
 #include "mwworld/worldhelpers.hpp"
 #include "mwmechanics/combathelpers.hpp"
@@ -20,18 +17,7 @@ extern "C" u32 __ctru_heap_size;
 #include <zlib.h>
 #include <array>
 #include <functional>
-#include <sys/stat.h>
-#include <tex3ds.h>
-#include <citro2d.h>
 #include "mwstate/statehelpers.hpp"
-
-static bool isItemType(const Atom& t)
-{
-	for (auto* it : kItemTypes)
-		if (t == it)
-			return true;
-	return false;
-}
 
 static char* readText(const char* path)
 {

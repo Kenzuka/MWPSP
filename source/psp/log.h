@@ -1,0 +1,20 @@
+#ifndef MWPSP_LOG_H
+#define MWPSP_LOG_H
+
+#include <stdarg.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+int pspLogInit(void);
+int pspLogHealthy(void);
+void pspLogClose(void);
+void pspLogVf(const char *format, va_list args);
+void pspLogf(const char *format, ...);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

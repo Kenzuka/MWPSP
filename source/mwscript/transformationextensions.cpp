@@ -9,7 +9,7 @@
 #include <cstring>
 #include <unordered_set>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwworld/worldimp.hpp"
 #include "components/interpreter/interpreterhelpers.hpp"
 

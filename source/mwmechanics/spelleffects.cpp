@@ -4,7 +4,7 @@
 #include <cstdlib>
 #include <unordered_set>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwbase/session.hpp"
 #include "mwmechanics/magichelpers.hpp"
 
@@ -258,7 +258,13 @@ void Session::applyEffectToPlayer(const SpellEffect& e, const std::string& sourc
 	// Absorb is linked to its caster: with none (a self-cast or a potion) it nets nothing (OpenMW drops it)
 	if (casterRef < 0 && e.effect >= EFF_ABSORB_ATTRIBUTE && e.effect <= EFF_ABSORB_SKILL)
 		return;
-	ActiveEffect a = { e.effect, e.attribute, e.skill, magnitude, duration, source };
+	ActiveEffect a;
+	a.effect = e.effect;
+	a.attribute = e.attribute;
+	a.skill = e.skill;
+	a.magnitude = magnitude;
+	a.remaining = duration;
+	a.source = source;
 	if (instantEffect(e.effect, magnitude))
 		return;
 	// Summons: the creature appears beside the player and fights for them until the spell ends
@@ -590,8 +596,13 @@ void Session::applyEffectToActor(int ri, const SpellEffect& e, bool byPlayer, fl
 		r.effects.push_back({ e.effect, mag, fmaxf(1.0f, dur), key });
 		if (e.effect == EFF_ABSORB_ATTRIBUTE || e.effect == EFF_ABSORB_SKILL)
 		{
-			ActiveEffect f = { skill ? EFF_FORTIFY_SKILL : EFF_FORTIFY_ATTRIBUTE, skill ? -1 : key, skill ? key : -1, mag,
-				fmaxf(1.0f, dur), source.empty() ? "Absorb" : source };
+			ActiveEffect f;
+			f.effect = skill ? EFF_FORTIFY_SKILL : EFF_FORTIFY_ATTRIBUTE;
+			f.attribute = skill ? -1 : key;
+			f.skill = skill ? key : -1;
+			f.magnitude = mag;
+			f.remaining = fmaxf(1.0f, dur);
+			f.source = source.empty() ? "Absorb" : source;
 			applyFortify(w, f, 1.0f);
 			w.effects.push_back(f);
 		}

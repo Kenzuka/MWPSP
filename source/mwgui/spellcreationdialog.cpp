@@ -12,43 +12,6 @@ static const char* kRangeNames[3] = { "Self", "Touch", "Target" };
 // Magic effect flags (MGEF MEDT)
 enum { MEF_APPLIED_ONCE = 0x1000, MEF_NO_DURATION = 0x4, MEF_NO_MAGNITUDE = 0x8, MEF_SELF = 0x40, MEF_TOUCH = 0x80, MEF_TARGET = 0x100 };
 
-int Session::effectFlags(int effect)
-{
-	auto it = w.game.magicEffects.find(effect);
-	return it != w.game.magicEffects.end() ? it->second.flags : 0;
-}
-
-// One effect's cost: 0.5 x (min + max) x base cost / 10 x (1 + duration) x fEffectCostMult (the target x1.5 is applied
-// to the running total: madeSpellCost)
-float Session::effectCost(const SpellEffect& e)
-{
-	auto it = w.game.magicEffects.find(e.effect);
-	float base = it != w.game.magicEffects.end() ? it->second.cost : 1.0f;
-	int flags = effectFlags(e.effect);
-	float mn = (flags & MEF_NO_MAGNITUDE) ? 1.0f : fmaxf(1.0f, (float)e.min);
-	float mx = (flags & MEF_NO_MAGNITUDE) ? 1.0f : fmaxf(1.0f, (float)e.max);
-	float dur = (flags & MEF_NO_DURATION) ? 1.0f : (float)e.duration;
-	if (!(flags & MEF_APPLIED_ONCE))
-		dur = fmaxf(1.0f, dur);
-	// (OpenMW's calcEffectCost for a spell being made: a duration offset of 1, an area of at least 1)
-	float x = 0.5f * (mn + mx) * 0.1f * base * (1.0f + dur) + 0.05f * fmaxf(1.0f, (float)e.area) * base;
-	return x * w.game.gmstf("feffectcostmult", 0.5f);
-}
-
-// A made spell's magicka cost (OpenMW's spell creation window, as vanilla): each effect adds max(1, its cost), and a
-// target effect multiplies the running total by 1.5 (not just its own cost); the spell costs int() of that
-float Session::madeSpellCost(const std::vector<SpellEffect>& effects)
-{
-	float y = 0.0f;
-	for (auto& e : effects)
-	{
-		y += fmaxf(1.0f, effectCost(e));
-		if (e.range == 2)
-			y *= 1.5f;
-	}
-	return y;
-}
-
 // The list of effects (tap one to change it) and the selected one's range / magnitude / duration.
 // Returns true when the effects changed. ranges: which ranges are allowed (bit 0 self, 1 touch, 2 target)
 bool Session::effectEditor(std::vector<SpellEffect>& fx, int& sel, int ranges, float y0, int maxRows, bool constant)
@@ -184,52 +147,6 @@ bool Session::effectEditor(std::vector<SpellEffect>& fx, int& sel, int ranges, f
 	return changed;
 }
 
-// The effects the player's spells have, each once (OpenMW's SpellCreationDialog lists magic effects, not the spells'
-// versions of them): one that works on a skill or an attribute has it chosen when it is added (OpenMW's Select Skill /
-// Select Attribute), any of them, not only those the spells happen to name
-std::vector<SpellEffect> Session::knownEffects()
-{
-	std::vector<SpellEffect> out;
-	for (auto& id : knownSpells())
-		for (auto& e : w.game.spells[id].effects)
-		{
-			bool have = false;
-			for (auto& f : out)
-				have |= f.effect == e.effect;
-			if (!have)
-			{
-				SpellEffect n = e;
-				n.skill = n.attribute = -1;
-				out.push_back(n);
-			}
-		}
-	return out;
-}
-
-// An effect just added that works on a skill or an attribute: the choice of which comes up at once
-void Session::askEffectTarget()
-{
-	if (makeSel < 0 || makeSel >= (int)makeEffects.size())
-		return;
-	int flags = effectFlags(makeEffects[makeSel].effect);
-	makePick = (flags & 0x1) ? 1 : (flags & 0x2) ? 2 : 0;
-	makePickList = UiList();
-}
-
-// A new effect as it first appears: magnitude 1, a second, the first range it allows
-SpellEffect Session::newEffect(const SpellEffect& from, int ranges)
-{
-	SpellEffect e = { from.effect, from.skill, from.attribute, 1, 1, 1, 0 };
-	int flags = effectFlags(e.effect);
-	for (int r = 0; r < 3; r++)
-		if ((flags & (r == 0 ? MEF_SELF : r == 1 ? MEF_TOUCH : MEF_TARGET)) && (ranges & (1 << r)))
-		{
-			e.range = r;
-			break;
-		}
-	return e;
-}
-
 // The bottom row of spellmaking and enchanting: the name (tap: the system keyboard), Buy / Enchant and Close.
 // Returns the button tapped (-1: none)
 int Session::makeButtons(const std::string& buy)
@@ -291,64 +208,4 @@ void Session::drawSpellmaking()
 		makeName.clear();
 		screen = SCR_DIALOGUE;
 	}
-}
-
-// The spell's cost (magicka) and price: fSpellMakingValueMult x the cost
-int Session::spellmakePrice(float* costOut)
-{
-	float cost = madeSpellCost(makeEffects);
-	if (costOut)
-		*costOut = cost;
-	// max(1, int(cost x fSpellMakingValueMult)), then the spellmaker's barter price
-	int price = std::max(1, (int)(cost * w.game.gmstf("fspellmakingvaluemult", 7.0f)));
-	return barterRef >= 0 && w.refs[barterRef].actor >= 0 ? barterPrice(barterRef, price, true) : price;
-}
-
-// The Buy button: the spell is the player's for the price. OpenMW's refusals, in its order (SpellCreationDialog::
-// onBuyButtonClicked): no effects, no name, not enough gold (false: refused)
-bool Session::spellmakeConfirm()
-{
-	float cost = 0.0f;
-	int price = spellmakePrice(&cost);
-	std::string refused;
-	if (makeEffects.empty())
-		refused = w.game.gmst("snotifymessage30", "You have to add at least one effect to a spell.");
-	else if (makeName.empty())
-		refused = w.game.gmst("snotifymessage10", "You have to name the spell before buying it.");
-	else if (price > w.itemCount("gold_001"))
-		refused = w.game.gmst("snotifymessage18", "You don't have enough gold.");
-	if (!refused.empty())
-	{
-		notify(refused);
-		logf("spellmaking: refused: %s", refused.c_str());
-		return false;
-	}
-	SpellDef sp;
-	sp.type = 0;
-	sp.cost = std::max(1, (int)cost);
-	sp.effects = makeEffects;
-	sp.name = makeName;
-	std::string key = makeName + "_";
-	for (auto& e : makeEffects)
-		key += std::to_string(e.effect) + "_" + std::to_string(e.skill) + "_" + std::to_string(e.attribute) + "_"
-			+ std::to_string(e.min) + "_" + std::to_string(e.max) + "_" + std::to_string(e.duration) + "_"
-			+ std::to_string(e.range) + "_";
-	sp.id = "mw3ds_spell_" + std::to_string(std::hash<std::string>()(key) % 1000000);
-	if (!w.game.spells.count(sp.id))
-	{
-		w.game.spells[sp.id] = sp;
-		w.madeSpells.push_back(sp.id);
-	}
-	w.stats.spells.push_back(sp.id);
-	w.removeItem("gold_001", price);
-	if (barterRef >= 0)
-		w.refs[barterRef].gold += price;
-	playSound(-1, "Item Gold Down");
-	notify("You made the spell " + sp.name + ".");
-	logf("spellmaking: %s (%s, %zu effects, cost %d, price %d)", sp.id.c_str(), sp.name.c_str(),
-		sp.effects.size(), sp.cost, price);
-	makeEffects.clear();
-	makeSel = -1;
-	makeName.clear();
-	return true;
 }

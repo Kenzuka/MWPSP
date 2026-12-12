@@ -7,7 +7,6 @@
 // nothing. A tree's texts are written out as letters and found again in the Atom pool when read (the parse interned
 // every one of them, the message texts too). The script's name, locals and flags stay in the heap. Without a card (the file can't be written) the trees stay in the heap, as
 // before. The main thread only.
-#include <3ds.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -15,13 +14,15 @@
 
 #include "mwscript/scriptstore.hpp"
 #include "mwworld/esmstore.hpp"
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
+#include "components/misc/types.hpp"
 #include "components/misc/cardslices.hpp"
 #include "platform/cellarena.hpp"
+#include "platform/paths.hpp"
 
 namespace
 {
-const char* const kPath = "sdmc:/3ds/mw3ds/scripts.bin";
+const std::string kPath = platformCachePath("scripts.bin");
 CardSlices s_file(kPath, 2);         // (2: texts as letters; 1 wrote them as pool addresses)
 const unsigned kIdle = 300;           // frames a tree stays after its script last ran (ten seconds at 30)
 
@@ -160,7 +161,7 @@ void scriptsSpillBegin()
 	if (s_spilling)
 		s_blob.reserve(64 * 1024);
 	else
-		logf("scripts: %s couldn't be written: the scripts' trees stay in the heap", kPath);
+		logf("scripts: %s couldn't be written: the scripts' trees stay in the heap", kPath.c_str());
 }
 
 void scriptSpillOne(Script& s)
@@ -187,7 +188,7 @@ void scriptsSpillEnd()
 		return;
 	s_spilling = false;
 	if (!s_file.end())
-		monitorOnce("scriptwrite", "scripts: %s wasn't written whole", kPath);
+		monitorOnce("scriptwrite", "scripts: %s wasn't written whole", kPath.c_str());
 	logf("scripts: %d trees on the card (%u KB, %u KB written)", s_spilled, (unsigned)(s_file.size() / 1024),
 		(unsigned)(s_file.written() / 1024));
 }
@@ -199,7 +200,7 @@ const Node& scriptBody(const Script& s)
 		return s.body;
 	if (!s_read)
 	{
-		s_read = fopen(kPath, "rb");
+		s_read = fopen(kPath.c_str(), "rb");
 		if (s_read)
 			setvbuf(s_read, s_readBuf, _IOFBF, sizeof(s_readBuf));
 	}

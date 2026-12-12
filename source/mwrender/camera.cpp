@@ -3,15 +3,22 @@
 #include <array>
 #include <functional>
 #include <sys/stat.h>
+#if !defined(PSP)
 #include <tex3ds.h>
 #include <citro2d.h>
+#endif
 #include "mwbase/session.hpp"
+#include "platform/time.hpp"
 
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
 
+#if defined(PSP)
+#include "components/debug/log.hpp"
+#else
 #include "components/debug/debuglog.hpp"
+#endif
 #include <malloc.h>
 
 // SELECT (OpenMW's TogglePOV, its camera.lua): a tap, let go within kSwitchLimit, switches first / third person as
@@ -204,9 +211,15 @@ static const float kRetryWaitMax = 30.0f;  // ... and the longest wait before th
 
 void Session::adaptView(float workMs, float frameMs)
 {
+#if defined(PSP)
+	u64 tick = platformMonotonicMicroseconds();
+	if (frameMs <= 0.0f)
+		frameMs = adaptTick ? (float)(tick - adaptTick) / 1000.0f : workMs;
+#else
 	u64 tick = svcGetSystemTick();
 	if (frameMs <= 0.0f)
 		frameMs = adaptTick ? (float)(tick - adaptTick) * 1000.0f / SYSCLOCK_ARM11 : workMs;
+#endif
 	// (a frame takes at least its work: the GPU's drawing too. On the console the time between frames already holds it;
 	// the PC build's GPU estimate (GPUMODEL:on) shows here only through this)
 	frameMs = fmaxf(frameMs, workMs);

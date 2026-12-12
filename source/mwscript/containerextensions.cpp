@@ -12,7 +12,7 @@
 #include "mwworld/worldimp.hpp"
 #include "components/interpreter/interpreterhelpers.hpp"
 
-std::optional<float> containerExtensions(Ctx& c, const Node& n, World& w, bool onPlayer, int ref, Ref* r)
+std::optional<float> containerExtensions(Ctx& c, const Node& n, World& w, bool onPlayer, int, Ref* r)
 {
 	switch (n.func)
 	{
@@ -29,7 +29,11 @@ std::optional<float> containerExtensions(Ctx& c, const Node& n, World& w, bool o
 			int have = std::min(want, w.itemCount(id));
 			if (have > 0)
 				w.removeItem(id, have);
-			w.dropItemAt({ id, want, false }, w.player.feet, w.player.yaw, 50.0f);
+			InventoryItem item;
+			item.id = id;
+			item.count = want;
+			item.equipped = false;
+			w.dropItemAt(item, w.player.feet, w.player.yaw, 50.0f);
 			return 0.0f;
 		}
 		for (size_t k = 0; k < r->contents.size(); k++)
@@ -41,7 +45,11 @@ std::optional<float> containerExtensions(Ctx& c, const Node& n, World& w, bool o
 					r->contents.erase(r->contents.begin() + k);
 				break;
 			}
-		w.dropItemAt({ id, want, false }, r->pos, r->rot[2], 30.0f);
+		InventoryItem item;
+		item.id = id;
+		item.count = want;
+		item.equipped = false;
+		w.dropItemAt(item, r->pos, r->rot[2], 30.0f);
 		return 0.0f;
 	}
 	// HasSoulGem creature: how many gems hold that creature's soul; RemoveSoulGem takes one
@@ -92,7 +100,7 @@ std::optional<float> containerExtensions(Ctx& c, const Node& n, World& w, bool o
 			for (int k = 0; k < (leveled ? count : 1); k++)
 			{
 				std::string what = leveled ? w.game.pickLeveled(id, onPlayer ? w.stats.level : 1) : id;
-				if (what.empty() || what == id && leveled)
+				if (what.empty() || (what == id && leveled))
 					continue;
 				if (onPlayer)
 					w.addItem(what, leveled ? 1 : count);

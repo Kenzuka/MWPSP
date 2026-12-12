@@ -4,12 +4,18 @@
 #include <unordered_map>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
+#include <cstdint>
+#include <climits>
 
 #include "platform/console.hpp"
 #include "mwrender/objectpaging.hpp"
 #include "platform/linear.hpp"
-#include "components/debug/debuglog.hpp"
+#include "platform/cache.hpp"
+#include "platform/paths.hpp"
+#include "components/debug/log.hpp"
 #include "components/files/zfile.hpp"
+#include "platform/memstat.hpp"
 
 namespace
 {
@@ -31,10 +37,49 @@ int s_lastGx = 0, s_lastGy = 0, s_lastRadius = -1;
 // from s_file at that offset: the section is ~9 MB, a quarter of an Old 3DS's heap
 struct __attribute__((packed)) StaticVertex { s16 x, y, z; u8 r, g, b, pad; };
 std::vector<u8> s_statics;
-std::unordered_map<long long, size_t> s_staticAt;
+std::unordered_map<uint64_t, size_t> s_staticAt;
 FILE* s_file = nullptr;
+long s_fileSize = 0;
 std::vector<u8> s_read;           // one cell's objects, read from s_file
-long long cellKey(int gx, int gy) { return ((long long)gx << 32) ^ (u32)gy; }
+uint64_t cellKey(int gx, int gy) { return (static_cast<uint64_t>(static_cast<u32>(gx)) << 32) | static_cast<u32>(gy); }
+
+static bool distantGridShape(s32 x0, s32 y0, u32 nx, u32 ny, u32 per, size_t& samples, size_t& bytes, int& columns)
+{
+	if (!nx || !ny || nx > INT_MAX || ny > INT_MAX || !per || per > 16
+		|| static_cast<int64_t>(x0) + nx > INT_MAX || static_cast<int64_t>(y0) + ny > INT_MAX)
+		return false;
+	const uint64_t cols = static_cast<uint64_t>(nx) * per + 1;
+	const uint64_t rows = static_cast<uint64_t>(ny) * per + 1;
+	if (cols > INT_MAX || rows > INT_MAX) return false;
+	const uint64_t count = cols * rows;
+	if (count > std::numeric_limits<size_t>::max() / sizeof(Sample)) return false;
+	columns = static_cast<int>(cols);
+	samples = static_cast<size_t>(count);
+	bytes = samples * sizeof(Sample);
+	return true;
+}
+
+static bool indexStaticRecords(const u8* data, size_t bytes, u32 cells)
+{
+	s_staticAt.clear();
+	if (cells > bytes / 16) return false;
+	size_t off = 0;
+	for (u32 k = 0; k < cells; ++k)
+	{
+		if (off > bytes || bytes - off < 16) return false;
+		s32 g[2];
+		u32 nv, ni;
+		memcpy(g, data + off, sizeof(g));
+		memcpy(&nv, data + off + 8, sizeof(nv));
+		memcpy(&ni, data + off + 12, sizeof(ni));
+		const uint64_t recordBytes = 16 + static_cast<uint64_t>(nv) * sizeof(StaticVertex)
+			+ ((static_cast<uint64_t>(ni) * 2 + 3) & ~static_cast<uint64_t>(3));
+		if (!nv || ni < 3 || ni % 3 || recordBytes > bytes - off
+			|| !s_staticAt.emplace(cellKey(g[0], g[1]), off).second) return false;
+		off += static_cast<size_t>(recordBytes);
+	}
+	return true;
+}
 
 void buildStatics(int gx, int gy, CellBatch& b)
 {
@@ -47,13 +92,21 @@ void buildStatics(int gx, int gy, CellBatch& b)
 	u32 nv, ni;
 	if (s_file)
 	{
+		const size_t off = it->second;
+		if (s_fileSize < 0 || off > static_cast<size_t>(s_fileSize)
+			|| static_cast<size_t>(s_fileSize) - off < 16 || off > static_cast<size_t>(std::numeric_limits<long>::max()))
+			return;
 		u8 head[16];
-		if (fseek(s_file, (long)it->second, SEEK_SET) != 0 || fread(head, 1, 16, s_file) != 16)
+		if (fseek(s_file, static_cast<long>(off), SEEK_SET) != 0 || fread(head, 1, 16, s_file) != 16)
 			return;
 		memcpy(&nv, head + 8, 4);
 		memcpy(&ni, head + 12, 4);
-		size_t len = 16 + nv * sizeof(StaticVertex) + ni * sizeof(u16);
-		s_read.resize(len);
+		const uint64_t wideLen = 16 + static_cast<uint64_t>(nv) * sizeof(StaticVertex)
+			+ static_cast<uint64_t>(ni) * sizeof(u16);
+		if (!nv || ni < 3 || ni % 3 || wideLen > std::numeric_limits<size_t>::max()
+			|| wideLen > static_cast<size_t>(s_fileSize) - off) return;
+		const size_t len = static_cast<size_t>(wideLen);
+		if (!tryResize(s_read, len)) return;
 		memcpy(s_read.data(), head, 16);
 		if (fread(s_read.data() + 16, 1, len - 16, s_file) != len - 16)
 			return;
@@ -61,14 +114,28 @@ void buildStatics(int gx, int gy, CellBatch& b)
 	}
 	else
 	{
+		if (it->second > s_statics.size() || s_statics.size() - it->second < 16) return;
 		p = s_statics.data() + it->second;
 		memcpy(&nv, p + 8, 4);
 		memcpy(&ni, p + 12, 4);
+		const uint64_t recordBytes = 16 + static_cast<uint64_t>(nv) * sizeof(StaticVertex)
+			+ ((static_cast<uint64_t>(ni) * 2 + 3) & ~static_cast<uint64_t>(3));
+		if (recordBytes > s_statics.size() - it->second) return;
 	}
+	if (!nv || ni < 3 || ni % 3) return;
 	const StaticVertex* sv = (const StaticVertex*)(p + 16);
 	const u8* ip = p + 16 + nv * sizeof(StaticVertex);
-	Vertex* v = (Vertex*)lockedLinearAlloc(nv * sizeof(Vertex));
-	u16* idx = (u16*)lockedLinearAlloc(ni * sizeof(u16));
+	for (u32 i = 0; i < ni; ++i)
+	{
+		u16 index;
+		memcpy(&index, ip + static_cast<size_t>(i) * sizeof(index), sizeof(index));
+		if (index >= nv) return;
+	}
+	const uint64_t wideVertexBytes = static_cast<uint64_t>(nv) * sizeof(Vertex);
+	const uint64_t wideIndexBytes = static_cast<uint64_t>(ni) * sizeof(u16);
+	if (wideVertexBytes > std::numeric_limits<size_t>::max() || wideIndexBytes > std::numeric_limits<size_t>::max()) return;
+	Vertex* v = (Vertex*)lockedLinearAlloc(static_cast<size_t>(wideVertexBytes));
+	u16* idx = (u16*)lockedLinearAlloc(static_cast<size_t>(wideIndexBytes));
 	if (!v || !idx)
 	{
 		if (v) lockedLinearFree(v);
@@ -89,8 +156,8 @@ void buildStatics(int gx, int gy, CellBatch& b)
 		}
 	}
 	memcpy(idx, ip, ni * sizeof(u16));
-	GSPGPU_FlushDataCache(v, nv * sizeof(Vertex));
-	GSPGPU_FlushDataCache(idx, ni * sizeof(u16));
+	platformWritebackDataCache(v, nv * sizeof(Vertex));
+	platformWritebackDataCache(idx, ni * sizeof(u16));
 	b.tex = -1;
 	b.flags = BATCH_TWO_SIDED;
 	b.numVerts = nv;
@@ -170,7 +237,7 @@ bool buildCell(int gx, int gy, DistantCell& out)
 	for (int j = 0; j < s_per; j++) lower(j * n + s_per);
 	for (int i = s_per; i > 0; i--) lower(s_per * n + i);
 	for (int j = s_per; j > 0; j--) lower(j * n);
-	GSPGPU_FlushDataCache(v, (n * n + ring) * sizeof(Vertex));
+	platformWritebackDataCache(v, (n * n + ring) * sizeof(Vertex));
 
 	CellBatch& b = out.batch;
 	b = CellBatch();
@@ -199,37 +266,73 @@ static std::string s_loadedFrom;
 // distant.bin stored plain (f just past "MWD1"): the grid into memory, the objects' places only
 static bool distantOpen(FILE* f, const char* path)
 {
+	long dataStart = ftell(f);
+	if (dataStart < 0 || fseek(f, 0, SEEK_END) != 0)
+	{
+		fclose(f);
+		return false;
+	}
+	s_fileSize = ftell(f);
+	if (s_fileSize < 24 || fseek(f, dataStart, SEEK_SET) != 0)
+	{
+		fclose(f);
+		return false;
+	}
 	s32 hdr[2];
 	u32 dims[3];
 	bool ok = fread(hdr, 4, 2, f) == 2 && fread(dims, 4, 3, f) == 3;
 	if (ok)
 	{
-		s_x0 = hdr[0]; s_y0 = hdr[1]; s_nx = dims[0]; s_ny = dims[1]; s_per = dims[2];
-		s_cols = s_nx * s_per + 1;
-		size_t count = (size_t)s_cols * (s_ny * s_per + 1);
-		ok = s_per > 0 && s_per <= 16;
+		size_t count = 0, gridBytes = 0;
+		int columns = 0;
+		const bool gridShapeOk = distantGridShape(hdr[0], hdr[1], dims[0], dims[1], dims[2],
+			count, gridBytes, columns);
+		const long gridAt = ftell(f);
+		ok = gridShapeOk
+			&& gridAt >= 0 && gridAt <= s_fileSize
+			&& gridBytes <= static_cast<size_t>(s_fileSize - gridAt);
 		if (ok)
 		{
-			s_grid.resize(count);
-			ok = fread(s_grid.data(), sizeof(Sample), count, f) == count;
+			s_x0 = hdr[0]; s_y0 = hdr[1]; s_nx = static_cast<int>(dims[0]);
+			s_ny = static_cast<int>(dims[1]); s_per = static_cast<int>(dims[2]);
+			s_cols = columns;
+			ok = tryResize(s_grid, count) && fread(s_grid.data(), 1, gridBytes, f) == gridBytes;
 		}
 		char tag[4];
 		u32 cells = 0;
-		if (ok && fread(tag, 1, 4, f) == 4 && memcmp(tag, "STAT", 4) == 0 && fread(&cells, 4, 1, f) == 1)
+		if (ok)
 		{
-			long off = ftell(f);
-			for (u32 k = 0; k < cells; k++)
+			const long tagAt = ftell(f);
+			const size_t tagBytes = fread(tag, 1, 4, f);
+			if (tagBytes == 0 && tagAt == s_fileSize)
+				cells = 0; // Older distant files end after the terrain grid.
+			else if (tagBytes != 4 || memcmp(tag, "STAT", 4) != 0 || fread(&cells, 4, 1, f) != 1)
+				ok = false;
+			long off = ok && cells ? ftell(f) : s_fileSize;
+			if (ok && (off < 0 || off > s_fileSize || cells > static_cast<uint64_t>(s_fileSize - off) / 16))
+				ok = false;
+			for (u32 k = 0; ok && k < cells; k++)
 			{
 				u8 head[16];
 				if (fseek(f, off, SEEK_SET) != 0 || fread(head, 1, 16, f) != 16)
+				{
+					ok = false;
 					break;
+				}
 				s32 g[2];
 				u32 nv, ni;
 				memcpy(g, head, 8);
 				memcpy(&nv, head + 8, 4);
 				memcpy(&ni, head + 12, 4);
-				s_staticAt[cellKey(g[0], g[1])] = off;
-				off += 16 + nv * sizeof(StaticVertex) + ((ni * 2 + 3) & ~3u);
+				const uint64_t recordBytes = 16 + static_cast<uint64_t>(nv) * sizeof(StaticVertex)
+					+ ((static_cast<uint64_t>(ni) * 2 + 3) & ~static_cast<uint64_t>(3));
+				if (!nv || ni < 3 || ni % 3 || recordBytes > static_cast<uint64_t>(s_fileSize - off)
+					|| !s_staticAt.emplace(cellKey(g[0], g[1]), static_cast<size_t>(off)).second)
+				{
+					ok = false;
+					break;
+				}
+				off += static_cast<long>(recordBytes);
 			}
 		}
 	}
@@ -237,12 +340,17 @@ static bool distantOpen(FILE* f, const char* path)
 	{
 		fclose(f);
 		logf("distant: bad %s", path);
-		s_grid.clear();
-		s_staticAt.clear();
+		distantFree();
 		return false;
 	}
 	s_file = f;
 	buildIndices();
+	if (!s_indices)
+	{
+		distantFree();
+		logf("distant: no linear memory for index buffer (%s)", path);
+		return false;
+	}
 	s_loadedFrom = path;
 	logf("distant: %d x %d cells from %d %d, %d samples a side, big objects in %d cells (read from the card as needed)",
 		s_nx, s_ny, s_x0, s_y0, s_per, (int)s_staticAt.size());
@@ -250,15 +358,18 @@ static bool distantOpen(FILE* f, const char* path)
 }
 
 // A zlib'd distant.bin (MWZ1, from a converter that packs it) unpacked once to the card, then read from there as the plain
-// file is: reading it into memory needs ~20 MB at once (the unpacked file, then the objects copied out), which an Old
-// 3DS's 41 MB heap can't give after the game data (used on a small heap only). The key file holds the packed size and
+// file is: reading it into memory needs ~20 MB at once (the unpacked file, then the objects copied out), which a PSP or
+// Old 3DS heap may not have after the game data (used on a small heap only). The key file holds the packed size and
 // zlib's closing Adler-32 of the unpacked data, so a new conversion unpacks again. Returns the copy just past "MWD1", or
 // null.
 static FILE* unpackedCopy(const char* path)
 {
-	const char* kCopy = "sdmc:/3ds/mw3ds/distant.bin";
-	const char* kKey = "sdmc:/3ds/mw3ds/distant.key";
-	const char* kTmp = "sdmc:/3ds/mw3ds/distant.tmp";
+	const std::string copy = platformCachePath("distant.bin");
+	const std::string keyPath = platformCachePath("distant.key");
+	const std::string tmp = platformCachePath("distant.tmp");
+	const char* kCopy = copy.c_str();
+	const char* kKey = keyPath.c_str();
+	const char* kTmp = tmp.c_str();
 	FILE* raw = fopen(path, "rb");
 	if (!raw)
 		return nullptr;
@@ -292,11 +403,12 @@ static FILE* unpackedCopy(const char* path)
 		FILE* in = zopen(path);
 		FILE* out = in ? fopen(kTmp, "wb") : nullptr;
 		static char buf[16 * 1024];
-		u32 done = 0;
+		size_t done = 0;
 		while (in && out)
 		{
 			size_t got = fread(buf, 1, sizeof(buf), in);
-			if (got == 0 || fwrite(buf, 1, got, out) != got)
+			if (got == 0 || done > size || got > static_cast<size_t>(size) - done
+				|| fwrite(buf, 1, got, out) != got)
 				break;
 			done += got;
 		}
@@ -354,9 +466,15 @@ bool distantLoad(const char* dataDir)
 			return distantOpen(f, path);
 		fclose(f);
 	}
-	// (an Old 3DS: the heap is too small for it in memory; a New 3DS keeps it there, as it always has)
-	if (FILE* f = g_profile.smallHeap ? unpackedCopy(path) : nullptr)
-		return distantOpen(f, path);
+	// (a PSP or Old 3DS: if the file-backed cache can't be prepared, skip distant land rather than inflate its ~20 MB in
+	// the game heap; a New 3DS keeps it there, as it always has)
+	if (g_profile.smallHeap)
+	{
+		if (FILE* f = unpackedCopy(path))
+			return distantOpen(f, path);
+		logf("distant: could not prepare the file-backed copy; distant land is disabled for this session");
+		return false;
+	}
 	size_t size = 0;
 	char* data = zreadAll(path, &size);
 	if (!data)
@@ -371,34 +489,29 @@ bool distantLoad(const char* dataDir)
 		u32 dims[3];
 		memcpy(hdr, data + 4, 8);
 		memcpy(dims, data + 12, 12);
-		s_x0 = hdr[0]; s_y0 = hdr[1]; s_nx = dims[0]; s_ny = dims[1]; s_per = dims[2];
-		s_cols = s_nx * s_per + 1;
-		size_t count = (size_t)s_cols * (s_ny * s_per + 1);
-		ok = s_per > 0 && s_per <= 16 && size >= 24 + count * sizeof(Sample);
+		size_t count = 0, gridBytes = 0;
+		int columns = 0;
+		ok = distantGridShape(hdr[0], hdr[1], dims[0], dims[1], dims[2], count, gridBytes, columns)
+			&& gridBytes <= size - 24;
 		if (ok)
 		{
-			s_grid.resize(count);
-			memcpy(s_grid.data(), data + 24, count * sizeof(Sample));
+			s_x0 = hdr[0]; s_y0 = hdr[1]; s_nx = static_cast<int>(dims[0]);
+			s_ny = static_cast<int>(dims[1]); s_per = static_cast<int>(dims[2]);
+			s_cols = columns;
+			ok = tryResize(s_grid, count);
+			if (ok) memcpy(s_grid.data(), data + 24, gridBytes);
 			// Big objects (older files end with the grid)
-			size_t at = 24 + count * sizeof(Sample);
-			if (size >= at + 8 && memcmp(data + at, "STAT", 4) == 0)
+			size_t at = 24 + gridBytes;
+			if (ok && at < size)
 			{
-				u32 cells;
-				memcpy(&cells, data + at + 4, 4);
-				s_statics.assign((const u8*)data + at + 8, (const u8*)data + size);
-				size_t off = 0;
-				for (u32 k = 0; k < cells && off + 16 <= s_statics.size(); k++)
+				u32 cells = 0;
+				if (size - at < 8 || memcmp(data + at, "STAT", 4) != 0)
+					ok = false;
+				else
 				{
-					s32 g[2];
-					u32 nv, ni;
-					memcpy(g, &s_statics[off], 8);
-					memcpy(&nv, &s_statics[off + 8], 4);
-					memcpy(&ni, &s_statics[off + 12], 4);
-					size_t len = 16 + nv * sizeof(StaticVertex) + ((ni * 2 + 3) & ~3u);
-					if (off + len > s_statics.size())
-						break;
-					s_staticAt[cellKey(g[0], g[1])] = off;
-					off += len;
+					memcpy(&cells, data + at + 4, sizeof(cells));
+					s_statics.assign((const u8*)data + at + 8, (const u8*)data + size);
+					ok = indexStaticRecords(s_statics.data(), s_statics.size(), cells);
 				}
 			}
 		}
@@ -407,10 +520,16 @@ bool distantLoad(const char* dataDir)
 	if (!ok)
 	{
 		logf("distant: bad %s", path);
-		s_grid.clear();
+		distantFree();
 		return false;
 	}
 	buildIndices();
+	if (!s_indices)
+	{
+		distantFree();
+		logf("distant: no linear memory for index buffer (%s)", path);
+		return false;
+	}
 	s_loadedFrom = path;
 	logf("distant: %d x %d cells from %d %d, %d samples a side, big objects in %d cells (%u KB)", s_nx, s_ny,
 		s_x0, s_y0, s_per, (int)s_staticAt.size(), (unsigned)(s_statics.size() / 1024));
@@ -422,6 +541,7 @@ void distantFree()
 	if (s_file)
 		fclose(s_file);
 	s_file = nullptr;
+	s_fileSize = 0;
 	s_read.clear();
 	s_read.shrink_to_fit();
 	s_loadedFrom.clear();

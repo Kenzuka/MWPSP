@@ -12,7 +12,7 @@
 #include "mwworld/worldimp.hpp"
 #include "components/interpreter/interpreterhelpers.hpp"
 
-std::optional<float> controlExtensions(Ctx& c, const Node& n, World& w, bool onPlayer, int ref, Ref* r)
+std::optional<float> controlExtensions(Ctx&, const Node& n, World& w, bool onPlayer, int ref, Ref* r)
 {
 	switch (n.func)
 	{

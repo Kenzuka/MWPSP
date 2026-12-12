@@ -13,8 +13,6 @@
 #include <array>
 #include <functional>
 #include <sys/stat.h>
-#include <tex3ds.h>
-#include <citro2d.h>
 #include <cmath>
 #include <malloc.h>
 #include "mwstate/statehelpers.hpp"

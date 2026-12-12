@@ -300,12 +300,13 @@ def flipbook_meshes(arch, nif, ss, sims, name, fps, cell=(64, 128), cols=8, turn
         side = 1 << max(sheet.size[0] - 1, sheet.size[1] - 1).bit_length()
         full = Image.new("RGBA", (side, side), (0, 0, 0, 0 if not additive else 255))
         full.paste(sheet, (0, 0))
-        tex = f"{name}_{gi}.t3x"
+        tex = f"{name}_{gi}{textures.extension()}"
         if TEXTURES is not None:
             TEXTURES.made.add(tex)                 # (the level's texture pass keeps it)
         out = textures.tex_path(tex)
         out.parent.mkdir(parents=True, exist_ok=True)
-        textures.encode_one(textures.tex3ds_path(), full, out, side, True)
+        tex3ds = textures.tex3ds_path() if textures.PROFILE == "3ds" else None
+        textures.encode_profile(tex3ds, full, out, side, True)
         du, dv = cell[0] / side, cell[1] / side
         for i in (pl[0] for pl in places):
             e = ss[i]["emitter"][:3, 3]
@@ -559,8 +560,10 @@ def ensure_textures(arch, ts, meshes):
         img = Image.open(io.BytesIO(arch.read(path)))
         img.load()
         limit = ts.limit(max(r["px"], 64.0))
-        entry = textures.encode_one(textures.tex3ds_path(), img.convert("RGBA"), textures.tex_path(name), limit, True)
-        entry.update({"src": path, "limit": limit, "want_alpha": True, "overlay": ""})
+        tex3ds = textures.tex3ds_path() if textures.PROFILE == "3ds" else None
+        entry = textures.encode_profile(tex3ds, img.convert("RGBA"), textures.tex_path(name), limit, True)
+        entry.update({"src": path, "limit": limit, "want_alpha": True, "overlay": "",
+                      "enc": textures.texencode.cache_key(ts.mips != "none", textures.PROFILE)})
         cache[name] = entry
         n += 1
     if n:
@@ -633,7 +636,8 @@ def loop_flipbook(arch, nif, block):
     # (named after its particle picture too: tests find a spray's batches by it, texlow)
     import os, re
     stem = re.sub(r"[^a-z0-9_]", "_", os.path.splitext(os.path.basename((path or "").replace("\\", "/")))[0].lower())
-    name = "loop_" + (stem + "_" if stem else "") + hashlib.sha1(key.encode()).hexdigest()[:12] + ".t3x"
+    import textures
+    name = "loop_" + (stem + "_" if stem else "") + hashlib.sha1(key.encode()).hexdigest()[:12] + textures.extension()
     _LOOPS[key] = (name, sheet, (LOOP_FRAMES, LOOP_COLS, rows, LOOP_FPS), (x0, y0, x1, y1))
     return _LOOPS[key]
 

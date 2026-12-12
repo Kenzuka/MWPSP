@@ -232,7 +232,6 @@ void Session::drawInventory()
 	else if (b == (int)labels.size() - 1 || (in.down & KEY_B))
 		closeScreen();
 }
-
 // Next / Previous Weapon (OpenMW's InventoryWindow::cycle; the Classic layout's X + L / R): through the carried weapons,
 // lockpicks and probes, by kind and name as the inventory lists them, past the broken ones, round from the last to the
 // first. Never ammunition; not in the middle of a blow or a cast, nor as a werewolf
@@ -270,65 +269,4 @@ void Session::cycleWeapon(int dir)
 			return;
 		}
 	}
-}
-
-// The inventory's Drop: that many of the stack go into the world (they can be picked up again)
-void Session::dropFromInventory(int sel, int count)
-{
-	if (sel < 0 || sel >= (int)w.inventory.size() || count <= 0)
-		return;
-	// a conjured item can't go to the ground (OpenMW's DragAndDrop::drop): left there, it would outlast its spell
-	if (isBoundItem(w.inventory[sel].id))
-	{
-		notify(w.game.gmst("sbarterdialog12", "You cannot drop summoned items!"));
-		return;
-	}
-	InventoryItem it = w.inventory[sel];
-	int n = std::min(count, it.count);
-	it.count = n;
-	it.equipped = false;
-	if (w.inventory[sel].equipped)
-	{
-		w.inventory[sel].equipped = false;
-		w.refreshStats();
-	}
-	if ((w.inventory[sel].count -= n) <= 0)
-		w.inventory.erase(w.inventory.begin() + sel);
-	w.itemLeft(it.id);
-	// Where the crosshair points, when that is a surface within 200 units flat enough to stand it on (OpenMW's
-	// placeObject / canPlaceObject: a ray from the camera, a face no steeper than 30 degrees): a table, a shelf, the
-	// floor. Else at the player's feet (OpenMW's dropObjectOnGround)
-	float eye[3] = { w.player.feet[0], w.player.feet[1], playerEyeZ(w.player) };
-	float cp = cosf(w.player.pitch);
-	float end[3] = { eye[0] + sinf(w.player.yaw) * cp * 200.0f, eye[1] + cosf(w.player.yaw) * cp * 200.0f,
-		eye[2] + sinf(w.player.pitch) * 200.0f };
-	float best = 2.0f;
-	for (LoadedCell* l : w.loaded)
-	{
-		float t;
-		if (collisionRaycast(l->cell.collision, eye, end, &t) && t < best)
-			best = t;
-	}
-	if (best <= 1.0f)
-	{
-		float hit[3] = { eye[0] + (end[0] - eye[0]) * best, eye[1] + (end[1] - eye[1]) * best, eye[2] + (end[2] - eye[2]) * best };
-		// a flat face there: its top within a few units of the hit, found looking down (30 degrees at most); a wall
-		// struck from the side has none so near
-		float top = -1e9f;
-		for (LoadedCell* l : w.loaded)
-		{
-			float z;
-			if (collisionFloor(l->cell.collision, hit[0], hit[1], hit[2] + 4.0f, hit[2] - 8.0f, &z, 30.0f, 30.0f) && z > top)
-				top = z;
-		}
-		if (top > -1e9f)
-		{
-			hit[2] = top;
-			w.dropItem(it, hit, w.player.yaw);
-			playSound(-1, "Item Misc Down");
-			return;
-		}
-	}
-	w.dropItemAt(it, w.player.feet, w.player.yaw, 50.0f);
-	playSound(-1, "Item Misc Down");
 }

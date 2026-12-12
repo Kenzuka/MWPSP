@@ -16,10 +16,9 @@
 #include "mwworld/projectilemanager.hpp"
 #include "mwrender/viewmodel.hpp"
 #include "mwrender/npcanimation.hpp"
-#include "mwrender/renderingmanager.hpp"
-#include "mwgui/savegamedialog.hpp"
+#include "mwgui/savegamedialog_state.hpp"
 #include "components/interpreter/interpreter.hpp"
-#include "mwgui/widgets.hpp"
+#include "mwgui/uistate.hpp"
 #include "mwworld/worldimp.hpp"
 
 // Update profile parts (Session::update; logged by main once a second). PROF_AI is all of combatUpdate; the detection
@@ -106,5 +105,4 @@ struct Word
 	float x, y, w;
 	u32 color;
 	int action;             // -1 none, >= 0 topic index into Session::linkTopics, <= -2 choice (-2 - index)
-	C2D_Text glyphs;        // parsed once per layout into the dialogue text buffer
 };

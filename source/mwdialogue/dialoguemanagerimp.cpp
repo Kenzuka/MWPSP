@@ -5,7 +5,7 @@
 #include <map>
 #include <cstring>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "components/interpreter/interpreter.hpp"
 #include "extern/cjson/cJSON.h"
 #include "mwworld/worldimp.hpp"

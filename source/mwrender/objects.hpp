@@ -1,31 +1,33 @@
 #pragma once
 
-#include <3ds.h>
-#include <citro3d.h>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+#include "components/misc/types.hpp"
+#include "platform/mutex.hpp"
+#include "platform/render_types.hpp"
 #include "mwphysics/physicssystem.hpp"
+
+using TextureHandle = PlatformTexture;
 
 // Textures shared by the cells that are loaded at the same time (the exterior keeps 3 x 3)
 struct TextureCache
 {
-	struct Entry { C3D_Tex tex; bool ok; int refs; int fails; bool missing; };   // missing: no such file (never tried again)
+	struct Entry;
 	std::unordered_map<std::string, Entry*> entries;
 	u32 bytes = 0;
 	// Its own lock, not the linear heap's: a texture load reads the SD card, and the main thread
 	// blocked on every allocation while the streaming thread sat in a read (stalls outdoors)
-	LightLock lock;
-	TextureCache() { LightLock_Init(&lock); }
+	PlatformMutex lock{ "MW3DS texture cache" };
 
 	// Loads <dataDir>/textures/<name> the first time; nullptr when it can't be read
-	C3D_Tex* acquire(const char* dataDir, const std::string& name);
+	TextureHandle* acquire(const char* dataDir, const std::string& name);
 	void release(const std::string& name);
 	// A texture that failed (linear memory full at the time) is tried again; no count taken. nullptr when still failed
-	C3D_Tex* recheck(const char* dataDir, const std::string& name);
+	TextureHandle* recheck(const char* dataDir, const std::string& name);
 	// The same past recheck's three tries, while there is room for it now (a loaded cell's textures, now and then)
-	C3D_Tex* retry(const char* dataDir, const std::string& name);
+	TextureHandle* retry(const char* dataDir, const std::string& name);
 };
 
 // Set while the world is let go of (World::freeAll: the quit, a save's load): the cell the streaming thread reads is
@@ -149,7 +151,7 @@ struct Cell
 	float waterZBaked = 0;            // the height the file gave it (a script may move waterZ: SetWaterLevel)
 	float bounds[4] = {};             // walkable area: min x, min y, max x, max y (all 0 = unbounded)
 	std::vector<CellBatch> sky;       // drawn around the camera, before everything else
-	std::vector<C3D_Tex*> textures;       // from the TextureCache; nullptr = missing
+	std::vector<TextureHandle*> textures; // from the TextureCache; nullptr = missing
 	std::vector<std::string> textureNames;
 	std::vector<CellBatch> batches;
 	std::vector<CellBatch> shared;        // format 11: the shared models' batches (SharedModel), in their own space

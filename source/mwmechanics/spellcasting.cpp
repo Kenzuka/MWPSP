@@ -14,7 +14,7 @@
 #include <cstdlib>
 #include <unordered_set>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwbase/session.hpp"
 #include "mwmechanics/magichelpers.hpp"
 
@@ -205,7 +205,7 @@ std::string Session::spellSound(const SpellDef& sp, int kind)
 }
 
 // The cast itself: self effects on the player, touch on who's in front, target as a bolt
-void Session::releaseSpell(const SpellDef& sp, int school)
+void Session::releaseSpell(const SpellDef& sp, int)
 {
 	bool anyTarget = false, anyTouch = false;
 	for (auto& e : sp.effects)

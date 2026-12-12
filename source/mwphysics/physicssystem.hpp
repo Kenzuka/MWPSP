@@ -1,10 +1,11 @@
 #pragma once
 
-#include <3ds.h>
 #include <cstdio>
 #include <vector>
 
 #include "platform/cellarena.hpp"
+#include "components/misc/types.hpp"
+#include "components/files/zfile.hpp"
 
 // Indices kept in 16 bits while they all fit (the converter writes them so: half the memory, and a town's cells hold a
 // few hundred thousand), in 32 when the file has wider ones or one is set past 16 bits
@@ -50,7 +51,7 @@ void collisionHideTris(CollisionMesh& mesh, u32 first, u32 count, std::vector<u3
 void collisionShowTris(CollisionMesh& mesh, u32 first, u32 count, std::vector<u32>& saved);
 
 // version: the cell file's (6: welded s16 vertices and narrow indices, 7: also as planes of differences)
-bool collisionRead(CollisionMesh& mesh, FILE* f, u32 version);
+bool collisionRead(CollisionMesh& mesh, BoundedFileReader& file, u32 version);
 
 // Pushes a sphere out of every triangle it overlaps. With horizontalOnly the push is
 // confined to XY (used for body spheres so floors and ramps never shove the player).

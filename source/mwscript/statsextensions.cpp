@@ -10,7 +10,7 @@
 #include <cstring>
 #include <unordered_set>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwmechanics/magiceffects.hpp"
 #include "mwworld/worldimp.hpp"
 #include "mwworld/worldhelpers.hpp"

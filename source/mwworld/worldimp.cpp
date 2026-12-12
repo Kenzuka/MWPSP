@@ -1,18 +1,20 @@
 #include "mwworld/worldimp.hpp"
 #include "mwrender/objectpaging.hpp"
 
-#include <3ds.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
-extern "C" u32 __ctru_heap_size;
-#include <malloc.h>
-#include "components/debug/debuglog.hpp"
+#if defined(PSP)
+#include "platform/asset_manifest.hpp"
+#endif
+#include "components/debug/log.hpp"
 #include "mwworld/worldhelpers.hpp"
 #include "platform/console.hpp"
+#include "platform/cache.hpp"
+#include "platform/time.hpp"
 
 float* ScriptInstance::local(const std::string& lowerName)
 {
@@ -305,7 +307,13 @@ int World::placeObject(const std::string& id, int cell, const float pos[3], floa
 	{
 	case REC_MISC: case REC_WEAP: case REC_ARMO: case REC_CLOT: case REC_ALCH: case REC_INGR: case REC_BOOK:
 	case REC_APPA: case REC_LOCK: case REC_PROB: case REC_REPA: case REC_LIGH:
-		return dropItem({ l, 1, false }, pos, yaw, cell);
+	{
+		InventoryItem item;
+		item.id = l;
+		item.count = 1;
+		item.equipped = false;
+		return dropItem(item, pos, yaw, cell);
+	}
 	default: break;
 	}
 	int c = cell >= 0 ? cell : current;
@@ -583,7 +591,13 @@ void World::placeAt(const std::string& id, int count, float dist, int dir, const
 		if (actor)
 			spawnActor(id, pos, yaw);       // facing the way the one it was placed from does
 		else
-			dropItem({ lower(id), 1, false }, pos, yaw);
+		{
+			InventoryItem item;
+			item.id = lower(id);
+			item.count = 1;
+			item.equipped = false;
+			dropItem(item, pos, yaw);
+		}
 	}
 }
 
@@ -607,8 +621,12 @@ void World::keepGame()
 
 bool World::load(const char* dir, const std::string& startCell)
 {
-	u64 loadStart = osGetTime();
+	std::uint64_t loadStart = platformMonotonicMilliseconds();
 	dataDir = dir;
+#if defined(PSP)
+	if (!pspAssetManifestValid(dir))
+		return false;
+#endif
 	char path[256];
 	snprintf(path, sizeof(path), "%s/game.json", dir);
 	if (s_keptGame && s_keptDir == dir)
@@ -633,7 +651,13 @@ bool World::load(const char* dir, const std::string& startCell)
 
 	// Older data has only the starting cell
 	if (game.cells.empty())
-		game.cells.push_back({ game.cellName, cellFileName(game.cellName), true });
+	{
+		CellDef cell;
+		cell.name = game.cellName;
+		cell.file = cellFileName(game.cellName);
+		cell.interior = true;
+		game.cells.push_back(std::move(cell));
+	}
 	for (auto& c : game.cells)
 	{
 		LevelCell lc;
@@ -657,7 +681,8 @@ bool World::load(const char* dir, const std::string& startCell)
 	// it so too): the day count from the first day, not one short
 	globals.emplace("dayspassed", 1.0f);
 	recomputeStats();
-	logf("world: %d cells, game data in %llu ms", (int)cells.size(), osGetTime() - loadStart);
+	logf("world: %d cells, game data in %llu ms", (int)cells.size(),
+		static_cast<unsigned long long>(platformMonotonicMilliseconds() - loadStart));
 	int start = startCell.empty() ? -1 : cellIndex(startCell);
 	if (!startCell.empty() && start < 0)
 		logf("world: start cell %s is not in the level", startCell.c_str());
@@ -782,7 +807,7 @@ void hideRanges(World& w, Ref& ref)
 		ref.savedIndices.insert(ref.savedIndices.end(), idx, idx + r.count);
 		for (u32 i = 0; i < r.count; i++)
 			idx[i] = idx[0];
-		GSPGPU_FlushDataCache(idx, r.count * 2);
+		platformWritebackDataCache(idx, r.count * sizeof(*idx));
 	}
 	if (ref.ranges.empty())
 		ref.savedIndices.push_back(0);   // marker: hidden
@@ -834,7 +859,7 @@ void showRanges(World& w, Ref& ref)
 			continue;
 		u16* idx = b.indices + r.first;
 		memcpy(idx, &ref.savedIndices[pos], r.count * 2);
-		GSPGPU_FlushDataCache(idx, r.count * 2);
+		platformWritebackDataCache(idx, r.count * sizeof(*idx));
 		pos += r.count;
 	}
 	ref.savedIndices.clear();
@@ -1061,7 +1086,7 @@ void World::update(float dt)
 						monitorOnce(("fallstuck:" + refs[a.ref].id).c_str(),
 							"%s's death stuck: group %.*s (wanted %s), time %.2f of %.2f..%.2f, mode %d, poses %u, owed %.2f, "
 							"%.0f away", refs[a.ref].id.c_str(), (int)sizeof(g->name), n, refs[a.ref].deathGroup, a.time, g->start,
-							g->stop, (int)a.mode, a.poses, a.pendingDt, sqrtf(d2));
+						g->stop, (int)a.mode, static_cast<unsigned int>(a.poses), a.pendingDt, sqrtf(d2));
 				}
 				else
 					a.fallFor = 0.0f;

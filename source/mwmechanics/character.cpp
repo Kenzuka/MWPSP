@@ -4,15 +4,10 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwbase/session.hpp"
 #include "mwmechanics/combathelpers.hpp"
-#include <array>
-#include <functional>
-#include <sys/stat.h>
-#include <tex3ds.h>
-#include <citro2d.h>
-#include <malloc.h>
+#include "platform/time.hpp"
 
 static const char* attackGroup(const Object* w)
 {
@@ -282,9 +277,10 @@ void Session::preloadRacePreview()
 	w.stats.race = first->id;
 	w.stats.head.clear();
 	w.stats.hair.clear();
-	u64 t0 = osGetTime();
+	std::uint64_t t0 = platformMonotonicMilliseconds();
 	body.rebuild(w, false);
-	logf("chargen: face preview for %s read ahead in %llu ms", first->id.c_str(), osGetTime() - t0);
+	logf("chargen: face preview for %s read ahead in %llu ms", first->id.c_str(),
+		static_cast<unsigned long long>(platformMonotonicMilliseconds() - t0));
 	w.stats.race = race;
 	w.stats.head = head;
 	w.stats.hair = hair;

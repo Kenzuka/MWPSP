@@ -12,7 +12,7 @@
 #include "mwworld/worldimp.hpp"
 #include "components/interpreter/interpreterhelpers.hpp"
 
-std::optional<float> guiExtensions(Ctx& c, const Node& n, World& w, bool onPlayer, int ref, Ref* r)
+std::optional<float> guiExtensions(Ctx& c, const Node& n, World& w, bool, int, Ref*)
 {
 	switch (n.func)
 	{

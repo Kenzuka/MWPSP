@@ -3,8 +3,10 @@
 #include <array>
 #include <functional>
 #include <sys/stat.h>
+#if !defined(PSP)
 #include <tex3ds.h>
 #include <citro2d.h>
+#endif
 #include "mwbase/session.hpp"
 
 #include <cmath>
@@ -12,9 +14,17 @@
 #include <cstring>
 
 #include "platform/gamma.hpp"
+#include "platform/paths.hpp"
 #include <malloc.h>
 
-static const char* kSettingsPath = "sdmc:/3ds/mw3ds/settings.txt";
+static std::string settingsPath()
+{
+#if defined(PSP)
+	return platformCachePath("settings.txt");
+#else
+	return "sdmc:/3ds/mw3ds/settings.txt";
+#endif
+}
 int g_controlLayout = CONTROLS_SKYRIM;
 int g_gyroAim = 0;                // gyro aim starts off (until it is tried on the device): Options turns it on
 int g_lookSpeed = kLookDefaultPct, g_geTurnSpeed = 100, g_stylusSpeed = 100;
@@ -35,8 +45,10 @@ void Session::loadSettings()
 	// CAMLUMA: change them. (A test reload keeps what the case set: main)
 	if (autotest)
 	{
+#if !defined(PSP)
 		g_gammaPct = 100;
 		g_autoGamma = 0;
+#endif
 		g_lookSpeed = g_geTurnSpeed = g_stylusSpeed = 100;
 		g_stylusButtons = true;
 		g_stickZonePct = kStickZoneDefaultPct;
@@ -44,7 +56,8 @@ void Session::loadSettings()
 		g_subtitles = true;
 		g_depthMode = DEPTH_24;          // (DEPTH16:on asks for the 16-bit buffer)
 	}
-	FILE* f = fopen(kSettingsPath, "r");
+	const std::string path = settingsPath();
+	FILE* f = fopen(path.c_str(), "r");
 	if (!f)
 		return;
 	bool gyroOff = false, gyroOn = false, sawView = false;
@@ -69,10 +82,12 @@ void Session::loadSettings()
 		else if (strncmp(line, "gyroaim=on", 10) == 0) gyroOn = true;
 		else if (strncmp(line, "gyrosens=", 9) == 0 && atoi(line + 9) > 0) s_gyroSens = atoi(line + 9);
 		else if (autotest) {}
+#if !defined(PSP)
 		else if (strncmp(line, "gamma=", 6) == 0)
 			g_gammaPct = std::max(kGammaMinPct, std::min(kGammaMaxPct, atoi(line + 6)));
 		else if (strncmp(line, "autogamma=on", 12) == 0) g_autoGamma = 1;
 		else if (strncmp(line, "autogamma=off", 13) == 0) g_autoGamma = 0;
+#endif
 		else if (strncmp(line, "stickzone=", 10) == 0)
 			g_stickZonePct = std::max(kStickZoneMinPct, std::min(kStickZoneMaxPct, atoi(line + 10)));
 		else if (strncmp(line, "lookspeed=", 10) == 0) g_lookSpeed = std::max(kLookMinPct, std::min(kLookMaxPct, atoi(line + 10)));
@@ -103,7 +118,8 @@ void Session::loadSettings()
 
 void Session::saveSettings()
 {
-	FILE* f = fopen(kSettingsPath, "w");
+	const std::string path = settingsPath();
+	FILE* f = fopen(path.c_str(), "w");
 	if (!f)
 		return;
 	fprintf(f, "difficulty=%d\neffects=%d\nmusic=%d\n", difficulty, effectsVolume, musicVolume);
@@ -116,9 +132,11 @@ void Session::saveSettings()
 	fprintf(f, "combat=%s\n", combatMode == COMBAT_GBAC ? "gbac" : "vanilla");
 	fprintf(f, "numbers=%s\n", hitIndicators ? "on" : "off");
 	fprintf(f, "bestattack=%s\n", bestAttack ? "on" : "off");
+#if !defined(PSP)
 	fprintf(f, "gamma=%d\n", g_gammaPct);
 	if (g_autoGamma >= 0)                // (not chosen: the console's default, on with QTM)
 		fprintf(f, "autogamma=%s\n", g_autoGamma ? "on" : "off");
+#endif
 	fprintf(f, "lookspeed=%d\ngeturn=%d\ninverty=%s\n", g_lookSpeed, g_geTurnSpeed, g_invertY ? "on" : "off");
 	fprintf(f, "stylusspeed=%d\nstylusbuttons=%s\n", g_stylusSpeed, g_stylusButtons ? "on" : "off");
 	fprintf(f, "stickzone=%d\n", g_stickZonePct);

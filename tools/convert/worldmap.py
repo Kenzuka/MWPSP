@@ -16,7 +16,8 @@ from meshes import extract_shapes, ref_matrix
 from mwfiles import cell_refs
 from nif import Nif
 from terrain import CELL_SIZE, QUAD, ltex_path
-from textures import OUT, encode_image
+from textures import OUT, PROFILE, MAX_SIDE, encode_image
+import psptexture
 
 MAX_SIZE = 1024                  # largest 3DS texture side
 SUN = np.array([-0.5, 0.5, 0.7]) / np.linalg.norm([-0.5, 0.5, 0.7])   # light from the north-west, like paper maps
@@ -51,9 +52,12 @@ def build_detail(img, units):
             x0, x1, y0, y1 = cuts_x[i], cuts_x[i + 1], cuts_y[j], cuts_y[j + 1]
             mx0, my0 = max(x0 - 1, 0), max(y0 - 1, 0)       # where the margin starts
             tile = pad_pot(img.crop((mx0, my0, min(x1 + 1, w), min(y1 + 1, h))))
-            assert max(tile.size) <= MAX_SIZE
-            name = f"map_d{len(tiles)}.t3x"
-            encode_image(tile, OUT / name, "etc1")
+            assert max(tile.size) <= (MAX_SIDE if PROFILE == "psp" else MAX_SIZE)
+            name = f"map_d{len(tiles)}{'.ptx' if PROFILE == 'psp' else '.t3x'}"
+            if PROFILE == "psp":
+                psptexture.encode(tile.convert("RGBA"), OUT / name, alpha=False)
+            else:
+                encode_image(tile, OUT / name, "etc1")
             tiles.append({"file": name, "x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0, "ox": x0 - mx0, "oy": y0 - my0,
                           "tex_width": tile.size[0], "tex_height": tile.size[1]})
     return {"units_per_pixel": units, "width": w, "height": h, "tiles": tiles}
@@ -165,19 +169,30 @@ def build_map(db, arch, terrain, labels):
 
 
 def encode_map(img, origin, units, labels):
-    """The map picture (north up, `units` world units a pixel, its bottom-left corner at origin) as map.t3x, halved
-    until it fits a texture, and the step before that cut into detail tiles; returns the game.json "map" entry."""
+    """Encode a north-up world map and optional 2x-detail tiles for the active target profile."""
     finer = None                                  # the step before the last: twice the base picture's detail
-    while max(img.size) > MAX_SIZE:
+    max_size = MAX_SIDE if PROFILE == "psp" else MAX_SIZE
+    while max(img.size) > max_size:
         finer = (img, units)
         img = img.resize((img.size[0] // 2, img.size[1] // 2), Image.LANCZOS)
         units *= 2
+    if PROFILE == "psp" and finer:
+        # Leave room for the one-pixel seam overlap before padding each 2x-detail tile.
+        detail, detail_units = finer
+        max_detail = MAX_SIDE * 2 - 4
+        if max(detail.size) > max_detail:
+            scale = max_detail / max(detail.size)
+            size = (max(1, round(detail.width * scale)), max(1, round(detail.height * scale)))
+            finer = (detail.resize(size, Image.LANCZOS), detail_units / scale)
     w, hgt = img.size
     canvas = pad_pot(img)
     OUT.mkdir(parents=True, exist_ok=True)
-    # ETC1 (4 bits a pixel): the map stays in memory for the HUD minimap, 512 KB at most
-    encode_image(canvas, OUT / "map.t3x", "etc1")
-    entry = {"file": "map.t3x", "origin": [float(origin[0]), float(origin[1])],
+    map_name = "map.ptx" if PROFILE == "psp" else "map.t3x"
+    if PROFILE == "psp":
+        psptexture.encode(canvas.convert("RGBA"), OUT / map_name, alpha=False)
+    else:
+        encode_image(canvas, OUT / map_name, "etc1")
+    entry = {"file": map_name, "origin": [float(origin[0]), float(origin[1])],
             "units_per_pixel": units, "width": w, "height": hgt, "tex_width": canvas.size[0],
             "tex_height": canvas.size[1],
             "labels": [{"text": t, "x": x, "y": y} for t, x, y in labels]}

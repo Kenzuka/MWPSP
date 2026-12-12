@@ -23,11 +23,12 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "components/debug/profile.hpp"
 #include "mwbase/session.hpp"
 #include "mwmechanics/combathelpers.hpp"
 #include "mwmechanics/magiceffects.hpp"
+#include "platform/time.hpp"
 
 static const float kHeldLightShare = 0.5f;           // a held torch's colour on its holder (Actor::heldLight), against OpenMW
 
@@ -688,10 +689,10 @@ void Session::combatUpdate(const PlayerInput& in, float dt, bool menu)
 			+ w.game.gmstf("ffatiguereturnmult", 0.02f) * s.attributes[ATTR_ENDURANCE]) * dt);
 
 	// (the rays and the visual sweeps get their own profile parts, inside PROF_AI's: main takes them off it)
-	u64 profSince = svcGetSystemTick();
+	std::uint64_t profSince = platformMonotonicMicroseconds();
 	auto profPart = [&](int part) {
-		u64 now = svcGetSystemTick();
-		g_profParts[part] += (now - profSince) * 1000.0f / SYSCLOCK_ARM11;
+		std::uint64_t now = platformMonotonicMicroseconds();
+		g_profParts[part] += (now - profSince) / 1000.0f;
 		profSince = now;
 	};
 	updateDetection(dt);
@@ -1064,7 +1065,7 @@ void Session::combatUpdate(const PlayerInput& in, float dt, bool menu)
 	});
 	if (!menu)
 	{
-		profSince = svcGetSystemTick();
+		profSince = platformMonotonicMicroseconds();
 		updateProjectiles(dt);
 		npcSummonsUpdate();
 		profPart(PROF_FX);

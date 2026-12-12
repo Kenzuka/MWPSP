@@ -10,8 +10,11 @@
 
 #include "mwrender/objects.hpp"
 #include "platform/linear.hpp"
+#include "platform/cache.hpp"
+#include "platform/mutex.hpp"
 #include "platform/console.hpp"
-#include "components/debug/debuglog.hpp"
+#include "platform/threadid.hpp"
+#include "components/debug/log.hpp"
 #include "platform/memstat.hpp"
 #include "components/files/zfile.hpp"
 
@@ -62,8 +65,8 @@ static bool readBatchBuffers(FILE* f, ActorMesh& m, ActorSet& set, const u8* tin
 			}
 		}
 	// Out of the CPU's data cache before the GPU reads them (rigid meshes are never re-written)
-	GSPGPU_FlushDataCache(m.verts, vbytes);
-	GSPGPU_FlushDataCache(m.indices, ibytes);
+	platformWritebackDataCache(m.verts, vbytes);
+	platformWritebackDataCache(m.indices, ibytes);
 	if (m.numIndices & 1)
 		fseek(f, 2, SEEK_CUR);
 	set.bytes += vbytes + ibytes;
@@ -186,14 +189,14 @@ bool skeletonsLoadInto(const char* path, std::vector<Skeleton>& out)
 
 static std::string s_skelDir;
 static std::vector<bool> s_skelLoaded;
-static LightLock s_skelLock;
+static PlatformMutex s_skelLock("MW3DS skeleton cache");
 
 void skeletonEnsure(int i)
 {
 	if (s_skelDir.empty() || i < 0 || i >= (int)s_skelLoaded.size())
 		return;
 	CellScopeOff heap;             // (shared by every cell: outlives the one reading it)
-	LightLock_Lock(&s_skelLock);
+	s_skelLock.lock();
 	if (!s_skelLoaded[i])
 	{
 		std::vector<Skeleton> one;
@@ -205,14 +208,14 @@ void skeletonEnsure(int i)
 			logf("actors: cannot read %s", path);
 		s_skelLoaded[i] = true;
 	}
-	LightLock_Unlock(&s_skelLock);
+	s_skelLock.unlock();
 }
 
 int skeletonsTrim(const std::vector<int>& keep)
 {
 	if (s_skelDir.empty())
 		return 0;
-	LightLock_Lock(&s_skelLock);
+	s_skelLock.lock();
 	size_t freed = 0;
 	for (size_t i = 0; i < s_skelLoaded.size(); i++)
 	{
@@ -225,7 +228,7 @@ int skeletonsTrim(const std::vector<int>& keep)
 		sk = Skeleton();
 		s_skelLoaded[i] = false;
 	}
-	LightLock_Unlock(&s_skelLock);
+	s_skelLock.unlock();
 	return (int)(freed / 1024);
 }
 
@@ -241,7 +244,6 @@ bool skeletonsLoad(const char* path)
 		files++;
 	if (files > 0)
 	{
-		LightLock_Init(&s_skelLock);
 		s_skelDir = dir;
 		g_sharedSkeletons.assign(files, Skeleton());
 		s_skelLoaded.assign(files, false);
@@ -262,7 +264,14 @@ bool skeletonsLoad(const char* path)
 	return !g_sharedSkeletons.empty();
 }
 
-bool g_gpuSkinning = true;
+// The packed GPU skin vertices below are consumed by the PICA skin shader.
+// The PSP GE path draws float vertices after actorDeform has skinned them on CPU.
+bool g_gpuSkinning =
+#if defined(PSP)
+	false;
+#else
+	true;
+#endif
 
 // A skinned mesh made ready for the GPU: positions and texture coordinates packed into shorts (scaled by the mesh's
 // largest), the four palette entries and weights beside them, in place of the vertex buffer the CPU rewrote each
@@ -315,7 +324,7 @@ static bool gpuSkinMesh(ActorMesh& m, const std::vector<u8>& inf)
 		else
 			o.wt[0] = 255;
 	}
-	GSPGPU_FlushDataCache(out, m.numVerts * sizeof(PackedSkinVertex));
+	platformWritebackDataCache(out, m.numVerts * sizeof(PackedSkinVertex));
 	lockedLinearFree(m.verts);
 	m.verts = out;
 	m.gpuSkin = true;
@@ -601,7 +610,7 @@ bool actorsLoad(ActorSet& set, const char* path, const char* dataDir, const std:
 	for (auto& a : set.actors)
 	{
 		// (a cancelled stream, World::freeAll: the cell is thrown away, its people not read)
-		if (g_streamCancel && threadGetCurrent())
+		if (g_streamCancel && !platformIsMainThread())
 		{
 			zclose(f);
 			return false;
@@ -1127,6 +1136,7 @@ u32 actorSkinEvery(float dist2)
 
 void actorDeform(ActorSet& set, Actor& a)
 {
+	(void)set;
 	// Skins are redone only for a new pose, head morphs only when the mouth or eyes moved
 	bool newPose = !a.deformed || a.skinSerial != a.poseSerial;
 	a.skinSerial = a.poseSerial;
@@ -1184,7 +1194,7 @@ void actorDeform(ActorSet& set, Actor& a)
 				}
 				o[0] = acc[0]; o[1] = acc[1]; o[2] = acc[2];
 			}
-			GSPGPU_FlushDataCache(m.verts, m.numVerts * 24);
+			platformWritebackDataCache(m.verts, m.numVerts * 24);
 		}
 		else if (m.hasMorph)
 		{
@@ -1222,12 +1232,12 @@ void actorDeform(ActorSet& set, Actor& a)
 					}
 				memcpy(out + v * 24, p, 12);
 			}
-			GSPGPU_FlushDataCache(m.verts, m.numVerts * 24);
+			platformWritebackDataCache(m.verts, m.numVerts * 24);
 		}
 	}
 }
 
-void actorMeshMatrix(const Actor& a, const ActorMesh& m, C3D_Mtx* out)
+void actorMeshMatrix(const Actor& a, const ActorMesh& m, float out[12])
 {
 	float w[12];
 	if (m.bone >= 0 && m.kind != ACTOR_SKINNED)
@@ -1246,9 +1256,7 @@ void actorMeshMatrix(const Actor& a, const ActorMesh& m, C3D_Mtx* out)
 		memcpy(base, w, sizeof(base));
 		mul34(base, t, w);
 	}
-	for (int r = 0; r < 3; r++)
-		out->r[r] = FVec4_New(w[r * 4], w[r * 4 + 1], w[r * 4 + 2], w[r * 4 + 3]);
-	out->r[3] = FVec4_New(0, 0, 0, 1);
+	memcpy(out, w, sizeof(w));
 }
 
 // A session ending: the shared skeletons go now, not when the next session's replace them (both at once

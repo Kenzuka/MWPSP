@@ -1,17 +1,11 @@
 // The difficulty setting's scaling of damage
 #include <algorithm>
-#include <array>
-#include <functional>
-#include <sys/stat.h>
-#include <tex3ds.h>
-#include <citro2d.h>
 #include "mwbase/session.hpp"
 
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
 
-#include <malloc.h>
 
 // Starting somewhere other than the Census office: character creation counts as done, with
 // the first playable class and birthsign, and the player stands outside a door into this cell

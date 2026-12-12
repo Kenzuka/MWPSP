@@ -1,0 +1,794 @@
+#include "mwsound/soundmanagerimp.hpp"
+
+#include "components/debug/log.hpp"
+#include "components/files/datapath.hpp"
+#include "mwbase/session.hpp"
+#include "mwphysics/physicssystem.hpp"
+#include "platform/audio_psp.hpp"
+#include "platform/console.hpp"
+#include "platform/memstat.hpp"
+#include "platform/time.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <cctype>
+#include <cstdlib>
+#include <functional>
+#include <unordered_map>
+#include <vector>
+
+namespace
+{
+constexpr int kVoiceCount = 23;
+struct SoundHeader { char magic[4]; std::uint32_t rate, samples; };
+struct CachedSound
+{
+	std::vector<std::int16_t> pcm;
+	std::uint32_t rate = 0;
+	std::uint64_t lastUse = 0;
+};
+
+bool s_enabled = false;
+std::string s_dataDir;
+std::unordered_map<std::string, CachedSound> s_cache;
+struct ChannelState { std::string file; float volume = 0.0f; float pan = 0.0f; };
+std::array<ChannelState, kVoiceCount> s_channels;
+std::unordered_map<std::string, int> s_started;
+std::unordered_map<std::string, float> s_startVolume;
+std::uint32_t s_cacheBytes = 0;
+int s_denied = 0;
+float s_fxScale = 1.0f;
+float s_musicScale = 1.0f;
+constexpr float kOutputGain = 1.4f;
+float s_musicVolume = 0.0f;
+float s_musicMix = 0.0f;
+std::vector<std::string> s_playlist;
+std::size_t s_track = 0;
+bool s_musicLoop = true;
+FILE* s_musicFile = nullptr;
+std::uint32_t s_musicLeft = 0;
+std::uint32_t s_musicRate = 0;
+std::uint32_t s_musicPending = 0;
+std::int16_t s_musicScratch[PSP_AUDIO_STREAM_BLOCK_SAMPLES];
+
+bool safeSoundName(const std::string& file);
+
+void closeMusicFile()
+{
+	if (s_musicFile)
+		std::fclose(s_musicFile);
+	s_musicFile = nullptr;
+	s_musicLeft = 0;
+}
+
+bool openNextTrack()
+{
+	std::size_t attempts = 0;
+	while (attempts < s_playlist.size())
+	{
+		if (s_track >= s_playlist.size())
+		{
+			if (!s_musicLoop)
+			{
+				pspAudioStreamFinish();
+				return false;
+			}
+			s_track = 0;
+		}
+		const std::string name = s_playlist[s_track++];
+		++attempts;
+		if (!safeSoundName(name))
+		{
+			logf("audio: rejected unsafe music filename");
+			continue;
+		}
+		const std::string path = s_dataDir + "/music/" + name;
+		FILE* input = std::fopen(path.c_str(), "rb");
+		if (!input)
+		{
+			logf("audio: missing music %s", name.c_str());
+			continue;
+		}
+		SoundHeader header{};
+		if (std::fread(&header, sizeof(header), 1, input) != 1 || std::memcmp(header.magic, "SND1", 4) != 0
+			|| !header.rate || header.rate > 48000 || !header.samples || header.samples > (1u << 28)
+			|| (s_musicRate && header.rate != s_musicRate))
+		{
+			std::fclose(input);
+			logf("audio: invalid/incompatible PSP music %s", name.c_str());
+			continue;
+		}
+		if (std::fseek(input, 0, SEEK_END) != 0 || std::ftell(input) != static_cast<long>(12ULL + header.samples * 2ULL)
+			|| std::fseek(input, sizeof(header), SEEK_SET) != 0)
+		{
+			std::fclose(input);
+			logf("audio: invalid length for music %s", name.c_str());
+			continue;
+		}
+		if (!s_musicRate)
+			s_musicRate = header.rate;
+		s_musicFile = input;
+		s_musicLeft = header.samples;
+		return true;
+	}
+	pspAudioStreamFinish();
+	return false;
+}
+
+bool pumpMusic()
+{
+	if (!s_musicPending)
+	{
+		while (!s_musicFile)
+			if (!openNextTrack())
+				return false;
+		const std::uint32_t count = std::min<std::uint32_t>(PSP_AUDIO_STREAM_BLOCK_SAMPLES, s_musicLeft);
+		s_musicPending = static_cast<std::uint32_t>(std::fread(s_musicScratch, sizeof(std::int16_t), count, s_musicFile));
+		s_musicLeft -= s_musicPending;
+		if (s_musicPending < count)
+		{
+			logf("audio: short read in music stream");
+			closeMusicFile();
+		}
+		else if (!s_musicLeft)
+			closeMusicFile();
+		if (!s_musicPending)
+			return s_musicFile ? true : openNextTrack();
+	}
+	if (!pspAudioStreamSubmit(s_musicScratch, s_musicPending))
+		return false;
+	s_musicPending = 0;
+	return true;
+}
+
+bool safeSoundName(const std::string& file)
+{
+	if (file.empty() || file.find("..") != std::string::npos || file.find('/') != std::string::npos
+		|| file.find('\\') != std::string::npos || file.find(':') != std::string::npos)
+		return false;
+	for (unsigned char ch : file)
+		if (!((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')
+			|| ch == '_' || ch == '-' || ch == '.'))
+			return false;
+	return file.size() > 4 && file.compare(file.size() - 4, 4, ".snd") == 0;
+}
+
+static void soundRange(const GameData& game, const SoundDef& def, float& minDist, float& maxDist)
+{
+	float lo = static_cast<float>(def.minRange), hi = static_cast<float>(def.maxRange);
+	if (def.minRange == 0 && def.maxRange == 0)
+	{
+		lo = game.gmstf("faudiodefaultmindistance", 5.0f);
+		hi = game.gmstf("faudiodefaultmaxdistance", 40.0f);
+	}
+	minDist = std::max(1.0f, lo * game.gmstf("faudiomindistancemult", 20.0f));
+	maxDist = std::max(minDist, hi * game.gmstf("faudiomaxdistancemult", 50.0f));
+}
+
+bool voiceUses(const std::string& file)
+{
+	for (int i = 0; i < kVoiceCount; ++i)
+		if (s_channels[i].file == file && pspAudioVoicePlaying(i))
+			return true;
+	return false;
+}
+
+void evict(std::uint32_t incoming)
+{
+	while (s_cacheBytes + incoming > g_profile.soundCacheBytes)
+	{
+		auto oldest = s_cache.end();
+		for (auto it = s_cache.begin(); it != s_cache.end(); ++it)
+			if (!voiceUses(it->first) && (oldest == s_cache.end() || it->second.lastUse < oldest->second.lastUse))
+				oldest = it;
+		if (oldest == s_cache.end())
+			return;
+		s_cacheBytes -= static_cast<std::uint32_t>(oldest->second.pcm.size() * sizeof(std::int16_t));
+		s_cache.erase(oldest);
+	}
+}
+
+CachedSound* load(const std::string& file)
+{
+	if (!safeSoundName(file))
+	{
+		logf("audio: rejected unsafe sound name");
+		return nullptr;
+	}
+	auto found = s_cache.find(file);
+	if (found != s_cache.end())
+	{
+		found->second.lastUse = platformMonotonicMilliseconds();
+		return &found->second;
+	}
+	const std::string path = shardedPath(s_dataDir, "snd", file);
+	FILE* input = std::fopen(path.c_str(), "rb");
+	if (!input)
+	{
+		logf("audio: missing %s", file.c_str());
+		return nullptr;
+	}
+	SoundHeader header{};
+	if (std::fread(&header, sizeof(header), 1, input) != 1 || std::memcmp(header.magic, "SND1", 4) != 0
+		|| !header.rate || !header.samples || header.samples > (1u << 25))
+	{
+		std::fclose(input);
+		logf("audio: invalid or non-PCM PSP sound %s", file.c_str());
+		return nullptr;
+	}
+	const std::uint32_t bytes = header.samples * sizeof(std::int16_t);
+	evict(bytes);
+	if (s_cacheBytes + bytes > g_profile.soundCacheBytes)
+	{
+		std::fclose(input);
+		logf("audio: cache limit prevents loading %s (%lu bytes)", file.c_str(), static_cast<unsigned long>(bytes));
+		return nullptr;
+	}
+	CachedSound sound;
+	sound.rate = header.rate;
+	try
+	{
+		if (!tryResize(sound.pcm, header.samples))
+		{
+			std::fclose(input);
+			logf("audio: memory probe failed for %s (%lu samples)", file.c_str(),
+				static_cast<unsigned long>(header.samples));
+			return nullptr;
+		}
+	}
+	catch (...)
+	{
+		std::fclose(input);
+		logf("audio: allocation failed for %s (%lu samples)", file.c_str(),
+			static_cast<unsigned long>(header.samples));
+		return nullptr;
+	}
+	const bool samplesRead = std::fread(sound.pcm.data(), sizeof(std::int16_t), header.samples, input) == header.samples;
+	const bool noTrailingBytes = std::fgetc(input) == EOF && !std::ferror(input);
+	std::fclose(input);
+	if (!samplesRead || !noTrailingBytes)
+	{
+		logf("audio: truncated or trailing PCM data in %s", file.c_str());
+		return nullptr;
+	}
+	sound.lastUse = platformMonotonicMilliseconds();
+	s_cacheBytes += bytes;
+	return &s_cache.emplace(file, std::move(sound)).first->second;
+}
+}
+
+bool audioInit(const char* dataDir)
+{
+	if (!dataDir || !*dataDir)
+		return false;
+	s_dataDir = dataDir;
+	s_enabled = pspAudioDriverInit();
+	logf(s_enabled ? "audio: PSP PCM output ready" : "audio: PSP output initialization failed");
+	return s_enabled;
+}
+
+unsigned audioCacheBytes() { return s_cacheBytes; }
+bool audioEnabled() { return s_enabled; }
+int audioStartedCount(const std::string& file)
+{
+	auto it = s_started.find(file);
+	return it == s_started.end() ? 0 : it->second;
+}
+float audioStartVolume(const std::string& file)
+{
+	auto it = s_startVolume.find(file);
+	return it == s_startVolume.end() ? -1.0f : it->second;
+}
+int audioDeniedCount() { return s_denied; }
+
+void audioCacheClear()
+{
+	closeMusicFile();
+	if (s_enabled)
+		pspAudioStreamStop();
+	s_musicPending = 0;
+	s_musicRate = 0;
+	for (int i = 0; i < kVoiceCount; ++i)
+	{
+		if (s_enabled)
+			pspAudioVoiceStop(i);
+		s_channels[i] = ChannelState{};
+	}
+	s_cache.clear();
+	s_cacheBytes = 0;
+}
+
+void audioExit()
+{
+	audioCacheClear();
+	pspAudioDriverExit();
+	s_enabled = false;
+	s_dataDir.clear();
+}
+
+void audioPreload(const std::string& file)
+{
+	if (s_enabled && !file.empty())
+		load(file);
+}
+
+float audioDuration(const std::string& file)
+{
+	if (!safeSoundName(file))
+		return 0.0f;
+	auto found = s_cache.find(file);
+	if (found != s_cache.end())
+		return found->second.rate ? static_cast<float>(found->second.pcm.size()) / found->second.rate : 0.0f;
+	const std::string path = shardedPath(s_dataDir, "snd", file);
+	FILE* input = std::fopen(path.c_str(), "rb");
+	if (!input)
+		return 0.0f;
+	SoundHeader header{};
+	const bool ok = std::fread(&header, sizeof(header), 1, input) == 1 && std::memcmp(header.magic, "SND1", 4) == 0
+		&& header.rate && header.samples;
+	std::fclose(input);
+	return ok ? static_cast<float>(header.samples) / header.rate : 0.0f;
+}
+
+void audioMusicPlay(const std::vector<std::string>& files, float volume, bool loop)
+{
+	closeMusicFile();
+	if (s_enabled)
+		pspAudioStreamStop();
+	s_playlist = files;
+	s_track = 0;
+	s_musicLoop = loop;
+	s_musicVolume = std::max(0.0f, volume);
+	s_musicMix = s_musicVolume * s_musicScale * kOutputGain;
+	s_musicRate = 0;
+	s_musicPending = 0;
+	if (!s_enabled || s_playlist.empty())
+		return;
+	if (!openNextTrack())
+		return;
+	if (!pspAudioStreamBegin(s_musicRate, s_musicMix))
+	{
+		closeMusicFile();
+		logf("audio: PSP music stream initialization failed");
+		return;
+	}
+	audioUpdate();
+}
+
+float audioMusicMix()
+{
+	return s_musicMix;
+}
+
+void audioUpdate()
+{
+	if (!s_enabled || !s_musicRate)
+		return;
+	for (int block = 0; block < 3; ++block)
+	{
+		const bool submitted = pumpMusic();
+		if (!submitted)
+			return;
+	}
+}
+
+int audioPlay(const std::string& file, float volume, float pan, bool loop, float pitch)
+{
+	if (!s_enabled || file.empty())
+		return -1;
+	CachedSound* sound = load(file);
+	if (!sound)
+		return -1;
+	const int voice = pspAudioVoiceStart(sound->pcm.data(), static_cast<std::uint32_t>(sound->pcm.size()),
+		sound->rate, volume * s_fxScale, pan, loop, pitch);
+	if (voice < 0)
+	{
+		++s_denied;
+		return -1;
+	}
+	s_channels[voice].file = file;
+	s_channels[voice].volume = volume;
+	s_channels[voice].pan = pan;
+	++s_started[file];
+	s_startVolume[file] = volume;
+	return voice;
+}
+
+bool audioPlaying(int voice)
+{
+	return s_enabled && pspAudioVoicePlaying(voice);
+}
+
+float audioLoudness(int voice)
+{
+	if (!audioPlaying(voice) || voice >= kVoiceCount)
+		return 0.0f;
+	auto found = s_cache.find(s_channels[voice].file);
+	if (found == s_cache.end())
+		return 0.0f;
+	const auto& pcm = found->second.pcm;
+	const std::uint32_t pos = pspAudioVoicePosition(voice);
+	const std::uint32_t end = std::min<std::uint32_t>(static_cast<std::uint32_t>(pcm.size()), pos + 512);
+	if (pos >= end)
+		return 0.0f;
+	float sum = 0.0f;
+	for (std::uint32_t i = pos; i < end; i += 2)
+	{
+		const float sample = pcm[i] * (1.0f / 32768.0f);
+		sum += sample * sample;
+	}
+	return std::sqrt(sum / ((end - pos + 1) / 2));
+}
+
+void audioStop(int voice)
+{
+	if (s_enabled)
+		pspAudioVoiceStop(voice);
+	if (voice >= 0 && voice < kVoiceCount)
+		s_channels[voice] = ChannelState{};
+}
+
+void audioSetMix(int voice, float volume, float pan)
+{
+	if (s_enabled)
+		pspAudioVoiceSetMix(voice, volume * s_fxScale, pan);
+	if (voice >= 0 && voice < kVoiceCount)
+	{
+		s_channels[voice].volume = volume;
+		s_channels[voice].pan = pan;
+	}
+}
+
+void audioSetScales(float effects, float music)
+{
+	s_fxScale = std::max(0.0f, effects);
+	s_musicScale = std::max(0.0f, music);
+	s_musicMix = s_musicVolume * s_musicScale * kOutputGain;
+	if (s_enabled)
+		pspAudioStreamSetVolume(s_musicMix);
+	for (int i = 0; i < kVoiceCount; ++i)
+		if (pspAudioVoicePlaying(i))
+			pspAudioVoiceSetMix(i, s_channels[i].volume * s_fxScale, s_channels[i].pan);
+}
+
+void Session::mix3d(const float* pos, float& volume, float& pan, float minDist, float maxDist, bool inverse,
+	float cullDist)
+{
+	const float dx = pos[0] - listener[0], dy = pos[1] - listener[1], dz = pos[2] - listener[2];
+	const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+	const float attenuation = inverse ? (dist <= minDist ? 1.0f : minDist / std::min(dist, maxDist))
+		: dist <= minDist ? 1.0f : std::max(0.0f, 1.0f - (dist - minDist) / std::max(1.0f, maxDist - minDist));
+	volume *= cullDist > 0.0f && dist > cullDist ? 0.0f : attenuation;
+	const float relative = std::atan2(dx, dy) - listener[3];
+	pan = dist > 1.0f ? std::sin(relative) * 0.8f : 0.0f;
+}
+
+void Session::playSound(int ref, const std::string& soundId, float volume, float pitch, bool script)
+{
+	auto found = w.game.sounds.find(lower(soundId));
+	if (found == w.game.sounds.end())
+		return;
+	volume *= found->second.volume;
+	float pan = 0.0f;
+	if (ref >= 0 && ref < static_cast<int>(w.refs.size()))
+	{
+		const float pos[3] = { w.refs[ref].pos[0], w.refs[ref].pos[1], w.refs[ref].pos[2] + 50.0f };
+		float minDist, maxDist;
+		soundRange(w.game, found->second, minDist, maxDist);
+		mix3d(pos, volume, pan, minDist, maxDist, true, maxDist);
+	}
+	if (volume > 0.01f)
+	{
+		const int channel = audioPlay(found->second.file, volume, pan, false, pitch);
+		if (script && ref >= 0 && channel >= 0 && scriptSounds.size() < 16)
+			scriptSounds.push_back({ ref, lower(soundId), w.time + audioDuration(found->second.file) / std::max(pitch, 0.1f) });
+	}
+}
+
+void Session::preloadSound(const std::string& soundId)
+{
+	auto found = w.game.sounds.find(lower(soundId));
+	if (found != w.game.sounds.end())
+		audioPreload(found->second.file);
+}
+
+void Session::playRandomSound(int ref, const std::string& prefix, float volume)
+{
+	std::vector<std::string> ids;
+	for (int suffix = 1; suffix <= 9; ++suffix)
+		if (w.game.sounds.count(prefix + std::to_string(suffix)))
+			ids.push_back(prefix + std::to_string(suffix));
+	if (!ids.empty())
+		playSound(ref, ids[std::rand() % ids.size()], volume);
+}
+
+void Session::loopSound(int ref, const std::string& soundId, bool start, float volume, float pitch)
+{
+	const std::string id = lower(soundId);
+	for (std::size_t i = 0; i < loopSounds.size(); ++i)
+		if (loopSounds[i].ref == ref && loopSounds[i].id == id)
+		{
+			if (!start)
+			{
+				audioStop(loopSounds[i].channel);
+				loopSounds.erase(loopSounds.begin() + i);
+			}
+			return;
+		}
+	if (!start || ref < 0 || ref >= static_cast<int>(w.refs.size()) || w.game.sounds.find(id) == w.game.sounds.end())
+		return;
+	loopSounds.push_back({ ref, id, -1, volume, pitch });
+	updateLoopSounds();
+}
+
+bool Session::soundPlaying(int ref, const std::string& soundId)
+{
+	const std::string id = lower(soundId);
+	for (const auto& loop : loopSounds)
+		if (loop.ref == ref && loop.id == id)
+			return true;
+	for (std::size_t i = 0; i < scriptSounds.size();)
+		if (w.time >= scriptSounds[i].until)
+			scriptSounds.erase(scriptSounds.begin() + i);
+		else if (scriptSounds[i].ref == ref && scriptSounds[i].id == id)
+			return true;
+		else
+			++i;
+	return false;
+}
+
+void Session::updateLoopSounds()
+{
+	dropDeadLoops();
+	std::vector<float> volumes(loopSounds.size(), 0.0f), pans(loopSounds.size(), 0.0f), order;
+	for (std::size_t i = 0; i < loopSounds.size(); ++i)
+	{
+		const LoopSound& loop = loopSounds[i];
+		auto sound = w.game.sounds.find(loop.id);
+		float volume = (sound == w.game.sounds.end() ? 1.0f : sound->second.volume) * loop.volume;
+		const float pos[3] = { w.refs[loop.ref].pos[0], w.refs[loop.ref].pos[1], w.refs[loop.ref].pos[2] + 50.0f };
+		if (sound != w.game.sounds.end())
+		{
+			float minDist, maxDist;
+			soundRange(w.game, sound->second, minDist, maxDist);
+			mix3d(pos, volume, pans[i], minDist, maxDist, true, 2000.0f);
+		}
+		volumes[i] = volume;
+	}
+	order = volumes;
+	float floorVolume = 0.01f;
+	if (order.size() > 12)
+	{
+		std::sort(order.begin(), order.end(), std::greater<float>());
+		floorVolume = std::max(floorVolume, order[11]);
+	}
+	for (std::size_t i = 0; i < loopSounds.size(); ++i)
+	{
+		LoopSound& loop = loopSounds[i];
+		const bool audible = volumes[i] >= floorVolume && volumes[i] > 0.01f;
+		loop.heard = audible;
+		if (loop.channel >= 0 && !audioPlaying(loop.channel))
+			loop.channel = -1;
+		if (!audible)
+		{
+			audioStop(loop.channel);
+			loop.channel = -1;
+		}
+		else if (loop.channel < 0)
+		{
+			auto sound = w.game.sounds.find(loop.id);
+			if (sound != w.game.sounds.end())
+				loop.channel = audioPlay(sound->second.file, volumes[i], pans[i], true, loop.pitch);
+		}
+		else
+			audioSetMix(loop.channel, volumes[i], pans[i]);
+	}
+}
+
+void Session::stopLoopSounds()
+{
+	for (const auto& loop : loopSounds)
+		audioStop(loop.channel);
+	loopSounds.clear();
+	scriptSounds.clear();
+}
+
+bool Session::sayDone(int ref)
+{
+	auto found = sayUntil.find(ref);
+	return found == sayUntil.end() || w.time >= found->second;
+}
+
+void Session::say(int ref, const std::string& file, const std::string& text)
+{
+	std::string key = lower(file);
+	for (char& ch : key)
+		if (ch == '/')
+			ch = '\\';
+	float duration = 0.0f;
+	const bool actor = ref >= 0 && ref < static_cast<int>(w.refs.size());
+	int& channel = actor ? w.refs[ref].voiceChannel : uiVoiceChannel;
+	if (channel >= 0)
+	{
+		if (audioPlaying(channel))
+			audioStop(channel);
+		channel = -1;
+	}
+	std::string voiceFile;
+	const bool voiced = w.game.voiceFile(key, &voiceFile);
+	if (voiced)
+	{
+		float volume = 1.0f, pan = 0.0f;
+		if (actor)
+		{
+			const float pos[3] = { w.refs[ref].pos[0], w.refs[ref].pos[1], w.refs[ref].pos[2] + 110.0f };
+			mix3d(pos, volume, pan, 300.0f, 2500.0f);
+		}
+		channel = audioPlay(voiceFile, volume, pan);
+		duration = audioDuration(voiceFile);
+	}
+	else if (!key.empty())
+	{
+		logf("voice missing: %s", key.c_str());
+		monitorOnce(("voice:" + key).c_str(), "missing voice line %s", key.c_str());
+	}
+	if (duration <= 0.0f)
+		duration = 1.0f + static_cast<float>(text.size()) * 0.06f;
+	if (actor)
+	{
+		sayUntil[ref] = w.time + duration;
+		w.refs[ref].helloTimer = std::max(w.refs[ref].helloTimer, duration + 20.0f);
+	}
+	if (!text.empty() && (g_subtitles || !voiced))
+	{
+		subtitle = text;
+		subtitleUntil = w.time + duration + 0.5f;
+	}
+}
+
+void Session::playMusic(bool battle)
+{
+	std::vector<std::string> files = battle && !w.game.battleMusic.empty() ? w.game.battleMusic : w.game.music;
+	if (files.size() > 1)
+		std::rotate(files.begin(), files.begin() + std::rand() % files.size(), files.end());
+	battleMusic = battle && !w.game.battleMusic.empty();
+	audioMusicPlay(files, battleMusic ? 0.35f : 0.3f);
+}
+
+void Session::streamMusic(const std::string& file)
+{
+	std::string normalized = file;
+	for (char& ch : normalized)
+		ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+	const std::size_t dot = normalized.rfind('.');
+	if (dot != std::string::npos && normalized.find('/', dot) == std::string::npos
+		&& normalized.find('\\', dot) == std::string::npos)
+		normalized.erase(dot);
+	for (char& ch : normalized)
+		if (!std::isalnum(static_cast<unsigned char>(ch)))
+			ch = '_';
+	const std::string name = "music_" + normalized + ".snd";
+	audioMusicPlay({ name }, 0.3f, false);
+}
+
+void Session::updateMusic(float dt)
+{
+	bool fighting = false;
+	for (int i : w.loadedActors)
+	{
+		const Ref& ref = w.refs[i];
+		if (ref.ai == AI_COMBAT && !ref.dead && !ref.ally && w.distanceToPlayer(i) < 3000.0f)
+		{
+			fighting = true;
+			break;
+		}
+	}
+	if (fighting)
+	{
+		calmFor = 0.0f;
+		if (!battleMusic)
+			playMusic(true);
+	}
+	else if (battleMusic && (calmFor += dt) > 5.0f)
+		playMusic(false);
+}
+
+void Session::updateAmbience()
+{
+	static const float radius = 1000.0f, outdoorTolerance = 1024.0f, indoorTolerance = 512.0f;
+	static const int points = 8;
+	if (w.time >= waterNext || w.time < waterNext - 1.0f)
+	{
+		waterNext = w.time + 0.25f;
+		float volume = 0.0f;
+		Cell& here = w.here();
+		if (w.current >= 0 && here.hasWater())
+		{
+			const float distance = std::fabs(here.waterZ - w.player.feet[2]);
+			const bool interior = w.cells[w.current].interior;
+			if (playerEyeZ(w.player) < here.waterZ)
+				volume = 1.0f;
+			else if (!interior && distance < outdoorTolerance)
+			{
+				Scene scene = w.scene();
+				const float step = radius * 2.0f / (points - 1);
+				int under = 0;
+				for (int x = 0; x < points; ++x)
+					for (int y = 0; y < points; ++y)
+					{
+						const float px = w.player.feet[0] - radius + x * step;
+						const float py = w.player.feet[1] - radius + y * step;
+						float floor = -1e9f, got;
+						for (Cell* cell : scene.cells)
+							if (collisionLandFloor(cell->collision, px, py, 1e6f, -1e6f, &got) && got > floor)
+								floor = got;
+						under += floor < 0.0f;
+					}
+				volume = under * 2.0f / (points * points);
+			}
+			else if (interior && distance < indoorTolerance)
+				volume = (indoorTolerance - distance) / indoorTolerance;
+		}
+		waterVolume = std::min(1.0f, volume);
+	}
+	auto sound = w.game.sounds.find(lower(w.game.waterSound));
+	if (waterVolume <= 0.0f || w.game.waterSound.empty() || sound == w.game.sounds.end())
+	{
+		if (waterChannel >= 0)
+		{
+			audioStop(waterChannel);
+			waterChannel = -1;
+		}
+		return;
+	}
+	const float volume = sound->second.volume * waterVolume;
+	if (waterChannel < 0 || !audioPlaying(waterChannel))
+		waterChannel = audioPlay(sound->second.file, volume, 0.0f, true);
+	else
+		audioSetMix(waterChannel, volume, 0.0f);
+}
+
+void Session::updateRegionSounds(float dt)
+{
+	if (w.current >= 0 && w.cells[w.current].underSky() && w.weatherNow <= 3 && (ambientTimer -= dt) <= 0.0f)
+	{
+		ambientTimer = 1.0f + (std::rand() % 400) / 100.0f;
+		auto region = w.game.regions.find(w.cells[w.current].region);
+		if (region == w.game.regions.end() || region->second.ambient.empty())
+			return;
+		int total = 0;
+		for (const auto& sound : region->second.ambient)
+			total += sound.second;
+		int roll = std::rand() % 100;
+		if (roll >= total)
+			return;
+		for (const auto& sound : region->second.ambient)
+		{
+			if (roll < sound.second)
+			{
+				playSound(-1, sound.first);
+				break;
+			}
+			roll -= sound.second;
+		}
+	}
+}
+
+void Session::dropDeadLoops()
+{
+	for (std::size_t i = 0; i < loopSounds.size();)
+	{
+		LoopSound& loop = loopSounds[i];
+		if (loop.ref < 0 || loop.ref >= static_cast<int>(w.refs.size()) || !w.active(loop.ref)
+			|| !w.refs[loop.ref].visible())
+		{
+			audioStop(loop.channel);
+			loopSounds.erase(loopSounds.begin() + i);
+			continue;
+		}
+		++i;
+	}
+}

@@ -1,17 +1,5 @@
 // Activating things: what the player's A does to the target, and why it is refused
-#include <algorithm>
-#include <array>
-#include <functional>
-#include <sys/stat.h>
-#include <tex3ds.h>
-#include <citro2d.h>
-
-#include <cmath>
-#include <cstdlib>
-#include <cstring>
-
-#include "components/debug/debuglog.hpp"
-#include <malloc.h>
+#include "components/debug/log.hpp"
 #include "mwbase/sessionhelpers.hpp"
 #include "mwclass/classes.hpp"
 
@@ -131,6 +119,14 @@ void Session::aimAndActivate(const PlayerInput& in, bool menu)
 
 	// Telekinesis reaches farther (magnitude in feet, 22 units each)
 	target = menu ? -1 : worldPick(w, eye, dir, kReach + w.effectTotal(59) * 22.0f);
+	// The PSP delivers its controller's Use action through the shared PlayerInput contract.
+#if defined(__PSP__)
+	if (!menu && in.activate)
+	{
+		if (target >= 0 && w.controlsEnabled)
+			playerActivate(target);
+	}
+#else
 	// (GoldenEye: on a tap of A, let go before it aimed; the press itself is kept from the screens either way)
 	// (the stylus layouts: D-pad up, or the HUD's Use, through in.activate; A is the stylus hand's, or a move)
 	// (the Classic layout on an Old 3DS: GoldenEye's A)
@@ -142,4 +138,5 @@ void Session::aimAndActivate(const PlayerInput& in, bool menu)
 		if ((byInput ? in.activate : true) && target >= 0 && w.controlsEnabled)
 			playerActivate(target);
 	}
+#endif
 }

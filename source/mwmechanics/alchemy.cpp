@@ -2,7 +2,7 @@
 #include <cmath>
 #include <functional>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwgui/windowmanagerimp.hpp"
 #include "mwbase/session.hpp"
 #include "mwmechanics/alchemyhelpers.hpp"

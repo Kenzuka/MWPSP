@@ -2,7 +2,7 @@
 #include <cmath>
 #include <functional>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwbase/session.hpp"
 
 // The player's enchanted items that cast when used or when they strike win back fMagicItemRechargePerSecond of charge

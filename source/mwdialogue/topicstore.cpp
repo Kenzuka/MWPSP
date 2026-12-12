@@ -9,28 +9,26 @@
 // when read (Atom finds its own copy).
 // Each response keeps its number in load order (uid): a save's cleared answers ("speaker|uid") stay the same ones.
 // Without a card (the file can't be written) every topic stays in the heap, as before. The main thread only.
-#include <3ds.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <functional>
-#include <malloc.h>
 #include <vector>
 
 #include "mwdialogue/dialoguemanagerimp.hpp"
 #include "mwworld/worldimp.hpp"
 #include "components/misc/cardslices.hpp"
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "platform/console.hpp"
 #include "platform/memstat.hpp"
-
-extern "C" u32 __ctru_heap_size;
+#include "platform/paths.hpp"
+#include "platform/time.hpp"
 
 namespace
 {
-const char* const kPath = "sdmc:/3ds/mw3ds/dialogue.bin";
-CardSlices s_file(kPath, 1);         // (1: putInfo's layout)
+const std::string kPath = platformCachePath("dialogue.bin");
+CardSlices s_file(kPath.c_str(), 1);         // (1: putInfo's layout)
 
 std::vector<Topic*> s_loaded;        // spilled topics read back for a talk
 size_t s_loadedBytes = 0;
@@ -55,7 +53,7 @@ bool openRead()
 		return true;
 	if (!s_read)
 	{
-		s_read = fopen(kPath, "rb");
+		s_read = fopen(kPath.c_str(), "rb");
 		if (s_read)
 			setvbuf(s_read, nullptr, _IONBF, 0);     // (the window is the buffer)
 		s_winLen = 0;
@@ -320,7 +318,7 @@ void topicsSpillBegin()
 	if (s_spilling)
 		s_blob.reserve(256 * 1024);
 	else
-		logf("dialogue: %s couldn't be written: every topic's responses stay in the heap", kPath);
+		logf("dialogue: %s couldn't be written: every topic's responses stay in the heap", kPath.c_str());
 }
 
 void topicSpillOne(GameData& g, Topic& t)
@@ -352,11 +350,11 @@ void topicsSpillEnd()
 		return;
 	s_spilling = false;
 	if (!s_file.end())
-		monitorOnce("topicwrite", "dialogue: %s wasn't written whole", kPath);
+		monitorOnce("topicwrite", "dialogue: %s wasn't written whole", kPath.c_str());
 	// (a New 3DS: the file back whole, as written; a read that falls short leaves the card to the talks)
 	if (!g_profile.smallHeap && s_spilled)
 	{
-		FILE* f = fopen(kPath, "rb");
+		FILE* f = fopen(kPath.c_str(), "rb");
 		if (f)
 		{
 			s_all.resize(s_file.size());
@@ -373,7 +371,7 @@ const std::vector<Info>& topicInfos(World& w, const Topic& t)
 {
 	if (!t.spilled || !t.infos.empty() || t.spillCount == 0)
 		return t.infos;
-	u64 start = osGetTime();
+	uint64_t start = platformMonotonicMilliseconds();
 	std::vector<u8> big;
 	const u8* slice = openRead() ? readSlice(t.spillOff, t.spillLen, big) : nullptr;
 	if (!slice)
@@ -393,7 +391,7 @@ const std::vector<Info>& topicInfos(World& w, const Topic& t)
 	}
 	// (heap kept: a long talk late in a game on an Old 3DS, its cells' memory first, as a cell read waits for)
 	size_t need = (size_t)t.spillCount * (sizeof(Info) + 2 * sizeof(Cond)) + t.spillLen;
-	if (heapInUse() + need + (512u << 10) > __ctru_heap_size && w.memoryLowHook)
+	if (need + (512u << 10) > heapLargestBlock() && w.memoryLowHook)
 		w.memoryLowHook(true);
 	Reader r{ slice, slice + t.spillLen };
 	u32 n = r.u();
@@ -410,7 +408,7 @@ const std::vector<Info>& topicInfos(World& w, const Topic& t)
 	s_loadedBytes += infoBytes(t.infos);
 	s_talkTopics++;
 	s_talkBytes += t.spillLen;
-	s_talkMs += osGetTime() - start;
+	s_talkMs += platformMonotonicMilliseconds() - start;
 	return t.infos;
 }
 
@@ -447,7 +445,7 @@ int topicProbe(World& w, const Topic& t, int ref, const std::function<int(const 
 		s_cls = lower(sa->cls);
 		s_fac = lower(sa->faction);
 	}
-	u64 start = osGetTime();
+	uint64_t start = platformMonotonicMilliseconds();
 	std::vector<u8> big;
 	const u8* slice = openRead() ? readSlice(t.spillOff, t.spillLen, big) : nullptr;
 	if (!slice)
@@ -526,7 +524,7 @@ int topicProbe(World& w, const Topic& t, int ref, const std::function<int(const 
 	}
 	if (!r.ok)
 		monitorOnce("topicdamaged", "dialogue: %s's responses on the card are damaged", t.name.c_str());
-	s_talkMs += osGetTime() - start;
+	s_talkMs += platformMonotonicMilliseconds() - start;
 	return result;
 }
 

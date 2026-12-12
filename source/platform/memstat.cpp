@@ -3,6 +3,8 @@
 #include <cstdlib>
 #include <malloc.h>
 
+#include "platform/psp_memory.h"
+
 volatile bool g_memoryLow = false;
 volatile bool g_heapProbeFailed = false;
 static size_t s_highWater = 0;
@@ -13,6 +15,11 @@ static const size_t kReserve = 768 * 1024, kPiece = 64 * 1024;
 static void* s_reserve[kReserve / kPiece];
 static int s_pieces = 0;
 static bool s_big = false;         // s_reserve[0] is the whole reserve in one block
+
+extern "C" size_t pspHeapFreeBytes(void)
+{
+	return static_cast<size_t>(mallinfo().fordblks);
+}
 
 // Halving search with real allocations (once a second at most: about twenty malloc / free pairs)
 size_t heapLargestBlock()
@@ -32,6 +39,11 @@ size_t heapLargestBlock()
 			hi = mid;
 	}
 	return lo;
+}
+
+extern "C" size_t pspHeapLargestAllocatableBlock(void)
+{
+	return heapLargestBlock();
 }
 
 // (the console and the plain PC build: no map. The memory checker's heap has its own)

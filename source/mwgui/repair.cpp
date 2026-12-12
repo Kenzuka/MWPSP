@@ -4,14 +4,6 @@
 #include "mwgui/windowmanagerimp.hpp"
 #include "mwbase/session.hpp"
 
-void Session::openRepair(int smith, int tool)
-{
-	repairRef = smith;
-	repairTool = tool;
-	list2 = UiList();
-	screen = SCR_REPAIR;
-}
-
 void Session::drawRepair()
 {
 	int gold = w.itemCount("gold_001");

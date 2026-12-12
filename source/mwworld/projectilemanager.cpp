@@ -9,14 +9,12 @@
 #include <cstring>
 
 #include <unordered_set>
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwbase/session.hpp"
 
 static const float kActorRadius = 34.0f, kActorHeight = 135.0f;
 static const float kPlayerRadius = 26.0f, kPlayerHeight = 128.0f;
 static const int SKILL_MARKSMAN = 23;
-
-static float frand() { return (rand() % 1000) / 1000.0f; }
 
 // Segment a + t (b - a), t in 0..1, against an upright cylinder: earliest t or -1
 static float hitCylinder(const float a[3], const float b[3], const float base[3], float radius, float height)

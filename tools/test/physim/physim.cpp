@@ -1,7 +1,7 @@
-// Headless player physics on the PC: the game's player.cpp and collision.cpp against a cell's real
+// Headless player physics on the PC: the game's playerphysics.cpp and physicssystem.cpp against a cell's real
 // collision, driven by random walks at hardware-like frame times, flagging where the player ends up
 // outside the room (most horizontal rays escape) or drops through a floor.
-//   python tools/test/physim/run.py <cell file stem> x y z [walks] [seconds]
+//   python tools/test/physim/run.py <cell file stem|.cel path> x y z [walks|rays|inspect] [seconds]
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -12,8 +12,13 @@
 #include <tuple>
 
 #include "mwworld/player.hpp"
+#include "components/debug/log.hpp"
 
 extern const char* g_playerBlock;
+
+// The physics harness is headless; keep the engine diagnostics silent.
+void logf(const char*, ...) {}
+void monitorOnce(const char*, const char*, ...) {}
 
 static int g_playerReverts;
 
@@ -22,34 +27,87 @@ static bool readCel(const char* path, Cell& cell)
 	FILE* f = fopen(path, "rb");
 	if (!f)
 		return false;
-	char magic[4];
-	u32 version, flags;
-	fread(magic, 4, 1, f);
-	fread(&version, 4, 1, f);
-	fread(&flags, 4, 1, f);
-	if (memcmp(magic, "MWC1", 4) || version < 6 || version > 7)
+	if (fseek(f, 0, SEEK_END) != 0)
+	{
+		fclose(f);
 		return false;
+	}
+	const long end = ftell(f);
+	if (end < 0 || fseek(f, 0, SEEK_SET) != 0)
+	{
+		fclose(f);
+		return false;
+	}
+	BoundedFileReader reader(f, static_cast<size_t>(end));
+	char magic[4];
+	u32 version = 0, flags = 0;
+	if (!reader.read(magic, sizeof(magic)) || !reader.read(&version, sizeof(version))
+		|| !reader.read(&flags, sizeof(flags)) || memcmp(magic, "MWC1", 4) || version < 6 || version > 11)
+	{
+		fclose(f);
+		return false;
+	}
 	cell.flags = flags;
-	fseek(f, 5 * 4 + 8 + 4 + 3 * 4, SEEK_CUR);
-	fread(cell.bounds, 4, 4, f);
-	u32 n;
-	fread(&n, 4, 1, f);
-	fseek(f, 64 * n, SEEK_CUR);
-	fread(&n, 4, 1, f);
+	if (!reader.skip(5 * 4 + 8 + 4 + 3 * 4) || !reader.read(cell.bounds, sizeof(cell.bounds)))
+	{
+		fclose(f);
+		return false;
+	}
+	u32 n = 0;
+	if (!reader.read(&n, sizeof(n)) || n > reader.remaining() / 64 || !reader.skip(static_cast<size_t>(n) * 64)
+		|| !reader.read(&n, sizeof(n)) || n > reader.remaining() / 16)
+	{
+		fclose(f);
+		return false;
+	}
 	for (u32 i = 0; i < n; i++)
 	{
-		u8 hdr[72];
-		fread(hdr, 72, 1, f);
+		u8 hdr[16];
+		if (!reader.read(hdr, sizeof(hdr)))
+		{
+			fclose(f);
+			return false;
+		}
 		u32 nv, ni;
 		memcpy(&nv, hdr + 8, 4);
 		memcpy(&ni, hdr + 12, 4);
-		fseek(f, nv * 16 + ni * 2 + ((ni & 1) ? 2 : 0), SEEK_CUR);
+		const size_t extra = (version >= 4 ? 24 : 0) + (version >= 5 ? 32 : 0)
+			+ (version >= 8 ? 4 : 0) + (version >= 9 ? 4 : 0) + (version >= 10 ? 4 : 0);
+		const size_t vertexStride = version >= 5 ? 16 : 24;
+		const uint64_t payload = static_cast<uint64_t>(nv) * vertexStride
+			+ static_cast<uint64_t>(ni) * 2 + ((ni & 1) ? 2 : 0);
+		if (!reader.skip(extra) || payload > reader.remaining() || !reader.skip(static_cast<size_t>(payload)))
+		{
+			fclose(f);
+			return false;
+		}
 	}
-	if (!collisionRead(cell.collision, f, version))
+	if (!collisionRead(cell.collision, reader, version))
+	{
+		fclose(f);
 		return false;
-	fread(&n, 4, 1, f);
+	}
+	if (!reader.read(&n, sizeof(n)) || n > reader.remaining() / sizeof(CellActorFile))
+	{
+		fclose(f);
+		return false;
+	}
+	std::vector<CellActorFile> actors(n);
+	if (!reader.read(actors.data(), actors.size() * sizeof(CellActorFile)))
+	{
+		fclose(f);
+		return false;
+	}
 	cell.actors.resize(n);
-	fread(cell.actors.data(), sizeof(CellActor), n, f);
+	for (u32 i = 0; i < n; ++i)
+	{
+		memcpy(cell.actors[i].id, actors[i].id, sizeof(actors[i].id));
+		memcpy(cell.actors[i].name, actors[i].name, sizeof(actors[i].name));
+		memcpy(cell.actors[i].pos, actors[i].pos, sizeof(actors[i].pos));
+		cell.actors[i].yaw = actors[i].yaw;
+		cell.actors[i].radius = actors[i].radius;
+		cell.actors[i].height = actors[i].height;
+	}
 	fclose(f);
 	return true;
 }
@@ -78,7 +136,7 @@ int main(int argc, char** argv)
 {
 	if (argc < 5)
 	{
-		fprintf(stderr, "physim cell.raw x y z [walks] [seconds] [seed]\n");
+		fprintf(stderr, "physim cell.raw x y z [walks|rays|inspect] [seconds] [seed]\n");
 		return 2;
 	}
 	Cell cell;
@@ -105,6 +163,13 @@ int main(int argc, char** argv)
 		}
 	}
 	float start[3] = { (float)atof(argv[2]), (float)atof(argv[3]), (float)atof(argv[4]) };
+	if (argc > 5 && strcmp(argv[5], "inspect") == 0)
+	{
+		printf("collision %zu tris, %zu actors\n", cell.collision.tris.size() / 3, cell.actors.size());
+		printf("grid origin %.0f %.0f, %u x %u cells of %.0f\n", cell.collision.originX, cell.collision.originY,
+			cell.collision.nx, cell.collision.ny, cell.collision.cellSize);
+		return 0;
+	}
 	if (argc > 5 && strcmp(argv[5], "rays") == 0)
 	{
 		// The escape test's 16 rays from that spot (feet): where each hits

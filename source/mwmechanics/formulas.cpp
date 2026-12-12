@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwbase/session.hpp"
 #include "mwmechanics/magiceffects.hpp"
 
@@ -152,9 +152,7 @@ int Session::crimeBounty(int kind, int arg)
 
 float Session::fatigueTermOf(float fatigue, float fatigueMax)
 {
-	// (at most 1: OpenMW's current fatigue never goes over its max, so its getFatigueTerm never sees more)
-	float normalised = floorf(fatigueMax) == 0.0f ? 1.0f : fminf(1.0f, fmaxf(0.0f, fatigue / fatigueMax));
-	return w.game.gmstf("ffatiguebase", 1.25f) - w.game.gmstf("ffatiguemult", 0.5f) * (1.0f - normalised);
+	return w.fatigueTerm(fatigue, fatigueMax);
 }
 
 // (skill + Agility / 5 + Luck / 10) x fatigue + Fortify Attack - Blind
@@ -334,10 +332,7 @@ float Session::fallDamage(float height, int acrobatics, float jump)
 // man 1.35, a Wood Elf woman 0.9
 float Session::raceWeight(const std::string& race, bool female)
 {
-	for (const RaceDef& rc : w.game.races)
-		if (strcasecmp(rc.id.c_str(), race.c_str()) == 0)
-			return rc.weight[female ? 1 : 0];
-	return 1.0f;
+	return w.raceWeight(race, female);
 }
 
 // NPCs: fMinWalkSpeed + 0.01 x Speed x (fMaxWalkSpeed - fMinWalkSpeed); creatures the same with the ...Creature GMSTs;
@@ -410,12 +405,12 @@ float Session::actorRunSpeed(int ri)
 // fAthleticsRunBonus + fBaseRunMultiplier) (encumbrance applied by the caller)
 float Session::walkSpeedFor(int speed)
 {
-	return w.game.gmstf("fminwalkspeed", 100.0f) + 0.01f * speed * (w.game.gmstf("fmaxwalkspeed", 200.0f) - w.game.gmstf("fminwalkspeed", 100.0f));
+	return w.walkSpeedFor(speed);
 }
 
 float Session::runSpeedFor(int speed, int athletics)
 {
-	return walkSpeedFor(speed) * (0.01f * athletics * w.game.gmstf("fathleticsrunbonus", 1.0f) + w.game.gmstf("fbaserunmultiplier", 1.75f));
+	return w.runSpeedFor(speed, athletics);
 }
 
 // OpenMW's getJump: Acrobatics a (at most 50) and b (above 50):
@@ -424,21 +419,7 @@ float Session::runSpeedFor(int speed, int athletics)
 //   speed = (x + 8.96 x 69.99 (gravity in units)) / 3;  0 over the carrying limit
 float Session::jumpSpeedFor(int acrobatics, float jump, float load, bool running, float fatigueTerm)
 {
-	if (load > 1.0f)
-		return 0.0f;
-	float a = (float)acrobatics, b = 0.0f;
-	if (a > 50.0f)
-	{
-		b = a - 50.0f;
-		a = 50.0f;
-	}
-	float mult = w.game.gmstf("fjumpacromultiplier", 4.0f);
-	float x = w.game.gmstf("fjumpacrobaticsbase", 128.0f) + powf(a / 15.0f, mult) + 3.0f * b * mult + jump * 64.0f;
-	x *= w.game.gmstf("fjumpencumbrancebase", 0.5f) + w.game.gmstf("fjumpencumbrancemultiplier", 0.5f) * (1.0f - fminf(1.0f, load));
-	if (running)
-		x *= w.game.gmstf("fjumprunmultiplier", 1.0f);
-	x *= fatigueTerm;
-	return (x + 8.96f * 69.99125f) / 3.0f;
+	return w.jumpSpeedFor(acrobatics, jump, load, running, fatigueTerm);
 }
 
 // Resist Normal Weapons less Weakness to Normal Weapons on an actor, percent (its abilities and the spells on it; data

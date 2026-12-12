@@ -25,7 +25,7 @@ static bool loopingGroup(const std::string& g)
 	return kLooping.count(g) > 0;
 }
 
-std::optional<float> animationExtensions(Ctx& c, const Node& n, World& w, bool onPlayer, int ref, Ref* r)
+std::optional<float> animationExtensions(Ctx& c, const Node& n, World& w, bool, int ref, Ref* r)
 {
 	switch (n.func)
 	{

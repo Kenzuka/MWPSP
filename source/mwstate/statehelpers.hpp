@@ -4,17 +4,16 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 #include <vector>
 #include <zlib.h>
 #include <algorithm>
 #include <array>
 #include <functional>
-#include <sys/stat.h>
-#include <tex3ds.h>
-#include <citro2d.h>
 #include <cmath>
-#include <malloc.h>
+
+#include "components/misc/types.hpp"
 
 bool packText(const std::string& text, std::vector<u8>& out);
 bool unpackText(const u8* in, size_t inLen, u32 raw, std::string& out);

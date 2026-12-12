@@ -1,22 +1,159 @@
 // The player's race, class, birthsign and derived stats
 
-#include <3ds.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
-extern "C" u32 __ctru_heap_size;
 #include <malloc.h>
 #include <array>
 #include <functional>
 #include <sys/stat.h>
-#include <tex3ds.h>
-#include <citro2d.h>
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "components/debug/profile.hpp"
 #include "mwbase/sessionhelpers.hpp"
+
+float World::fatigueTerm(float fatigue, float fatigueMax) const
+{
+	float normalised = floorf(fatigueMax) == 0.0f ? 1.0f : fminf(1.0f, fmaxf(0.0f, fatigue / fatigueMax));
+	return game.gmstf("ffatiguebase", 1.25f) - game.gmstf("ffatiguemult", 0.5f) * (1.0f - normalised);
+}
+
+float World::raceWeight(const std::string& race, bool female) const
+{
+	for (const RaceDef& rc : game.races)
+		if (strcasecmp(rc.id.c_str(), race.c_str()) == 0)
+			return rc.weight[female ? 1 : 0];
+	return 1.0f;
+}
+
+float World::walkSpeedFor(int speed) const
+{
+	float minimum = game.gmstf("fminwalkspeed", 100.0f);
+	return minimum + 0.01f * speed * (game.gmstf("fmaxwalkspeed", 200.0f) - minimum);
+}
+
+float World::runSpeedFor(int speed, int athletics) const
+{
+	return walkSpeedFor(speed) * (0.01f * athletics * game.gmstf("fathleticsrunbonus", 1.0f)
+		+ game.gmstf("fbaserunmultiplier", 1.75f));
+}
+
+float World::jumpSpeedFor(int acrobatics, float jump, float load, bool running, float fatigue) const
+{
+	if (load > 1.0f)
+		return 0.0f;
+	float a = static_cast<float>(acrobatics), b = 0.0f;
+	if (a > 50.0f)
+	{
+		b = a - 50.0f;
+		a = 50.0f;
+	}
+	float mult = game.gmstf("fjumpacromultiplier", 4.0f);
+	float value = game.gmstf("fjumpacrobaticsbase", 128.0f) + powf(a / 15.0f, mult) + 3.0f * b * mult + jump * 64.0f;
+	value *= game.gmstf("fjumpencumbrancebase", 0.5f)
+		+ game.gmstf("fjumpencumbrancemultiplier", 0.5f) * (1.0f - fminf(1.0f, load));
+	if (running)
+		value *= game.gmstf("fjumprunmultiplier", 1.0f);
+	value *= fatigue;
+	return (value + 8.96f * 69.99125f) / 3.0f;
+}
+
+World::PlayerMovementState World::preparePlayerMovement(PlayerInput& in, bool menu, bool weaponOut)
+{
+	if (effectTotal(45) > 0.0f)
+	{
+		in.moveX = in.moveY = 0.0f;
+		in.jump = in.attack = in.cast = false;
+	}
+	if (forceSneak)
+		in.sneak = true;
+	player.waterWalk = effectTotal(2) > 0.0f;
+	player.slowFall = effectTotal(11) > 0.0f;
+	player.levitate = levitationDisabled ? 0.0f : effectTotal(10);
+	player.swimBoost = effectTotal(1);
+
+	static float packWeight = 0.0f;
+	if (frame % 4 == 0 || frame < 4 || !cadenceOn(CAD_WEIGHT))
+	{
+		packWeight = 0.0f;
+		for (auto& it : inventory)
+			if (const Object* o = game.object(it))
+				packWeight += o->weight * it.count;
+	}
+	float weight = stats.werewolf ? 0.0f : effectTotal(7) - effectTotal(8) + packWeight;
+	float capacity = game.gmstf("fencumbrancestrmult", 5.0f) * stats.attributes[ATTR_STRENGTH];
+	float load = capacity > 0.0f ? fmaxf(0.0f, weight) / capacity : 0.0f;
+	bool over = load > 1.0f;
+	player.loadSpeed = over ? 0.0f : 1.0f - game.gmstf("fencumberedmoveeffect", 0.3f) * fminf(1.0f, load);
+	float effectiveLoad = fminf(1.0f, load);
+
+	int wx = weatherNow;
+	if ((wx == 6 || wx == 7 || wx == 9) && current >= 0 && cells[current].underSky()
+		&& (fabsf(in.moveX) + fabsf(in.moveY)) > 0.1f)
+	{
+		float direction[2];
+		stormDirection(wx, player.feet, direction);
+		float yaw = player.yaw;
+		float mx = sinf(yaw) * in.moveY + cosf(yaw) * in.moveX;
+		float my = cosf(yaw) * in.moveY - sinf(yaw) * in.moveX;
+		float magnitude = sqrtf(mx * mx + my * my);
+		if (magnitude > 0.01f)
+		{
+			float alignment = fmaxf(-1.0f, fminf(1.0f, (direction[0] * mx + direction[1] * my) / magnitude));
+			player.loadSpeed *= 1.0f - game.gmstf("fstromwalkmult", 0.25f) * (acosf(alignment) / 3.14159265f);
+		}
+	}
+
+	const PlayerStats& st = stats;
+	float speed = static_cast<float>(st.attributes[ATTR_SPEED]);
+	float athletics = static_cast<float>(st.skills[8]);
+	float walk = walkSpeedFor(static_cast<int>(speed));
+	float run = runSpeedFor(static_cast<int>(speed), static_cast<int>(athletics)) * raceWeight(st.race, st.female);
+	if (st.werewolf && !weaponOut)
+		run *= game.gmstf("fwerewolfrunmult", 1.3f);
+	player.runSpeed = run;
+	player.flySpeed = game.gmstf("fminflyspeed", 5.0f) + 0.01f * (speed + player.levitate)
+		* (game.gmstf("fmaxflyspeed", 60.0f) - game.gmstf("fminflyspeed", 5.0f));
+	player.swimFactor = 0.01f * athletics * game.gmstf("fswimrunathleticsmult", 0.1f)
+		+ game.gmstf("fswimrunbase", 0.5f);
+	player.sneakFactor = walk * game.gmstf("fsneakspeedmultiplier", 0.75f) / fmaxf(1.0f, run);
+	bool running = sqrtf(in.moveX * in.moveX + in.moveY * in.moveY) > 0.75f;
+	player.airControl = fminf(1.0f, game.gmstf("fjumpmovebase", 0.5f)
+		+ game.gmstf("fjumpmovemult", 0.5f) * st.skills[20] / 100.0f);
+	player.jumpSpeed = jumpSpeedFor(st.skills[20], effectTotal(9), load, running, fatigueTerm(st.fatigue, st.fatigueMax));
+	if (current >= 0 && !cells[current].interior)
+		memcpy(lastOutside, player.feet, sizeof(lastOutside));
+	if (menu || !controlsEnabled)
+	{
+		in.moveX = in.moveY = 0.0f;
+		in.jump = false;
+		if (menu)
+			in.lookX = in.lookY = in.gyroYaw = in.gyroPitch = in.stylusYaw = in.stylusPitch = 0.0f;
+	}
+	if (!jumpingEnabled)
+		in.jump = false;
+	if (controlsOff & 1u)
+		in.lookX = in.lookY = in.gyroYaw = in.gyroPitch = in.stylusYaw = in.stylusPitch = 0.0f;
+	return { over, effectiveLoad };
+}
+
+bool World::clampPlayerToBounds(float margin)
+{
+	if (current < 0 || current >= static_cast<int>(cells.size()) || player.flying)
+		return false;
+	const Cell& cell = here();
+	if (!cell.bounded())
+		return false;
+	float x = fmaxf(cell.bounds[0] + margin, fminf(player.feet[0], cell.bounds[2] - margin));
+	float y = fmaxf(cell.bounds[1] + margin, fminf(player.feet[1], cell.bounds[3] - margin));
+	if (x == player.feet[0] && y == player.feet[1])
+		return false;
+	player.feet[0] = x;
+	player.feet[1] = y;
+	return true;
+}
 
 const RaceDef* World::race() const
 {
@@ -174,7 +311,7 @@ void World::recomputeStats()
 				if (e.min <= 0)
 					continue;                              // resisted whole: it never took hold
 			}
-			abilitiesShown.push_back({ e.effect, e.attribute, e.skill, (float)e.min, 1e9f, it->second.name });
+			abilitiesShown.push_back({ e.effect, e.attribute, e.skill, (float)e.min, 1e9f, it->second.name, -1, {}, {}, {} });
 			if (e.effect == 79 && e.attribute >= 0 && e.attribute < 8) attrMod[e.attribute] += e.min;
 			else if (e.effect == 83 && e.skill >= 0 && e.skill < 27) skillMod[e.skill] += e.min;
 			else if (e.effect == 84) magickaMult += e.min / 10.0f;
@@ -184,7 +321,7 @@ void World::recomputeStats()
 			else if (e.effect == 17 && e.attribute >= 0 && e.attribute < 8) attrMod[e.attribute] -= e.min;
 			else if (e.effect == 21 && e.skill >= 0 && e.skill < 27) skillMod[e.skill] -= e.min;
 			else          // resistances, weaknesses, night eye ...: read while they last (for good)
-				this->abilities.push_back({ e.effect, e.attribute, e.skill, (float)e.min, 1e9f, it->second.name });
+				this->abilities.push_back({ e.effect, e.attribute, e.skill, (float)e.min, 1e9f, it->second.name, -1, {}, {}, {} });
 		}
 	}
 	for (int i = 0; i < 8; i++)
@@ -284,102 +421,22 @@ void Session::stylusButtons(PlayerInput& in, bool menu)
 void Session::playerControls(PlayerInput& in, bool menu)
 {
 	stylusButtons(in, menu);
-	if (w.effectTotal(45) > 0.0f)
-	{
-		in.moveX = in.moveY = 0.0f;
-		in.jump = in.attack = in.cast = false;
-	}
 	if (w.forceSneak || testSneak)
 		in.sneak = true;
-	w.player.waterWalk = w.effectTotal(2) > 0.0f;
-	w.player.slowFall = w.effectTotal(11) > 0.0f;
-	w.player.levitate = w.levitationDisabled ? 0.0f : w.effectTotal(10);     // (DisableLevitation: no flying)
-	w.player.swimBoost = w.effectTotal(1);
-	// Encumbrance: the load (plus Burden, less Feather) against fEncumbranceStrMult x Strength; over it
-	// the player can't move, under it the load slows them (fEncumberedMoveEffect)
-	{
-		// (the pack weighed every fourth frame: a lookup by id per item each frame; a pickup shows within a few frames)
-		static float packWeight = 0.0f;
-		if (w.frame % 4 == 0 || w.frame < 4 || !cadenceOn(CAD_WEIGHT))
-		{
-			packWeight = 0.0f;
-			for (auto& it : w.inventory)
-				if (const Object* o = w.game.object(it))
-					packWeight += o->weight * it.count;
-		}
-		// (a werewolf carries nothing: its encumbrance is 0, OpenMW's Npc::getEncumbrance)
-		float weight = w.stats.werewolf ? 0.0f : w.effectTotal(7) - w.effectTotal(8) + packWeight;
-		float capacity = w.game.gmstf("fencumbrancestrmult", 5.0f) * w.stats.attributes[ATTR_STRENGTH];
-		float load = capacity > 0.0f ? fmaxf(0.0f, weight) / capacity : 0.0f;
-		bool over = load > 1.0f;
-		if (over && !overEncumbered)
-			notify(w.game.gmst("snotifymessage59", "You are carrying too much to move."));
-		overEncumbered = over;
-		// (OpenMW: over the limit nothing moves, levitating or not)
-		w.player.loadSpeed = over ? 0.0f : 1.0f - w.game.gmstf("fencumberedmoveeffect", 0.3f) * fminf(1.0f, load);
-		playerLoad = fminf(1.0f, load);
-		// Storms (ash, blight, blizzard) blow (ash and blight out from Red Mountain, a blizzard north: World::stormDirection):
-		// walking into them is slower, by fStromWalkMult x the angle between the wind and the way the player goes (OpenMW)
-		int wx = w.weatherNow;
-		if ((wx == 6 || wx == 7 || wx == 9) && w.current >= 0 && w.cells[w.current].underSky()
-			&& (fabsf(in.moveX) + fabsf(in.moveY)) > 0.1f)
-		{
-			float sxy[2];
-			w.stormDirection(wx, w.player.feet, sxy);
-			float yaw = w.player.yaw, mx = sinf(yaw) * in.moveY + cosf(yaw) * in.moveX,
-				my = cosf(yaw) * in.moveY - sinf(yaw) * in.moveX;
-			float ml = sqrtf(mx * mx + my * my);
-			if (ml > 0.01f)
-			{
-				float c = fmaxf(-1.0f, fminf(1.0f, (sxy[0] * mx + sxy[1] * my) / ml));
-				w.player.loadSpeed *= 1.0f - w.game.gmstf("fstromwalkmult", 0.25f) * (acosf(c) / 3.14159265f);
-			}
-		}
-
-		// Speed from the stats (OpenMW's reading of Morrowind): walking by the Speed attribute between
-		// fMinWalkSpeed and fMaxWalkSpeed, running that times fBaseRunMultiplier plus Athletics; swimming
-		// and sneaking fractions of it; the jump by Acrobatics, Jump, the load, running and fatigue
-		const PlayerStats& st = w.stats;
-		float speedAttr = (float)st.attributes[ATTR_SPEED], athletics = (float)st.skills[8];
-		float walk = walkSpeedFor((int)speedAttr);
-		// (the race's weight scales every pace of a person: OpenMW's CharacterController::update)
-		float raceW = raceWeight(w.stats.race, w.stats.female);
-		float run = runSpeedFor((int)speedAttr, (int)athletics) * raceW;          // (mwmechanics/formulas.cpp)
-		// (a werewolf runs fWereWolfRunMult faster with its claws put away: OpenMW's Npc::getMoveSpeed)
-		if (st.werewolf && !weaponDrawn)
-			run *= w.game.gmstf("fwerewolfrunmult", 1.3f);
-		w.player.runSpeed = run;
-		// Levitating: fMinFlySpeed + 0.01 x (Speed + Levitate) x (fMaxFlySpeed - fMinFlySpeed) (OpenMW's getMaxSpeed)
-		w.player.flySpeed = w.game.gmstf("fminflyspeed", 5.0f) + 0.01f * (speedAttr + w.player.levitate)
-			* (w.game.gmstf("fmaxflyspeed", 60.0f) - w.game.gmstf("fminflyspeed", 5.0f));
-		w.player.swimFactor = (0.01f * athletics * w.game.gmstf("fswimrunathleticsmult", 0.1f)
-			+ w.game.gmstf("fswimrunbase", 0.5f));
-		w.player.sneakFactor = walk * w.game.gmstf("fsneakspeedmultiplier", 0.75f) / fmaxf(1.0f, run);
-		bool running = sqrtf(in.moveX * in.moveX + in.moveY * in.moveY) > 0.75f;      // (full tilt)
-		// in the air the pad steers fJumpMoveBase + fJumpMoveMult x Acrobatics / 100 of the run speed, at most all of it
-		w.player.airControl = fminf(1.0f, w.game.gmstf("fjumpmovebase", 0.5f) + w.game.gmstf("fjumpmovemult", 0.5f) * st.skills[20] / 100.0f);
-		w.player.jumpSpeed = jumpSpeedFor(st.skills[20], w.effectTotal(9), load, running, fatigueTermOf(st.fatigue, st.fatigueMax));
-	}
-	if (w.current >= 0 && !w.cells[w.current].interior)
-		memcpy(w.lastOutside, w.player.feet, sizeof(w.lastOutside));
+	World::PlayerMovementState movement = w.preparePlayerMovement(in, menu, weaponDrawn);
+	if (movement.overEncumbered && !overEncumbered)
+		notify(w.game.gmst("snotifymessage59", "You are carrying too much to move."));
+	overEncumbered = movement.overEncumbered;
+	playerLoad = movement.load;
 	// Invisibility ends when the player attacks or casts
 	if ((in.attack || in.cast) && !menu)
+	{
 		for (size_t i = 0; i < w.effects.size();)
 			if (w.effects[i].effect == 39)
 				w.effects.erase(w.effects.begin() + i);
 			else
 				i++;
-	if (menu || !w.controlsEnabled)
-	{
-		in.moveX = in.moveY = 0.0f;
-		in.jump = false;
-		if (menu)
-			in.lookX = in.lookY = in.gyroYaw = in.gyroPitch = in.stylusYaw = in.stylusPitch = 0.0f;
 	}
-	if (!w.jumpingEnabled)
-		in.jump = false;
-	if (w.controlsOff & 1u)
-		in.lookX = in.lookY = in.gyroYaw = in.gyroPitch = in.stylusYaw = in.stylusPitch = 0.0f;   // DisablePlayerLooking
 }
 
 void Session::playerMove(const PlayerInput& in, float dt, u64& t)

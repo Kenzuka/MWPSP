@@ -4,7 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwbase/session.hpp"
 
 // Where a summoned creature comes: 120 units in front of its caster, else to its right, its left or behind it when the

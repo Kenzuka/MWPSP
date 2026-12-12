@@ -7,8 +7,13 @@
 #include <cstring>
 
 #include "platform/linear.hpp"
-#include "components/debug/debuglog.hpp"
+#include "platform/cache.hpp"
+#include "platform/time.hpp"
+#include "components/debug/log.hpp"
+#include "mwworld/worldimp.hpp"
+#if !defined(PSP)
 #include "mwrender/renderingmanager.hpp"
+#endif
 #include "components/files/zfile.hpp"
 
 template <typename T> static bool rd(FILE* f, T& v) { return fread(&v, sizeof(T), 1, f) == 1; }
@@ -67,14 +72,14 @@ FpPiece* ViewModel::piece(World& w, const std::string& name)
 	// One that ran out of memory is tried again every few seconds, not given up on (a dagger that never
 	// came back until the next load)
 	auto bad = failedAt.find(name);
-	u32 now = (u32)osGetTime();
+	u32 now = (u32)platformMonotonicMilliseconds();
 	if (bad != failedAt.end() && now - bad->second < 3000)
 		return nullptr;
 	bool missing = false;
-	u64 t0 = osGetTime();
+	u64 t0 = platformMonotonicMilliseconds();
 	FpPiece* p = fpLoadPiece(w, set.skeletons[set.actors[0].skeleton], name, &missing);
 	if (p)
-		logf("viewmodel: loaded %s in %d ms", name.c_str(), (int)(osGetTime() - t0));
+		logf("viewmodel: loaded %s in %d ms", name.c_str(), (int)(platformMonotonicMilliseconds() - t0));
 	if (p || missing)
 		pieces[name] = p;
 	else
@@ -123,6 +128,7 @@ int fpUntextured(const FpPiece* p)
 	return n;
 }
 
+#if !defined(PSP)
 bool fpTrackMatrix(const ActorMesh& m, const C3D_Mtx& base, float t, C3D_Mtx& out)
 {
 	size_t n = m.track.size() / 12;
@@ -162,6 +168,7 @@ bool fpTrackMatrix(const ActorMesh& m, const C3D_Mtx& base, float t, C3D_Mtx& ou
 	}
 	return true;
 }
+#endif
 
 u32 g_fpPieceReads = 0;
 
@@ -229,8 +236,8 @@ FpPiece* fpLoadPiece(World& w, const Skeleton& sk, const std::string& name, bool
 		fread(m.indices, ibytes, 1, f);
 		if (m.numIndices & 1)
 			fseek(f, 2, SEEK_CUR);
-		GSPGPU_FlushDataCache(m.indices, ibytes);
-		GSPGPU_FlushDataCache(m.verts, vbytes);
+		platformWritebackDataCache(m.indices, ibytes);
+		platformWritebackDataCache(m.verts, vbytes);
 		p->bytes += vbytes + ibytes;
 		m.src.resize(m.numVerts * 3);
 		for (u32 i = 0; i < m.numVerts; i++)
@@ -328,7 +335,7 @@ FpPiece* fpLoadPiece(World& w, const Skeleton& sk, const std::string& name, bool
 					memcpy(v + i * 24 + 12, (u8*)m.verts + i * 24 + 12, 8);
 					memcpy(v + i * 24 + 20, &rec[i * 16 + 12], 4);
 				}
-				GSPGPU_FlushDataCache(v, m.numVerts * 24);
+			platformWritebackDataCache(v, m.numVerts * 24);
 				m.pathFrames.push_back(v);
 				p->bytes += m.numVerts * 24;
 			}
@@ -422,11 +429,11 @@ void ViewModel::rebuild(World& w, const std::string& weaponId, const std::string
 	}
 	if (wolf)
 	{
-		if (builtFor == "werewolf" && !(incomplete && (u32)osGetTime() >= retryAt))
+		if (builtFor == "werewolf" && !(incomplete && (u32)platformMonotonicMilliseconds() >= retryAt))
 			return;
 		builtFor = inputsFor = "werewolf";
 		incomplete = false;
-		retryAt = (u32)osGetTime() + 3000;
+		retryAt = (u32)platformMonotonicMilliseconds() + 3000;
 		Actor& a = set.actors[0];
 		a.meshes.clear();
 		textures.clear();
@@ -464,7 +471,7 @@ void ViewModel::rebuild(World& w, const std::string& weaponId, const std::string
 			inputs += '|';
 			inputs += it.id;
 		}
-	if (inputs == inputsFor && !(incomplete && (u32)osGetTime() >= retryAt))
+	if (inputs == inputsFor && !(incomplete && (u32)platformMonotonicMilliseconds() >= retryAt))
 		return;
 	inputsFor = inputs;
 	std::string part[32];
@@ -544,7 +551,7 @@ void ViewModel::rebuild(World& w, const std::string& weaponId, const std::string
 	for (int s : kSlots)
 		key += part[s] + (glow[s] ? "*|" : "|");
 	key += ammoPiece;
-	u32 now = (u32)osGetTime();
+	u32 now = (u32)platformMonotonicMilliseconds();
 	if (key == builtFor && !(incomplete && now >= retryAt))
 		return;
 	builtFor = key;
@@ -786,6 +793,7 @@ bool ViewModel::boneFromEye(const char* name, float out[3]) const
 	return true;
 }
 
+#if !defined(PSP)
 void ViewModel::draw(const float eye[3], float yaw, float pitch, bool deform)
 {
 	if (!ready || !visible || set.actors[0].meshes.empty())
@@ -822,3 +830,4 @@ void ViewModel::draw(const float eye[3], float yaw, float pitch, bool deform)
 	}
 	rendererDrawActor(a, textures, true);
 }
+#endif

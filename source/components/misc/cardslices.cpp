@@ -30,7 +30,7 @@ bool CardSlices::begin()
 	failed_ = false;
 	hashes_.clear();
 	// A whole file of this format: the load's slices are checked against its table as they come
-	if ((file_ = fopen(path_, "rb")))
+	if ((file_ = fopen(path_.c_str(), "rb")))
 	{
 		setvbuf(file_, buf_, _IOFBF, sizeof(buf_));
 		char magic[4];
@@ -56,7 +56,7 @@ bool CardSlices::startWriting()
 {
 	if (file_)
 		fclose(file_);
-	file_ = fopen(path_, count_ == 0 ? "wb" : "r+b");
+	file_ = fopen(path_.c_str(), count_ == 0 ? "wb" : "r+b");
 	if (file_)
 	{
 		setvbuf(file_, buf_, _IOFBF, sizeof(buf_));
@@ -122,7 +122,7 @@ bool CardSlices::end()
 
 void CardSlices::damaged()
 {
-	if (FILE* f = fopen(path_, "r+b"))
+	if (FILE* f = fopen(path_.c_str(), "r+b"))
 	{
 		fwrite("\0\0\0\0", 1, 4, f);
 		fclose(f);

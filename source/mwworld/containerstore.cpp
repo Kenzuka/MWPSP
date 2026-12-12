@@ -1,15 +1,13 @@
 // Items in the player's and references' inventories: count, add, remove, stack
 #include "mwworld/worldimp.hpp"
 
-#include <3ds.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
-extern "C" u32 __ctru_heap_size;
-#include <malloc.h>
 #include "mwworld/worldhelpers.hpp"
 
 // Opening dialogue: the purse is full again once fBarterGoldResetDelay hours have passed since the last time
@@ -80,7 +78,11 @@ void World::addItem(const std::string& id, int count)
 			it.count += count;
 			return;
 		}
-	inventory.push_back({ l, count, false });
+	InventoryItem item;
+	item.id = l;
+	item.count = count;
+	item.equipped = false;
+	inventory.push_back(std::move(item));
 	// Items handed over by scripts or dialogue start their own scripts
 	const Object* o = game.object(l);
 	if (o && !o->script.empty())

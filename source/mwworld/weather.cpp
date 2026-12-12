@@ -1,15 +1,11 @@
 // Weather and the time of day: transitions, colours, fog, sun and light
 #include "mwworld/worldimp.hpp"
 
-#include <3ds.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-
-extern "C" u32 __ctru_heap_size;
-#include <malloc.h>
 
 // OpenMW's RegionWeather::chooseNewWeather: a number 1..100 walks the chances in weather order; chances that
 // sum to under 100 leave Clear for the rest

@@ -25,6 +25,15 @@ static inline void countDraw(u32 indices)
 	g_frameTris += indices / 3;
 }
 
+static void actorMeshModel(const Actor& actor, const ActorMesh& mesh, C3D_Mtx& model)
+{
+	float affine[12];
+	actorMeshMatrix(actor, mesh, affine);
+	for (int r = 0; r < 3; r++)
+		model.r[r] = FVec4_New(affine[r * 4], affine[r * 4 + 1], affine[r * 4 + 2], affine[r * 4 + 3]);
+	model.r[3] = FVec4_New(0, 0, 0, 1);
+}
+
 // What a frame's drawing would cost the console's GPU, in ms: per triangle and per draw call, both eyes. A first
 // estimate from one report, the Great Bazaar from its entrance along the bridge on a New 3DS (212000 triangles and 660
 // draws for the two eyes): about 20 fps with the 3D slider up, its full 30 without; the log's "gpu work" beside the
@@ -1405,7 +1414,7 @@ int rendererDrawWorld(World& w, const RenderCamera& cam, float eyeShift, bool se
 						if (m.bone >= 0 && m.kind != ACTOR_SKINNED)
 						{
 							C3D_Mtx model;
-							actorMeshMatrix(a, m, &model);
+							actorMeshModel(a, m, model);
 							Mtx_Multiply(&bd.mv, &view, &model);
 						}
 						const Ref& ar = w.refs[a.ref];
@@ -1417,7 +1426,7 @@ int rendererDrawWorld(World& w, const RenderCamera& cam, float eyeShift, bool se
 					if (m.bone >= 0 && m.kind != ACTOR_SKINNED)
 					{
 						C3D_Mtx model, mv;
-						actorMeshMatrix(a, m, &model);
+						actorMeshModel(a, m, model);
 						Mtx_Multiply(&mv, &view, &model);
 						setModelView(mv);
 					}
@@ -1636,7 +1645,7 @@ void rendererDrawActor(Actor& a, const std::vector<C3D_Tex*>& textures, bool vie
 				continue;
 			C3D_Tex* tex = m.tex >= 0 && m.tex < (int)textures.size() ? textures[m.tex] : nullptr;
 			C3D_Mtx model;
-			actorMeshMatrix(a, m, &model);
+			actorMeshModel(a, m, model);
 			rendererDrawMeshGlow(m, &model, tex, g_gpu.meshAlpha < 0.999f ? 0 : m.glow);     // (an enchanted item shimmers)
 		}
 	g_gpu.meshAlpha = 1.0f;

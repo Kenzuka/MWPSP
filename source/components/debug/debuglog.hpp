@@ -2,6 +2,8 @@
 
 #include <3ds.h>
 
+#include "components/debug/log.hpp"
+
 // Append-only log at sdmc:/3ds/mw3ds/log.txt. Flushed every line so the
 // file survives crashes and the emulator being killed (test runs); with
 // logBuffered every 2 s and at a stall, a crash or the quit (play: each
@@ -9,10 +11,8 @@
 void logInit();
 void logBuffered(bool on);
 // The socket service, started once for the log and the dev updater
-void logf(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 // "monitor: ..." for something an engine-side check found (tests count these lines): each key once per run,
 // however often it happens (a missing texture used in a hundred cells is one line). Any thread.
-void monitorOnce(const char* key, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
 void logExit();
 // Called with each line (after it is written); nullptr to stop. Loading screens use it to show
 // progress, so a load that hangs shows where it stopped.

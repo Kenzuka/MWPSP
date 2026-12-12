@@ -1,0 +1,445 @@
+TARGET = build/psp/mwpsp-bootstrap
+BUILD = build/psp
+.DEFAULT_GOAL := all
+PSP_EBOOT_TITLE = MWPSP Bootstrap
+PSP_EBOOT_SFO = $(BUILD)/PARAM.SFO
+PSP_EBOOT = EBOOT.PBP
+
+PSPDEV ?= $(shell psp-config --pspdev-path)
+PSPSDK ?= $(shell psp-config --pspsdk-path)
+PSP_FW_VERSION ?= 660
+MWPSP_DATA_ROOT ?= ms0:/PSP/GAME/MWPSP/data
+MWPSP_CAPTURE_FRAME ?= 0
+# World::load accepts the indexed cell name or filename stem (without .cel).
+MWPSP_START_CELL ?= imperial_prison_ship
+
+OBJS = $(BUILD)/main.o $(BUILD)/input.o $(BUILD)/log.o $(BUILD)/threadid.o $(BUILD)/renderer_smoke.o $(BUILD)/cell_runtime.o
+PSP_DATA_FLAGS = -DMWPSP_DATA_ROOT='"$(MWPSP_DATA_ROOT)"' -DMWPSP_START_CELL='"$(MWPSP_START_CELL)"'
+CFLAGS = -O2 -g -Wall -Wextra -Werror -G0 -ffunction-sections -fdata-sections -MMD -MP -DPSP $(PSP_DATA_FLAGS)
+ifeq ($(MWPSP_CAPTURE_FRAME),1)
+PSP_CAPTURE_FLAGS = -DMWPSP_CAPTURE_FRAME=1
+endif
+CFLAGS += $(PSP_CAPTURE_FLAGS)
+CXXFLAGS = $(CFLAGS)
+LDFLAGS = -Wl,-Map,$(TARGET).map -Wl,-T,source/psp/nid_keep.ld -Wl,--gc-sections
+LIBS += -lpsppower -lpspgum -lpspgu -lpsprtc -lpspaudio -lz -lm
+
+EXTRA_TARGETS = $(BUILD)/EBOOT.PBP
+PSP_EBOOT = $(BUILD)/EBOOT.PBP
+VPATH = source/psp
+CORE_OBJS = $(BUILD)/physicssystem.o $(BUILD)/playerphysics.o $(BUILD)/cellarena.o $(BUILD)/memstat.o $(BUILD)/console.o \
+	$(BUILD)/profile.o $(BUILD)/log_bridge.o $(BUILD)/input_game.o $(BUILD)/threadid.o $(BUILD)/esmstore.o \
+	$(BUILD)/zfile.o $(BUILD)/paths.o $(BUILD)/cardslices.o $(BUILD)/cardtext.o $(BUILD)/scriptstore.o \
+	$(BUILD)/atom.o $(BUILD)/objects.o $(BUILD)/linear_psp.o $(BUILD)/psp_texture.o $(BUILD)/cell_renderer.o \
+	$(BUILD)/interpreter.o $(BUILD)/globals.o $(BUILD)/localscripts.o $(BUILD)/levelledlist.o $(BUILD)/pathfinding.o \
+	$(BUILD)/aipackage.o $(BUILD)/formulas.o $(BUILD)/activespells.o $(BUILD)/weaponpriority.o \
+	$(BUILD)/spellpriority.o $(BUILD)/spellresistance.o \
+	$(BUILD)/containerstore.o $(BUILD)/cellstore.o $(BUILD)/weather.o $(BUILD)/worldimp.o \
+	$(BUILD)/asset_manifest.o
+
+CORE_OBJS += $(BUILD)/scene.o $(BUILD)/animation.o $(BUILD)/objectpaging.o $(BUILD)/player.o \
+	$(BUILD)/datetimemanager.o $(BUILD)/livecellref.o $(BUILD)/npcanimation.o $(BUILD)/cJSON.o
+CORE_OBJS += $(BUILD)/movementsolver.o $(BUILD)/projectilemanager.o
+CORE_OBJS += $(BUILD)/inventorystore.o $(BUILD)/viewmodel.o $(BUILD)/textcompress.o
+CORE_OBJS += $(BUILD)/action.o $(BUILD)/actiondoor.o $(BUILD)/actiondrop.o
+CORE_OBJS += $(BUILD)/session.o
+CORE_OBJS += $(BUILD)/rest.o
+CORE_OBJS += $(BUILD)/container.o
+CORE_OBJS += $(BUILD)/training.o
+CORE_OBJS += $(BUILD)/repairservice.o
+CORE_OBJS += $(BUILD)/effectcraft.o $(BUILD)/enchantingservice.o
+CORE_OBJS += $(BUILD)/spellmaking.o
+CORE_OBJS += $(BUILD)/spellshop.o
+CORE_OBJS += $(BUILD)/barter.o
+CORE_OBJS += $(BUILD)/persuasion.o
+CORE_OBJS += $(BUILD)/travel.o
+CORE_OBJS += $(BUILD)/statemanagerimp.o $(BUILD)/savemeta.o $(BUILD)/saves_psp.o
+CORE_OBJS += $(BUILD)/sessionmemory.o
+CORE_OBJS += $(BUILD)/settings.o
+CORE_OBJS += $(BUILD)/audio_psp.o
+CORE_OBJS += $(BUILD)/soundmanager_psp.o
+CORE_OBJS += $(BUILD)/session_effects.o
+CORE_OBJS += $(BUILD)/mwclass_activation.o $(BUILD)/mwclass_actor.o $(BUILD)/mwclass_npc.o \
+	$(BUILD)/mwclass_creature.o $(BUILD)/mwclass_container.o $(BUILD)/mwclass_book_activation.o $(BUILD)/mwclass_light.o
+CORE_OBJS += $(BUILD)/session_gameplay.o $(BUILD)/actionequip.o $(BUILD)/actioneat.o
+CORE_OBJS += $(BUILD)/windowstate.o $(BUILD)/ui_lifecycle.o
+CORE_OBJS += $(BUILD)/session_menu.o
+CORE_OBJS += $(BUILD)/charactercreation.o
+CORE_OBJS += $(BUILD)/session_ui_state.o $(BUILD)/camera.o
+CORE_OBJS += $(BUILD)/session_input_actions.o $(BUILD)/sortfilteritemmodel.o
+CORE_OBJS += $(BUILD)/monitor.o
+CORE_OBJS += $(BUILD)/session_platform_services.o
+CORE_OBJS += $(BUILD)/names.o
+MECHANICS_SRCS = actors aicombat aicombataction aifollow aisequence aiwander alchemy autocalcspell \
+	character combat difficultyscaling enchanting mechanicsmanagerimp npcstats pickpocket recharge repair security \
+	spellcasting spelleffects spells spellutil summoning
+MECHANICS_OBJS = $(addsuffix .o,$(addprefix $(BUILD)/,$(MECHANICS_SRCS)))
+CORE_OBJS += $(MECHANICS_OBJS)
+SCRIPT_SRCS = aiextensions animationextensions cellextensions containerextensions controlextensions dialogueextensions \
+	globalscripts guiextensions interpretercontext miscextensions scriptmanagerimp skyextensions soundextensions \
+	statsextensions transformationextensions
+SCRIPT_OBJS = $(addsuffix .o,$(addprefix $(BUILD)/,$(SCRIPT_SRCS)))
+CORE_OBJS += $(SCRIPT_OBJS)
+DIALOGUE_SRCS = dialoguemanagerimp filter journalimp keywordsearch topicstore
+DIALOGUE_OBJS = $(addsuffix .o,$(addprefix $(BUILD)/,$(DIALOGUE_SRCS)))
+CORE_OBJS += $(DIALOGUE_OBJS)
+CORE_LIBRARY = $(BUILD)/libmwpsp-gameplay.a
+OBJS += $(CORE_LIBRARY)
+EXTRA_TARGETS += $(CORE_LIBRARY)
+EXTRA_CLEAN = $(TARGET).map $(CORE_LIBRARY) $(CORE_OBJS)
+EXTRA_CLEAN += $(wildcard $(BUILD)/*.d)
+
+-include $(wildcard $(BUILD)/*.d)
+
+$(BUILD):
+	mkdir -p $@
+
+include $(PSPSDK)/lib/build.mak
+
+LIBS := -lstdc++ $(LIBS)
+
+.PHONY: FORCE
+FORCE:
+
+$(BUILD)/main.o: source/psp/main.c source/psp/input.h source/psp/log.h FORCE | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/input.o: source/psp/input.c source/psp/input.h | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/log.o: source/psp/log.c source/psp/log.h | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/renderer_smoke.o: source/psp/renderer_smoke.cpp source/psp/cell_renderer.hpp source/mwrender/objects.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/cell_runtime.o: source/psp/cell_runtime.cpp source/psp/cell_renderer.hpp source/mwrender/objects.hpp source/platform/asset_manifest.hpp \
+	source/mwrender/npcanimation.hpp source/mwmechanics/npcstats.hpp source/psp/log.h | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/physicssystem.o: source/mwphysics/physicssystem.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/playerphysics.o: source/mwphysics/playerphysics.cpp source/mwworld/player.hpp source/mwphysics/physicssystem.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/movementsolver.o: source/mwphysics/movementsolver.cpp source/mwbase/session.hpp source/mwphysics/physicssystem.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/projectilemanager.o: source/mwworld/projectilemanager.cpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/cellarena.o: source/platform/cellarena.cpp source/platform/cellarena.hpp source/platform/cellarena_sync.hpp source/platform/mutex.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/memstat.o: source/platform/memstat.cpp source/platform/memstat.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/console.o: source/platform/console.cpp source/platform/console.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/profile.o: source/components/debug/profile.cpp source/components/debug/profile.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/log_bridge.o: source/psp/log_bridge.cpp source/psp/log.h source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/input_game.o: source/psp/input_game.cpp source/psp/input_game.h source/psp/input.h \
+	source/mwinput/playerinput.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/threadid.o: source/platform/threadid.cpp source/platform/threadid.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/esmstore.o: source/mwworld/esmstore.cpp source/platform/threadid.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/zfile.o: source/components/files/zfile.cpp source/platform/mutex.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/paths.o: source/platform/paths.cpp source/platform/paths.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/cardslices.o: source/components/misc/cardslices.cpp source/components/misc/cardslices.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/atom.o: source/components/misc/atom.cpp source/components/misc/atom.hpp source/platform/mutex.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/objects.o: source/mwrender/objects.cpp source/mwrender/objects.hpp source/platform/linear.hpp \
+	source/platform/cache.hpp source/platform/threadid.hpp source/platform/render_types.hpp source/platform/mwc1_format.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/linear_psp.o: source/platform/linear_psp.cpp source/platform/linear.hpp source/platform/mutex.hpp \
+	source/platform/memstat.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/psp_texture.o: source/platform/psp_texture.cpp source/platform/linear.hpp source/platform/render_types.hpp \
+	source/platform/ptx1_format.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/cell_renderer.o: source/psp/cell_renderer.cpp source/psp/cell_renderer.hpp source/mwrender/objects.hpp \
+	source/platform/render_types.hpp source/platform/cache.hpp source/psp/uv_animation.hpp source/mwrender/animation.hpp \
+	source/mwrender/npcanimation.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/cardtext.o: source/components/misc/cardtext.cpp source/components/misc/cardtext.hpp source/platform/mutex.hpp source/platform/paths.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/scriptstore.o: source/mwscript/scriptstore.cpp source/components/misc/cardslices.hpp source/platform/paths.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/interpreter.o: source/components/interpreter/interpreter.cpp source/components/interpreter/interpreter.hpp \
+	source/mwrender/animation.hpp source/mwrender/objects.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/globals.o: source/mwworld/globals.cpp source/mwworld/worldhelpers.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/localscripts.o: source/mwworld/localscripts.cpp source/mwworld/worldhelpers.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/levelledlist.o: source/mwmechanics/levelledlist.cpp source/mwworld/worldhelpers.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/pathfinding.o: source/mwmechanics/pathfinding.cpp source/mwmechanics/pathgrid.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/containerstore.o: source/mwworld/containerstore.cpp source/mwworld/containerstore.hpp source/mwworld/worldhelpers.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/cellstore.o: source/mwworld/cellstore.cpp source/mwworld/worldhelpers.hpp source/mwstate/statehelpers.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/weather.o: source/mwworld/weather.cpp source/mwworld/worldimp.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/worldimp.o: source/mwworld/worldimp.cpp source/platform/time.hpp source/platform/cache.hpp \
+	source/platform/asset_manifest.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/asset_manifest.o: source/platform/asset_manifest.cpp source/platform/asset_manifest.hpp \
+	source/extern/cjson/cJSON.h source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/scene.o: source/mwworld/scene.cpp source/mwworld/worldimp.hpp source/platform/time.hpp \
+	source/platform/threadid.hpp source/platform/memstat.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/animation.o: source/mwrender/animation.cpp source/platform/cache.hpp source/platform/mutex.hpp \
+	source/platform/threadid.hpp source/mwrender/animation.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/objectpaging.o: source/mwrender/objectpaging.cpp source/platform/cache.hpp source/platform/paths.hpp \
+	source/mwrender/objectpaging.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/player.o: source/mwworld/player.cpp source/mwbase/sessionhelpers.hpp source/platform/time.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/datetimemanager.o: source/mwworld/datetimemanager.cpp source/mwworld/worldimp.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/livecellref.o: source/mwworld/livecellref.cpp source/extern/cjson/cJSON.h source/mwworld/worldimp.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/npcanimation.o: source/mwrender/npcanimation.cpp source/platform/cache.hpp source/mwrender/npcanimation.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/cJSON.o: source/extern/cjson/cJSON.c source/extern/cjson/cJSON.h | $(BUILD)
+	$(CC) $(CFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/inventorystore.o: source/mwworld/inventorystore.cpp source/mwworld/worldimp.hpp source/platform/render_types.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/viewmodel.o: source/mwrender/viewmodel.cpp source/mwrender/viewmodel.hpp source/platform/cache.hpp \
+	source/platform/time.hpp source/mwworld/worldimp.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/textcompress.o: source/mwstate/textcompress.cpp source/components/misc/types.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/actiondoor.o: source/mwworld/actiondoor.cpp source/mwbase/session.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/actiondrop.o: source/mwworld/actiondrop.cpp source/mwbase/session.hpp source/mwphysics/physicssystem.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/action.o: source/mwworld/action.cpp source/mwbase/session.hpp source/mwbase/sessionhelpers.hpp \
+	source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/session.o: source/mwbase/session.cpp source/mwbase/session.hpp source/platform/time.hpp \
+	source/components/debug/log.hpp source/mwbase/sessionhelpers.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/rest.o: source/mwbase/rest.cpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/container.o: source/mwbase/container.cpp source/mwbase/session.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/training.o: source/mwbase/training.cpp source/mwbase/session.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/repairservice.o: source/mwbase/repairservice.cpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/effectcraft.o: source/mwbase/effectcraft.cpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/enchantingservice.o: source/mwbase/enchantingservice.cpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/spellmaking.o: source/mwbase/spellmaking.cpp source/mwbase/session.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/spellshop.o: source/mwbase/spellshop.cpp source/mwbase/session.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/barter.o: source/mwbase/barter.cpp source/mwbase/session.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/persuasion.o: source/mwbase/persuasion.cpp source/mwbase/session.hpp source/components/debug/log.hpp \
+	source/mwdialogue/dialoguemanagerimp.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/travel.o: source/mwbase/travel.cpp source/mwbase/session.hpp source/platform/time.hpp \
+	source/platform/console.hpp source/platform/linear.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/statemanagerimp.o: source/mwstate/statemanagerimp.cpp source/mwbase/session.hpp \
+	source/platform/mutex.hpp source/platform/time.hpp source/mwstate/statehelpers.hpp source/mwstate/savemeta.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/savemeta.o: source/mwstate/savemeta.cpp source/mwstate/savemeta.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/save_meta.o: source/psp/save_meta.cpp source/mwstate/savemeta.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/saves_psp.o: source/psp/saves_psp.cpp source/mwgui/savegamedialog.hpp source/mwstate/savemeta.hpp \
+	source/mwbase/session.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/sessionmemory.o: source/mwbase/sessionmemory.cpp source/mwbase/session.hpp source/platform/time.hpp \
+	source/platform/memstat.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/settings.o: source/components/settings/settings.cpp source/mwbase/session.hpp source/platform/paths.hpp \
+	source/platform/gamma.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/audio_psp.o: source/platform/audio_psp.cpp source/platform/audio_psp.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/soundmanager_psp.o: source/mwsound/soundmanager_psp.cpp source/mwsound/soundmanagerimp.hpp \
+	source/platform/audio_psp.hpp source/platform/time.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/session_effects.o: source/psp/session_effects.cpp source/mwbase/session.hpp \
+	source/components/debug/log.hpp source/mwworld/esmstore.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/mwclass_activation.o: source/mwclass/activation.cpp source/mwclass/classes.hpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/mwclass_actor.o: source/mwclass/actor.cpp source/mwclass/classes.hpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/mwclass_npc.o: source/mwclass/npc.cpp source/mwclass/classes.hpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/mwclass_creature.o: source/mwclass/creature.cpp source/mwclass/classes.hpp source/mwbase/session.hpp \
+	source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/mwclass_container.o: source/mwclass/container.cpp source/mwclass/classes.hpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/mwclass_book_activation.o: source/mwclass/book_activation.cpp source/mwclass/classes.hpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/mwclass_light.o: source/mwclass/light.cpp source/mwclass/classes.hpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/session_gameplay.o: source/psp/session_gameplay.cpp source/mwbase/session.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/actionequip.o: source/mwworld/actionequip.cpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/actioneat.o: source/mwworld/actioneat.cpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/windowstate.o: source/mwgui/windowstate.cpp source/mwbase/session.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/session_menu.o: source/psp/session_menu.cpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/charactercreation.o: source/mwgui/charactercreation.cpp source/mwbase/session.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/ui_lifecycle.o: source/psp/ui_lifecycle.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/session_ui_state.o: source/psp/session_ui_state.cpp source/mwbase/session.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/camera.o: source/mwrender/camera.cpp source/mwbase/session.hpp source/platform/render_types.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/session_input_actions.o: source/psp/session_input_actions.cpp source/mwbase/session.hpp source/mwgui/windowmanagerimp.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/sortfilteritemmodel.o: source/mwgui/sortfilteritemmodel.cpp source/mwgui/windowmanagerimp.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/monitor.o: source/testdrive/monitor.cpp source/mwbase/session.hpp source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/session_platform_services.o: source/psp/session_platform_services.cpp source/mwbase/session.hpp \
+	source/components/debug/log.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/names.o: source/mwgui/names.cpp source/mwgui/windowmanagerimp.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+
+$(BUILD)/aipackage.o: source/mwmechanics/aipackage.cpp source/mwbase/session.hpp source/platform/render_types.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/formulas.o: source/mwmechanics/formulas.cpp source/mwbase/session.hpp source/platform/render_types.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/activespells.o: source/mwmechanics/activespells.cpp source/mwbase/session.hpp source/platform/render_types.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/weaponpriority.o: source/mwmechanics/weaponpriority.cpp source/mwbase/session.hpp source/platform/render_types.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/spellpriority.o: source/mwmechanics/spellpriority.cpp source/mwbase/session.hpp source/platform/render_types.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/spellresistance.o: source/mwmechanics/spellresistance.cpp source/mwbase/session.hpp source/platform/render_types.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(MECHANICS_OBJS): $(BUILD)/%.o: source/mwmechanics/%.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(SCRIPT_OBJS): $(BUILD)/%.o: source/mwscript/%.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(DIALOGUE_OBJS): $(BUILD)/%.o: source/mwdialogue/%.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(CORE_LIBRARY): FORCE $(CORE_OBJS)
+	rm -f $@
+	$(AR) rcs $@ $(filter-out FORCE,$^)
+	$(RANLIB) $@
+
+$(BUILD)/PARAM.SFO: Makefile.psp FORCE | $(BUILD)
+
+.PHONY: psp
+psp: all

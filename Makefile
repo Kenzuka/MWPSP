@@ -1,3 +1,8 @@
+# PSP is a separate native target. Keep the existing 3DS rules as the default.
+ifeq ($(PSP),1)
+include Makefile.psp
+else
+
 #---------------------------------------------------------------------------------
 .SUFFIXES:
 #---------------------------------------------------------------------------------
@@ -98,6 +103,9 @@ export DEPSDIR	:=	$(CURDIR)/$(BUILD)
 rwildcard	=	$(foreach d,$(wildcard $(1:=/*)),$(call rwildcard,$d,$2) $(filter $(subst *,%,$2),$d))
 CFILES		:=	$(foreach dir,$(SOURCES),$(patsubst $(dir)/%,%,$(call rwildcard,$(dir),*.c)))
 CPPFILES	:=	$(foreach dir,$(SOURCES),$(patsubst $(dir)/%,%,$(call rwildcard,$(dir),*.cpp)))
+# PSP-specific entry points are built only by Makefile.psp.
+CFILES		:=	$(filter-out psp/%,$(CFILES))
+CPPFILES	:=	$(filter-out psp/%,$(CPPFILES))
 SFILES		:=	$(foreach dir,$(SOURCES),$(patsubst $(dir)/%,%,$(call rwildcard,$(dir),*.s)))
 export OBJDIRS	:=	$(sort $(dir $(CFILES) $(CPPFILES) $(SFILES)))
 PICAFILES	:=	$(foreach dir,$(SHADERS),$(notdir $(wildcard $(dir)/*.v.pica)))
@@ -247,3 +255,5 @@ $(OUTPUT).elf	:	$(OFILES)
 #---------------------------------------------------------------------------------------
 endif
 #---------------------------------------------------------------------------------------
+
+endif

@@ -2,15 +2,11 @@
 
 // What the world files share
 
-#include <3ds.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-
-extern "C" u32 __ctru_heap_size;
-#include <malloc.h>
 
 static const char* kItemTypes[] = { "MISC", "BOOK", "ALCH", "INGR", "WEAP", "ARMO", "CLOT", "LIGH", "APPA", "LOCK", "PROB", "REPA" };
 

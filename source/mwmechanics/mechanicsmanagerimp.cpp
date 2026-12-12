@@ -4,13 +4,11 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "components/debug/profile.hpp"
 #include "mwbase/session.hpp"
 #include "mwmechanics/combathelpers.hpp"
-#include <3ds.h>
 #include <cstdio>
-#include <malloc.h>
 
 // Bloodmoon's werewolf (OpenMW's MechanicsManager::setWerewolf, NpcStats::setWerewolf): only people change; turning
 // into one counts kills from nothing again, and SetWerewolfAcrobatics is asked for anew after each change. The state

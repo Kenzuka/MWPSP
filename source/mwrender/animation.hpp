@@ -1,12 +1,11 @@
 #pragma once
 
-#include <3ds.h>
 #include <algorithm>
-#include <citro3d.h>
 #include <string>
 #include <vector>
 
 #include "components/misc/atom.hpp"
+#include "components/misc/types.hpp"
 
 // Animated NPCs from cells/<cell>.act (tools/convert/actors.py documents the layout).
 
@@ -257,7 +256,8 @@ bool actorGroupPlaying(const Skeleton& sk, const Actor& a);
 // Moves / turns the actor (keeps its race scale); yaw 0 faces +Y
 void actorSetPlacement(Actor& a, float x, float y, float z, float yaw);
 // place x bone pose for a rigid mesh
-void actorMeshMatrix(const Actor& a, const ActorMesh& m, C3D_Mtx* out);
+// Model-to-world affine transform, row-major 3x4. Renderer backends convert this to their native matrix type.
+void actorMeshMatrix(const Actor& a, const ActorMesh& m, float out[12]);
 bool actorMeshShown(const Actor& a, const ActorMesh& m);   // its visibility keys allow it now
 float actorMeshFade(const Actor& a, const ActorMesh& m);   // how much of it shows now (its alpha keys), 1 without them
 // One of the groups prefix1, prefix2, ... the skeleton has, at random (OpenMW's chooseRandomGroup: Hit1..Hit5,

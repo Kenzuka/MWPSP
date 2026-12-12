@@ -42,6 +42,7 @@ from distant import build_distant
 from creature import resolve_leveled
 from firstperson import FirstPerson
 from particles import build_pieces
+from asset_manifest import write_manifest
 from mwfiles import CODEC, DATA_FILES, Archives, bloodmoon, cell_refs, game_path, load_db, load_order, read_game, safe_name, text
 from npcstats import EQ_LEFT, npc_stats, worn_items
 from npclooks import looks_entry
@@ -51,7 +52,7 @@ from worldmap import build_map, town_labels
 from uiassets import build_ui
 from artassets import build_art
 from movies import build_movies
-from textures import OUT, TextureSet, migrate_flat, shard_dir
+from textures import OUT, PROFILE, TextureSet, migrate_flat, shard_dir
 
 START_CELL = "Imperial Prison Ship"          # a new game wakes up here (script CharGen: PositionCell)
 START_SPAWN = ((61.0, -135.0, 24.0), 340.0)  # CharGen's PositionCell 61, -135, 24, 340 (degrees)
@@ -106,7 +107,8 @@ def snd_name(path):
 
 def convert_sound(arch, path, out_dir, rate=RATE, shard=False, envelope=True):
     """path relative to Data Files (e.g. 'Sound\\Fx\\x.wav'); tries .mp3 when the .wav is missing. envelope: the
-    loudness bytes a talking mouth follows (music goes without)."""
+    loudness bytes a talking mouth follows (music goes without). The PSP profile stores mono PCM16 ('SND1') for
+    direct use by the PSP audio mixer; the 3DS profile keeps DSP-ADPCM ('SND3')."""
     cands = [path, re.sub(r"\.wav$", ".mp3", path, flags=re.I)]
     src = next((c for c in cands if arch.exists(c)), None)
     if src is None:
@@ -114,7 +116,12 @@ def convert_sound(arch, path, out_dir, rate=RATE, shard=False, envelope=True):
     out = out_dir / (shard_dir(snd_name(src)) if shard else "") / snd_name(src)
     out.parent.mkdir(parents=True, exist_ok=True)
     head = out.open("rb").read(12) if out.exists() else b""
-    if head[:4] != b"SND3" or struct.unpack_from("<I", head, 4)[0] != rate:
+    wanted_magic = b"SND1" if PROFILE == "psp" else b"SND3"
+    cached = len(head) == 12 and head[:4] == wanted_magic and struct.unpack_from("<I", head, 4)[0] == rate
+    if cached and PROFILE == "psp":
+        # PCM's byte length is explicit, so reject partial/stale cache files rather than shipping a truncated sound.
+        cached = out.stat().st_size == 12 + struct.unpack_from("<I", head, 8)[0] * 2
+    if not cached:
         print(f"  decoding {src}", flush=True)       # the last one printed names the file a hard crash died on
         try:
             dec = miniaudio.decode(arch.read(src), output_format=miniaudio.SampleFormat.SIGNED16,
@@ -123,9 +130,12 @@ def convert_sound(arch, path, out_dir, rate=RATE, shard=False, envelope=True):
             print(f"  could not decode {src}: {e}", flush=True)
             return None
         samples = np.frombuffer(dec.samples, dtype="<i2")
-        # 'SND3': DSP-ADPCM, decoded by the 3DS's sound chip rather than its CPU
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(dspadpcm.snd3(samples, rate, envelope))
+        if PROFILE == "psp":
+            out.write_bytes(b"SND1" + struct.pack("<II", rate, len(samples)) + samples.astype("<i2", copy=False).tobytes())
+        else:
+            # 'SND3': DSP-ADPCM, decoded by the 3DS's sound chip rather than its CPU
+            out.write_bytes(dspadpcm.snd3(samples, rate, envelope))
     return out.name
 
 
@@ -536,6 +546,8 @@ def main():
     ap.add_argument("--world", action="store_true",
                     help="the whole island: every interior, all land walkable (with MW3DS_OUT=out/world to try it)")
     args = ap.parse_args()
+    if PROFILE == "psp" and not 1 <= args.max_tex <= 512:
+        ap.error("the PSP texture edge must be between 1 and 512")
     if args.tribunal:
         os.environ["MW3DS_TRIBUNAL"] = "1"         # (the cell processes inherit it)
     if args.bloodmoon:
@@ -914,9 +926,20 @@ def main():
     tr = translation_files()
     if tr:
         game["translation"] = tr
-    # Every named place outdoors gets a label; the 3DS shows those visited or revealed (ShowMap)
-    places = sorted({rec.id for xy, rec in db["CELL"].items() if isinstance(xy, tuple) and rec.id})
-    game["map"] = build_map(db, arch, terrain, town_labels(db, places))
+    # Keep presentation assets target-specific; PSP world map output uses PTX1 while 3DS retains T3X.
+    if PROFILE == "psp":
+        places = sorted({rec.id for xy, rec in db["CELL"].items() if isinstance(xy, tuple) and rec.id})
+        game["map"] = build_map(db, arch, terrain, town_labels(db, places))
+        game["ui"] = {}
+        game["school_icons"] = []
+        game["art"] = {}
+        game["water_fps"] = 12.0
+        game["movies"] = {}
+        print("PSP profile: writing PTX1 world map; skipping 3DS UI, art and movie assets", flush=True)
+    else:
+        # Every named place outdoors gets a label; the 3DS shows those visited or revealed (ShowMap)
+        places = sorted({rec.id for xy, rec in db["CELL"].items() if isinstance(xy, tuple) and rec.id})
+        game["map"] = build_map(db, arch, terrain, town_labels(db, places))
     # The sky's bodies: the sun (and its glare), Masser and Secunda in their 8 phases (full, waning to new,
     # waxing back) and the round disk each is drawn on in the sky's colour, the stars; Morrowind.ini's [Moons] and
     # sunrise / sunset times drive them
@@ -947,19 +970,20 @@ def main():
     # (stored as it is, not zlib'd: the game reads each cell's big objects from the card when it needs them)
     dl = build_distant(db, arch, terrain, EXTERIOR_SUN_DIR, wx["sun"], wx["ambient"], OUT / "distant.bin")
     print(f"  distant land: {dl['cells']} cells, {dl['samples']} samples")
-    print(f"  map: {game['map']['width']} x {game['map']['height']} px, {game['map']['units_per_pixel']:.0f} units per pixel")
-    # (the magic effects' icons and the six schools' skill icons share the item icon pages)
-    schools = [{"icon": rf"k\magic_{s}.dds"} for s in ("alteration", "conjuration", "destruction", "illusion", "mysticism", "restoration")]
-    game["ui"], report = build_ui(arch, ini_section(ini, "Font Color"), game["objects"],
-                                  list(game["magic_effects"].values()) + schools)
-    game["school_icons"] = [s.get("ic", -1) for s in schools]
-    game["art"] = build_art(arch, DATA_FILES.parent if DATA_FILES.suffix else DATA_FILES, game["birthsigns"])
-    game["water_fps"] = game["art"].get("water", {}).get("fps", 12.0)   # (the engine plays art/water/waterNN.t3x at this)
-    game["movies"] = {k: {"file": v["file"], "sound": v["sound"]}
-                      for k, v in build_movies(DATA_FILES.parent if DATA_FILES.suffix else DATA_FILES).items()}
-    print(f"  art: {len(game['art']['splash'])} loading screens, {len(game['art']['levelup'])} level-up, "
-          f"{len(game['art']['bookart'])} book pictures")
-    print(" ", report)
+    if PROFILE != "psp":
+        print(f"  map: {game['map']['width']} x {game['map']['height']} px, {game['map']['units_per_pixel']:.0f} units per pixel")
+        # (the magic effects' icons and the six schools' skill icons share the item icon pages)
+        schools = [{"icon": rf"k\magic_{s}.dds"} for s in ("alteration", "conjuration", "destruction", "illusion", "mysticism", "restoration")]
+        game["ui"], report = build_ui(arch, ini_section(ini, "Font Color"), game["objects"],
+                                      list(game["magic_effects"].values()) + schools)
+        game["school_icons"] = [s.get("ic", -1) for s in schools]
+        game["art"] = build_art(arch, DATA_FILES.parent if DATA_FILES.suffix else DATA_FILES, game["birthsigns"])
+        game["water_fps"] = game["art"].get("water", {}).get("fps", 12.0)
+        game["movies"] = {k: {"file": v["file"], "sound": v["sound"]}
+                          for k, v in build_movies(DATA_FILES.parent if DATA_FILES.suffix else DATA_FILES).items()}
+        print(f"  art: {len(game['art']['splash'])} loading screens, {len(game['art']['levelup'])} level-up, "
+              f"{len(game['art']['bookart'])} book pictures")
+        print(" ", report)
     voices += [q["sound"] for q in game["quiz"] if q["sound"]]
 
     tstats = textures.encode()
@@ -1087,6 +1111,7 @@ def main():
     before = sum(p.stat().st_size for p in packed)
     for p in packed:
         compress_file(p)
+    write_manifest(OUT, PROFILE, args.max_tex)
     after = sum(p.stat().st_size for p in packed)
     print(f"zlib: cells + fp + game.json {before // 1024} KB -> {after // 1024} KB")
     size = lambda p: sum(x.stat().st_size for x in p.rglob("*") if x.is_file()) // 1024 if p.exists() else 0

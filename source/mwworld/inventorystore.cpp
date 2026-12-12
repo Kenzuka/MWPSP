@@ -4,7 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "components/debug/debuglog.hpp"
+#include "components/debug/log.hpp"
 #include "mwbase/session.hpp"
 #include "mwmechanics/combathelpers.hpp"
 
@@ -294,7 +294,6 @@ float Session::playerArmor()
 	float unarmored = (w.game.gmstf("funarmoredbase1", 0.1f) * s.skills[SKILL_UNARMORED])
 		* (w.game.gmstf("funarmoredbase2", 0.065f) * s.skills[SKILL_UNARMORED]);
 	float slotRating[9];
-	bool worn[9] = {};
 	for (int k = 0; k < 9; k++)
 		slotRating[k] = unarmored;
 	for (auto& it : w.inventory)
@@ -310,7 +309,6 @@ float Session::playerArmor()
 					float cond = o->health > 0 ? (float)itemCondition(it) / o->health : 1.0f;
 					int slot = kSlot[o->subtype];
 					slotRating[slot] = r * cond;
-					worn[slot] = true;
 				}
 	float rating = 0.0f;
 	for (int k = 0; k < 9; k++)

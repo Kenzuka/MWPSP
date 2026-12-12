@@ -1,9 +1,12 @@
 #pragma once
 
-#include <3ds.h>
 #include <cstdint>
 #include <cstdio>
+#include <string>
+#include <utility>
 #include <vector>
+
+#include "components/misc/types.hpp"
 
 // A card file of slices the load puts out of the heap (dialogue.bin: each topic's responses, scripts.bin: each script's
 // tree), kept from one start to the next. The file ends with a hash of each slice; the load hashes each slice it makes
@@ -14,7 +17,7 @@
 class CardSlices
 {
 public:
-	CardSlices(const char* path, u32 version) : path_(path), version_(version) {}
+	CardSlices(std::string path, u32 version) : path_(std::move(path)), version_(version) {}
 	// false when the card can't take the slices (the caller keeps them in the heap)
 	bool begin();
 	// Where the slice is in the file, and what it is checked against when read back; false when the card can't take
@@ -22,7 +25,7 @@ public:
 	bool put(const void* data, u32 n, u32& off, u32& check);
 	// false when the file wasn't written whole
 	bool end();
-	const char* path() const { return path_; }
+	const char* path() const { return path_.c_str(); }
 	u32 written() const { return written_; }       // bytes written this load (0: the card's copy was the same)
 	u32 size() const { return at_; }
 	// What a slice read back is checked against (the low half of its hash)
@@ -33,7 +36,7 @@ public:
 private:
 	enum Mode { NONE, CHECK, WRITE };
 	bool startWriting();
-	const char* path_;
+	std::string path_;
 	u32 version_;
 	Mode mode_ = NONE;
 	bool failed_ = false;

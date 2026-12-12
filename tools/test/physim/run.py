@@ -1,6 +1,10 @@
-"""Builds tools/test/physim (the game's own player + collision code, host-compiled with zig) and runs it
-against a converted cell: python tools/test/physim/run.py balmora__ra_virr__trader -256 -64 93 [walks] [seconds]"""
+"""Builds tools/test/physim (the game's own player + collision code, host-compiled with zig or CXX) and runs it
+against a converted cell stem or a direct .cel path:
+python tools/test/physim/run.py balmora__ra_virr__trader -256 -64 93 [walks] [seconds]
+python tools/test/physim/run.py /tmp/synthetic.cel 0 0 0 inspect"""
 import os
+import importlib.util
+import shlex
 import subprocess
 import sys
 import zlib
@@ -18,11 +22,24 @@ def build():
     BUILD.mkdir(parents=True, exist_ok=True)
     exe = BUILD / "physim.exe"
     src = ROOT / "source"
-    srcs = [HERE / "physim.cpp", src / "mwphysics" / "movementsolver.cpp", src / "mwphysics" / "physicssystem.cpp",
-            src / "mwworld" / "player.hpp", src / "mwphysics" / "physicssystem.hpp"]
+    srcs = [HERE / "physim.cpp", src / "mwphysics" / "playerphysics.cpp", src / "mwphysics" / "physicssystem.cpp",
+            src / "platform" / "cellarena.cpp", src / "platform" / "memstat.cpp",
+            src / "platform" / "console.cpp", src / "components" / "debug" / "profile.cpp",
+            src / "mwworld" / "player.hpp", src / "mwphysics" / "physicssystem.hpp",
+            src / "platform" / "cellarena.hpp", src / "platform" / "cellarena_sync.hpp",
+            src / "platform" / "memstat.hpp", src / "platform" / "console.hpp",
+            src / "components" / "debug" / "profile.hpp", HERE / "stub" / "3ds.h",
+            ROOT / "tools" / "test" / "native" / "stub" / "citro3d.h",
+            ROOT / "tools" / "test" / "native" / "stub" / "3ds.h"]
     if not exe.exists() or max(s.stat().st_mtime for s in srcs) > exe.stat().st_mtime:
-        subprocess.check_call([sys.executable, "-m", "ziglang", "c++", "-O2", "-std=c++17", "-w",
-                               "-I", str(HERE / "stub"), "-I", str(src),
+        compiler = ([sys.executable, "-m", "ziglang", "c++"]
+                    if importlib.util.find_spec("ziglang")
+                    else shlex.split(os.environ.get("CXX", "g++")))
+        subprocess.check_call([*compiler, "-O2", "-std=c++17", "-w",                                "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
+                               "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
+                               "-include", "cstring", "-include", "citro3d.h",
+                               "-I", str(HERE / "stub"), "-I", str(ROOT / "tools" / "test" / "native" / "stub"),
+                               "-I", str(src),
                                *(str(s) for s in srcs if s.suffix == ".cpp"), "-o", str(exe)])
     return exe
 
@@ -37,10 +54,13 @@ def cell_file(stem, ext, data=None):
 
 def raw_cell(stem):
     """The cell file uncompressed, where physim can read it."""
-    data = cell_file(stem, ".cel").read_bytes()
+    source = Path(stem)
+    if not source.is_file():
+        source = cell_file(stem, ".cel")
+    data = source.read_bytes()
     if data[:4] == b"MWZ1":
         data = zlib.decompress(data[8:])
-    raw = BUILD / (stem + ".raw")
+    raw = BUILD / (source.stem + ".raw")
     raw.write_bytes(data)
     return raw
 
