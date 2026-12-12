@@ -955,6 +955,7 @@ void World::streamExterior(bool all)
 	// on the spot a frame after it is asked for: the rule as it was, so the quest runs keep their timing. Not for an Old 3DS's
 	// profile: it holds neighbours back for room, thread or none, and the console's own rule is the one that holds)
 	bool nearEdge = false;
+	const int previous = current;
 	if (under >= 0 && under != current)
 	{
 		const LevelCell& cur = cells[current];
@@ -1017,6 +1018,20 @@ void World::streamExterior(bool all)
 			if (!g_heapProbeFailed || tries >= 3 || !memoryLowHook)
 			{
 				logf("world: failed to load %s", cells[own].file.c_str());
+				// (there is no cell under the player: keep them in the one they came from rather than let them walk out
+				// over nothing - with nothing under the feet there is no floor and no water, and the body falls out of
+				// the world. The ground ahead is drawn coarse from the distant land until memory makes room)
+				if (previous >= 0 && previous != own && cells[previous].live)
+				{
+					current = previous;
+					const LevelCell& back = cells[previous];
+					const float margin = 64.0f;
+					player.feet[0] = fmaxf(back.gx * 8192.0f + margin,
+						fminf(player.feet[0], (back.gx + 1) * 8192.0f - margin));
+					player.feet[1] = fmaxf(back.gy * 8192.0f + margin,
+						fminf(player.feet[1], (back.gy + 1) * 8192.0f - margin));
+					monitorOnce("heldAtEdge", "the cell ahead cannot load: the player is held in %s", back.name.c_str());
+				}
 				break;
 			}
 			logf("world: %s waits for heap: giving memory back (try %d)", cells[own].file.c_str(), tries + 1);
