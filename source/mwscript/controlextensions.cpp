@@ -11,8 +11,20 @@
 
 #include "mwworld/worldimp.hpp"
 #include "components/interpreter/interpreterhelpers.hpp"
+#include "components/debug/log.hpp"
 
-std::optional<float> controlExtensions(Ctx&, const Node& n, World& w, bool onPlayer, int ref, Ref* r)
+// Which script changed the player's controls: the opening's CharGen leaves them off until the walking guard's own
+// script gives them back, so a run that never moves is answered here
+static void logControls(Ctx& c, World& w, const char* what)
+{
+	const Script* s = c.inst >= 0 && c.inst < static_cast<int>(w.scripts.size())
+		? w.scripts[c.inst].script : nullptr;
+	const int ref = c.inst >= 0 && c.inst < static_cast<int>(w.scripts.size()) ? w.scripts[c.inst].ref : -1;
+	logf("script controls: %s by %s (ref %d: %s)", what, s ? s->name.c_str() : "?", ref,
+		ref >= 0 && ref < static_cast<int>(w.refs.size()) ? w.refs[ref].id.c_str() : "-");
+}
+
+std::optional<float> controlExtensions(Ctx& c, const Node& n, World& w, bool onPlayer, int ref, Ref* r)
 {
 	switch (n.func)
 	{
@@ -39,8 +51,8 @@ std::optional<float> controlExtensions(Ctx&, const Node& n, World& w, bool onPla
 			w.forceSneak = !clear;
 		return 0.0f;
 	}
-	case F_DISABLEPLAYERCONTROLS: w.controlsEnabled = false; return 0.0f;
-	case F_ENABLEPLAYERCONTROLS: w.controlsEnabled = true; return 0.0f;
+	case F_DISABLEPLAYERCONTROLS: if (w.controlsEnabled) logControls(c, w, "disabled"); w.controlsEnabled = false; return 0.0f;
+	case F_ENABLEPLAYERCONTROLS: if (!w.controlsEnabled) logControls(c, w, "enabled"); w.controlsEnabled = true; return 0.0f;
 	case F_DISABLEPLAYERJUMPING: w.jumpingEnabled = false; return 0.0f;
 	case F_ENABLEPLAYERJUMPING: w.jumpingEnabled = true; return 0.0f;
 	case F_ENABLEPLAYERFIGHTING: w.fightingEnabled = true; return 0.0f;

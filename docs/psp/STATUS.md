@@ -2,7 +2,38 @@
 
 ## Current issue triage
 
-See [RUNTIME_ISSUE_TRIAGE.md](RUNTIME_ISSUE_TRIAGE.md) for the active opening-scene issues and per-issue evidence. The user visually confirmed the lower hull stays visible without stripes, Jiub's eyes are red, and his face is upright. Source review found the opaque texture bug: PSP PTX RGB565 encoded red and blue in opposite bit positions from PSPSDK `GU_PSM_5650`. PTX1 is version 3 and the PSP conversion cache key is version 3. The user's existing original-derived package was converted in-place by swapping only those color bitfields; raw source reconversion was unavailable because Python `miniaudio` is missing. The instrumented PPSSPP run still measured only 10–11 FPS and the user confirmed the guard does not walk out. See the triage file and next-agent prompt in the final handoff.
+See [RUNTIME_ISSUE_TRIAGE.md](RUNTIME_ISSUE_TRIAGE.md) for the active opening-scene issues and per-issue evidence. The user visually confirmed the lower hull stays visible without stripes, Jiub's eyes are red, and his face is upright. Source review found the opaque texture bug: PSP PTX RGB565 encoded red and blue in opposite bit positions from PSPSDK `GU_PSM_5650`. PTX1 is version 3 and the PSP conversion cache key is version 3. The user's existing original-derived package was converted in-place by swapping only those color bitfields; raw source reconversion was unavailable because Python `miniaudio` is missing.
+
+## Handoff 2026-12-12 (performance pass, message boxes, name entry, scripted runs)
+
+**State:** the opening is playable end to end in PPSSPP under scripted input: Jiub's greeting, the name panel, the guard's walk and tutorial messages, `EnablePlayerControls`, and walking with the nub. Frame time in the same opening scene is 51–54 ms (19 PPSSPP FPS) against 94–101 ms before. **This is emulator (L3) evidence only; L4/L5 physical PSP is NOT RUN.**
+
+Changes since `4678025` (all on `psp/render-texture-correctness`):
+
+- `source/psp/cell_renderer.cpp`: a cell's unchanging batches are expanded once per cell into the front of the 4 MiB frame arena and reused every frame; animated (flipbook/scrolling), transformed, tinted and overflowing draws keep the old per-frame path with a bounded fallback. 116 of 117 opening-ship batches are cached (2,360 KB), leaving 1,735 KB a frame. Draw submission fell from ~35 ms to ~6 ms.
+- `source/platform/audio_psp.cpp`, `source/mwsound/soundmanager_psp.cpp`: music is handed to the mixer through a lock-free ring (`pspAudioStreamSubmit` no longer takes the voice mutex), the mixer mixes in 128-frame chunks, and the music file is read 8 blocks at a time. The sound part of the update fell from 11.5–19 ms to ~0.02 ms.
+- `source/psp/cell_runtime.cpp`: new native message-box screen (script `MessageBox` text, L/R scroll, CROSS to answer) — without it the chargen escort script froze at its `MenuMode` guard and player controls never came back; name entry redrawn (letters in their own grid, SPACE/DELETE/DONE as wide buttons, cursor that enters the button row) and the 3D scene skipped while it is up; a `profile state`/`profile scripts` line for run diagnosis.
+- `source/psp/autoinput.c/.h`, `MWPSP_AUTOINPUT=1`, `host0:/mwpsp-input.txt`: scripted pad input for reproducible runs (never compiled into a normal build).
+- `MWPSP_PROFILE=1`: the per-second update/draw breakdown is now opt-in; the counters stay, the report does not, because it filled the 64 KiB log within a minute.
+- `source/mwscript/controlextensions.cpp`: logs which script disables/enables player controls.
+- `source/mwsound/soundmanager_psp.cpp`: logs each spoken line (ref, voice file, duration, subtitle).
+
+Measurements (one PPSSPP instance per run, closed after each):
+
+| | Before | After |
+|---|---|---|
+| Frame | 94–101 ms | 51–54 ms |
+| Update | 18–25 ms | ~11 ms (player 4.5, world 0.7, scripts 0.3, sound 0.02) |
+| Draw | 34–35 ms | ~6 ms (cell 0.7, actors 5.2, expand 3.8, deform 0.9) |
+| vblank | ~41 ms | ~37 ms (now the bound) |
+
+Remaining known costs and gaps:
+
+- Update's largest item is the player update (~4.5 ms) followed by the interior scene/aim path (~0.9 ms); draw's is actor skinning plus submission (~5.2 ms). The frame is vblank-bound, so the next meaningful step is a hardware measurement before more micro-optimization.
+- The music `fread` is still on the game thread. It costs ~0.02 ms in steady play but spikes to a few ms when refilling after a stall; moving it to its own thread is the clean fix if hardware shows it.
+- The guard's visible walk-out (R7) is not yet confirmed by screenshots; his script reaches every state through `AIEscort` in the logs.
+- PPSSPP shows a 6–8 s `sceDisplayWaitVblankStart` stall once after the cell loads (shader compilation); it is treated as an emulator artifact and the scripted harness ignores single frames over 100 ms so it does not corrupt a run.
+- `docs/psp/BUILD.md` documents `MWPSP_AUTOINPUT` and `MWPSP_PROFILE`.
 
 ## Current handoff (2026-12-12)
 

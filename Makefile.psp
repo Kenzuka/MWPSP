@@ -10,6 +10,10 @@ PSPSDK ?= $(shell psp-config --pspsdk-path)
 PSP_FW_VERSION ?= 660
 MWPSP_DATA_ROOT ?= ms0:/PSP/GAME/MWPSP/data
 MWPSP_CAPTURE_FRAME ?= 0
+# Scripted pad input for verification runs (source/psp/autoinput.c): never part of a released build.
+MWPSP_AUTOINPUT ?= 0
+# Per-second update/draw breakdown in the boot log (a few kilobytes a second): for measurement runs only.
+MWPSP_PROFILE ?= 0
 # World::load accepts the indexed cell name or filename stem (without .cel).
 MWPSP_START_CELL ?= imperial_prison_ship
 
@@ -19,7 +23,14 @@ CFLAGS = -O2 -g -Wall -Wextra -Werror -G0 -ffunction-sections -fdata-sections -M
 ifeq ($(MWPSP_CAPTURE_FRAME),1)
 PSP_CAPTURE_FLAGS = -DMWPSP_CAPTURE_FRAME=1
 endif
-CFLAGS += $(PSP_CAPTURE_FLAGS)
+ifeq ($(MWPSP_AUTOINPUT),1)
+PSP_AUTOINPUT_FLAGS = -DMWPSP_AUTOINPUT=1
+OBJS += $(BUILD)/autoinput.o
+endif
+ifeq ($(MWPSP_PROFILE),1)
+PSP_PROFILE_FLAGS = -DMWPSP_PROFILE=1
+endif
+CFLAGS += $(PSP_CAPTURE_FLAGS) $(PSP_AUTOINPUT_FLAGS) $(PSP_PROFILE_FLAGS)
 CXXFLAGS = $(CFLAGS)
 LDFLAGS = -Wl,-Map,$(TARGET).map -Wl,-T,source/psp/nid_keep.ld -Wl,--gc-sections
 LIBS += -lpsppower -lpspgum -lpspgu -lpsprtc -lpspaudio -lz -lm
@@ -105,6 +116,9 @@ $(BUILD)/main.o: source/psp/main.c source/psp/input.h source/psp/log.h FORCE | $
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/input.o: source/psp/input.c source/psp/input.h | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/autoinput.o: source/psp/autoinput.c source/psp/autoinput.h source/psp/input.h source/psp/log.h | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/log.o: source/psp/log.c source/psp/log.h | $(BUILD)

@@ -22,9 +22,24 @@
 #include "platform/render_types.hpp"
 #include "psp/uv_animation.hpp"
 #include "psp/effect_render.hpp"
+#include "psp/render_profile.hpp"
+
+float g_pspRenderProfile[PSP_RP_COUNT];
 
 namespace
 {
+// (the parts of a frame, as the profile line reports them; sceKernelGetSystemTimeLow is microseconds since boot)
+inline std::uint32_t profNow()
+{
+	return sceKernelGetSystemTimeLow();
+}
+
+inline void profAdd(int part, std::uint32_t& since)
+{
+	const std::uint32_t now = sceKernelGetSystemTimeLow();
+	g_pspRenderProfile[part] += static_cast<float>(now - since) / 1000.0f;
+	since = now;
+}
 // The converted opening ship's largest batch has 9,583 vertices; leave headroom for its indexed draw.
 constexpr unsigned int kScratchVertices = 16384;
 constexpr size_t kFrameGeometryBytes = 4 * 1024 * 1024;
@@ -43,6 +58,23 @@ struct GuVertex
 alignas(64) unsigned char s_frameGeometry[kFrameGeometryBytes];
 size_t s_frameGeometryUsed;
 bool s_frameGeometryOverflowLogged;
+
+// A cell's static batches expand to the same bytes every frame. They are expanded once, at the start of the buffer,
+// when the cell changes; each frame's animated draws (actors, doors, shared places, effects, moving UVs) go after them.
+// Keeping only a quarter of the buffer free for those is not enough, so a cell that big is expanded every frame.
+struct CachedBatch
+{
+	const void* verts;
+	const void* indices;
+	unsigned int numVerts, numIndices;
+	size_t vertexOffset, indexOffset;
+};
+constexpr unsigned int kMaxCachedBatches = 2048;
+CachedBatch s_cachedBatches[kMaxCachedBatches];
+unsigned int s_cachedBatchCount;
+const Cell* s_cachedCell;
+size_t s_staticGeometryEnd;
+
 struct SpriteSource { float x, y, z, u, v; std::uint32_t color; };
 alignas(64) SpriteSource s_spriteVertices[kMaxParticleSprites * 4];
 alignas(64) unsigned short s_spriteIndices[kMaxParticleSprites * 6];
@@ -61,6 +93,7 @@ struct TransparentDraw
 	const PlatformTexture* texture;
 	float depth, uvOffsetU, uvOffsetV;
 	bool hasTransform, hasTint, useTexture, isSprite, flipV;
+	int cacheSlot;
 };
 
 TransparentDraw s_transparent[kMaxTransparentDraws];
@@ -158,10 +191,81 @@ void setBlend(const CellBatch& batch)
 	sceGuDepthMask((batch.flags & BATCH_TEST) ? GU_FALSE : GU_TRUE);
 }
 
+inline size_t alignGeometry(size_t value, size_t alignment)
+{
+	return (value + alignment - 1) & ~(alignment - 1);
+}
+
+// The batches whose vertices (and UVs) never change: not a flipbook sheet, not scrolling water or lava.
+bool staticBatch(const CellBatch& batch)
+{
+	return batch.flipFrames == 0 && batch.flipCols == 0 && batch.flipRows == 0
+		&& batch.scrollU == 0.0f && batch.scrollV == 0.0f;
+}
+
+// Expands the cell's unchanging batches into the front of the frame buffer, once per cell. Batches that move their UVs or
+// are too big stay nil, and are expanded every frame as before.
+void buildStaticCache(const Cell& cell)
+{
+	s_cachedCell = &cell;
+	s_cachedBatchCount = static_cast<unsigned int>(cell.batches.size());
+	s_staticGeometryEnd = 0;
+	if (s_cachedBatchCount > kMaxCachedBatches)
+	{
+		logf("psp renderer: %u cell batches is more than the %u the cache holds; expanding every frame",
+			s_cachedBatchCount, kMaxCachedBatches);
+		for (unsigned int j = 0; j < kMaxCachedBatches; ++j)
+			s_cachedBatches[j] = CachedBatch{};
+		return;
+	}
+	unsigned int cachedBatches = 0;
+	size_t used = 0;
+	// (the actors, doors, shared placements, effects and moving UVs need the rest: keep a quarter of the buffer free)
+	const size_t limit = kFrameGeometryBytes / 4 * 3;
+	for (unsigned int i = 0; i < s_cachedBatchCount; ++i)
+	{
+		const CellBatch& batch = cell.batches[i];
+		s_cachedBatches[i] = CachedBatch{};
+		if (!batch.verts || !batch.indices || batch.numIndices < 3 || batch.numVerts == 0
+			|| batch.numVerts > kScratchVertices || !staticBatch(batch))
+			continue;
+		const size_t vertexBytes = static_cast<size_t>(batch.numVerts) * sizeof(GuVertex);
+		const size_t indexBytes = static_cast<size_t>(batch.numIndices) * sizeof(unsigned short);
+		const size_t vertexOffset = alignGeometry(used, 64);
+		const size_t indexOffset = alignGeometry(vertexOffset + vertexBytes, 16);
+		if (indexOffset + indexBytes > limit)
+		{
+			logf("psp renderer: static cell geometry needs more than %lu KB; expanding every frame",
+				static_cast<unsigned long>(limit / 1024));
+			for (unsigned int j = 0; j < s_cachedBatchCount; ++j)
+				s_cachedBatches[j] = CachedBatch{};
+			return;
+		}
+		GuVertex* vertices = reinterpret_cast<GuVertex*>(s_frameGeometry + vertexOffset);
+		for (unsigned int v = 0; v < batch.numVerts; ++v)
+			makeVertex(batch, v, vertices[v], nullptr, nullptr, 0.0f, 0.0f);
+		std::memcpy(s_frameGeometry + indexOffset, batch.indices, indexBytes);
+		CachedBatch& entry = s_cachedBatches[i];
+		entry.verts = batch.verts;
+		entry.indices = batch.indices;
+		entry.numVerts = batch.numVerts;
+		entry.numIndices = batch.numIndices;
+		entry.vertexOffset = vertexOffset;
+		entry.indexOffset = indexOffset;
+		used = indexOffset + indexBytes;
+		++cachedBatches;
+	}
+	s_staticGeometryEnd = alignGeometry(used, 64);
+	platformWritebackDataCache(s_frameGeometry, s_staticGeometryEnd);
+	logf("psp renderer: cached %u of %u static batches (%lu KB); %lu KB a frame left for animated draws",
+		cachedBatches, s_cachedBatchCount, static_cast<unsigned long>(s_staticGeometryEnd / 1024),
+		static_cast<unsigned long>((kFrameGeometryBytes - s_staticGeometryEnd) / 1024));
+}
+
 bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform = nullptr,
 	const unsigned char* colors = nullptr, float alpha = 1.0f, const float* tint = nullptr,
 	const PlatformTexture* overrideTexture = nullptr, bool useOverride = false,
-	float extraUvU = 0.0f, float extraUvV = 0.0f, bool flipV = false)
+	float extraUvU = 0.0f, float extraUvV = 0.0f, bool flipV = false, int cacheSlot = -1)
 {
 	if (!batch.verts || !batch.indices || batch.numIndices < 3 || batch.numVerts == 0)
 		return true;
@@ -185,28 +289,52 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 		return false;
 	const size_t vertexBytes = static_cast<size_t>(batch.numVerts) * sizeof(GuVertex);
 	const size_t indexBytes = static_cast<size_t>(batch.numIndices) * sizeof(unsigned short);
-	const size_t vertexOffset = (s_frameGeometryUsed + 63) & ~static_cast<size_t>(63);
-	const size_t indexOffset = (vertexOffset + vertexBytes + 15) & ~static_cast<size_t>(15);
-	if (vertexOffset > kFrameGeometryBytes || vertexBytes > kFrameGeometryBytes - vertexOffset
-		|| indexOffset > kFrameGeometryBytes || indexBytes > kFrameGeometryBytes - indexOffset)
+	// (a static batch's expansion is the same every frame: reuse the copy built when the cell changed)
+	size_t vertexOffset = 0, indexOffset = 0;
+	bool cached = false;
+	if (cacheSlot >= 0 && static_cast<unsigned int>(cacheSlot) < s_cachedBatchCount
+		&& static_cast<unsigned int>(cacheSlot) < kMaxCachedBatches)
 	{
-		if (!s_frameGeometryOverflowLogged)
+		const CachedBatch& entry = s_cachedBatches[cacheSlot];
+		if (entry.verts == batch.verts && entry.indices == batch.indices && entry.numVerts == batch.numVerts
+			&& entry.numIndices == batch.numIndices && uvOffsetU == 0.0f && uvOffsetV == 0.0f
+			&& !transform && !colors && alpha >= 0.999f && !tint && !flipV)
 		{
-			logf("psp renderer: frame geometry exhausted (%lu of %lu bytes; draw needs %lu vertices and %lu indices)",
-				static_cast<unsigned long>(s_frameGeometryUsed), static_cast<unsigned long>(kFrameGeometryBytes),
-				static_cast<unsigned long>(vertexBytes), static_cast<unsigned long>(indexBytes));
-			s_frameGeometryOverflowLogged = true;
+			vertexOffset = entry.vertexOffset;
+			indexOffset = entry.indexOffset;
+			cached = true;
 		}
-		return false;
+	}
+	if (!cached)
+	{
+		vertexOffset = (s_frameGeometryUsed + 63) & ~static_cast<size_t>(63);
+		indexOffset = (vertexOffset + vertexBytes + 15) & ~static_cast<size_t>(15);
+		if (vertexOffset > kFrameGeometryBytes || vertexBytes > kFrameGeometryBytes - vertexOffset
+			|| indexOffset > kFrameGeometryBytes || indexBytes > kFrameGeometryBytes - indexOffset)
+		{
+			if (!s_frameGeometryOverflowLogged)
+			{
+				logf("psp renderer: frame geometry exhausted (%lu of %lu bytes; draw needs %lu vertices and %lu indices)",
+					static_cast<unsigned long>(s_frameGeometryUsed), static_cast<unsigned long>(kFrameGeometryBytes),
+					static_cast<unsigned long>(vertexBytes), static_cast<unsigned long>(indexBytes));
+				s_frameGeometryOverflowLogged = true;
+			}
+			return false;
+		}
 	}
 	GuVertex* vertices = reinterpret_cast<GuVertex*>(s_frameGeometry + vertexOffset);
 	unsigned short* indices = reinterpret_cast<unsigned short*>(s_frameGeometry + indexOffset);
-	for (unsigned int i = 0; i < batch.numVerts; ++i)
-		makeVertex(batch, i, vertices[i], transform, colors, uvOffsetU, uvOffsetV, alpha, tint, flipV);
-	std::memcpy(indices, batch.indices, indexBytes);
-	platformWritebackDataCache(vertices, vertexBytes);
-	platformWritebackDataCache(indices, indexBytes);
-	s_frameGeometryUsed = indexOffset + indexBytes;
+	std::uint32_t since = profNow();
+	if (!cached)
+	{
+		for (unsigned int i = 0; i < batch.numVerts; ++i)
+			makeVertex(batch, i, vertices[i], transform, colors, uvOffsetU, uvOffsetV, alpha, tint, flipV);
+		std::memcpy(indices, batch.indices, indexBytes);
+		platformWritebackDataCache(vertices, vertexBytes);
+		platformWritebackDataCache(indices, indexBytes);
+		s_frameGeometryUsed = indexOffset + indexBytes;
+		profAdd(PSP_RP_EXPAND, since);
+	}
 	const PlatformTexture* texture = useOverride ? overrideTexture : nullptr;
 	if (!useOverride && batch.tex >= 0 && static_cast<size_t>(batch.tex) < cell.textures.size())
 		texture = cell.textures[batch.tex];
@@ -233,6 +361,7 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 	sceGumDrawArray(GU_TRIANGLES,
 		GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_INDEX_16BIT | GU_TRANSFORM_3D,
 		batch.numIndices, indices, vertices);
+	profAdd(PSP_RP_STATE, since);
 	return true;
 }
 
@@ -247,12 +376,14 @@ bool drawOrDefer(const Cell& cell, const CellBatch& batch, const RenderCamera& c
 	const float center[3], const float* transform = nullptr, const unsigned char* colors = nullptr,
 	float alpha = 1.0f, const float* tint = nullptr,
 	const PlatformTexture* overrideTexture = nullptr, bool useOverride = false,
-	float uvOffsetU = 0.0f, float uvOffsetV = 0.0f, bool isSprite = false, bool flipV = false)
+	float uvOffsetU = 0.0f, float uvOffsetV = 0.0f, bool isSprite = false, bool flipV = false,
+	int cacheSlot = -1)
 {
 	if (!batch.verts || !batch.indices || batch.numIndices < 3 || batch.numVerts == 0)
 		return true;
 	if (!(batch.flags & BATCH_BLEND))
-		return drawBatch(cell, batch, transform, colors, alpha, tint, overrideTexture, useOverride, uvOffsetU, uvOffsetV, flipV);
+		return drawBatch(cell, batch, transform, colors, alpha, tint, overrideTexture, useOverride, uvOffsetU, uvOffsetV,
+			flipV, cacheSlot);
 	if (s_transparentCount >= kMaxTransparentDraws)
 	{
 		if (!s_transparentOverflowLogged)
@@ -280,6 +411,7 @@ bool drawOrDefer(const Cell& cell, const CellBatch& batch, const RenderCamera& c
 	item.depth = transparentDepth(center, camera);
 	item.uvOffsetU = uvOffsetU;
 	item.uvOffsetV = uvOffsetV;
+	item.cacheSlot = cacheSlot;
 	return true;
 }
 
@@ -332,7 +464,7 @@ bool drawTransparentQueue()
 		}
 		if (!drawBatch(*item.cell, item.batch, item.hasTransform ? item.transform : nullptr, item.colors,
 			item.alpha, item.hasTint ? item.tint : nullptr, item.texture, item.useTexture,
-			item.uvOffsetU, item.uvOffsetV, item.flipV))
+			item.uvOffsetU, item.uvOffsetV, item.flipV, item.cacheSlot))
 			return false;
 	}
 	s_transparentCount = 0;
@@ -361,7 +493,9 @@ bool drawActors(World& world, const RenderCamera& camera, PlayerBody* playerBody
 				continue;
 			if (!actor.deformed || actor.skinSerial != actor.poseSerial || actor.frozen)
 			{
+				std::uint32_t since = profNow();
 				actorDeform(loaded->actors, actor);
+				profAdd(PSP_RP_DEFORM, since);
 				actor.deformed = true;
 			}
 			for (ActorMesh& mesh : actor.meshes)
@@ -783,6 +917,10 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	s_frameGeometryUsed = 0; // the preceding frame finished at main.c's sceGuSync
 	if (!(fovDegrees > 0.0f && fovDegrees < 180.0f) || !(nearPlane > 0.0f) || !(farPlane > nearPlane))
 		return -1;
+	// (a new cell's unchanging batches are expanded once, now, and reused every frame)
+	if (s_cachedCell != &cell || s_cachedBatchCount != static_cast<unsigned int>(cell.batches.size()))
+		buildStaticCache(cell);
+	s_frameGeometryUsed = s_staticGeometryEnd;
 	s_transparentCount = 0;
 	s_spriteCount = 0;
 	const float cp = std::cos(camera.pitch);
@@ -812,19 +950,24 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	sceGuEnable(GU_SCISSOR_TEST);
 	sceGuScissor(0, 0, 480, 272);
 	sceGuDisable(GU_FOG);
+	std::uint32_t since = profNow();
 	if (world && world->current >= 0 && !drawSky(cell, *world, camera))
 		return -1;
 	setupFog(cell, world, camera, farPlane);
+	profAdd(PSP_RP_SETUP, since);
 	int draws = 0;
-	for (const CellBatch& batch : cell.batches)
+	for (std::size_t i = 0; i < cell.batches.size(); ++i)
 	{
+		const CellBatch& batch = cell.batches[i];
 		const float center[3] = { (batch.bmin[0] + batch.bmax[0]) * 0.5f,
 			(batch.bmin[1] + batch.bmax[1]) * 0.5f, (batch.bmin[2] + batch.bmax[2]) * 0.5f };
-		if (!drawOrDefer(cell, batch, camera, center))
+		if (!drawOrDefer(cell, batch, camera, center, nullptr, nullptr, 1.0f, nullptr, nullptr, false, 0.0f, 0.0f,
+			false, false, static_cast<int>(i)))
 			return -1;
 		if (batch.numIndices >= 3 && batch.verts && batch.indices)
 			++draws;
 	}
+	profAdd(PSP_RP_CELL, since);
 	for (const SharedPlace& place : cell.places)
 	{
 		if (world && place.ref >= 0
@@ -862,14 +1005,19 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 				++draws;
 		}
 	}
+	profAdd(PSP_RP_SHARED, since);
 	if (world && !drawActors(*world, camera, playerBody))
 		return -1;
+	profAdd(PSP_RP_ACTORS, since);
 	if (world && !drawDoors(*world, camera))
 		return -1;
+	profAdd(PSP_RP_DOORS, since);
 	if (session && !drawEffectMeshes(cell, *session, camera))
 		return -1;
+	profAdd(PSP_RP_EFFECTS, since);
 	if (!drawTransparentQueue())
 		return -1;
+	profAdd(PSP_RP_TRANSPARENT, since);
 	sceGuDisable(GU_ALPHA_TEST);
 	sceGuDisable(GU_BLEND);
 	sceGuDisable(GU_CULL_FACE);
@@ -877,6 +1025,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	sceGuDisable(GU_FOG);
 	sceGuDepthMask(GU_FALSE);
 	sceGuDisable(GU_CLIP_PLANES);
+	profAdd(PSP_RP_TAIL, since);
 	return draws;
 }
 
@@ -907,6 +1056,7 @@ int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& c
 		0.0f, sp, cp, camera.pos[2] - sp * eyeOffset[1] - cp * eyeOffset[2]
 	};
 	std::memcpy(actor.place, place, sizeof(place));
+	std::uint32_t since = profNow();
 	if (!actor.deformed || actor.skinSerial != actor.poseSerial || actor.frozen)
 	{
 		actorDeform(viewModel.set, actor);
@@ -1021,6 +1171,7 @@ int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& c
 	sceGuDisable(GU_ALPHA_TEST);
 	sceGuDisable(GU_BLEND);
 	sceGuDisable(GU_TEXTURE_2D);
+	profAdd(PSP_RP_VIEWMODEL, since);
 	return draws;
 }
 
@@ -1054,9 +1205,12 @@ int pspRenderLocalMap(World& world, float centerX, float centerY, float extent, 
 	sceGuDisable(GU_FOG);
 	const Cell& cell = world.here();
 	int draws = 0;
-	for (const CellBatch& batch : cell.batches)
+	// (the same batch bytes the world pass cached: from above, a batch's vertices are still the batch's)
+	for (std::size_t i = 0; i < cell.batches.size(); ++i)
 	{
-		if (!drawBatch(cell, batch))
+		const CellBatch& batch = cell.batches[i];
+		if (!drawBatch(cell, batch, nullptr, nullptr, 1.0f, nullptr, nullptr, false, 0.0f, 0.0f, false,
+			static_cast<int>(i)))
 			return -1;
 		if (batch.verts && batch.indices && batch.numIndices >= 3)
 			++draws;

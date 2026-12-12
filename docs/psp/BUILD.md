@@ -77,3 +77,51 @@ Verification: `python3 tools/test/psp_texture_profile.py` passed (4 tests); a fr
 A user screenshot of that build confirmed that the red stripes disappeared but actor and distant ship geometry remained broken. The inherited PICA GPU skinning path was still active on PSP, leaving packed skin vertices for the PSP float-vertex renderer. PSP now selects CPU deformation; the PPSSPP boot log reports 15 CPU-skinned and zero GPU-skinned actor meshes for the ship. The world draw also now matches the inherited strict depth comparison for opaque geometry, reserves equal-depth passes for decals, and uses the inherited 5-unit near plane to improve depth precision. The incremental strict PSP build completed, and PPSSPP entered the ship and ran before being closed. The visual result of these latest actor/depth changes is pending review.
 
 The next screenshot showed assembled actors but corrupt world and actor surfaces. Source inspection found that `drawBatch` rewrote one static expanded-vertex array for all GE draws even though `sceGumDrawArray` records pointers and executes asynchronously. The same issue affected temporary sprite indices. `drawBatch` now copies each draw's expanded vertices and indices into a bounded 4 MiB frame arena, writes them back for GE access, and resets the arena only after the previous frame's `sceGuSync`. The strict PSP cross-build passes. Visual testing was intentionally deferred at the user's request until this texture-path change was complete; arena high-water use and PSP memory impact remain unmeasured.
+
+## Measurement and scripted-run builds (2026-12-12)
+
+Two opt-in build flags add run instrumentation. Neither is part of a normal build.
+
+```sh
+# per-second update/draw breakdown in the boot log (a few KB a second)
+make -f Makefile.psp PSP=1 BUILD=build/psp-host0-prof TARGET=build/psp-host0-prof/mwpsp-bootstrap \
+  MWPSP_DATA_ROOT=host0:/data MWPSP_PROFILE=1
+# ... plus scripted pad input from host0:/mwpsp-input.txt
+make -f Makefile.psp PSP=1 BUILD=build/psp-host0-prof TARGET=build/psp-host0-prof/mwpsp-bootstrap \
+  MWPSP_DATA_ROOT=host0:/data MWPSP_PROFILE=1 MWPSP_AUTOINPUT=1
+```
+
+`MWPSP_PROFILE=1` writes `profile update per frame`, `profile sound per frame`, `profile other per frame`, `profile draw per frame` and a `profile state` line each second (plus `profile scripts` whenever a `CharGen*` script's state changes). The counters themselves always run — a handful of clock reads a frame — but the report fills the 64 KiB boot log within a minute, so it is off unless asked for. Note that `MWPSP_CAPTURE_FRAME` and these flags change `CFLAGS`, so use a dedicated `BUILD` directory.
+
+`MWPSP_AUTOINPUT=1` reads a step list from `host0:/mwpsp-input.txt`, next to the EBOOT:
+
+```text
+# <milliseconds> [buttons...] and "nub <x> <y>"; a step with no buttons releases the one before it
+12000
+400 cross
+200
+400 cross
+200
+400 cross
+200
+600 start
+8000
+600 cross
+400
+4000
+3000 nub 0 1
+6000
+```
+
+Button names are `up down left right cross circle square triangle start select l r`. The harness synthesises the pressed/released edges a player's fingers produce (release happens on the step *after* the press, which is why the gaps above matter: the name panel types on release) and its clock ignores any single frame longer than 100 ms, so an emulator stall cannot swallow steps. It logs `autoinput: N steps from ...`, `autoinput: step N` with the frames/s line, and exits the runtime when the list runs out.
+
+Run PPSSPP by invoking the Flatpak binary directly — `flatpak run` sandboxes `/tmp` and cannot see `host0:/data`:
+
+```sh
+SDL_VIDEODRIVER=wayland XDG_CONFIG_HOME=/tmp/mwpsp-ppsspp-config XDG_DATA_HOME=/tmp/mwpsp-ppsspp-data \
+  /var/lib/flatpak/app/org.ppsspp.PPSSPP/x86_64/stable/active/files/bin/PPSSPPSDL \
+  --graphics=opengl --root=/tmp/mwpsp-host0 --log=/tmp/mwpsp-run.log --loglevel=1 --no-save-config \
+  /tmp/mwpsp-host0/EBOOT.PBP
+```
+
+`/tmp/mwpsp-host0` holds `EBOOT.PBP`, `mwpsp-input.txt` and a `data` link to the converted package. The runtime's own log lands in `$XDG_CONFIG_HOME/ppsspp/PSP/GAME/MWPSP/logs/boot.log`. One instance per verification run; kill it by PID (`pgrep -x PPSSPPSDL`) rather than by pattern, and check it has exited afterwards.

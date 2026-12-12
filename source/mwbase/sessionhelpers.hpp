@@ -88,3 +88,14 @@ static inline void profAddOther(int part, u64& since)
 	g_profParts[part] += ms;
 	since = now;
 }
+
+// ... into a part of a longer span without moving that span's start (the sounds' parts inside PROF_SOUND)
+static inline void profAddPart(int part, u64 since)
+{
+	u64 now = profTick();
+#if defined(PSP)
+	g_profParts[part] += (now - since) / 1000.0f;
+#else
+	g_profParts[part] += (now - since) * 1000.0f / SYSCLOCK_ARM11;
+#endif
+}

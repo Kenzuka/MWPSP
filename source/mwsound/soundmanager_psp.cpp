@@ -3,6 +3,7 @@
 #include "components/debug/log.hpp"
 #include "components/files/datapath.hpp"
 #include "mwbase/session.hpp"
+#include "mwbase/sessionhelpers.hpp"
 #include "mwphysics/physicssystem.hpp"
 #include "platform/audio_psp.hpp"
 #include "platform/console.hpp"
@@ -52,7 +53,10 @@ FILE* s_musicFile = nullptr;
 std::uint32_t s_musicLeft = 0;
 std::uint32_t s_musicRate = 0;
 std::uint32_t s_musicPending = 0;
-std::int16_t s_musicScratch[PSP_AUDIO_STREAM_BLOCK_SAMPLES];
+std::uint32_t s_musicPendingAt = 0;
+// (a Memory Stick read costs more than the bytes: read several blocks at a time, and hand them to the mixer block by block)
+constexpr std::uint32_t kMusicReadSamples = PSP_AUDIO_STREAM_BLOCK_SAMPLES * 8;
+std::int16_t s_musicScratch[kMusicReadSamples];
 
 bool safeSoundName(const std::string& file);
 
@@ -125,9 +129,12 @@ bool pumpMusic()
 		while (!s_musicFile)
 			if (!openNextTrack())
 				return false;
-		const std::uint32_t count = std::min<std::uint32_t>(PSP_AUDIO_STREAM_BLOCK_SAMPLES, s_musicLeft);
+		const std::uint32_t count = std::min<std::uint32_t>(kMusicReadSamples, s_musicLeft);
+		const u64 readAt = profTick();
 		s_musicPending = static_cast<std::uint32_t>(std::fread(s_musicScratch, sizeof(std::int16_t), count, s_musicFile));
+		profAddPart(PROF_SOUND_READ, readAt);
 		s_musicLeft -= s_musicPending;
+		s_musicPendingAt = 0;
 		if (s_musicPending < count)
 		{
 			logf("audio: short read in music stream");
@@ -138,9 +145,15 @@ bool pumpMusic()
 		if (!s_musicPending)
 			return s_musicFile ? true : openNextTrack();
 	}
-	if (!pspAudioStreamSubmit(s_musicScratch, s_musicPending))
+	// (the ring holds a few blocks; hand it what room it has, and keep the rest for the next frames)
+	const std::uint32_t block = std::min<std::uint32_t>(PSP_AUDIO_STREAM_BLOCK_SAMPLES, s_musicPending);
+	const u64 submitAt = profTick();
+	const bool submitted = pspAudioStreamSubmit(s_musicScratch + s_musicPendingAt, block);
+	profAddPart(PROF_SOUND_SUBMIT, submitAt);
+	if (!submitted)
 		return false;
-	s_musicPending = 0;
+	s_musicPendingAt += block;
+	s_musicPending -= block;
 	return true;
 }
 
@@ -290,6 +303,7 @@ void audioCacheClear()
 	if (s_enabled)
 		pspAudioStreamStop();
 	s_musicPending = 0;
+	s_musicPendingAt = 0;
 	s_musicRate = 0;
 	for (int i = 0; i < kVoiceCount; ++i)
 	{
@@ -345,6 +359,7 @@ void audioMusicPlay(const std::vector<std::string>& files, float volume, bool lo
 	s_musicMix = s_musicVolume * s_musicScale * kOutputGain;
 	s_musicRate = 0;
 	s_musicPending = 0;
+	s_musicPendingAt = 0;
 	if (!s_enabled || s_playlist.empty())
 		return;
 	if (!openNextTrack())
@@ -642,6 +657,9 @@ void Session::say(int ref, const std::string& file, const std::string& text)
 		sayUntil[ref] = w.time + duration;
 		w.refs[ref].helloTimer = std::max(w.refs[ref].helloTimer, duration + 20.0f);
 	}
+	// (a spoken line starts here: the voice file and how long the scripts must wait for it)
+	logf("say: ref %d vo %d %s (%.2f s, time %.1f until %.1f)", ref, voiced ? 1 : 0,
+		voiceFile.empty() ? "-" : voiceFile.c_str(), duration, w.time, w.time + duration);
 	if (!text.empty() && (g_subtitles || !voiced))
 	{
 		subtitle = text;

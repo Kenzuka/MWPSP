@@ -20,12 +20,17 @@
 #include "log.h"
 #include "../platform/psp_memory.h"
 
+#if defined(MWPSP_AUTOINPUT)
+#include "autoinput.h"
+#endif
+
 extern void platformThreadInit(void);
 extern int pspRenderCellSmoke(float angle);
 extern int pspCellRuntimeInit(const char *data_root, const char *cell_file);
 extern int pspCellRuntimeUpdate(const PspInputSnapshot *pad, float dt);
 extern int pspCellRuntimeDraw(void);
 extern int pspCellRuntimeWantsQuit(void);
+extern void pspCellRuntimeLogProfile(unsigned int frames);
 extern void pspCellRuntimeShutdown(void);
 
 #ifndef MWPSP_DATA_ROOT
@@ -296,6 +301,9 @@ int main(void)
 	{
 		sceKernelDelayThread(2000000);
 	}
+#if defined(MWPSP_AUTOINPUT)
+	pspAutoInputLoad("host0:/mwpsp-input.txt");
+#endif
 
 	while (!exit_requested && runtime_status >= 0)
 	{
@@ -304,6 +312,11 @@ int main(void)
 		const uint32_t frame_delta = (uint32_t)(now - previous_frame);
 		previous_frame = now;
 		pspInputSample(&input);
+#if defined(MWPSP_AUTOINPUT)
+		pspAutoInputApply(&input, now);
+		if (pspAutoInputFinished())
+			break;
+#endif
 		if ((input.pressed & PSP_CTRL_START) && !cell_ready)
 			break;
 		float frame_seconds = (float)frame_delta / 1000000.0f;
@@ -389,6 +402,9 @@ int main(void)
 			pspLogf("frames/s %lu; buttons held=%08lx down=%08lx up=%08lx; nub=%+.2f,%+.2f",
 				(unsigned long)frames, (unsigned long)input.held, (unsigned long)input.pressed,
 				(unsigned long)input.released, input.stick_x, input.stick_y);
+#if defined(MWPSP_AUTOINPUT)
+			pspLogf("autoinput: step %d", pspAutoInputStep());
+#endif
 			if (frames > 0)
 				pspLogf("frame ms avg/max: total %.2f/%.2f update %.2f/%.2f draw %.2f/%.2f GE %.2f/%.2f vblank %.2f/%.2f",
 					frame_total_us / (float)frames / 1000.0f, frame_max_us / 1000.0f,
@@ -396,6 +412,8 @@ int main(void)
 					draw_total_us / (float)frames / 1000.0f, draw_max_us / 1000.0f,
 					sync_total_us / (float)frames / 1000.0f, sync_max_us / 1000.0f,
 					vblank_total_us / (float)frames / 1000.0f, vblank_max_us / 1000.0f);
+			if (cell_ready)
+				pspCellRuntimeLogProfile(frames);
 			if (log_ready && !log_warning_shown && !pspLogHealthy())
 			{
 #if !defined(MWPSP_CAPTURE_FRAME)

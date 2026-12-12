@@ -12,7 +12,14 @@ namespace
 constexpr int kVoiceCount = 23;
 constexpr unsigned kOutputFrames = 1024;
 constexpr unsigned kOutputRate = 44100;
-constexpr unsigned kStreamBlocks = 3;
+// Music is handed over through a ring the game thread writes and the mixer reads, so neither waits for the other. It holds
+// four of the game's read chunks (a block and a bit under half a second of audio at 44.1 kHz).
+constexpr unsigned kStreamCapacity = PSP_AUDIO_STREAM_BLOCK_SAMPLES * 4;
+constexpr unsigned kStreamMask = kStreamCapacity - 1;
+static_assert((kStreamCapacity & kStreamMask) == 0, "the stream ring's size is a power of two");
+// The mixer takes the voices' lock for one chunk at a time: the game thread starts, stops and steers sounds too, and
+// waiting for a whole block's mix stalled it for milliseconds every frame.
+constexpr unsigned kMixChunk = 128;
 
 struct Voice
 {
@@ -27,26 +34,29 @@ struct Voice
 	bool active = false;
 };
 
-struct StreamBlock
+struct StreamRing
 {
-	std::int16_t samples[PSP_AUDIO_STREAM_BLOCK_SAMPLES];
-	std::uint32_t count = 0;
-	int state = 0;
+	std::int16_t samples[kStreamCapacity];
+	// (written by the game thread; see pspAudioStreamSubmit)
+	volatile std::uint32_t written = 0;
+	// (... and read by the mixer, under the voices' lock; the game thread only reads it to see how much room there is)
+	volatile std::uint32_t consumed = 0;
+	unsigned int index = 0;
+	double phase = 0.0;
 };
 
 Voice s_voices[kVoiceCount];
-StreamBlock s_stream[kStreamBlocks];
+StreamRing s_stream;
 SceLwMutexWorkarea s_mutex{};
 int s_outputChannel = -1;
 SceUID s_thread = -1;
 volatile bool s_running = false;
 __attribute__((aligned(64))) std::int16_t s_output[kOutputFrames * 2];
-bool s_streamActive = false;
+// (active, end, rate and volume are steered by the game thread and read by the mixer: both hold the lock)
+volatile bool s_streamActive = false;
 bool s_streamEnd = false;
 std::uint32_t s_streamRate = 0;
 float s_streamVolume = 0.0f;
-int s_streamCurrent = -1;
-double s_streamPosition = 0.0;
 std::uint32_t s_streamUnderruns = 0;
 
 bool lockVoices()
@@ -71,38 +81,38 @@ int audioThread(SceSize, void*)
 	{
 		std::fill(s_output, s_output + kOutputFrames * 2, 0);
 		bool streamStarved = false;
-		if (lockVoices())
+		for (unsigned chunk = 0; chunk < kOutputFrames; chunk += kMixChunk)
 		{
-			for (unsigned frame = 0; frame < kOutputFrames; ++frame)
+			if (!lockVoices())
+				continue;
+			const unsigned chunkEnd = std::min(kOutputFrames, chunk + kMixChunk);
+			for (unsigned frame = chunk; frame < chunkEnd; ++frame)
 			{
 				float left = 0.0f;
 				float right = 0.0f;
 				float music = 0.0f;
 				if (s_streamActive)
 				{
-					while (s_streamCurrent >= 0 && s_streamPosition >= s_stream[s_streamCurrent].count)
+					const std::uint32_t written = s_stream.written;
+					if (s_stream.consumed < written)
 					{
-						s_streamPosition -= s_stream[s_streamCurrent].count;
-						s_stream[s_streamCurrent].state = 0;
-						s_stream[s_streamCurrent].count = 0;
-						s_streamCurrent = -1;
-					}
-					if (s_streamCurrent < 0)
-						for (unsigned b = 0; b < kStreamBlocks; ++b)
-							if (s_stream[b].state == 1)
-							{
-								s_stream[b].state = 2;
-								s_streamCurrent = static_cast<int>(b);
-								break;
-							}
-					if (s_streamCurrent >= 0)
-					{
-						const StreamBlock& block = s_stream[s_streamCurrent];
-						const std::uint32_t i0 = static_cast<std::uint32_t>(s_streamPosition);
-						const std::uint32_t i1 = i0 + 1 < block.count ? i0 + 1 : i0;
-						const float fraction = static_cast<float>(s_streamPosition - i0);
-						music = (block.samples[i0] + (block.samples[i1] - block.samples[i0]) * fraction) * s_streamVolume;
-						s_streamPosition += static_cast<double>(s_streamRate) / kOutputRate;
+						const std::uint32_t i0 = s_stream.index;
+						const std::uint32_t i1 = s_stream.consumed + 1 < written ? (i0 + 1) & kStreamMask : i0;
+						const float s0 = s_stream.samples[i0];
+						const float s1 = s_stream.samples[i1];
+						music = (s0 + (s1 - s0) * static_cast<float>(s_stream.phase)) * s_streamVolume;
+						s_stream.phase += static_cast<double>(s_streamRate) / kOutputRate;
+						const unsigned int advance = static_cast<unsigned int>(s_stream.phase);
+						s_stream.phase -= advance;
+						s_stream.consumed += advance;
+						s_stream.index = (s_stream.index + advance) & kStreamMask;
+						// (the last sample's phase can overshoot an empty ring: settle on its end)
+						if (s_stream.consumed > written)
+						{
+							s_stream.consumed = written;
+							s_stream.index = written & kStreamMask;
+							s_stream.phase = 0.0;
+						}
 					}
 					else if (s_streamEnd)
 						s_streamActive = false;
@@ -137,10 +147,10 @@ int audioThread(SceSize, void*)
 				s_output[frame * 2] = clampSample(left);
 				s_output[frame * 2 + 1] = clampSample(right);
 			}
-			if (streamStarved)
-				++s_streamUnderruns;
 			unlockVoices();
 		}
+		if (streamStarved)
+			++s_streamUnderruns;
 		sceKernelDcacheWritebackRange(s_output, sizeof(s_output));
 		const int result = sceAudioOutputBlocking(s_outputChannel, PSP_AUDIO_VOLUME_MAX, s_output);
 		if (result < 0)
@@ -211,12 +221,12 @@ void pspAudioDriverExit()
 	{
 		for (Voice& voice : s_voices)
 			voice = Voice{};
-		for (StreamBlock& block : s_stream)
-			block = StreamBlock{};
 		s_streamActive = false;
 		s_streamEnd = false;
-		s_streamCurrent = -1;
-		s_streamPosition = 0.0;
+		s_stream.written = 0;
+		s_stream.consumed = 0;
+		s_stream.index = 0;
+		s_stream.phase = 0.0;
 		unlockVoices();
 	}
 	sceKernelDeleteLwMutex(&s_mutex);
@@ -288,13 +298,13 @@ bool pspAudioStreamBegin(std::uint32_t rate, float volume)
 {
 	if (!s_running || !rate || rate > 48000 || !std::isfinite(volume) || !lockVoices())
 		return false;
-	for (StreamBlock& block : s_stream)
-		block = StreamBlock{};
+	s_stream.written = 0;
+	s_stream.consumed = 0;
+	s_stream.index = 0;
+	s_stream.phase = 0.0;
 	s_streamRate = rate;
 	s_streamVolume = std::max(0.0f, volume);
 	s_streamEnd = false;
-	s_streamCurrent = -1;
-	s_streamPosition = 0.0;
 	s_streamUnderruns = 0;
 	s_streamActive = true;
 	unlockVoices();
@@ -303,19 +313,21 @@ bool pspAudioStreamBegin(std::uint32_t rate, float volume)
 
 bool pspAudioStreamSubmit(const std::int16_t* mono, std::uint32_t samples)
 {
-	if (!s_running || !mono || !samples || samples > PSP_AUDIO_STREAM_BLOCK_SAMPLES || !lockVoices())
+	// (the mixer reads the ring and the game thread writes it, each own end of it: submitting copies the samples and
+	// publishes them, never waiting for the mixer to finish a block)
+	if (!s_running || !s_streamActive || !mono || !samples || samples > PSP_AUDIO_STREAM_BLOCK_SAMPLES)
 		return false;
-	for (StreamBlock& block : s_stream)
-		if (block.state == 0)
-		{
-			std::copy(mono, mono + samples, block.samples);
-			block.count = samples;
-			block.state = 1;
-			unlockVoices();
-			return true;
-		}
-	unlockVoices();
-	return false;
+	const std::uint32_t written = s_stream.written;
+	const std::uint32_t freeSamples = kStreamCapacity - (written - s_stream.consumed);
+	if (samples > freeSamples)
+		return false;
+	const unsigned int at = written & kStreamMask;
+	const unsigned int first = std::min<std::uint32_t>(samples, kStreamCapacity - at);
+	std::copy(mono, mono + first, s_stream.samples + at);
+	std::copy(mono + first, mono + samples, s_stream.samples);
+	__sync_synchronize();
+	s_stream.written = written + samples;
+	return true;
 }
 
 void pspAudioStreamFinish()
@@ -340,10 +352,10 @@ void pspAudioStreamStop()
 		return;
 	s_streamActive = false;
 	s_streamEnd = false;
-	s_streamCurrent = -1;
-	s_streamPosition = 0.0;
-	for (StreamBlock& block : s_stream)
-		block = StreamBlock{};
+	s_stream.written = 0;
+	s_stream.consumed = 0;
+	s_stream.index = 0;
+	s_stream.phase = 0.0;
 	unlockVoices();
 }
 

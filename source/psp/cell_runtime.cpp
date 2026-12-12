@@ -27,6 +27,7 @@
 #include "components/debug/log.hpp"
 #include "psp/input_game.h"
 #include "psp/log.h"
+#include "psp/render_profile.hpp"
 #include "platform/linear.hpp"
 #include "platform/console.hpp"
 #include "platform/render_types.hpp"
@@ -72,8 +73,13 @@ std::string s_ownedSavePath;
 std::string s_dataRoot;
 std::string s_startCell;
 std::string s_nameBuffer;
+// (the last frame's controls, for the profile state line: what the pad's steps became)
+float s_dbgMoveX, s_dbgMoveY, s_dbgLookX, s_dbgLookY;
 int s_nameCursor;
 int s_chargenFocus;
+// (the game's own message boxes: a script's tutorial text, with its buttons)
+int s_messageFocus;
+int s_messageScroll;
 int s_chargenScreen = -1;
 int s_raceMode;
 int s_classField;
@@ -1023,53 +1029,69 @@ void drawPspNameEntry()
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
 	uiRect(0.0f, 0.0f, 480.0f, 272.0f, GU_RGBA(18, 15, 12, 255));
-	uiRect(52.0f, 25.0f, 376.0f, 224.0f, GU_RGBA(37, 30, 22, 255));
-	uiRect(52.0f, 25.0f, 376.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(52.0f, 16.0f, 376.0f, 238.0f, GU_RGBA(37, 30, 22, 255));
+	uiRect(52.0f, 16.0f, 376.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	const char* prompt = s_session.wantText == Session::TEXT_SEARCH ? "JOURNAL SEARCH" : "WHAT IS YOUR NAME";
-	uiText(prompt, 78.0f, 43.0f, GU_RGBA(239, 211, 157, 255));
-	uiRect(78.0f, 62.0f, 324.0f, 22.0f, GU_RGBA(12, 10, 8, 255));
+	uiText(prompt, 78.0f, 32.0f, GU_RGBA(239, 211, 157, 255));
+	uiRect(78.0f, 54.0f, 324.0f, 22.0f, GU_RGBA(12, 10, 8, 255));
 	const std::string shownName = s_nameBuffer.empty() ? "_" : s_nameBuffer;
-	uiText(shownName.c_str(), 86.0f, 66.0f, GU_RGBA(255, 242, 211, 255));
+	uiText(shownName.c_str(), 86.0f, 58.0f, GU_RGBA(255, 242, 211, 255));
+	const unsigned int labelColor = GU_RGBA(205, 184, 145, 255);
+	const unsigned int selectedColor = GU_RGBA(255, 242, 211, 255);
+	// (the twenty-six letters in six columns; space, delete and done as their own wide buttons beneath them)
 	for (int i = 0; i < 29; ++i)
 	{
-		const int row = i / 6, column = i % 6;
-		const float x = 78.0f + column * 53.0f;
-		const float y = 91.0f + row * 28.0f;
-		if (i == s_nameCursor)
-			uiRect(x, y, 49.0f, 24.0f, GU_RGBA(77, 59, 34, 255));
-		else
-			uiRect(x, y, 49.0f, 24.0f, GU_RGBA(26, 22, 17, 255));
-		char label[8] = {};
 		if (i < 26)
 		{
-			label[0] = static_cast<char>('A' + i);
+			const int row = i / 6, column = i % 6;
+			const float x = 78.0f + column * 53.0f;
+			const float y = 86.0f + row * 27.0f;
+			uiRect(x, y, 49.0f, 23.0f, i == s_nameCursor ? GU_RGBA(77, 59, 34, 255) : GU_RGBA(26, 22, 17, 255));
+			const char label[2] = { static_cast<char>('A' + i), 0 };
+			uiText(label, x + 19.0f, y + 4.0f, i == s_nameCursor ? selectedColor : labelColor);
+			continue;
 		}
-		else if (i == 26)
-			std::strcpy(label, "SPACE");
-		else if (i == 27)
-			std::strcpy(label, "DELETE");
-		else
-			std::strcpy(label, "DONE");
-		uiText(label, x + 7.0f, y + 5.0f, i == s_nameCursor
-			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
+		const float x = 78.0f + (i - 26) * 110.0f;
+		const float y = 221.0f;
+		uiRect(x, y, 104.0f, 23.0f, i == s_nameCursor ? GU_RGBA(77, 59, 34, 255) : GU_RGBA(26, 22, 17, 255));
+		const char* label = i == 26 ? "SPACE" : i == 27 ? "DELETE" : "DONE";
+		uiText(label, x + 52.0f - static_cast<float>(std::strlen(label)) * 6.0f, y + 4.0f,
+			i == s_nameCursor ? selectedColor : labelColor);
 	}
-	uiText("CROSS TYPE", 78.0f, 235.0f, GU_RGBA(205, 184, 145, 255));
-	uiText("START DONE", 273.0f, 235.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("CROSS SELECT   START DONE", 78.0f, 256.0f, labelColor);
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
 void moveNameCursor(int dx, int dy)
 {
-	int row = s_nameCursor / 6, column = s_nameCursor % 6;
-	if (dx)
+	// (the function buttons form one more row, three wide, under the letters)
+	if (s_nameCursor >= 26)
 	{
-		const int width = row == 4 ? 5 : 6;
-		column = (column + dx + width) % width;
+		if (dx)
+			s_nameCursor = 26 + (s_nameCursor - 26 + dx + 3) % 3;
+		if (dy < 0)
+			s_nameCursor = 24 + std::min(s_nameCursor - 26, 1);
+		return;
 	}
-	if (dy)
+	int row = s_nameCursor / 6, column = s_nameCursor % 6;
+	// (the last letter row holds two letters, not six)
+	const int width = row == 4 ? 2 : 6;
+	if (dx)
+		column = (column + dx + width) % width;
+	if (dy > 0)
 	{
-		row = (row + dy + 5) % 5;
-		column = std::min(column, row == 4 ? 4 : 5);
+		if (row == 4)
+		{
+			s_nameCursor = 26 + std::min(column, 2);
+			return;
+		}
+		row = (row + 1) % 5;
+		column = std::min(column, row == 4 ? 1 : 5);
+	}
+	else if (dy < 0)
+	{
+		row = (row + 4) % 5;
+		column = std::min(column, row == 4 ? 1 : 5);
 	}
 	s_nameCursor = row * 6 + column;
 }
@@ -3228,6 +3250,55 @@ void drawPspHud(const World& world)
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
+// A script's message box: the game's own tutorial text, and its buttons (Ok, and the few that ask something).
+void drawPspMessage(Session& session)
+{
+	if (session.messages.empty())
+		return;
+	const MessageState& message = session.messages.front();
+	const int buttons = static_cast<int>(message.buttons.size());
+	if (s_messageFocus >= buttons)
+		s_messageFocus = std::max(0, buttons - 1);
+	// 5x7 glyphs at twice their size advance twelve pixels, so a line holds thirty-nine
+	std::vector<std::string> lines;
+	std::string line;
+	for (char c : message.text)
+	{
+		if (c == '\n' || line.size() >= 39)
+		{
+			lines.push_back(line);
+			line.clear();
+			if (c == '\n')
+				continue;
+		}
+		line.push_back(c);
+	}
+	if (!line.empty())
+		lines.push_back(line);
+	const int rows = 10;
+	s_messageScroll = std::max(0, std::min(s_messageScroll, std::max(0, static_cast<int>(lines.size()) - rows)));
+	sceGuDisable(GU_TEXTURE_2D);
+	sceGuDisable(GU_DEPTH_TEST);
+	sceGuDisable(GU_CULL_FACE);
+	uiRect(24.0f, 18.0f, 432.0f, 236.0f, GU_RGBA(26, 22, 18, 248));
+	uiRect(24.0f, 18.0f, 432.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	for (int i = s_messageScroll; i < static_cast<int>(lines.size()) && i < s_messageScroll + rows; ++i)
+		uiText(lines[i].c_str(), 40.0f, 32.0f + (i - s_messageScroll) * 13.0f, GU_RGBA(239, 232, 215, 255));
+	const float buttonTop = 190.0f;
+	const float width = buttons > 0 ? 400.0f / buttons : 0.0f;
+	for (int i = 0; i < buttons; ++i)
+	{
+		const float x = 40.0f + i * width;
+		if (i == s_messageFocus)
+			uiRect(x, buttonTop, width - 6.0f, 22.0f, GU_RGBA(77, 59, 34, 255));
+		uiText(message.buttons[i].c_str(), x + 8.0f, buttonTop + 4.0f, i == s_messageFocus
+			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
+	}
+	uiText(lines.size() > static_cast<size_t>(rows) ? "L R SCROLL   CROSS OK" : "CROSS OK",
+		40.0f, 222.0f, GU_RGBA(205, 184, 145, 255));
+	sceGuEnable(GU_DEPTH_TEST);
+}
+
 bool restartSessionFromSave(const std::string& path)
 {
 	const bool newGame = path == kAutosavePath;
@@ -3354,7 +3425,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	else
 		s_deathScreenActive = false;
 	const float step = std::max(0.0f, std::min(dt, 0.1f));
-	if (pad->pressed & PSP_CTRL_START)
+	if ((pad->pressed & PSP_CTRL_START) && s_session.messages.empty())
 	{
 		const bool wasOpen = s_session.screen == SCR_GAMEMENU;
 		s_session.toggleGameMenu();
@@ -3371,7 +3442,44 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	const float lookScale = g_lookSpeed / 100.0f;
 	const PspGameplayInputOptions options = { lookScale, lookScale, g_invertY ? 1 : 0 };
 	PlayerInput actions = pspGameplayReadInput(&s_inputState, pad, step, menu, &options);
-	if (!pspScreenImplemented(s_session.screen))
+	if (!s_session.messages.empty())
+	{
+		// The game's own message boxes (a script's tutorial text, mostly): a modal answer, so the world waits
+		const MessageState& message = s_session.messages.front();
+		const int count = static_cast<int>(message.buttons.size());
+		if (pad->pressed & PSP_CTRL_LTRIGGER)
+			s_messageScroll = std::max(0, s_messageScroll - 1);
+		if (pad->pressed & PSP_CTRL_RTRIGGER)
+			++s_messageScroll;
+		bool answered = false;
+		int answer = 0;
+		if (count > 0)
+		{
+			if (pad->pressed & (PSP_CTRL_RIGHT | PSP_CTRL_DOWN))
+				s_messageFocus = (s_messageFocus + 1) % count;
+			if (pad->pressed & (PSP_CTRL_LEFT | PSP_CTRL_UP))
+				s_messageFocus = (s_messageFocus + count - 1) % count;
+			if (s_messageFocus >= count)
+				s_messageFocus = 0;
+			if (pad->released & PSP_CTRL_CROSS)
+			{
+				answered = true;
+				answer = s_messageFocus;
+			}
+		}
+		else if ((pad->released & PSP_CTRL_CROSS) || (pad->released & PSP_CTRL_CIRCLE))
+			answered = true;
+		if (answered)
+		{
+			if (message.fromScript)
+				s_session.buttonPressed = answer;
+			s_session.messages.erase(s_session.messages.begin());
+			s_messageFocus = 0;
+			s_messageScroll = 0;
+		}
+		actions = PlayerInput{};
+	}
+	else if (!pspScreenImplemented(s_session.screen))
 	{
 		if (pad->released & PSP_CTRL_CIRCLE)
 		{
@@ -3432,6 +3540,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 					s_session.setName(s_nameBuffer);
 				s_session.wantText = Session::TEXT_NONE;
 				s_session.wantName = false;
+				logf("name entry: \"%s\" committed", s_nameBuffer.c_str());
 			}
 			else if (s_nameCursor == 27)
 			{
@@ -4981,6 +5090,10 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		}
 		actions = PlayerInput{};
 	}
+	s_dbgMoveX = actions.moveX;
+	s_dbgMoveY = actions.moveY;
+	s_dbgLookX = actions.lookX;
+	s_dbgLookY = actions.lookY;
 	s_session.update(actions, s_session.worldPaused() ? 0.0f : step);
 	if (s_session.travelCell >= 0)
 		s_session.finishTravel();
@@ -4994,10 +5107,84 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	return 1;
 }
 
+// The second's update and draw breakdown (mwbase/sessiontypes.hpp's PROF_* and psp/render_profile.hpp's PSP_RP_*), then
+// a fresh count. main.c calls this with the frame count its own line reports.
+extern "C" void pspCellRuntimeLogProfile(unsigned int frames)
+{
+#if !defined(MWPSP_PROFILE)
+	// (the counters are cheap; the report is kilobytes a second, so a build that doesn't ask for it clears them quietly)
+	if (frames)
+	{
+		for (float& p : g_profParts)
+			p = 0.0f;
+		for (float& p : g_pspRenderProfile)
+			p = 0.0f;
+	}
+	(void)frames;
+#else
+	if (!frames)
+		return;
+	const float n = static_cast<float>(frames);
+	const float* pp = g_profParts;
+	const float* rp = g_pspRenderProfile;
+	logf("profile update per frame: world %.2f player %.2f stream %.2f ai %.2f scripts %.2f other %.2f "
+		"detect %.2f fx %.2f greet %.2f sound %.2f tail %.2f ms",
+		pp[PROF_WORLD] / n, pp[PROF_PLAYER] / n, pp[PROF_STREAM] / n,
+		(pp[PROF_AI] - pp[PROF_DETECT] - pp[PROF_FX]) / n, pp[PROF_SCRIPTS] / n, pp[PROF_OTHER] / n,
+		pp[PROF_DETECT] / n, pp[PROF_FX] / n, pp[PROF_GREET] / n, pp[PROF_SOUND] / n, pp[PROF_TAIL] / n);
+	logf("profile sound per frame: loops/weather/music %.2f region %.2f stream %.2f ms (read %.2f submit %.2f)", pp[PROF_SOUND_LOOPS] / n,
+		pp[PROF_SOUND_REGION] / n, pp[PROF_SOUND_PUMP] / n, pp[PROF_SOUND_READ] / n, pp[PROF_SOUND_SUBMIT] / n);
+	logf("profile other per frame: screens %.2f controls %.2f scene %.2f aim %.2f viewmodel %.2f gravity %.2f "
+		"effects %.2f ms",
+		pp[PROF_O_SCREENS] / n, pp[PROF_O_CONTROLS] / n, pp[PROF_O_SCENE] / n, pp[PROF_O_AIM] / n,
+		pp[PROF_O_VIEWMODEL] / n, pp[PROF_O_GRAVITY] / n, pp[PROF_O_EFFECTS] / n);
+	logf("profile draw per frame: setup %.2f cell %.2f shared %.2f actors %.2f doors %.2f effects %.2f "
+		"transparent %.2f tail %.2f viewmodel %.2f ms; of the draws expand %.2f state %.2f, deform %.2f",
+		rp[PSP_RP_SETUP] / n, rp[PSP_RP_CELL] / n, rp[PSP_RP_SHARED] / n, rp[PSP_RP_ACTORS] / n,
+		rp[PSP_RP_DOORS] / n, rp[PSP_RP_EFFECTS] / n, rp[PSP_RP_TRANSPARENT] / n, rp[PSP_RP_TAIL] / n,
+		rp[PSP_RP_VIEWMODEL] / n, rp[PSP_RP_EXPAND] / n, rp[PSP_RP_STATE] / n, rp[PSP_RP_DEFORM] / n);
+	// (where the run is: a scripted or manual check reads this back to see what the pad's steps did)
+	const World& w = s_session.w;
+	logf("profile state: t %.1f screen %d menu %d name %d dialogue %d cell %s player=(%.2f,%.2f,%.2f) yaw=%.3f "
+		"controls %d off %u paused %d move=(%.2f,%.2f) look=(%.2f,%.2f)",
+		w.time, static_cast<int>(s_session.screen), s_session.menuOpen() ? 1 : 0, s_session.wantName ? 1 : 0,
+		s_session.dlg.open ? 1 : 0,
+		w.current >= 0 && static_cast<size_t>(w.current) < w.cells.size() ? w.cellName().c_str() : "none",
+		w.player.feet[0], w.player.feet[1], w.player.feet[2], w.player.yaw,
+		w.controlsEnabled ? 1 : 0, w.controlsOff, s_session.worldPaused() ? 1 : 0,
+		s_dbgMoveX, s_dbgMoveY, s_dbgLookX, s_dbgLookY);
+	// (the opening's own scripts drive the ship: their states answer why the player is held still, and they change a
+	// handful of times a session, so only a change is written)
+	std::string hold;
+	for (const ScriptInstance& inst : w.scripts)
+	{
+		if (inst.ref < 0 || !inst.script)
+			continue;
+		const std::string& name = inst.script->name;
+		if (name.size() < 7 || lower(name).compare(0, 7, "chargen") != 0)
+			continue;
+		char entry[96];
+		std::snprintf(entry, sizeof(entry), "%s@%s=%g", name.c_str(),
+			inst.ref < static_cast<int>(w.refs.size()) ? w.refs[inst.ref].id.c_str() : "-",
+			inst.locals.empty() ? -1.0f : inst.locals[0]);
+		hold += hold.empty() ? entry : std::string(", ") + entry;
+	}
+	static std::string lastHold;
+	if (hold != lastHold)
+	{
+		logf("profile scripts: %s", hold.c_str());
+		lastHold = hold;
+	}
+	for (float& p : g_profParts)
+		p = 0.0f;
+	for (float& p : g_pspRenderProfile)
+		p = 0.0f;
+#endif
+}
+
 extern "C" int pspCellRuntimeWantsQuit(void)
 {
-	return s_loaded && s_session.wantQuit;
-}
+	return s_loaded && s_session.wantQuit;}
 
 extern "C" int pspCellRuntimeDraw(void)
 {
@@ -5012,12 +5199,18 @@ extern "C" int pspCellRuntimeDraw(void)
 	s_camera.pitch = world.player.pitch;
 	s_session.viewCamera(s_camera);
 	PlayerBody* preview = s_session.screen == SCR_RACE ? &s_session.body : nullptr;
-	int draws = pspRenderCellBatches(world.here(), s_camera, 60.0f, 5.0f, 7168.0f, &world, preview, &s_session);
-	if (draws >= 0 && !s_session.thirdPerson && !s_session.previewFace)
+	// (the name entry covers the whole screen: the cell behind it would be work no one sees, and the panel's own clear
+	// colour is opaque)
+	int draws = 0;
+	if (!s_session.wantName)
 	{
-		const int viewModelDraws = pspRenderViewModel(s_session.vm, world, s_camera);
-		if (viewModelDraws < 0)
-			draws = -1;
+		draws = pspRenderCellBatches(world.here(), s_camera, 60.0f, 5.0f, 7168.0f, &world, preview, &s_session);
+		if (draws >= 0 && !s_session.thirdPerson && !s_session.previewFace)
+		{
+			const int viewModelDraws = pspRenderViewModel(s_session.vm, world, s_camera);
+			if (viewModelDraws < 0)
+				draws = -1;
+		}
 	}
 	if (!rendererDiagnosticLogged)
 	{
@@ -5031,6 +5224,8 @@ extern "C" int pspCellRuntimeDraw(void)
 	{
 		if (s_session.wantName)
 			drawPspNameEntry();
+		else if (!s_session.messages.empty())
+			drawPspMessage(s_session);
 		else if (s_session.screen == SCR_CLASS_CREATE)
 			drawPspClassCreate(s_session);
 		else if (pspChargenScreen(s_session.screen))
@@ -5094,8 +5289,7 @@ extern "C" int pspCellRuntimeDraw(void)
 }
 
 extern "C" void pspCellRuntimeShutdown(void)
-{
-	if (s_loaded)
+{	if (s_loaded)
 		s_session.shutdown();
 	s_loaded = false;
 	if (s_runtimeInitialized)

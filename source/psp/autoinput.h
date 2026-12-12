@@ -1,0 +1,31 @@
+#ifndef MWPSP_AUTOINPUT_H
+#define MWPSP_AUTOINPUT_H
+
+#include <stdint.h>
+
+#include "input.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// Scripted pad input for reproducible verification runs. Only compiled in when the build sets MWPSP_AUTOINPUT=1; a
+// released EBOOT has no path to it at all. Returns 1 when a script was read, 0 when the file is missing or unusable.
+int pspAutoInputLoad(const char *path);
+
+// Replaces a sampled snapshot with the step due at this point of the run, keeping the button edges the runtime expects
+// (pressed on the step's first frame, released on the one after its last). Returns 1 while a script drives the pad.
+int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us);
+
+// 1 once every step has run: the run is over and the caller can close the emulator.
+int pspAutoInputFinished(void);
+
+// The step now driving the pad (-1 before the script starts) and the buttons it holds: the run's own log prints these.
+int pspAutoInputStep(void);
+unsigned int pspAutoInputHeld(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

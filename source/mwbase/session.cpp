@@ -236,6 +236,7 @@ void Session::update(const PlayerInput& inRaw, float dt)
 	}
 
 	// (the loops' mixes every third frame: a lookup by name and trig per loop, and the ear can't tell)
+	u64 soundPart = profTick();
 	if (w.frame % 3 == 0 || !cadenceOn(CAD_LOOPS))
 	{
 		updateAmbience();
@@ -244,11 +245,14 @@ void Session::update(const PlayerInput& inRaw, float dt)
 	updateWeatherEffects(dt);
 	updateMusic(dt);
 	profAdd(PROF_SOUND, t);
+	profAddPart(PROF_SOUND_LOOPS, soundPart);
 	updateSky();
 	updateDress(dt);
 	profAdd(PROF_TAIL, t);
+	soundPart = profTick();
 	updateRegionSounds(dt);
 	profAdd(PROF_SOUND, t);
+	profAddPart(PROF_SOUND_REGION, soundPart);
 	burnHeldLight(dt);
 	updateLights();
 	ageVfx(dt);
@@ -256,6 +260,8 @@ void Session::update(const PlayerInput& inRaw, float dt)
 		playerDies();
 	updateFadeAndNotes(dt);
 	profAdd(PROF_TAIL, t);
+	soundPart = profTick();
 	audioUpdate();
 	profAdd(PROF_SOUND, t);
+	profAddPart(PROF_SOUND_PUMP, soundPart);
 }
