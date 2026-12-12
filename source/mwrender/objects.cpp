@@ -720,6 +720,11 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 		(int)cell.collision.tris.size() / 3, cell.geometryBytes / 1024, cell.textureBytes / 1024, missing);
 	if (!cell.models.empty())
 		logf("cell: %s: %d shared models, %d placements", cellFile, (int)cell.models.size(), (int)cell.places.size());
+#if defined(PSP)
+	static u32 nextRenderSerial = 0;
+	if (ok)
+		cell.renderSerial = ++nextRenderSerial;
+#endif
 	return ok;
 }
 

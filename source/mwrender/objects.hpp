@@ -148,6 +148,9 @@ struct DoorMesh
 struct Cell
 {
 	u32 flags = 0;
+#if defined(PSP)
+	u32 renderSerial = 0; // identifies a load even when the allocator reuses its address
+#endif
 	float spawn[3], yaw, pitch;
 	u8 ambient[4], fog[4];
 	float fogDensity;

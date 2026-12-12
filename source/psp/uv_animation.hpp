@@ -9,10 +9,10 @@ inline float sanitizeWorldTime(float time)
 	return std::isfinite(time) && time >= 0.0f ? time : 0.0f;
 }
 
-inline unsigned int flipbookFrame(float time, unsigned int frames, unsigned int framesPerSecond)
+inline unsigned int flipbookFrame(float time, unsigned int frames, float framesPerSecond)
 {
 	time = sanitizeWorldTime(time);
-	if (!frames || !framesPerSecond)
+	if (!frames || !std::isfinite(framesPerSecond) || framesPerSecond <= 0.0f)
 		return 0;
 	const float period = static_cast<float>(frames) / framesPerSecond;
 	const float phase = std::fmod(time, period);

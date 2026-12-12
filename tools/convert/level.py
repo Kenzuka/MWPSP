@@ -53,6 +53,7 @@ from uiassets import build_ui
 from artassets import build_art
 from movies import build_movies
 from textures import OUT, PROFILE, TextureSet, migrate_flat, shard_dir
+from waterframes import write_water_frames
 
 START_CELL = "Imperial Prison Ship"          # a new game wakes up here (script CharGen: PositionCell)
 START_SPAWN = ((61.0, -135.0, 24.0), 340.0)  # CharGen's PositionCell 61, -135, 24, 340 (degrees)
@@ -933,9 +934,12 @@ def main():
         game["ui"] = {}
         game["school_icons"] = []
         game["art"] = {}
-        game["water_fps"] = 12.0
+        water_frames, source_frames, water_fps = write_water_frames(arch, ini_section(ini, "Water"), OUT)
+        game["water_fps"] = water_fps
+        game["water_source_frames"] = source_frames
         game["movies"] = {}
         print("PSP profile: writing PTX1 world map; skipping 3DS UI, art and movie assets", flush=True)
+        print(f"  PSP water: {water_frames} of {source_frames} frames at source rate {water_fps:g} FPS", flush=True)
     else:
         # Every named place outdoors gets a label; the 3DS shows those visited or revealed (ShowMap)
         places = sorted({rec.id for xy, rec in db["CELL"].items() if isinstance(xy, tuple) and rec.id})

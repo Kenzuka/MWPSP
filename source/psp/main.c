@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <malloc.h>
 
+#include "gu_list.h"
 #include "input.h"
 #include "log.h"
 #include "../platform/psp_memory.h"
@@ -55,6 +56,19 @@ static void *gu_depthbuffer;
 static void *active_draw_buffer;
 #endif
 
+void pspFlushDrawList(void)
+{
+	sceGuFinish();
+	sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
+	sceGuStart(GU_DIRECT, gu_list);
+}
+
+void pspReserveDrawList(size_t bytes)
+{
+	// Reserve room for the draw, subsequent state-only commands and list termination.
+	if ((size_t)sceGuCheckList() + bytes + 1024 > sizeof(gu_list))
+		pspFlushDrawList();
+}
 #if defined(MWPSP_CAPTURE_FRAME)
 static void capture_frame_once(void)
 {
@@ -348,6 +362,8 @@ int main(void)
 			: pspRenderCellSmoke((float)(now / 120000U) * (GU_PI / 180.0f));
 		if (draws < 0)
 		{
+			sceGuFinish();
+			sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
 			pspLogf("PSP cell renderer failed; stopping runtime");
 #if !defined(MWPSP_CAPTURE_FRAME)
 			pspDebugScreenSetXY(0, 7);

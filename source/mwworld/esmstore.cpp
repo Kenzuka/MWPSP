@@ -893,6 +893,11 @@ bool gameLoad(GameData& g, const char* path)
 	g.waterSound = str(cJSON_GetObjectItem(root, "ambient"), "water");
 	if (const cJSON* wf = cJSON_GetObjectItem(root, "water_fps"))
 		g.waterFps = (float)wf->valuedouble;
+#if defined(PSP)
+	if (const cJSON* wc = cJSON_GetObjectItem(root, "water_source_frames"))
+		if (wc->valueint > 0 && wc->valueint <= 64)
+			g.waterSourceFrames = static_cast<unsigned int>(wc->valueint);
+#endif
 	forSection(root, "ref_cells", [&](const cJSON* it0) {
 		const cJSON* c;
 		cJSON_ArrayForEach(c, it0)

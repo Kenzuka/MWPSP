@@ -13,10 +13,9 @@ struct ViewModel;
 void pspRendererLoadWaterFrames(const char* dataDir);
 void pspRendererFreeWaterFrames();
 
-// Draws ordinary static batches, shared placements, loaded actors, swinging
-// doors, and the converted sky into an already-open GU list. Cell/weather fog
-// is applied where available. Blended cell, placement, actor, and door meshes
-// use a bounded back-to-front queue. Queue overflow is an explicit render failure.
+// Draws the sky, visible loaded scenery, actors, doors and effects. Exterior
+// gaps use the converted distant height grid and a sea surface. Terrain decals
+// keep their package order and blended meshes use a bounded depth-sorted queue.
 int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fovDegrees,
 	float nearPlane, float farPlane, World* world = nullptr, PlayerBody* playerBody = nullptr,
 	Session* session = nullptr);

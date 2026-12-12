@@ -10,6 +10,7 @@ Reads the user's own installation (MW3DS_MORROWIND_DIR or .env), never the conve
 from textures\\water\\<SurfaceTexture>NN.dds in Morrowind.bsa, as the 3DS conversion takes them.
 """
 import io
+import math
 import os
 import re
 import sys
@@ -53,6 +54,43 @@ def water_ini(path):
     return values
 
 
+def write_water_frames(archive, ini, package):
+    """Write the PSP subset of the source loop and return (exported, source count, source FPS)."""
+    ini = {key.lower(): value.partition(";")[0].strip() for key, value in ini.items()}
+
+    def positive_number(key, default):
+        try:
+            number = float(ini.get(key, default))
+        except ValueError:
+            return default
+        return number if number > 0 and math.isfinite(number) else default
+
+    stem = ini.get("surfacetexture") or "water"
+    count = max(1, min(64, int(positive_number("surfaceframecount", 32))))
+    fps = positive_number("surfacefps", 12)
+    size = int(os.environ.get("MW3DS_WATER_SIZE") or 64)
+    wanted = min(count, int(os.environ.get("MW3DS_WATER_FRAMES") or 8))
+    if size < 1 or size > 512 or size & (size - 1) or wanted < 1:
+        raise ValueError("water frame size must be a power of two up to 512 and frame count must be positive")
+    directory = package / "art" / "water"
+    written = 0
+    for frame in range(wanted):
+        source = frame * count // wanted      # sample the entire loop at equal intervals
+        try:
+            raw = archive.read(rf"textures\water\{stem}{source:02d}.dds")
+        except KeyError:
+            break
+        with Image.open(io.BytesIO(raw)) as image:
+            image = image.convert("RGB").resize((size, size), Image.LANCZOS)
+        psptexture.encode_indexed(image, directory / f"water{written:02d}.ptx")
+        written += 1
+    # A previous export may have used a larger frame count.
+    for path in directory.glob("water[0-9][0-9].ptx"):
+        if int(path.stem[-2:]) >= written:
+            path.unlink()
+    return written, count, fps
+
+
 def main():
     out = env_value("MW3DS_OUT")
     if not out:
@@ -69,34 +107,11 @@ def main():
         print(f"no Morrowind.bsa under {data_files}", file=sys.stderr)
         return 2
     archive = BSA(archive_path)
-    ini = water_ini(game_path(install, "Morrowind.ini"))
-    stem = ini.get("surfacetexture", "water")
-    count = int(float(ini.get("surfaceframecount", 32) or 32))
-    # (64 rather than Morrowind's 128: 32 frames of 64x64 paletted come to 164 KB, which the PSP can hold beside a cell;
-    # 128x128 is 544 KB and the heap after a cell has 48. The ripples are a low-frequency pattern and still read.)
-    size = int(os.environ.get("MW3DS_WATER_SIZE") or 64)
-    # (fewer frames of the sequence, evenly spaced: 16 of 64x64 paletted come to 82 KB, which a cell's memory can spare;
-    # the renderer plays them slower so the ripples keep the game's own 2.7 s loop)
-    count = min(count, 64)
-    frames_wanted = int(os.environ.get("MW3DS_WATER_FRAMES") or 16)
-    picked = [round(k * (count - 1) / max(1, frames_wanted - 1)) for k in range(min(count, frames_wanted))] if count > 1 else [0]
-    written = 0
-    for i in picked:
-        try:
-            raw = archive.read(rf"textures\water\{stem}{i:02d}.dds")
-        except KeyError:
-            break
-        image = Image.open(io.BytesIO(raw)).convert("RGB")
-        image = image.resize((size, size), Image.LANCZOS)
-        # (paletted: 32 frames of a smooth ripple keep their look at 256 colours, and the PSP has 17 KB a frame
-        # for them instead of 33)
-        psptexture.encode_indexed(image, package / "art" / "water" / f"water{written:02d}.ptx")
-        written += 1
+    written, count, fps = write_water_frames(archive, water_ini(game_path(install, "Morrowind.ini")), package)
     if not written:
         print("no water frames found in the archive", file=sys.stderr)
         return 1
-    print(f"{written} of {count} water frames ({size}x{size}) -> {package / 'art' / 'water'}"
-          f", SurfaceFPS {ini.get('surfacefps', 12)}")
+    print(f"{written} of {count} water frames -> {package / 'art' / 'water'}, SurfaceFPS {fps:g}")
     return 0
 
 

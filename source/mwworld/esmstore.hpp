@@ -173,6 +173,9 @@ struct GameData
 	std::unordered_map<std::string, std::vector<float>> townSpawns;   // lowercase town -> feet x y z, yaw
 	std::string waterSound;                                // looping shore ambience (sound id)
 	float waterFps = 12.0f;                                // the water surface's frames a second (Morrowind.ini [Water] SurfaceFPS)
+#if defined(PSP)
+	unsigned int waterSourceFrames = 32;                  // source loop length before PSP conversion subsamples it
+#endif
 	MapDef map;
 	UiThemeDef ui;
 	std::unordered_map<std::string, std::vector<int>> refCells;   // object id scripts name -> cells holding it

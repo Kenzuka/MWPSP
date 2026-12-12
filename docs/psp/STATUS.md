@@ -1,5 +1,22 @@
 # PSP port status
 
+## Exterior renderer follow-up
+
+The PSP world pass now draws visible loaded neighboring cells and fills gaps with coarse terrain
+from `distant.bin` and a tiled sea surface. The coarse terrain uses a single reusable CPU scratch
+cell and the detailed and coarse passes share the existing view distance. Distant static objects
+still need a PSP draw path.
+
+Terrain overlays keep the converter's layer order after opaque geometry has filled depth. The blend
+pass writes depth for alpha-tested surfaces and honors an actor material's explicit depth-write
+setting at full opacity. The static vertex cache retains the live index buffers so that a script or
+item pickup can hide geometry immediately. A two-MiB staging buffer and the existing 64-KiB GU list
+are reused only after GE completion when either fills. Regular PSP conversion includes eight indexed
+water frames by default.
+
+Final rendering verification was deferred at the maintainer's request. Visual camera sweeps, cell
+transitions, underwater rendering and physical PSP execution remain unverified for this change.
+
 ## Current issue triage
 
 See [RUNTIME_ISSUE_TRIAGE.md](RUNTIME_ISSUE_TRIAGE.md) for the active opening-scene issues and per-issue evidence. The user visually confirmed the lower hull stays visible without stripes, Jiub's eyes are red, and his face is upright. Source review found the opaque texture bug: PSP PTX RGB565 encoded red and blue in opposite bit positions from PSPSDK `GU_PSM_5650`. PTX1 is version 3 and the PSP conversion cache key is version 3. The user's existing original-derived package was converted in-place by swapping only those color bitfields; raw source reconversion was unavailable because Python `miniaudio` is missing.

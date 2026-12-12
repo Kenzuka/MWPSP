@@ -27,6 +27,7 @@
 #include "components/debug/log.hpp"
 #include "components/debug/profile.hpp"
 #include "psp/input_game.h"
+#include "psp/gu_list.h"
 #include "psp/log.h"
 #include "psp/render_profile.hpp"
 #include "platform/linear.hpp"
@@ -147,6 +148,7 @@ struct UiVertex
 
 void uiRect(float x, float y, float w, float h, unsigned int color)
 {
+	pspReserveDrawList(sizeof(UiVertex) * 6 + 64);
 	UiVertex* v = static_cast<UiVertex*>(sceGuGetMemory(sizeof(UiVertex) * 6));
 	const UiVertex points[6] = {
 		{ color, x, y, 0.0f }, { color, x + w, y, 0.0f }, { color, x, y + h, 0.0f },
@@ -198,6 +200,7 @@ void uiText(const char* text, float x, float y, unsigned int color)
 	}
 	if (!count)
 		return;
+	pspReserveDrawList(count * sizeof(UiVertex) + 64);
 	UiVertex* v = static_cast<UiVertex*>(sceGuGetMemory(count * sizeof(UiVertex)));
 	int at = 0;
 	for (int i = 0; i < chars; ++i)
@@ -677,6 +680,7 @@ void drawPspMapArrow(float x, float y, float yaw)
 	const float fx = std::sin(yaw), fy = -std::cos(yaw);
 	const float px = -fy, py = fx;
 	const unsigned int color = GU_RGBA(255, 72, 48, 255);
+	pspReserveDrawList(sizeof(UiVertex) * 3 + 64);
 	UiVertex* vertices = static_cast<UiVertex*>(sceGuGetMemory(sizeof(UiVertex) * 3));
 	vertices[0] = { color, x + fx * 9.0f, y + fy * 9.0f, 0.0f };
 	vertices[1] = { color, x - fx * 5.0f + px * 5.0f, y - fy * 5.0f + py * 5.0f, 0.0f };
@@ -731,6 +735,7 @@ bool ensureWorldMapDetail(size_t index)
 
 void drawMapTextureRect(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1)
 {
+	pspReserveDrawList(sizeof(MapTextureVertex) * 6 + 64);
 	MapTextureVertex* v = static_cast<MapTextureVertex*>(sceGuGetMemory(sizeof(MapTextureVertex) * 6));
 	const MapTextureVertex points[6] = {
 		{ u0, v0, x0, y0, 0.0f }, { u1, v0, x1, y0, 0.0f }, { u0, v1, x0, y1, 0.0f },
@@ -5258,10 +5263,8 @@ extern "C" int pspCellRuntimeDraw(void)
 	int draws = 0;
 	if (!s_session.wantName)
 	{
-		// (5 units, as the inherited renderer has it. The GE takes its depth precision from the frame buffer's format and
-		// this port draws into a 32-bit one, so the depth buffer is 24 bits and the near plane buys no precision - while a
-		// 30-unit one cuts out whatever stands closer than that: a door you touch, the wall beside you, the ground at the
-		// screen's edge, all as black wedges. It was a wrong fix for a z-fighting symptom that had another cause)
+		// Keep the near plane close enough for doors and walls beside the player.
+		// The GE depth buffer has 16 bits even with the 32-bit color buffer.
 		draws = pspRenderCellBatches(world.here(), s_camera, 60.0f, 5.0f, 7168.0f, &world, preview, &s_session);
 		if (draws >= 0 && !s_session.thirdPerson && !s_session.previewFace)
 		{

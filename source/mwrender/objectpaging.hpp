@@ -20,3 +20,8 @@ void distantFree();
 void distantUpdate(int gx, int gy, int radius);
 const std::vector<DistantCell>& distantCells();
 u32 distantBytes();                           // linear memory its built cells hold
+
+#if defined(PSP)
+// Borrow a terrain batch until the next call. The vertices are CPU scratch, the indices remain resident.
+bool distantTerrainBatch(int gx, int gy, CellBatch& batch);
+#endif

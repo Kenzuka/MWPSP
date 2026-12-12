@@ -208,17 +208,19 @@ void buildIndices()
 	s_numIndices = idx.size();
 	s_indices = (u16*)lockedLinearAlloc(idx.size() * sizeof(u16));
 	if (s_indices)
+	{
 		memcpy(s_indices, idx.data(), idx.size() * sizeof(u16));
+		platformWritebackDataCache(s_indices, idx.size() * sizeof(u16));
+	}
 }
 
-bool buildCell(int gx, int gy, DistantCell& out)
+bool fillTerrain(int gx, int gy, CellBatch& b, Vertex* v, size_t capacity)
 {
 	int cx = gx - s_x0, cy = gy - s_y0;
 	if (cx < 0 || cy < 0 || cx >= s_nx || cy >= s_ny || !s_indices)
 		return false;
 	int n = s_per + 1, ring = 4 * s_per;
-	Vertex* v = (Vertex*)lockedLinearAlloc((n * n + ring) * sizeof(Vertex));
-	if (!v)
+	if (capacity < (n * n + ring) * sizeof(Vertex))
 		return false;
 	float step = kCell / s_per;
 	float lo = 1e9f, hi = -1e9f;
@@ -237,9 +239,6 @@ bool buildCell(int gx, int gy, DistantCell& out)
 	for (int j = 0; j < s_per; j++) lower(j * n + s_per);
 	for (int i = s_per; i > 0; i--) lower(s_per * n + i);
 	for (int j = s_per; j > 0; j--) lower(j * n);
-	platformWritebackDataCache(v, (n * n + ring) * sizeof(Vertex));
-
-	CellBatch& b = out.batch;
 	b = CellBatch();
 	b.tex = -1;
 	b.flags = BATCH_TWO_SIDED;
@@ -254,6 +253,21 @@ bool buildCell(int gx, int gy, DistantCell& out)
 	b.posOffset[0] = gx * kCell; b.posOffset[1] = gy * kCell; b.posOffset[2] = 0.0f;
 	b.posScale[0] = b.posScale[1] = 0.5f; b.posScale[2] = 1.0f;
 	b.stride = CELL_VERTEX_SIZE_PACKED;
+	return true;
+}
+
+bool buildCell(int gx, int gy, DistantCell& out)
+{
+	const size_t bytes = ((s_per + 1) * (s_per + 1) + 4 * s_per) * sizeof(Vertex);
+	Vertex* v = static_cast<Vertex*>(lockedLinearAlloc(bytes));
+	if (!v)
+		return false;
+	if (!fillTerrain(gx, gy, out.batch, v, bytes))
+	{
+		lockedLinearFree(v);
+		return false;
+	}
+	platformWritebackDataCache(v, bytes);
 	out.gx = gx;
 	out.gy = gy;
 	buildStatics(gx, gy, out.statics);
@@ -262,6 +276,16 @@ bool buildCell(int gx, int gy, DistantCell& out)
 }
 
 static std::string s_loadedFrom;
+
+#if defined(PSP)
+bool distantTerrainBatch(int gx, int gy, CellBatch& batch)
+{
+	// One CPU scratch cell. PSP expands it into its own GE buffer before requesting the next cell.
+	static constexpr int maxSamplesPerSide = 16;
+	static Vertex scratch[(maxSamplesPerSide + 1) * (maxSamplesPerSide + 1) + 4 * maxSamplesPerSide];
+	return fillTerrain(gx, gy, batch, scratch, sizeof(scratch));
+}
+#endif
 
 // distant.bin stored plain (f just past "MWD1"): the grid into memory, the objects' places only
 static bool distantOpen(FILE* f, const char* path)

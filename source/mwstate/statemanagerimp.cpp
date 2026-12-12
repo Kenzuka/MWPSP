@@ -1662,7 +1662,7 @@ bool Session::start(const char* dataDir, const std::string& startCell, const cha
 	rendererLoadCaustics(dataDir);
 	rendererLoadWaterFrames(dataDir, 0.0f);
 #else
-	logf("PSP renderer: animated water and enchantment caustics are unavailable");
+	logf("PSP renderer: enchantment caustics are unavailable");
 #endif
 	MARK("game data");
 	// A save asked for that is there but won't read (damaged, or a newer version): nothing starts, the caller goes back

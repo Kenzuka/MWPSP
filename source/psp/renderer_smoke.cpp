@@ -82,6 +82,9 @@ bool initializeSmokeCell()
 	batch.verts = const_cast<SmokeVertex*>(s_vertices);
 	batch.indices = const_cast<std::uint16_t*>(s_indices);
 	batch.stride = sizeof(SmokeVertex);
+	batch.bmin[0] = -1.15f; batch.bmax[0] = 1.15f;
+	batch.bmin[1] = batch.bmax[1] = 3.0f;
+	batch.bmin[2] = -0.75f; batch.bmax[2] = 0.90f;
 	s_cell.textures.push_back(&s_texture);
 	s_cell.batches.push_back(batch);
 	return true;
