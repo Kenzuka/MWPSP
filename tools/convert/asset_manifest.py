@@ -20,7 +20,7 @@ def manifest(profile, max_texture_edge):
         "cell_format": "MWC1",
         "cell_versions": [10, 11],
         "texture_format": "PTX1",
-        "texture_version": 2,
+        "texture_version": 3,
         "max_texture_edge": max_texture_edge,
         "audio_format": "SND1-PCM16",
     }

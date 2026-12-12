@@ -15,7 +15,7 @@ namespace
 const char kValidManifest[] =
 	"{\"magic\":\"MWPSP\",\"manifest_version\":1,\"profile\":\"psp\","
 	"\"cell_format\":\"MWC1\",\"cell_versions\":[10,11],"
-	"\"texture_format\":\"PTX1\",\"texture_version\":2,\"max_texture_edge\":128,"
+	"\"texture_format\":\"PTX1\",\"texture_version\":3,\"max_texture_edge\":128,"
 	"\"audio_format\":\"SND1-PCM16\"}\n";
 
 bool writeManifest(const std::string& directory, const std::string& contents)

@@ -23,8 +23,8 @@ class PspTextureProfileTest(unittest.TestCase):
             data = path.read_bytes()
             header = psptexture.HEADER.unpack_from(data)
 
-        self.assertEqual(header, (b"PTX1", 2, psptexture.FORMAT_RGB565, 0, 2, 1, 2, 0, 4))
-        self.assertEqual(data[psptexture.HEADER.size:], struct.pack("<2H", 0xFC01, 0x07FF))
+        self.assertEqual(header, (b"PTX1", 3, psptexture.FORMAT_RGB565, 0, 2, 1, 2, 0, 4))
+        self.assertEqual(data[psptexture.HEADER.size:], struct.pack("<2H", 0x0C1F, 0xFFE0))
         self.assertEqual(result["bytes"], psptexture.HEADER.size + 4)
         self.assertFalse(result["alpha"])
 

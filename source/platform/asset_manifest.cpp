@@ -64,7 +64,7 @@ bool pspAssetManifestValid(const char* dataDir)
 		&& cJSON_IsNumber(cellVersion0) && cellVersion0->valuedouble == 10.0
 		&& cJSON_IsNumber(cellVersion1) && cellVersion1->valuedouble == 11.0
 		&& cJSON_IsString(textureFormat) && std::strcmp(textureFormat->valuestring, "PTX1") == 0
-		&& manifestInteger(root, "texture_version", 2.0)
+		&& manifestInteger(root, "texture_version", 3.0)
 		&& cJSON_IsNumber(maxTextureEdge) && maxTextureEdge->valuedouble >= 1.0
 		&& maxTextureEdge->valuedouble <= 512.0
 		&& maxTextureEdge->valuedouble == static_cast<int>(maxTextureEdge->valuedouble)

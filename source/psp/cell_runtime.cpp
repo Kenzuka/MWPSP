@@ -31,10 +31,12 @@
 #include "platform/console.hpp"
 #include "platform/render_types.hpp"
 #include "platform/asset_manifest.hpp"
+#include "platform/audio_psp.hpp"
 
 #include "platform/psp_memory.h"
 #include <pspgu.h>
 #include <pspctrl.h>
+#include <pspkernel.h>
 
 std::string attrName(const World& world, int index);
 std::string skillName(const World& world, int index);
@@ -48,6 +50,7 @@ RenderCamera s_camera{};
 bool s_loaded;
 bool s_runtimeInitialized;
 int s_menuFocus;
+uint32_t s_audioReportAt;
 int s_menuMode;
 int s_optionsTab;
 int s_optionsFocus;
@@ -3307,6 +3310,7 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 		return -1;
 	}
 	s_runtimeInitialized = true;
+	s_audioReportAt = sceKernelGetSystemTimeLow();
 	if (!s_session.start(dataRoot, cellFile))
 	{
 		s_session.shutdown();
@@ -3327,6 +3331,12 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 {
 	if (!s_loaded || !pad)
 		return 0;
+	const uint32_t audioReportNow = sceKernelGetSystemTimeLow();
+	if ((uint32_t)(audioReportNow - s_audioReportAt) >= 1000000U)
+	{
+		logf("audio: streamed playback underruns=%lu", static_cast<unsigned long>(pspAudioStreamUnderruns()));
+		s_audioReportAt = audioReportNow;
+	}
 	if (s_session.screen == SCR_AUDIO || s_session.screen == SCR_LOOK)
 	{
 		s_optionsTab = s_session.screen == SCR_AUDIO ? 1 : 2;

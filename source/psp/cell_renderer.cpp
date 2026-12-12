@@ -60,7 +60,7 @@ struct TransparentDraw
 	float tint[3];
 	const PlatformTexture* texture;
 	float depth, uvOffsetU, uvOffsetV;
-	bool hasTransform, hasTint, useTexture, isSprite;
+	bool hasTransform, hasTint, useTexture, isSprite, flipV;
 };
 
 TransparentDraw s_transparent[kMaxTransparentDraws];
@@ -91,7 +91,7 @@ void setTexture(const PlatformTexture* texture, const CellBatch& batch)
 
 void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const float* transform,
 	const unsigned char* colors, float uvOffsetU, float uvOffsetV,
-	float alpha = 1.0f, const float* tint = nullptr)
+	float alpha = 1.0f, const float* tint = nullptr, bool flipV = false)
 {
 	const unsigned char* src = static_cast<const unsigned char*>(batch.verts) + i * batch.stride;
 	if (batch.stride == CELL_VERTEX_SIZE_PACKED || batch.stride == CELL_VERTEX_SIZE_SHARED)
@@ -120,6 +120,8 @@ void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const flo
 	}
 	out.u += uvOffsetU;
 	out.v += uvOffsetV;
+	if (flipV)
+		out.v = 1.0f - out.v;
 	if (transform)
 	{
 		const float x = out.x, y = out.y, z = out.z;
@@ -159,7 +161,7 @@ void setBlend(const CellBatch& batch)
 bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform = nullptr,
 	const unsigned char* colors = nullptr, float alpha = 1.0f, const float* tint = nullptr,
 	const PlatformTexture* overrideTexture = nullptr, bool useOverride = false,
-	float extraUvU = 0.0f, float extraUvV = 0.0f)
+	float extraUvU = 0.0f, float extraUvV = 0.0f, bool flipV = false)
 {
 	if (!batch.verts || !batch.indices || batch.numIndices < 3 || batch.numVerts == 0)
 		return true;
@@ -200,7 +202,7 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 	GuVertex* vertices = reinterpret_cast<GuVertex*>(s_frameGeometry + vertexOffset);
 	unsigned short* indices = reinterpret_cast<unsigned short*>(s_frameGeometry + indexOffset);
 	for (unsigned int i = 0; i < batch.numVerts; ++i)
-		makeVertex(batch, i, vertices[i], transform, colors, uvOffsetU, uvOffsetV, alpha, tint);
+		makeVertex(batch, i, vertices[i], transform, colors, uvOffsetU, uvOffsetV, alpha, tint, flipV);
 	std::memcpy(indices, batch.indices, indexBytes);
 	platformWritebackDataCache(vertices, vertexBytes);
 	platformWritebackDataCache(indices, indexBytes);
@@ -225,7 +227,8 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 	else
 	{
 		sceGuEnable(GU_CULL_FACE);
-		sceGuFrontFace(GU_CW);
+		// Match the inherited renderer's GPU_CULL_BACK_CCW front-face convention.
+		sceGuFrontFace(GU_CCW);
 	}
 	sceGumDrawArray(GU_TRIANGLES,
 		GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_INDEX_16BIT | GU_TRANSFORM_3D,
@@ -244,12 +247,12 @@ bool drawOrDefer(const Cell& cell, const CellBatch& batch, const RenderCamera& c
 	const float center[3], const float* transform = nullptr, const unsigned char* colors = nullptr,
 	float alpha = 1.0f, const float* tint = nullptr,
 	const PlatformTexture* overrideTexture = nullptr, bool useOverride = false,
-	float uvOffsetU = 0.0f, float uvOffsetV = 0.0f, bool isSprite = false)
+	float uvOffsetU = 0.0f, float uvOffsetV = 0.0f, bool isSprite = false, bool flipV = false)
 {
 	if (!batch.verts || !batch.indices || batch.numIndices < 3 || batch.numVerts == 0)
 		return true;
 	if (!(batch.flags & BATCH_BLEND))
-		return drawBatch(cell, batch, transform, colors, alpha, tint, overrideTexture, useOverride, uvOffsetU, uvOffsetV);
+		return drawBatch(cell, batch, transform, colors, alpha, tint, overrideTexture, useOverride, uvOffsetU, uvOffsetV, flipV);
 	if (s_transparentCount >= kMaxTransparentDraws)
 	{
 		if (!s_transparentOverflowLogged)
@@ -273,6 +276,7 @@ bool drawOrDefer(const Cell& cell, const CellBatch& batch, const RenderCamera& c
 	item.texture = overrideTexture;
 	item.useTexture = useOverride;
 	item.isSprite = isSprite;
+	item.flipV = flipV;
 	item.depth = transparentDepth(center, camera);
 	item.uvOffsetU = uvOffsetU;
 	item.uvOffsetV = uvOffsetV;
@@ -328,7 +332,7 @@ bool drawTransparentQueue()
 		}
 		if (!drawBatch(*item.cell, item.batch, item.hasTransform ? item.transform : nullptr, item.colors,
 			item.alpha, item.hasTint ? item.tint : nullptr, item.texture, item.useTexture,
-			item.uvOffsetU, item.uvOffsetV))
+			item.uvOffsetU, item.uvOffsetV, item.flipV))
 			return false;
 	}
 	s_transparentCount = 0;
@@ -339,6 +343,9 @@ bool drawActors(World& world, const RenderCamera& camera, PlayerBody* playerBody
 {
 	constexpr float actorDistance = 4000.0f;
 	const float actorDistance2 = actorDistance * actorDistance;
+	auto flipHeadUvV = [](const ActorMesh& mesh) {
+		return mesh.hasMorph && (mesh.talk[1] > mesh.talk[0] || mesh.blink[1] > mesh.blink[0]);
+	};
 	for (LoadedCell* loaded : world.loaded)
 	{
 		if (!loaded)
@@ -376,7 +383,8 @@ bool drawActors(World& world, const RenderCamera& camera, PlayerBody* playerBody
 				if (alpha < 0.999f)
 					batch.flags |= BATCH_BLEND;
 				const float center[3] = { transform[3], transform[7], transform[11] };
-				if (!drawOrDefer(loaded->cell, batch, camera, center, transform, nullptr, alpha))
+				if (!drawOrDefer(loaded->cell, batch, camera, center, transform, nullptr, alpha,
+					nullptr, nullptr, false, 0.0f, 0.0f, false, flipHeadUvV(mesh)))
 					return false;
 			}
 		}
@@ -411,7 +419,8 @@ bool drawActors(World& world, const RenderCamera& camera, PlayerBody* playerBody
 			const float center[3] = { transform[3], transform[7], transform[11] };
 			const PlatformTexture* texture = mesh.tex >= 0 && static_cast<size_t>(mesh.tex) < playerBody->textures.size()
 				? playerBody->textures[mesh.tex] : nullptr;
-			if (!drawOrDefer(textureCell, batch, camera, center, transform, nullptr, alpha, nullptr, texture, true))
+			if (!drawOrDefer(textureCell, batch, camera, center, transform, nullptr, alpha, nullptr,
+				texture, true, 0.0f, 0.0f, false, flipHeadUvV(mesh)))
 				return false;
 		}
 	}
@@ -796,6 +805,10 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	sceGuDepthRange(65535, 0);
 	sceGuEnable(GU_DEPTH_TEST);
 	sceGuDepthFunc(GU_GEQUAL);
+	// The viewport and scissor only constrain rasterization; enable the GE's
+	// homogeneous clip planes so triangles crossing the near/screen frustum are
+	// clipped instead of disappearing or producing edge artifacts.
+	sceGuEnable(GU_CLIP_PLANES);
 	sceGuEnable(GU_SCISSOR_TEST);
 	sceGuScissor(0, 0, 480, 272);
 	sceGuDisable(GU_FOG);
@@ -863,6 +876,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_FOG);
 	sceGuDepthMask(GU_FALSE);
+	sceGuDisable(GU_CLIP_PLANES);
 	return draws;
 }
 

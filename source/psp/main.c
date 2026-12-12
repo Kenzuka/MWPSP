@@ -200,6 +200,10 @@ int main(void)
 	uint32_t last_report = sceKernelGetSystemTimeLow();
 	uint32_t previous_frame = last_report;
 	uint32_t frames = 0;
+	uint32_t frame_total_us = 0, update_total_us = 0, draw_total_us = 0;
+	uint32_t sync_total_us = 0, vblank_total_us = 0;
+	uint32_t frame_max_us = 0, update_max_us = 0, draw_max_us = 0;
+	uint32_t sync_max_us = 0, vblank_max_us = 0;
 	int log_warning_shown = 0;
 #if defined(MWPSP_CAPTURE_FRAME)
 	int frame_captured = 0;
@@ -296,6 +300,7 @@ int main(void)
 	while (!exit_requested && runtime_status >= 0)
 	{
 		uint32_t now = sceKernelGetSystemTimeLow();
+		const uint32_t frame_start = now;
 		const uint32_t frame_delta = (uint32_t)(now - previous_frame);
 		previous_frame = now;
 		pspInputSample(&input);
@@ -306,15 +311,20 @@ int main(void)
 			frame_seconds = 0.1f;
 		if (cell_ready)
 		{
+			const uint32_t update_start = sceKernelGetSystemTimeLow();
 			if (!pspCellRuntimeUpdate(&input, frame_seconds))
 			{
 				pspLogf("PSP Session update failed; exiting runtime loop");
 				break;
 			}
+			const uint32_t update_us = (uint32_t)(sceKernelGetSystemTimeLow() - update_start);
+			update_total_us += update_us;
+			if (update_us > update_max_us) update_max_us = update_us;
 			if (pspCellRuntimeWantsQuit())
 				break;
 		}
 
+		const uint32_t draw_start = sceKernelGetSystemTimeLow();
 		sceGuStart(GU_DIRECT, gu_list);
 		sceGuClearColor(0xFF17120C);
 		sceGuClearDepth(0);
@@ -332,8 +342,16 @@ int main(void)
 #endif
 			break;
 		}
+		const uint32_t draw_us = (uint32_t)(sceKernelGetSystemTimeLow() - draw_start);
+		draw_total_us += draw_us;
+		if (draw_us > draw_max_us) draw_max_us = draw_us;
+		const uint32_t sync_start = sceKernelGetSystemTimeLow();
 		sceGuFinish();
 		sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
+		const uint32_t sync_us = (uint32_t)(sceKernelGetSystemTimeLow() - sync_start);
+		sync_total_us += sync_us;
+		if (sync_us > sync_max_us) sync_max_us = sync_us;
+		const uint32_t vblank_start = sceKernelGetSystemTimeLow();
 		sceDisplayWaitVblankStart();
 #if defined(MWPSP_CAPTURE_FRAME)
 		void *next_draw_buffer = sceGuSwapBuffers();
@@ -341,6 +359,9 @@ int main(void)
 #else
 		sceGuSwapBuffers();
 #endif
+		const uint32_t vblank_us = (uint32_t)(sceKernelGetSystemTimeLow() - vblank_start);
+		vblank_total_us += vblank_us;
+		if (vblank_us > vblank_max_us) vblank_max_us = vblank_us;
 #if defined(MWPSP_CAPTURE_FRAME)
 		if (!frame_captured && ++capture_frame_delay >= 15)
 		{
@@ -352,6 +373,9 @@ int main(void)
 		frames++;
 
 		now = sceKernelGetSystemTimeLow();
+		const uint32_t frame_us = (uint32_t)(now - frame_start);
+		frame_total_us += frame_us;
+		if (frame_us > frame_max_us) frame_max_us = frame_us;
 		if ((uint32_t)(now - last_report) >= 1000000U)
 		{
 #if !defined(MWPSP_CAPTURE_FRAME)
@@ -365,6 +389,13 @@ int main(void)
 			pspLogf("frames/s %lu; buttons held=%08lx down=%08lx up=%08lx; nub=%+.2f,%+.2f",
 				(unsigned long)frames, (unsigned long)input.held, (unsigned long)input.pressed,
 				(unsigned long)input.released, input.stick_x, input.stick_y);
+			if (frames > 0)
+				pspLogf("frame ms avg/max: total %.2f/%.2f update %.2f/%.2f draw %.2f/%.2f GE %.2f/%.2f vblank %.2f/%.2f",
+					frame_total_us / (float)frames / 1000.0f, frame_max_us / 1000.0f,
+					update_total_us / (float)frames / 1000.0f, update_max_us / 1000.0f,
+					draw_total_us / (float)frames / 1000.0f, draw_max_us / 1000.0f,
+					sync_total_us / (float)frames / 1000.0f, sync_max_us / 1000.0f,
+					vblank_total_us / (float)frames / 1000.0f, vblank_max_us / 1000.0f);
 			if (log_ready && !log_warning_shown && !pspLogHealthy())
 			{
 #if !defined(MWPSP_CAPTURE_FRAME)
@@ -373,6 +404,10 @@ int main(void)
 				log_warning_shown = 1;
 			}
 			frames = 0;
+			frame_total_us = update_total_us = draw_total_us = 0;
+			sync_total_us = vblank_total_us = 0;
+			frame_max_us = update_max_us = draw_max_us = 0;
+			sync_max_us = vblank_max_us = 0;
 			last_report = now;
 		}
 	}

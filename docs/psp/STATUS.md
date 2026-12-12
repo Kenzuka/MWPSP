@@ -1,28 +1,32 @@
 # PSP port status
 
+## Current issue triage
+
+See [RUNTIME_ISSUE_TRIAGE.md](RUNTIME_ISSUE_TRIAGE.md) for the active opening-scene issues and per-issue evidence. The user visually confirmed the lower hull stays visible without stripes, Jiub's eyes are red, and his face is upright. Source review found the opaque texture bug: PSP PTX RGB565 encoded red and blue in opposite bit positions from PSPSDK `GU_PSM_5650`. PTX1 is version 3 and the PSP conversion cache key is version 3. The user's existing original-derived package was converted in-place by swapping only those color bitfields; raw source reconversion was unavailable because Python `miniaudio` is missing. The instrumented PPSSPP run still measured only 10–11 FPS and the user confirmed the guard does not walk out. See the triage file and next-agent prompt in the final handoff.
+
 ## Current handoff (2026-12-12)
 
-**Do not treat the renderer as 1:1 or ready for visual acceptance.** The current renderer fixes below are source/build reviewed, but the latest user screenshots still show malformed/missing textures and broken background geometry. The user asked that PPSSPP not be run for each small patch; no PPSSPP run has been made for the latest texture-format change. Run the next visual check only after the assigned renderer audit/fix is complete, then record results and close every PPSSPP instance after the run.
+**Do not treat the engine as ready for PSP release.** The latest PPSSPP run validates the specific hull edge and Jiub face/color fixes, but performance, sound/animation pacing, guard behavior, input after dialogue, name-entry layout and physical PSP compatibility remain open. PPSSPP was closed after the run.
 
 Latest commits on `psp/render-texture-correctness`:
 
 - `3648667 psp: establish native runtime and gameplay port baseline` — commits the existing PSP runtime port and related docs/tools that had been uncommitted in the worktree.
 - `431545e psp: encode alpha textures in GE channel order` — fixes PTX1 RGBA4444 packing to PSP GE ABGR nibble order and bumps the converter cache key.
-- The PTX1 schema/version follow-up bumps PTX1 and the manifest's `texture_version` to 2; runtime rejects old version-1 assets, whose RGBA4444 channel order is incompatible. The matching converter/runtime fixtures and documentation are updated. See the latest commit in `git log` for its SHA.
+- The PTX1 schema/version follow-up bumps PTX1 and the manifest's `texture_version` to 3; runtime rejects v1/v2 assets because their RGB565 order has red and blue reversed. The matching converter/runtime fixtures and documentation are updated.
 
 The renderer fixes already in the committed baseline include removal of GU clip-plane state that caused vertical red stripes; per-draw vertex/index storage in a bounded 4 MiB frame arena with CPU cache writeback and frame-boundary reset after GE synchronization; explicit texture-coordinate mode, unit UV scale and zero offset; sky depth-state handling; PSP CPU skinning instead of interpreting PICA packed skin vertices as float vertices; opaque/decal depth comparison adjustments; and near-plane adjustment. The user confirmed screenshots where stripes were absent, but textures/background remained corrupted. These changes have **not** produced confirmed correct final output.
 
-Current renderer investigation should start with the source-to-GE data path: PTX1 conversion bytes and version; texture upload/import and alignment/cache lifetime; batch texture handle and `sceGuTexImage` format/stride; per-batch UVs and indexed expanded vertex lifetime; GU state transitions between opaque, alpha, sky, actor and UI draws; model coordinate/winding/skin data; and depth/culling behavior. Compare against the actual 3DS mesh/texture producer and PSP SDK headers/docs. PTX1 host tests prove byte layout and parser behavior only; they do not prove GE sampling. Do not mask failures with a screenshot-only workaround.
+Remaining rendering work should focus on measured CPU draw submission (34–35 ms/frame), actor CPU skin/pose, scene batch/object reduction and correct visibility. PTX1 v3 is visually confirmed for the eye-color symptom, but full texture/background parity and physical PSP output still need checking. Preserve source game assets; do not recolor them.
 
 Verification for the pending PTX1 version follow-up:
 
 - L0 source review: **PASS** for synchronized encoder, runtime decoder, manifest validator and fixtures.
 - L1: **PASS** — `python3 tools/test/psp_texture_profile.py` (4 tests), `python3 tools/test/psp_asset_manifest.py` (3 tests), `python3 tools/test/psp_cell_collision.py` (1 test); strict host C++ PTX header and import fixtures both pass.
 - L2: **PASS** — strict PSP build with `-Wall -Wextra -Werror`, command: `make -f Makefile.psp PSP=1 BUILD=build/psp-host0-renderfix TARGET=build/psp-host0-renderfix/mwpsp-bootstrap MWPSP_DATA_ROOT=host0:/data`; output `build/psp-host0-renderfix/EBOOT.PBP`.
-- L3: **NOT RUN for this follow-up**. The previously reported L3 screenshots and logs are from older versions and show remaining visual defects; do not cite them as validation of PTX1 v2.
+- L3: **PARTIAL PASS** — one PPSSPP run using PTX1 v3; user confirmed hull clipping, no stripes, red Jiub eyes and upright face. The same run measured 10–11 FPS with long update/vblank stalls, audio underruns increased during stalls, and the user confirmed the guard still does not walk out.
 - L4/L5: **NOT RUN**; physical PSP unavailable.
 
-Next owner: finish the renderer/texture audit and fix the remaining texture and background geometry corruption as a coherent change set. Preserve screenshots/logs and exact build/package IDs. Then do one PPSSPP visual run against freshly converted PTX1 v2 data, close all PPSSPP instances, record results, and hand off physical PSP validation separately. The broad project's menus/gameplay subsystems are not individually runtime-certified merely because they compile.
+Next owner: continue from the issue-by-issue evidence in `RUNTIME_ISSUE_TRIAGE.md`: optimize update and draw CPU cost; profile physics, actor animation and audio; fix guard escort animation and post-dialogue controls; redesign name entry and reduce its input lag. Test a coherent set of changes once per PPSSPP run, close the instance afterward, then validate on PSP hardware. Do not claim smooth performance from emulator timing.
 
 **Texture rendering lifetime fix:** The PSP world/actor renderer reused one expanded vertex array for every `sceGumDrawArray`. GE draw commands retain vertex pointers until `sceGuSync`, so later batches could overwrite positions, UVs and vertex colors before earlier batches were consumed. It now allocates each draw's vertices and indices from a bounded 4 MiB frame arena, with cache writeback, and resets the arena at the start of the next frame after the previous frame's GE sync. Textured draws explicitly select UV coordinates with unit scale and zero offset; sky geometry no longer writes or tests world depth. These source/build fixes are committed, but their final texture and geometry appearance remains unverified.
 

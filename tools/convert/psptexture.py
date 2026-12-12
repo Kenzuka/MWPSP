@@ -13,7 +13,7 @@ from PIL import Image
 
 
 MAGIC = b"PTX1"
-VERSION = 2
+VERSION = 3
 FORMAT_RGB565 = 1
 FORMAT_RGBA4444 = 2
 HEADER = struct.Struct("<4sHBBHHHHI")
@@ -22,7 +22,8 @@ MAX_SIDE = 512
 
 def _pack_rgb565(rgba):
     pixels = rgba.reshape(-1, 4).astype("uint16")
-    packed = ((pixels[:, 0] >> 3) << 11) | ((pixels[:, 1] >> 2) << 5) | (pixels[:, 2] >> 3)
+    # PSP GU_PSM_5650 stores red in bits 0..4 and blue in bits 11..15.
+    packed = (pixels[:, 0] >> 3) | ((pixels[:, 1] >> 2) << 5) | ((pixels[:, 2] >> 3) << 11)
     return packed.astype("<u2", copy=False).tobytes()
 
 

@@ -6,7 +6,7 @@
 namespace ptx1
 {
 constexpr std::size_t kHeaderBytes = 20;
-constexpr unsigned int kVersion = 2;
+constexpr unsigned int kVersion = 3;
 constexpr unsigned int kRgb565 = 1;
 constexpr unsigned int kRgba4444 = 2;
 constexpr unsigned int kMaxSide = 512;
