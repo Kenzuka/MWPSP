@@ -14,6 +14,7 @@
 #include "platform/cache.hpp"
 #include "platform/memstat.hpp"
 #include "platform/threadid.hpp"
+#include "platform/psp_memory.h"
 #include "components/files/zfile.hpp"
 #include "platform/mwc1_format.hpp"
 
@@ -457,8 +458,26 @@ TextureHandle* TextureCache::retry(const char* dataDir, const std::string& name)
 	return it->second->ok ? &it->second->tex : nullptr;
 }
 
-void TextureCache::release(const std::string& name)
+// Already loaded: a cell that shares a neighbour's textures needs room only for its own (0 until something has loaded)
+bool TextureCache::has(const std::string& name)
 {
+	CacheGuard guard(&lock);
+	auto it = entries.find(name);
+	return it != entries.end() && it->second->ok;
+}
+
+// The average a loaded texture takes, for a cell's room check before it reads any
+size_t TextureCache::averageBytes()
+{
+	CacheGuard guard(&lock);
+	size_t loaded = 0;
+	for (const auto& entry : entries)
+		if (entry.second->ok)
+			++loaded;
+	return loaded ? bytes / loaded : 0;
+}
+
+void TextureCache::release(const std::string& name){
 	CacheGuard guard(&lock);
 	auto it = entries.find(name);
 	if (it == entries.end() || --it->second->refs > 0)
@@ -574,23 +593,48 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 	}
 	int missing = 0;
 	u32 before = cache.bytes;
+	// (the names first, the geometry next, the textures last: a cell that cannot fit its geometry must not spend four
+	// megabytes of the texture cache first. R11 in docs/psp/RUNTIME_ISSUE_TRIAGE.md)
 	for (u32 i = 0; i < numTextures; i++)
 	{
 		char name[65] = {};
 		if (!reader.read(name, 64)) { zclose(f); return false; }
 		cell.textureNames[i] = name;
-		cell.textures[i] = cache.acquire(dataDir, name);
-		missing += cell.textures[i] == nullptr;
-		if (!cell.textures[i] && !(g_streamCancel && !platformIsMainThread()))     // (a cancelled read skips them: not missing)
-		{
-			CellScopeOff heap;        // (the warnings' list outlives the cell)
-			monitorOnce((std::string("tex:") + name).c_str(), "missing texture %s (first seen in %s)", name, cellFile);
-		}
 	}
-	// newly loaded; the rest was shared (textures freed meanwhile by the main thread can make it negative)
-	cell.textureBytes = cache.bytes > before ? cache.bytes - before : 0;
 
 	bool ok = readBatches(reader, cell.batches, cell, h.version);
+	// The room its textures will want, from what they have taken so far (a cell's own files are not read twice to find
+	// out): not enough and the cell waits for a later frame rather than loading half of itself
+	if (ok && numTextures)
+	{
+		size_t fresh = 0;
+		for (u32 i = 0; i < numTextures; ++i)
+			if (!cache.has(cell.textureNames[i]))
+				++fresh;
+		const size_t average = cache.averageBytes();
+		const size_t wanted = average ? average * fresh : 0;
+		if (wanted && heapLargestBlock() + pspHeapFreeBytes() < wanted)
+		{
+			logf("cell: %s: %lu of its %lu textures are new and want about %lu KB, %lu KB can be had: it waits",
+				cellFile, (unsigned long)fresh, (unsigned long)numTextures, (unsigned long)(wanted / 1024),
+				(unsigned long)((heapLargestBlock() + pspHeapFreeBytes()) / 1024));
+			ok = false;
+		}
+	}
+	if (ok)
+		for (u32 i = 0; i < numTextures; i++)
+		{
+			const std::string& name = cell.textureNames[i];
+			cell.textures[i] = cache.acquire(dataDir, name);
+			missing += cell.textures[i] == nullptr;
+			if (!cell.textures[i] && !(g_streamCancel && !platformIsMainThread()))     // (a cancelled read skips them: not missing)
+			{
+				CellScopeOff heap;        // (the warnings' list outlives the cell)
+				monitorOnce((std::string("tex:") + name).c_str(), "missing texture %s (first seen in %s)", name.c_str(), cellFile);
+			}
+		}
+	// newly loaded; the rest was shared (textures freed meanwhile by the main thread can make it negative)
+	cell.textureBytes = cache.bytes > before ? cache.bytes - before : 0;
 	if (ok && h.version >= 2)
 	{
 		if (!collisionRead(cell.collision, reader, h.version))

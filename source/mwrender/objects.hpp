@@ -28,6 +28,11 @@ struct TextureCache
 	TextureHandle* recheck(const char* dataDir, const std::string& name);
 	// The same past recheck's three tries, while there is room for it now (a loaded cell's textures, now and then)
 	TextureHandle* retry(const char* dataDir, const std::string& name);
+	// What a texture has taken on average so far: a cell asks whether the room it has would hold its own before reading
+	// any of them (objects.cpp, cellLoad)
+	size_t averageBytes();
+	// Already in memory (a neighbouring cell shares most of its textures with the one before it)
+	bool has(const std::string& name);
 };
 
 // Set while the world is let go of (World::freeAll: the quit, a save's load): the cell the streaming thread reads is

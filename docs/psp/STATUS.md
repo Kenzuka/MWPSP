@@ -32,16 +32,24 @@ first two were what kept exteriors to a single cell.
 - **The boot log disabled itself on one failed sync.** `pspLogVf` called `sceIoSync` per line and set `s_log_disabled` if
   it ever failed, which silently ended logging mid-run (a run looked crashed when it was still playing). Writes now go
   out immediately and the main loop syncs once a second (`pspLogFlush`).
+- **A cell read textures before its geometry.** `cellLoad` read each batch's texture as it went, so a cell that could
+  not fit its geometry had already spent megabytes of the cache. It now reads the texture names, then the geometry, then
+  (only if the room is there) the textures, and asks the cache whether the room it has would hold the textures it does
+  not already share: `181 of its 233 textures are new and want about 8277 KB, 3654 KB can be had: it waits`.
 
-What is still open (R11): with the arena at 2 MB the neighbour is refused by the 5 MB linear gate (4.8 MB free); lowering
-that gate to 4 MB lets `ext_m2_m9` start and then run out halfway — 4,494 KB of its textures in the cache, **0 batches**,
-48 KB of heap left. So the next step is a per-cell reservation: decide the room a cell needs (geometry plus its texture
-names, before the textures are read) and either take it or leave the cell out entirely, rather than loading textures
-first and failing on geometry. That is a loader change and needs its own measurement.
+What is still open (R11): a neighbouring exterior cell is refused or skipped, and the reservation now says exactly why.
+With the arena at 1 MB so the 5 MB gate lets the cell start: `cell: ext_m2_m9.cel: 181 of its 233 textures are new and
+want about 8277 KB, 3654 KB can be had: it waits` — the cell's geometry is read and then thrown away rather than
+spending the texture cache on it (before the reorder, that cell left **4,494 KB of textures in the cache, 0 batches and
+48 KB of heap**). `cellmem` at the first cell reports `textures 1761, cells 1083, actors 216, distant 1, sounds 575 KB`,
+so the ~14 MB in use is mostly game data plus allocator overhead, and one Seyda Neen cell's texture set (4.4 MB by the
+cache's own count) is what a second cannot fit beside. The next step is texture eviction for cells out of sight (past the
+fog, they cannot be seen) and a smaller exterior texture footprint in the PSP conversion profile; both need their own
+measurement.
 
 Verified after these changes: the scripted opening still runs end to end — name `"AAA"` committed, `CharGenWalkNPC`
-enables the controls, and the player walks `(61.00,-135.00)` → `(63.42,-44.17)` → `(36.98,-3.48)` — with no `memory:`
-line and a steady 48 ms frame.
+enables the controls, and the player walks `(61.00,-135.00)` → `(67.65,-59.30)` → `(36.98,-3.48)` — with no `memory:`
+line and a steady 46 ms frame.
 
 ## Handoff 2026-12-12 (collision grid, second performance pass)
 
