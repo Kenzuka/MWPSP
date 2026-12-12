@@ -3346,6 +3346,12 @@ bool restartSessionFromSave(const std::string& path)
 		s_loaded = false;
 		return false;
 	}
+#if defined(MWPSP_CHARGEN_DONE)
+	// (a verification build: character generation is over, so the scripts that lock the world during it - the census
+	// office's doors among them - behave as they do for a player who has finished it. Never in a normal build)
+	s_session.w.globals["chargenstate"] = -1.0f;
+	logf("psp runtime: MWPSP_CHARGEN_DONE, chargen state -1 (the office doors unlock)");
+#endif
 	pspInputSetDeadZone(g_stickZonePct / 100.0f);
 	s_session.vm.load(s_session.w);
 	s_session.warmWeapon();
@@ -3404,6 +3410,12 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 		s_runtimeInitialized = false;
 		return -1;
 	}
+#if defined(MWPSP_CHARGEN_DONE)
+	// (a verification build: character generation is over, so the scripts that lock the world during it - the census
+	// office's doors among them - behave as they do for a player who has finished it. Never in a normal build)
+	s_session.w.globals["chargenstate"] = -1.0f;
+	logf("psp runtime: MWPSP_CHARGEN_DONE, chargen state -1 (the office doors unlock)");
+#endif
 	pspInputSetDeadZone(g_stickZonePct / 100.0f);
 	s_session.vm.load(s_session.w);
 	s_session.warmWeapon();
@@ -5176,6 +5188,10 @@ extern "C" void pspCellRuntimeLogProfile(unsigned int frames)
 		w.player.feet[0], w.player.feet[1], w.player.feet[2], w.player.yaw,
 		w.controlsEnabled ? 1 : 0, w.controlsOff, s_session.worldPaused() ? 1 : 0,
 		s_dbgMoveX, s_dbgMoveY, s_dbgLookX, s_dbgLookY);
+	logf("profile body: swim %d ground %d vz %.0f waterZ %.0f", w.player.swimming ? 1 : 0,
+		w.player.onGround ? 1 : 0, (double)w.player.vz,
+		w.current >= 0 && static_cast<size_t>(w.current) < w.cells.size()
+			? (double)w.cells[w.current].live->cell.waterZ : 0.0);
 	// (what pushed the body back this frame: a wall of the mesh, a shut door, a person. A walk that stops has its reason)
 	if (g_playerBlock && *g_playerBlock)
 		logf("profile block: %s (feet %.0f %.0f %.0f)", g_playerBlock, w.player.feet[0], w.player.feet[1], w.player.feet[2]);

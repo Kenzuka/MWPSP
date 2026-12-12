@@ -12,6 +12,8 @@ MWPSP_DATA_ROOT ?= ms0:/PSP/GAME/MWPSP/data
 MWPSP_CAPTURE_FRAME ?= 0
 # Scripted pad input for verification runs (source/psp/autoinput.c): never part of a released build.
 MWPSP_AUTOINPUT ?= 0
+# Verification build: start as if character generation had finished (unlocks the chargen-gated doors). Never released.
+MWPSP_CHARGEN_DONE ?= 0
 # Per-second update/draw breakdown in the boot log (a few kilobytes a second): for measurement runs only.
 MWPSP_PROFILE ?= 0
 # World::load accepts the indexed cell name or filename stem (without .cel).
@@ -33,6 +35,9 @@ endif
 # Measurement only: run the loop without waiting for vblank, to see the frame's own cost.
 ifeq ($(MWPSP_NO_VBLANK_WAIT),1)
 PSP_PROFILE_FLAGS += -DMWPSP_NO_VBLANK_WAIT=1
+endif
+ifeq ($(MWPSP_CHARGEN_DONE),1)
+CFLAGS += -DMWPSP_CHARGEN_DONE=1
 endif
 CFLAGS += $(PSP_CAPTURE_FLAGS) $(PSP_AUTOINPUT_FLAGS) $(PSP_PROFILE_FLAGS)
 CXXFLAGS = $(CFLAGS)
