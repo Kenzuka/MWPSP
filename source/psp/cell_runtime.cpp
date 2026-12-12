@@ -30,6 +30,7 @@
 #include "psp/log.h"
 #include "psp/render_profile.hpp"
 #include "platform/linear.hpp"
+#include "platform/cellarena.hpp"
 #include "platform/console.hpp"
 #include "platform/render_types.hpp"
 #include "platform/asset_manifest.hpp"
@@ -3375,6 +3376,10 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 	s_nameBuffer.clear();
 	s_nameCursor = 0;
 	s_session.dataDir = s_dataRoot.c_str();
+	// (the cells' arena: a cell read's blocks go here and go with the cell, as on the 3DS - platform/new_psp.cpp. Kept
+	// modest on purpose: a cell's textures are the bigger half of its memory and come from the heap (the GE wants them
+	// 64-byte aligned, the arena aligns to 8), so the heap keeps room for them)
+	cellArenaInit(2u << 20);
 	consoleProfileInit(false, pspHeapFreeBytes());
 	if (!audioInit(dataRoot))
 	{

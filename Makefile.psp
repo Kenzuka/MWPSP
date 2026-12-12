@@ -45,7 +45,7 @@ VPATH = source/psp
 CORE_OBJS = $(BUILD)/physicssystem.o $(BUILD)/playerphysics.o $(BUILD)/cellarena.o $(BUILD)/memstat.o $(BUILD)/console.o \
 	$(BUILD)/profile.o $(BUILD)/log_bridge.o $(BUILD)/input_game.o $(BUILD)/threadid.o $(BUILD)/esmstore.o \
 	$(BUILD)/zfile.o $(BUILD)/paths.o $(BUILD)/cardslices.o $(BUILD)/cardtext.o $(BUILD)/scriptstore.o \
-	$(BUILD)/atom.o $(BUILD)/objects.o $(BUILD)/linear_psp.o $(BUILD)/psp_texture.o $(BUILD)/cell_renderer.o \
+	$(BUILD)/atom.o $(BUILD)/objects.o $(BUILD)/linear_psp.o $(BUILD)/new_psp.o $(BUILD)/psp_texture.o $(BUILD)/cell_renderer.o \
 	$(BUILD)/interpreter.o $(BUILD)/globals.o $(BUILD)/localscripts.o $(BUILD)/levelledlist.o $(BUILD)/pathfinding.o \
 	$(BUILD)/aipackage.o $(BUILD)/formulas.o $(BUILD)/activespells.o $(BUILD)/weaponpriority.o \
 	$(BUILD)/spellpriority.o $(BUILD)/spellresistance.o \
@@ -190,6 +190,10 @@ $(BUILD)/objects.o: source/mwrender/objects.cpp source/mwrender/objects.hpp sour
 
 $(BUILD)/linear_psp.o: source/platform/linear_psp.cpp source/platform/linear.hpp source/platform/mutex.hpp \
 	source/platform/memstat.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/new_psp.o: source/platform/new_psp.cpp source/platform/cellarena.hpp source/platform/memstat.hpp \
+	source/psp/log.h | $(BUILD)
 	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
 
 $(BUILD)/psp_texture.o: source/platform/psp_texture.cpp source/platform/linear.hpp source/platform/render_types.hpp \

@@ -416,6 +416,7 @@ int main(void)
 					vblank_total_us / (float)frames / 1000.0f, vblank_max_us / 1000.0f);
 			if (cell_ready)
 				pspCellRuntimeLogProfile(frames);
+			pspLogFlush();
 			if (log_ready && !log_warning_shown && !pspLogHealthy())
 			{
 #if !defined(MWPSP_CAPTURE_FRAME)

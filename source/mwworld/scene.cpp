@@ -552,7 +552,12 @@ static bool cellLoadHasRoom()
 	// (the arena's room counts only with some heap besides: a read's thread, its inflate and its object lists come from
 	// the heap. Down to a 16 KB block with the arena 3 MB free, an Old 3DS took every read for one there was room for)
 #if defined(PSP)
-	return pspHeapFreeBytes() > (5u << 20)
+	// (newlib grows the heap on demand, so mallinfo's free count only says what is left inside the arena it has already
+	// taken: after the first exterior cell that is 100 KB or so while 5 MB could still be had. The largest block a real
+	// allocation gets is the measure of what a cell load can have, so the room is that block, the arena's spare and the
+	// arena its blocks will come from; a cell takes one to three MB and the read's own buffers besides)
+	const size_t available = heapLargestBlock() + pspHeapFreeBytes() + g_cellArena.largest();
+	return available > (4u << 20)
 		&& (heapLargestBlock() >= cellHeapBlockNeeded() || (g_cellArena.largest() >= (3u << 20) && heapLargestBlock() >= 512u * 1024u));
 #else
 	return heapInUse() + (5u << 20) < __ctru_heap_size
@@ -1106,6 +1111,9 @@ void World::streamExterior(bool all)
 	// with Seyda Neen's nine cells in, and the actors, the cells' last batches (white walls), the item icons and a
 	// book's pages had none. The neighbours past it wait (the distant land stands in), as for the heap
 	static bool noLinearNoted = false;
+	// (a cell takes 1 to 3 MB of the heap - its textures are the bigger half - and its read's buffers besides. Until the
+	// read reserves its own room per cell (R11 in RUNTIME_ISSUE_TRIAGE.md), a cell started with less ran out halfway
+	// through: 4.5 MB of its textures in the cache, no geometry, and 48 KB of heap left for everything else)
 	bool linearRoom = !g_profile.streamWaitsForBlock || linearSpaceFree() >= (5u << 20);
 	if (!linearRoom && !noLinearNoted)
 		logf("world: %lu KB of linear memory left: the neighbouring cells wait for room", (unsigned long)(linearSpaceFree() / 1024));

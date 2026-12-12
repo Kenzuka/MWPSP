@@ -12,10 +12,36 @@ file stem, the exterior loaded (**177 batches, 51,701 triangles, 3 sky batches, 
 coast, trees, terrain and the HUD. Draw was 0.84 ms of cell plus 1.73 ms of actors; collision queries visited 857–1,667
 triangles a frame (exteriors are larger than interiors, still far below the 5,100 the ship had before the grid change).
 
-Open problem it exposed: after the exterior loads, `world: 9845 KB of heap used, biggest free block 6352 KB, the cells'
-arena 0 KB used with 0 KB in its biggest: the neighbouring cells wait for room` — only **one** exterior cell is resident,
-so crossing a grid boundary has nothing to step into. That is a memory-budget/streaming issue to take up next (the 3DS
-runs the same code with its own budgets); it does not affect the interior opening.
+## Handoff 2026-12-12 (PSP allocation: cells' arena, bounded `new`, resilient log)
+
+The port had three allocation defects that only show once a second cell has to stream in. All three are fixed; the
+first two were what kept exteriors to a single cell.
+
+- **The cells' arena was never created.** `cellArenaInit` was only called from the 3DS `engine.cpp`, so on PSP every
+  cell block came from the heap and `CellScope` did nothing. `pspCellRuntimeInit` now creates a 2 MB arena before
+  `World::load` (`arena: 2048 KB for the cells`). It is deliberately modest: a cell's textures are the larger half of its
+  memory and must come from the heap because the GE wants them 64-byte aligned while the arena aligns to 8.
+- **`new` had no PSP implementation.** The 3DS `operator new` loops until memory comes back, which on PSP is a hang.
+  `source/platform/new_psp.cpp` gives PSP the same routing (cell arena while a `CellScope` is open, then the heap, then
+  the arenas' spare, then the reserve once) and, if all of that fails, **logs the size and returns null** instead of
+  waiting for ever. `delete` returns a block to whichever arena holds it.
+- **`cellLoadHasRoom` asked the wrong question outdoors.** Its PSP branch required `pspHeapFreeBytes() > 5 MB`, but that
+  function is `mallinfo().fordblks`: the free space *inside the arena newlib has already taken*, which is ~100 KB after
+  the first exterior cell while 5 MB could still be allocated. It now measures `heapLargestBlock() + fordblks + the
+  cells' arena's largest`.
+- **The boot log disabled itself on one failed sync.** `pspLogVf` called `sceIoSync` per line and set `s_log_disabled` if
+  it ever failed, which silently ended logging mid-run (a run looked crashed when it was still playing). Writes now go
+  out immediately and the main loop syncs once a second (`pspLogFlush`).
+
+What is still open (R11): with the arena at 2 MB the neighbour is refused by the 5 MB linear gate (4.8 MB free); lowering
+that gate to 4 MB lets `ext_m2_m9` start and then run out halfway — 4,494 KB of its textures in the cache, **0 batches**,
+48 KB of heap left. So the next step is a per-cell reservation: decide the room a cell needs (geometry plus its texture
+names, before the textures are read) and either take it or leave the cell out entirely, rather than loading textures
+first and failing on geometry. That is a loader change and needs its own measurement.
+
+Verified after these changes: the scripted opening still runs end to end — name `"AAA"` committed, `CharGenWalkNPC`
+enables the controls, and the player walks `(61.00,-135.00)` → `(63.42,-44.17)` → `(36.98,-3.48)` — with no `memory:`
+line and a steady 48 ms frame.
 
 ## Handoff 2026-12-12 (collision grid, second performance pass)
 

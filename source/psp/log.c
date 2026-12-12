@@ -94,8 +94,20 @@ void pspLogVf(const char *format, va_list args)
 		written += (size_t)n;
 	}
 	s_log_bytes += (unsigned int)length;
+}
+
+// (the log is synced by the main loop once a second: syncing every line cost a Memory Stick write per diagnostic and
+// disabled the log for the rest of the run the first time a sync failed, which hid what the game did after that)
+int pspLogFlush(void)
+{
+	if (s_log_fd < 0 || s_log_disabled)
+		return 0;
 	if (sceIoSync("ms0:", 0) < 0)
+	{
 		s_log_disabled = 1;
+		return 0;
+	}
+	return 1;
 }
 
 void pspLogf(const char *format, ...)
