@@ -1130,6 +1130,31 @@ void World::streamExterior(bool all)
 	// the player's feet, waited until the player stood in it
 	// (2 s after one goes before the next: a heap short of one big enough block stayed short however many went, their
 	// memory coming back as holes between what stays, and four went in a moment for one cell)
+	// Before giving up, or dropping a whole cell: a loaded cell that is past the fog and not the one the player stands
+	// in gives its textures back (its geometry stays, so turning round costs a re-read, not a re-load)
+	if (!room && probedNow && !streamJob && !freed && !streamPaused && nearestEdge < 3000.0f)
+	{
+		int thin = -1;
+		float thinEdge = 0.0f;
+		for (LoadedCell* l : loaded)
+		{
+			if (l->index == current || cells[l->index].interior || l->cell.textureBytes == 0)
+				continue;
+			float e;
+			score(l->index, &e);
+			if (e > kExteriorFogStart && e > thinEdge)
+			{
+				thinEdge = e;
+				thin = l->index;
+			}
+		}
+		if (thin >= 0)
+		{
+			releaseCellTextures(thin);
+			probedAt = -1e9f;              // (the room is measured again as soon as the textures are back)
+			return;
+		}
+	}
 	static float droppedAt = -1e9f;
 	if (!room && probedNow && !streamJob && !freed && !streamPaused && nearest >= 0 && nearestEdge < 2000.0f
 		&& (time - droppedAt > 2.0f || time < droppedAt))
@@ -1200,6 +1225,32 @@ int World::loadCellsNear(const float pos[3], float reach)
 	return n;
 }
 
+// A cell that cannot be seen from here gives its textures back so a cell that can be seen has the room: its triangles
+// stay (drawn in its vertex colours, in the fog) and retryMissingTextures reads them again when it is near enough.
+// Releasing is quality-free - unlike encoding the whole game at fewer colours - and it is what lets a player walk toward
+// a boundary: the cell behind them pays for the one in front.
+void World::releaseCellTextures(int index)
+{
+	for (LoadedCell* l : loaded)
+	{
+		if (l->index != index)
+			continue;
+		size_t freed = 0;
+		for (size_t i = 0; i < l->cell.textureNames.size(); ++i)
+			if (l->cell.textures[i])
+			{
+				textures.release(l->cell.textureNames[i]);
+				l->cell.textures[i] = nullptr;
+				++freed;
+			}
+		l->cell.textureBytes = 0;
+		if (freed)
+			logf("world: %s: %lu textures let go (out of sight, room for the one wanted)",
+				cells[index].file.c_str(), static_cast<unsigned long>(freed));
+		return;
+	}
+}
+
 void World::retryMissingTextures(float dt)
 {
 	// Textures a loaded cell couldn't read (linear memory full when it loaded) are tried again every few seconds:
@@ -1209,7 +1260,17 @@ void World::retryMissingTextures(float dt)
 		return;
 	retryTimer = 0.0f;
 	for (LoadedCell* l : loaded)
+	{
+		// (a cell past the fog had its textures let go on purpose to make room: reading them back here would take the
+		// room again every three seconds)
+		const LevelCell& lc = cells[l->index];
+		const float x0 = lc.gx * 8192.0f, y0 = lc.gy * 8192.0f;
+		const float ox = fmaxf(fmaxf(x0 - player.feet[0], player.feet[0] - (x0 + 8192.0f)), 0.0f);
+		const float oy = fmaxf(fmaxf(y0 - player.feet[1], player.feet[1] - (y0 + 8192.0f)), 0.0f);
+		if (!lc.interior && sqrtf(ox * ox + oy * oy) > kExteriorFogStart)
+			continue;
 		for (size_t i = 0; i < l->cell.textures.size(); i++)
 			if (!l->cell.textures[i] && !l->cell.textureNames[i].empty())
 				l->cell.textures[i] = textures.retry(dataDir, l->cell.textureNames[i]);
+	}
 }

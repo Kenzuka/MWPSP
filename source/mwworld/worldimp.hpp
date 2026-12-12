@@ -166,6 +166,8 @@ struct World
 	void streamExterior(bool all);
 	int loadCellsNear(const float pos[3], float reach);   // the unloaded neighbours within reach of pos, now (behind a loading screen)
 	void retryMissingTextures(float dt);    // loaded cells' textures that failed, tried again every few seconds
+	// A loaded cell past the fog gives its textures back so a cell that can be seen has the room (scene.cpp)
+	void releaseCellTextures(int index);
 	float retryTimer = 0.0f;
 	int cellIndex(const std::string& name) const;       // by name or file; -1 when the level doesn't include it
 	int gridCell(int gx, int gy) const;                 // exterior cell at that grid position, or -1

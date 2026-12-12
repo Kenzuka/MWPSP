@@ -33,6 +33,12 @@ def decode_ptx(path):
     magic, version, fmt, _flags, width, height, stride, _reserved, payload = HEADER.unpack_from(data, 0)
     if magic != psptexture.MAGIC or version != psptexture.VERSION or len(data) != 20 + payload:
         raise ValueError(f"{path}: not a PTX1 v{psptexture.VERSION} file")
+    if fmt == psptexture.FORMAT_INDEXED8:
+        indices = np.frombuffer(data, dtype=np.uint8, count=stride * height, offset=20).reshape(height, stride)
+        at = 20 + psptexture.palette_offset(stride, height)
+        palette = np.frombuffer(data, dtype=np.uint8, count=psptexture.PALETTE_BYTES, offset=at).reshape(256, 4)
+        rgba = palette[indices][:, :width]
+        return Image.fromarray(rgba, "RGBA")
     raw = np.frombuffer(data, dtype="<u2", count=stride * height, offset=20)
     if fmt == psptexture.FORMAT_RGB565:
         r = ((raw & 0x1F) << 3).astype(np.uint8)
