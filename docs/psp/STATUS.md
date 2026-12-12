@@ -4,6 +4,19 @@
 
 See [RUNTIME_ISSUE_TRIAGE.md](RUNTIME_ISSUE_TRIAGE.md) for the active opening-scene issues and per-issue evidence. The user visually confirmed the lower hull stays visible without stripes, Jiub's eyes are red, and his face is upright. Source review found the opaque texture bug: PSP PTX RGB565 encoded red and blue in opposite bit positions from PSPSDK `GU_PSM_5650`. PTX1 is version 3 and the PSP conversion cache key is version 3. The user's existing original-derived package was converted in-place by swapping only those color bitfields; raw source reconversion was unavailable because Python `miniaudio` is missing.
 
+## Handoff 2026-12-12 (exterior check: Seyda Neen loads and renders)
+
+Built with `MWPSP_START_CELL=ext_m2_m10` (a Seyda Neen grid cell) and run in PPSSPP. `World::load` found the cell by its
+file stem, the exterior loaded (**177 batches, 51,701 triangles, 3 sky batches, 6 actors, 11,854 collision triangles,
+0 missing textures**), the player stood at `(-12104.00,-74572.00,272.91)` with controls on, and a screenshot shows the
+coast, trees, terrain and the HUD. Draw was 0.84 ms of cell plus 1.73 ms of actors; collision queries visited 857–1,667
+triangles a frame (exteriors are larger than interiors, still far below the 5,100 the ship had before the grid change).
+
+Open problem it exposed: after the exterior loads, `world: 9845 KB of heap used, biggest free block 6352 KB, the cells'
+arena 0 KB used with 0 KB in its biggest: the neighbouring cells wait for room` — only **one** exterior cell is resident,
+so crossing a grid boundary has nothing to step into. That is a memory-budget/streaming issue to take up next (the 3DS
+runs the same code with its own budgets); it does not affect the interior opening.
+
 ## Handoff 2026-12-12 (collision grid, second performance pass)
 
 Measured with `MWPSP_PROFILE=1` plus a new `profile collision per frame` line (floors, rays and the triangles the
