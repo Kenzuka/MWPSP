@@ -5258,7 +5258,11 @@ extern "C" int pspCellRuntimeDraw(void)
 	int draws = 0;
 	if (!s_session.wantName)
 	{
-		draws = pspRenderCellBatches(world.here(), s_camera, 60.0f, 5.0f, 7168.0f, &world, preview, &s_session);
+		// (a 5-unit near plane is what the inherited renderer uses, but the GE's depth buffer has 16 bits, not the 3DS's
+		// 24: at 7168 units one stored step covers metres, so distant surfaces z-fight and objects occlude wrongly ("the
+		// textures compenetrate", "things float in mid air"). 30 keeps the near clip well inside the player's reach
+		// (kReach is 192) and buys 6x the precision; the fog closes at 7168 whatever happens)
+		draws = pspRenderCellBatches(world.here(), s_camera, 60.0f, 30.0f, 7168.0f, &world, preview, &s_session);
 		if (draws >= 0 && !s_session.thirdPerson && !s_session.previewFace)
 		{
 			const int viewModelDraws = pspRenderViewModel(s_session.vm, world, s_camera);
