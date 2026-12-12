@@ -6,6 +6,7 @@
 namespace ptx1
 {
 constexpr std::size_t kHeaderBytes = 20;
+constexpr unsigned int kVersion = 2;
 constexpr unsigned int kRgb565 = 1;
 constexpr unsigned int kRgba4444 = 2;
 constexpr unsigned int kMaxSide = 512;
@@ -38,7 +39,7 @@ inline bool powerOfTwo(unsigned int n)
 inline bool decodeHeader(const unsigned char* bytes, std::size_t size, Header& out)
 {
 	if (!bytes || size < kHeaderBytes || bytes[0] != 'P' || bytes[1] != 'T' || bytes[2] != 'X' || bytes[3] != '1'
-		|| read16(bytes + 4) != 1 || bytes[7] != 0 || read16(bytes + 14) != 0)
+		|| read16(bytes + 4) != kVersion || bytes[7] != 0 || read16(bytes + 14) != 0)
 		return false;
 
 	Header decoded;

@@ -22,7 +22,7 @@ void makeHeader(unsigned char* bytes, unsigned int format, unsigned int width, u
 {
 	std::memset(bytes, 0, ptx1::kHeaderBytes);
 	std::memcpy(bytes, "PTX1", 4);
-	write16(bytes, 4, 1);
+	write16(bytes, 4, ptx1::kVersion);
 	bytes[6] = static_cast<unsigned char>(format);
 	write16(bytes, 8, width);
 	write16(bytes, 10, height);
@@ -65,7 +65,7 @@ int main()
 	bytes[0] = 'X';
 	ok &= require(rejected(bytes, sizeof(bytes)), "reject bad magic");
 	makeHeader(bytes, ptx1::kRgb565, 2, 2, 2, 8);
-	write16(bytes, 4, 2);
+	write16(bytes, 4, 1);
 	ok &= require(rejected(bytes, sizeof(bytes)), "reject unsupported version");
 	makeHeader(bytes, ptx1::kRgb565, 2, 2, 2, 8);
 	bytes[7] = 1;

@@ -23,7 +23,7 @@ class PspAssetManifestTest(unittest.TestCase):
             self.assertEqual(saved["cell_format"], "MWC1")
             self.assertEqual(saved["cell_versions"], [10, 11])
             self.assertEqual(saved["texture_format"], "PTX1")
-            self.assertEqual(saved["texture_version"], 1)
+            self.assertEqual(saved["texture_version"], 2)
             self.assertEqual(saved["max_texture_edge"], 128)
             self.assertEqual(saved["audio_format"], "SND1-PCM16")
 

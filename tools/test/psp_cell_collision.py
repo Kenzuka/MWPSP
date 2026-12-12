@@ -35,7 +35,7 @@ class PspCellCollisionTest(unittest.TestCase):
             texture_path = data_root / "tex" / texture_shard / texture_name
             texture_path.parent.mkdir(parents=True)
             texture_path.write_bytes(
-                struct.pack("<4sHBBHHHHI", b"PTX1", 1, 1, 0, 2, 2, 2, 0, 8)
+                struct.pack("<4sHBBHHHHI", b"PTX1", 2, 1, 0, 2, 2, 2, 0, 8)
                 + bytes(range(1, 9))
             )
             loaded = subprocess.run(

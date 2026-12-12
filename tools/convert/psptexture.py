@@ -13,7 +13,7 @@ from PIL import Image
 
 
 MAGIC = b"PTX1"
-VERSION = 1
+VERSION = 2
 FORMAT_RGB565 = 1
 FORMAT_RGBA4444 = 2
 HEADER = struct.Struct("<4sHBBHHHHI")

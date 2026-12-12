@@ -31,7 +31,7 @@ std::vector<unsigned char> textureBytes()
 {
 	std::vector<unsigned char> bytes(ptx1::kHeaderBytes + 8, 0);
 	std::memcpy(bytes.data(), "PTX1", 4);
-	write16(bytes.data(), 4, 1);
+	write16(bytes.data(), 4, ptx1::kVersion);
 	bytes[6] = ptx1::kRgb565;
 	write16(bytes.data(), 8, 2);
 	write16(bytes.data(), 10, 2);

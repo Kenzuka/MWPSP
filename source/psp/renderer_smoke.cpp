@@ -8,6 +8,7 @@
 #include "mwrender/objects.hpp"
 #include "platform/cache.hpp"
 #include "platform/linear.hpp"
+#include "platform/ptx1_format.hpp"
 #include "platform/render_types.hpp"
 
 namespace
@@ -49,7 +50,7 @@ void put32(unsigned int offset, std::uint32_t value)
 bool initializeSmokeCell()
 {
 	std::memcpy(s_ptx, "PTX1", 4);
-	put16(4, 1);
+	put16(4, ptx1::kVersion);
 	s_ptx[6] = 1; // RGB565
 	s_ptx[7] = 0;
 	put16(8, 16);

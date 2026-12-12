@@ -1,6 +1,30 @@
 # PSP port status
 
-**Texture rendering lifetime fix (awaiting visual test):** The PSP world/actor renderer reused one expanded vertex array for every `sceGumDrawArray`. GE draw commands retain vertex pointers until `sceGuSync`, so later batches could overwrite positions, UVs and vertex colors before earlier batches were consumed. It now allocates each draw's vertices and indices from a bounded 4 MiB frame arena, with cache writeback, and resets the arena at the start of the next frame after the previous frame's GE sync. Textured draws explicitly select UV coordinates with unit scale and zero offset; sky geometry no longer writes or tests world depth. The strict PSP cross-build passes. Per the current visual-testing request, PPSSPP was not run for these changes; texture and geometry appearance remain unverified. A commit is deferred until the requested visual test.
+## Current handoff (2026-12-12)
+
+**Do not treat the renderer as 1:1 or ready for visual acceptance.** The current renderer fixes below are source/build reviewed, but the latest user screenshots still show malformed/missing textures and broken background geometry. The user asked that PPSSPP not be run for each small patch; no PPSSPP run has been made for the latest texture-format change. Run the next visual check only after the assigned renderer audit/fix is complete, then record results and close every PPSSPP instance after the run.
+
+Latest commits on `psp/render-texture-correctness`:
+
+- `3648667 psp: establish native runtime and gameplay port baseline` — commits the existing PSP runtime port and related docs/tools that had been uncommitted in the worktree.
+- `431545e psp: encode alpha textures in GE channel order` — fixes PTX1 RGBA4444 packing to PSP GE ABGR nibble order and bumps the converter cache key.
+- The PTX1 schema/version follow-up bumps PTX1 and the manifest's `texture_version` to 2; runtime rejects old version-1 assets, whose RGBA4444 channel order is incompatible. The matching converter/runtime fixtures and documentation are updated. See the latest commit in `git log` for its SHA.
+
+The renderer fixes already in the committed baseline include removal of GU clip-plane state that caused vertical red stripes; per-draw vertex/index storage in a bounded 4 MiB frame arena with CPU cache writeback and frame-boundary reset after GE synchronization; explicit texture-coordinate mode, unit UV scale and zero offset; sky depth-state handling; PSP CPU skinning instead of interpreting PICA packed skin vertices as float vertices; opaque/decal depth comparison adjustments; and near-plane adjustment. The user confirmed screenshots where stripes were absent, but textures/background remained corrupted. These changes have **not** produced confirmed correct final output.
+
+Current renderer investigation should start with the source-to-GE data path: PTX1 conversion bytes and version; texture upload/import and alignment/cache lifetime; batch texture handle and `sceGuTexImage` format/stride; per-batch UVs and indexed expanded vertex lifetime; GU state transitions between opaque, alpha, sky, actor and UI draws; model coordinate/winding/skin data; and depth/culling behavior. Compare against the actual 3DS mesh/texture producer and PSP SDK headers/docs. PTX1 host tests prove byte layout and parser behavior only; they do not prove GE sampling. Do not mask failures with a screenshot-only workaround.
+
+Verification for the pending PTX1 version follow-up:
+
+- L0 source review: **PASS** for synchronized encoder, runtime decoder, manifest validator and fixtures.
+- L1: **PASS** — `python3 tools/test/psp_texture_profile.py` (4 tests), `python3 tools/test/psp_asset_manifest.py` (3 tests), `python3 tools/test/psp_cell_collision.py` (1 test); strict host C++ PTX header and import fixtures both pass.
+- L2: **PASS** — strict PSP build with `-Wall -Wextra -Werror`, command: `make -f Makefile.psp PSP=1 BUILD=build/psp-host0-renderfix TARGET=build/psp-host0-renderfix/mwpsp-bootstrap MWPSP_DATA_ROOT=host0:/data`; output `build/psp-host0-renderfix/EBOOT.PBP`.
+- L3: **NOT RUN for this follow-up**. The previously reported L3 screenshots and logs are from older versions and show remaining visual defects; do not cite them as validation of PTX1 v2.
+- L4/L5: **NOT RUN**; physical PSP unavailable.
+
+Next owner: finish the renderer/texture audit and fix the remaining texture and background geometry corruption as a coherent change set. Preserve screenshots/logs and exact build/package IDs. Then do one PPSSPP visual run against freshly converted PTX1 v2 data, close all PPSSPP instances, record results, and hand off physical PSP validation separately. The broad project's menus/gameplay subsystems are not individually runtime-certified merely because they compile.
+
+**Texture rendering lifetime fix:** The PSP world/actor renderer reused one expanded vertex array for every `sceGumDrawArray`. GE draw commands retain vertex pointers until `sceGuSync`, so later batches could overwrite positions, UVs and vertex colors before earlier batches were consumed. It now allocates each draw's vertices and indices from a bounded 4 MiB frame arena, with cache writeback, and resets the arena at the start of the next frame after the previous frame's GE sync. Textured draws explicitly select UV coordinates with unit scale and zero offset; sky geometry no longer writes or tests world depth. These source/build fixes are committed, but their final texture and geometry appearance remains unverified.
 
 **2026-12-12 rendering follow-up:** The user screenshot after removing `GU_CLIP_PLANES` shows the red stripes are gone, while actors and distant ship surfaces remain visibly broken. Source inspection found that the PSP build still enabled the inherited PICA GPU skinning format, which the PSP renderer interpreted as float vertices. PSP now uses the shared CPU deformation path; the latest PPSSPP log confirms 15 CPU-skinned meshes and zero GPU-skinned meshes in the opening ship. Opaque depth comparison now uses `GU_GREATER`, decals use `GU_GEQUAL`, and the world near plane is 5 units as in the inherited renderer. A strict PSP build and PPSSPP startup passed; the appearance after these actor/depth changes is awaiting visual confirmation. PPSSPP was closed after the run.
 
