@@ -46,17 +46,33 @@ float s_musicScale = 1.0f;
 constexpr float kOutputGain = 1.4f;
 float s_musicVolume = 0.0f;
 float s_musicMix = 0.0f;
-std::vector<std::string> s_playlist;
+std::uint32_t s_musicRate = 0;
+// The music reader has its own thread: a Memory Stick read of one block costs tens of milliseconds, and the game thread
+// cannot afford even one of those inside a frame (measured before this: `sound stream 637 ms (read 637.07)` in a single
+// second, all of it in Session::update). The game thread now only posts a playlist; the reader opens, reads and hands
+// blocks to the mixer's ring (platform/audio_psp.cpp), which never waits for either of them.
+std::vector<std::string> s_playlist;      // the reader's own: the last request it took
 std::size_t s_track = 0;
 bool s_musicLoop = true;
+float s_musicVolumeRequested = 0.0f;
 FILE* s_musicFile = nullptr;
 std::uint32_t s_musicLeft = 0;
-std::uint32_t s_musicRate = 0;
 std::uint32_t s_musicPending = 0;
 std::uint32_t s_musicPendingAt = 0;
 // (a Memory Stick read costs more than the bytes: read several blocks at a time, and hand them to the mixer block by block)
 constexpr std::uint32_t kMusicReadSamples = PSP_AUDIO_STREAM_BLOCK_SAMPLES * 8;
 std::int16_t s_musicScratch[kMusicReadSamples];
+
+// The request the game thread posts (a few strings and a counter: never the file, never a read)
+PlatformMutex s_musicPostLock("MWPSP music post");
+std::vector<std::string> s_postedPlaylist;
+bool s_postedLoop = true;
+float s_postedVolume = 0.0f;
+unsigned int s_postedGeneration = 1;
+unsigned int s_takenGeneration = 0;
+volatile bool s_musicThreadRun = false;
+SceUID s_musicThread = -1;
+constexpr int kMusicThreadStack = 0x4000;
 
 bool safeSoundName(const std::string& file);
 
@@ -155,6 +171,62 @@ bool pumpMusic()
 	s_musicPendingAt += block;
 	s_musicPending -= block;
 	return true;
+}
+
+// The game thread posts a playlist here; the reader takes it between reads
+void musicTakeRequest()
+{
+	s_musicPostLock.lock();
+	const unsigned int generation = s_postedGeneration;
+	const bool fresh = generation != s_takenGeneration;
+	if (fresh)
+	{
+		s_takenGeneration = generation;
+		s_playlist = s_postedPlaylist;
+		s_musicLoop = s_postedLoop;
+		s_musicVolumeRequested = s_postedVolume;
+	}
+	s_musicPostLock.unlock();
+	if (!fresh)
+		return;
+	closeMusicFile();
+	pspAudioStreamStop();
+	s_track = 0;
+	s_musicPending = 0;
+	s_musicPendingAt = 0;
+	s_musicRate = 0;
+	if (s_playlist.empty())
+		return;
+	if (!openNextTrack())
+		return;
+	if (!pspAudioStreamBegin(s_musicRate, s_musicVolumeRequested))
+	{
+		closeMusicFile();
+		logf("audio: PSP music stream initialization failed");
+	}
+}
+
+int musicThread(SceSize, void*)
+{
+	while (s_musicThreadRun)
+	{
+		musicTakeRequest();
+		// (hand the ring block after block while it has room; sleep when it is full or there is nothing to play)
+		if (s_musicFile && pumpMusic())
+			continue;
+		sceKernelDelayThread(4000);
+	}
+	return 0;
+}
+
+void stopMusicThread()
+{
+	if (s_musicThread < 0)
+		return;
+	s_musicThreadRun = false;
+	sceKernelWaitThreadEnd(s_musicThread, nullptr);
+	sceKernelDeleteThread(s_musicThread);
+	s_musicThread = -1;
 }
 
 bool safeSoundName(const std::string& file)
@@ -299,9 +371,11 @@ int audioDeniedCount() { return s_denied; }
 
 void audioCacheClear()
 {
-	closeMusicFile();
-	if (s_enabled)
-		pspAudioStreamStop();
+	// (the reader owns the file: an empty request stops it, and it closes what it had)
+	s_musicPostLock.lock();
+	s_postedPlaylist.clear();
+	++s_postedGeneration;
+	s_musicPostLock.unlock();
 	s_musicPending = 0;
 	s_musicPendingAt = 0;
 	s_musicRate = 0;
@@ -317,6 +391,7 @@ void audioCacheClear()
 
 void audioExit()
 {
+	stopMusicThread();
 	audioCacheClear();
 	pspAudioDriverExit();
 	s_enabled = false;
@@ -349,28 +424,19 @@ float audioDuration(const std::string& file)
 
 void audioMusicPlay(const std::vector<std::string>& files, float volume, bool loop)
 {
-	closeMusicFile();
-	if (s_enabled)
-		pspAudioStreamStop();
-	s_playlist = files;
-	s_track = 0;
-	s_musicLoop = loop;
 	s_musicVolume = std::max(0.0f, volume);
 	s_musicMix = s_musicVolume * s_musicScale * kOutputGain;
 	s_musicRate = 0;
-	s_musicPending = 0;
-	s_musicPendingAt = 0;
-	if (!s_enabled || s_playlist.empty())
+	if (!s_enabled)
 		return;
-	if (!openNextTrack())
-		return;
-	if (!pspAudioStreamBegin(s_musicRate, s_musicMix))
-	{
-		closeMusicFile();
-		logf("audio: PSP music stream initialization failed");
-		return;
-	}
-	audioUpdate();
+	// (the reader opens, reads and starts the stream: a Memory Stick read in this call would stall the frame that asked
+	// for the track)
+	s_musicPostLock.lock();
+	s_postedPlaylist = files;
+	s_postedLoop = loop;
+	s_postedVolume = s_musicMix;
+	++s_postedGeneration;
+	s_musicPostLock.unlock();
 }
 
 float audioMusicMix()
@@ -380,13 +446,18 @@ float audioMusicMix()
 
 void audioUpdate()
 {
-	if (!s_enabled || !s_musicRate)
+	// (the music is the reader thread's now: the frame only starts it, once)
+	if (!s_enabled || s_musicThread >= 0)
 		return;
-	for (int block = 0; block < 3; ++block)
+	s_musicThreadRun = true;
+	s_musicThread = sceKernelCreateThread("MWPSP music", musicThread, 0x30, kMusicThreadStack, 0, nullptr);
+	if (s_musicThread < 0 || sceKernelStartThread(s_musicThread, 0, nullptr) < 0)
 	{
-		const bool submitted = pumpMusic();
-		if (!submitted)
-			return;
+		if (s_musicThread >= 0)
+			sceKernelDeleteThread(s_musicThread);
+		s_musicThread = -1;
+		s_musicThreadRun = false;
+		logf("audio: the music reader thread did not start; music stays off");
 	}
 }
 

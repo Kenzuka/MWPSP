@@ -3376,9 +3376,11 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 	s_nameBuffer.clear();
 	s_nameCursor = 0;
 	s_session.dataDir = s_dataRoot.c_str();
-	// (the cells' arena: a cell read's blocks go here and go with the cell, as on the 3DS - platform/new_psp.cpp. Kept
-	// modest on purpose: a cell's textures are the bigger half of its memory and come from the heap (the GE wants them
-	// 64-byte aligned, the arena aligns to 8), so the heap keeps room for them)
+	// (the cells' arena: a cell read's blocks go here and go with the cell, as on the 3DS - platform/new_psp.cpp. 2 MB:
+	// only 610 KB of it is in use, but at 1 MB the blocks that no longer fit come from the heap and fragment it, which
+	// cost more than the megabyte it freed (measured: two exterior cells left 48 KB free with 2 MB and 0 KB with 1 MB,
+	// and the game stopped before drawing a frame). Textures still come from the heap: the GE wants them 64-byte
+	// aligned and the arena aligns to 8)
 	cellArenaInit(2u << 20);
 	consoleProfileInit(false, pspHeapFreeBytes());
 	if (!audioInit(dataRoot))

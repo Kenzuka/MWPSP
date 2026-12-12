@@ -38,6 +38,13 @@ static bool s_running;
 static bool s_finished;
 static uint32_t s_start;
 static uint32_t s_last;
+// (a `goto` that stops moving is against something: turn aside and go on for a moment, then head for the point again)
+static float s_goto_last_x, s_goto_last_y;
+static int s_goto_last_index = -1;
+static int s_goto_stuck;
+static int s_goto_detour;
+static int s_goto_detour_dir = 1;
+static float s_goto_best;
 static uint32_t s_elapsed;
 static uint32_t s_until;
 static unsigned int s_previous_held;
@@ -206,7 +213,7 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 		{
 			const float dx = step->goto_x - px, dy = step->goto_y - py;
 			const float distance = sqrtf(dx * dx + dy * dy);
-			if (distance < 110.0f)
+			if (distance < 30.0f)
 			{
 				// Arrived: end this step now (the next one, usually a tap, takes over)
 				s_until = s_elapsed;
@@ -214,15 +221,63 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 			}
 			else
 			{
-				const float kPi = 3.14159265f;
-				float bearing = atan2f(dx, dy);      // (the game's yaw: 0 is +y, a quarter turn is +x)
-				float turn = bearing - yaw;
-				while (turn > kPi) turn -= 2.0f * kPi;
-				while (turn < -kPi) turn += 2.0f * kPi;
-				stick_x = turn * 2.0f;
-				if (stick_x > 1.0f) stick_x = 1.0f;
-				if (stick_x < -1.0f) stick_x = -1.0f;
-				stick_y = (turn > -0.45f && turn < 0.45f) ? 1.0f : 0.0f;
+				if (s_goto_last_index != s_index)
+				{
+					s_goto_last_index = s_index;
+					s_goto_last_x = px;
+					s_goto_last_y = py;
+					s_goto_stuck = 0;
+					s_goto_detour = 0;
+					s_goto_best = distance;
+				}
+				// (a frame that moved the feet less than a unit with the move stick pushed is a frame against furniture,
+				// an NPC or a rock: walk along it for a dozen frames, one side then the other, and try again)
+				const float moved = sqrtf((px - s_goto_last_x) * (px - s_goto_last_x)
+					+ (py - s_goto_last_y) * (py - s_goto_last_y));
+				s_goto_last_x = px;
+				s_goto_last_y = py;
+				if (s_goto_detour > 0)
+				{
+					// (slide along at about forty-five degrees, not straight at the wall and not at the target)
+					--s_goto_detour;
+					const float kPi = 3.14159265f;
+					float aside = atan2f(dx, dy) + (float)s_goto_detour_dir * 0.8f;
+					float turnAside = aside - yaw;
+					while (turnAside > kPi) turnAside -= 2.0f * kPi;
+					while (turnAside < -kPi) turnAside += 2.0f * kPi;
+					stick_x = turnAside * 2.0f;
+					if (stick_x > 1.0f) stick_x = 1.0f;
+					if (stick_x < -1.0f) stick_x = -1.0f;
+					stick_y = (turnAside > -0.5f && turnAside < 0.5f) ? 1.0f : 0.0f;
+				}
+				else if (moved < 0.5f)
+				{
+					if (++s_goto_stuck > 2)
+					{
+						s_goto_stuck = 0;
+						s_goto_detour = 8;
+						// (the side that got closer last time is the one to keep; the other only when it did not)
+						if (distance > s_goto_best - 50.0f)
+							s_goto_detour_dir = -s_goto_detour_dir;
+						else
+							s_goto_best = distance;
+						pspLogf("autoinput: detour at %.0f %.0f toward %.0f %.0f", px, py, step->goto_x, step->goto_y);
+					}
+				}
+				else
+					s_goto_stuck = 0;
+				if (s_goto_detour <= 0)
+				{
+					const float kPi = 3.14159265f;
+					float bearing = atan2f(dx, dy);      // (the game's yaw: 0 is +y, a quarter turn is +x)
+					float turn = bearing - yaw;
+					while (turn > kPi) turn -= 2.0f * kPi;
+					while (turn < -kPi) turn += 2.0f * kPi;
+					stick_x = turn * 2.0f;
+					if (stick_x > 1.0f) stick_x = 1.0f;
+					if (stick_x < -1.0f) stick_x = -1.0f;
+					stick_y = (turn > -0.45f && turn < 0.45f) ? 1.0f : 0.0f;
+				}
 			}
 		}
 	}
