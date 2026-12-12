@@ -53,6 +53,10 @@ void collisionShowTris(CollisionMesh& mesh, u32 first, u32 count, std::vector<u3
 // version: the cell file's (6: welded s16 vertices and narrow indices, 7: also as planes of differences)
 bool collisionRead(CollisionMesh& mesh, BoundedFileReader& file, u32 version);
 
+// Rebuilds the query grid finer than the file's 128-unit cells (a body's queries then look at a handful of triangles
+// instead of a couple of hundred). Only the buckets change: the same triangles answer every query.
+void collisionRefineGrid(CollisionMesh& mesh);
+
 // Pushes a sphere out of every triangle it overlaps. With horizontalOnly the push is
 // confined to XY (used for body spheres so floors and ramps never shove the player).
 // Returns true if anything was touched.

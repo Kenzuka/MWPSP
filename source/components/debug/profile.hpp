@@ -6,6 +6,10 @@
 enum { PCALL_DISPOSITION, PCALL_RAYS, PCALL_FLOORS, PCALL_STEPS, PCALL_OBJECTS, PCALL_COUNT };
 extern int g_profCalls[PCALL_COUNT];
 
+// Triangles the collision grid hands a query (forTrianglesIn). Counts cost nothing and say whether a slow physics
+// bucket is asking the grid too often or asking it for too much.
+extern unsigned int g_collisionTrisVisited;
+
 // The per-frame work that runs on a cadence or a shortcut (the Old 3DS's frame): each can be put back to every frame
 // on the PC build with MW3DS_NOCADENCE=<bit mask>, to find which one a test blames. On the console all are on
 enum { CAD_WEIGHT = 1, CAD_FIGHT = 2, CAD_GREET = 4, CAD_HEAD = 8, CAD_TORCH = 16, CAD_LIGHTS = 32, CAD_LOOPS = 64,

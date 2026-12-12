@@ -30,6 +30,10 @@ endif
 ifeq ($(MWPSP_PROFILE),1)
 PSP_PROFILE_FLAGS = -DMWPSP_PROFILE=1
 endif
+# Measurement only: run the loop without waiting for vblank, to see the frame's own cost.
+ifeq ($(MWPSP_NO_VBLANK_WAIT),1)
+PSP_PROFILE_FLAGS += -DMWPSP_NO_VBLANK_WAIT=1
+endif
 CFLAGS += $(PSP_CAPTURE_FLAGS) $(PSP_AUTOINPUT_FLAGS) $(PSP_PROFILE_FLAGS)
 CXXFLAGS = $(CFLAGS)
 LDFLAGS = -Wl,-Map,$(TARGET).map -Wl,-T,source/psp/nid_keep.ld -Wl,--gc-sections

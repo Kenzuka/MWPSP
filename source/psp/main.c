@@ -365,7 +365,9 @@ int main(void)
 		sync_total_us += sync_us;
 		if (sync_us > sync_max_us) sync_max_us = sync_us;
 		const uint32_t vblank_start = sceKernelGetSystemTimeLow();
+#if !defined(MWPSP_NO_VBLANK_WAIT)
 		sceDisplayWaitVblankStart();
+#endif
 #if defined(MWPSP_CAPTURE_FRAME)
 		void *next_draw_buffer = sceGuSwapBuffers();
 		active_draw_buffer = next_draw_buffer;

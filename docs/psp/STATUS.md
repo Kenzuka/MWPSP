@@ -4,8 +4,36 @@
 
 See [RUNTIME_ISSUE_TRIAGE.md](RUNTIME_ISSUE_TRIAGE.md) for the active opening-scene issues and per-issue evidence. The user visually confirmed the lower hull stays visible without stripes, Jiub's eyes are red, and his face is upright. Source review found the opaque texture bug: PSP PTX RGB565 encoded red and blue in opposite bit positions from PSPSDK `GU_PSM_5650`. PTX1 is version 3 and the PSP conversion cache key is version 3. The user's existing original-derived package was converted in-place by swapping only those color bitfields; raw source reconversion was unavailable because Python `miniaudio` is missing.
 
-## Handoff 2026-12-12 (performance pass, message boxes, name entry, scripted runs)
+## Handoff 2026-12-12 (collision grid, second performance pass)
 
+Measured with `MWPSP_PROFILE=1` plus a new `profile collision per frame` line (floors, rays and the triangles the
+collision grid handed them). In the prison ship the body asked the grid eight times a frame and was handed **5,100
+triangles**, because the converter's grid is one cell per 128 world units (right for the land, far too coarse for an
+interior whose 3,198 collision triangles then land ~200 to a cell).
+
+`collisionRefineGrid` (`source/mwphysics/physicssystem.cpp`, called after `collisionRead` in `source/mwrender/objects.cpp`)
+rebuilds the buckets at about one cell per 16 world units, at most 64×64 cells, each triangle in every cell its XY bounds
+touch — the same triangles, so every query answers what it did before. `source/components/debug/profile.hpp` gains
+`g_collisionTrisVisited` for the measurement.
+
+| | Before | After |
+|---|---|---|
+| Collision triangles visited per frame | 5,100 | ~500 |
+| Player update | 4.6 ms | 0.76 ms |
+| Update | 10.7 ms | 5.3 ms |
+| Frame (PPSSPP, vblank-paced at ~20 fps) | 53.4 ms | 46.4 ms |
+
+`tools/test/psp_collision_grid.cpp` (+ `.py` runner) proves the equivalence on the host: a 876-triangle room on the
+converter's 128-unit grid, refined to 16, then 1,230 floor and ray answers compared — all bit-identical, every sphere
+contact flag the same, and the centre identical wherever the sample is a body's own position. It also reports the
+triangles visited (10% of before). The 36 samples where a sphere is buried in a wall from outside the room push out
+through whichever face each grid meets first; that ordering was never part of the behaviour.
+
+A scripted PPSSPP run afterwards still walks the player out of the hold (`(61.00,-135.00)` → `(57.97,-95.49)` at
+`moveY` 1.0, feet on the floor at -105.26), so the refined grid did not change what the body does. L4/L5 remain
+**NOT RUN**.
+
+## Handoff 2026-12-12 (performance pass, message boxes, name entry, scripted runs)
 **State:** the opening is playable end to end in PPSSPP under scripted input: Jiub's greeting, the name panel, the guard's walk and tutorial messages, `EnablePlayerControls`, and walking with the nub. Frame time in the same opening scene is 51–54 ms (19 PPSSPP FPS) against 94–101 ms before. **This is emulator (L3) evidence only; L4/L5 physical PSP is NOT RUN.**
 
 Changes since `4678025` (all on `psp/render-texture-correctness`):

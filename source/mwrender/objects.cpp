@@ -605,6 +605,8 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 			else
 				logf("cell: collision data truncated");
 		}
+		else
+			collisionRefineGrid(cell.collision);
 		u32 numActors = 0;
 		if (ok)
 		{

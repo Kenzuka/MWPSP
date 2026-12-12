@@ -5,6 +5,7 @@
 #include "platform/console.hpp"
 
 int g_profCalls[PCALL_COUNT];
+unsigned int g_collisionTrisVisited;
 
 bool cadenceOn(int which)
 {

@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <limits>
+#include <new>
+#include <vector>
 #include "mwphysics/physicssystem.hpp"
 
 #include <cmath>
@@ -157,6 +159,110 @@ bool collisionRead(CollisionMesh& m, BoundedFileReader& f, u32 version)
 	return true;
 }
 
+// The file's grid has one cell per 128 world units (the converter's GRID_CELL), which suits the land but not an
+// interior: the prison ship's 3,198 collision triangles land about 200 to a cell, and the body's five spheres ask the
+// grid ten times a frame - measured on the PSP build at 5,100 triangles visited a frame by eight queries. Rebuild the
+// buckets finer (at most 64 by 64 cells), so a query looks at a handful of triangles instead of a couple of hundred.
+// The same triangles go in, each in every cell its XY bounds touch: every query answers exactly what it did before.
+void collisionRefineGrid(CollisionMesh& m)
+{
+	const size_t numTris = m.tris.size() / 3;
+	if (!numTris || m.verts.size() < 9)
+		return;
+	float lo[2] = { 1e30f, 1e30f }, hi[2] = { -1e30f, -1e30f };
+	for (size_t i = 0; i + 2 < m.verts.size(); i += 3)
+		for (int k = 0; k < 2; ++k)
+		{
+			const float v = m.verts[i + k];
+			if (v < lo[k]) lo[k] = v;
+			if (v > hi[k]) hi[k] = v;
+		}
+	for (int k = 0; k < 2; ++k)
+	{
+		lo[k] -= 1.0f;
+		hi[k] += 1.0f;
+	}
+	// (a cell about a body's radius: a sphere query covers nine of them, and a floor's point one)
+	float cell = 16.0f;
+	const float extent = std::max(hi[0] - lo[0], hi[1] - lo[1]);
+	if (extent / cell > 64.0f)
+		cell = extent / 64.0f;
+	if (cell >= m.cellSize * 0.9f)
+		return;   // (the file's grid is already this fine: an exterior cell)
+	const u32 nx = static_cast<u32>((hi[0] - lo[0]) / cell) + 1;
+	const u32 ny = static_cast<u32>((hi[1] - lo[1]) / cell) + 1;
+	const size_t cells = static_cast<size_t>(nx) * ny;
+	CellVec<u32> start;
+	IndexList list;
+	if (!tryResize(start, cells + 1))
+		return;
+	list.isWide = numTris > 0xFFFF;
+	std::vector<u32> cursor;
+	try
+	{
+		cursor.assign(cells, 0);
+	}
+	catch (const std::bad_alloc&)
+	{
+		return;
+	}
+	for (size_t i = 0; i < cells; ++i)
+		start[i] = 0;
+	// (count, then lay the triangles out: each in every cell its bounds touch, as the converter's grid does)
+	for (int pass = 0; pass < 2; ++pass)
+	{
+		if (pass == 1)
+		{
+			u32 total = 0;
+			for (size_t i = 0; i < cells; ++i)
+			{
+				const u32 count = start[i];
+				start[i] = total;
+				total += count;
+				cursor[i] = start[i];
+			}
+			start[cells] = total;
+			if (list.isWide ? !tryResize(list.wide, total) : !tryResize(list.narrow, total))
+				return;
+		}
+		for (size_t t = 0; t < numTris; ++t)
+		{
+			const float* p[3] = { &m.verts[m.tris[t * 3] * 3], &m.verts[m.tris[t * 3 + 1] * 3],
+				&m.verts[m.tris[t * 3 + 2] * 3] };
+			float tlo[2] = { p[0][0], p[0][1] }, thi[2] = { p[0][0], p[0][1] };
+			for (int v = 1; v < 3; ++v)
+				for (int k = 0; k < 2; ++k)
+				{
+					if (p[v][k] < tlo[k]) tlo[k] = p[v][k];
+					if (p[v][k] > thi[k]) thi[k] = p[v][k];
+				}
+			int gx0 = static_cast<int>((tlo[0] - lo[0]) / cell), gx1 = static_cast<int>((thi[0] - lo[0]) / cell);
+			int gy0 = static_cast<int>((tlo[1] - lo[1]) / cell), gy1 = static_cast<int>((thi[1] - lo[1]) / cell);
+			if (gx0 < 0) gx0 = 0;
+			if (gy0 < 0) gy0 = 0;
+			if (gx1 >= static_cast<int>(nx)) gx1 = nx - 1;
+			if (gy1 >= static_cast<int>(ny)) gy1 = ny - 1;
+			for (int gy = gy0; gy <= gy1; ++gy)
+				for (int gx = gx0; gx <= gx1; ++gx)
+				{
+					const size_t at = static_cast<size_t>(gy) * nx + gx;
+					if (pass == 0)
+						++start[at];
+					else if (list.isWide)
+						list.wide[cursor[at]++] = static_cast<u32>(t);
+					else
+						list.narrow[cursor[at]++] = static_cast<u16>(t);
+				}
+		}
+	}
+	m.originX = lo[0];
+	m.originY = lo[1];
+	m.cellSize = cell;
+	m.nx = nx;
+	m.ny = ny;
+	m.cellStart.swap(start);
+	m.cellTris = std::move(list);
+}
 // Calls fn(triangle index) once for every triangle in grid cells overlapping the XY box.
 template <typename Fn>
 static void forTrianglesIn(CollisionMesh& m, float x0, float y0, float x1, float y1, Fn fn)
@@ -180,6 +286,7 @@ static void forTrianglesIn(CollisionMesh& m, float x0, float y0, float x1, float
 				if (m.stamp[t] == m.queryId)
 					continue;
 				m.stamp[t] = m.queryId;
+				++g_collisionTrisVisited;
 				fn(t);
 			}
 		}

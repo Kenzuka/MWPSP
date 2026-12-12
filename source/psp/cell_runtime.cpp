@@ -25,6 +25,7 @@
 #include "mwgui/windowmanagerimp.hpp"
 #include "mwsound/soundmanagerimp.hpp"
 #include "components/debug/log.hpp"
+#include "components/debug/profile.hpp"
 #include "psp/input_game.h"
 #include "psp/log.h"
 #include "psp/render_profile.hpp"
@@ -5143,6 +5144,14 @@ extern "C" void pspCellRuntimeLogProfile(unsigned int frames)
 		rp[PSP_RP_SETUP] / n, rp[PSP_RP_CELL] / n, rp[PSP_RP_SHARED] / n, rp[PSP_RP_ACTORS] / n,
 		rp[PSP_RP_DOORS] / n, rp[PSP_RP_EFFECTS] / n, rp[PSP_RP_TRANSPARENT] / n, rp[PSP_RP_TAIL] / n,
 		rp[PSP_RP_VIEWMODEL] / n, rp[PSP_RP_EXPAND] / n, rp[PSP_RP_STATE] / n, rp[PSP_RP_DEFORM] / n);
+	// (how hard the physics asked the collision grid: floors, rays and the triangles both of them looked at)
+	logf("profile collision per frame: triangles %lu floors %d rays %d steps %d",
+		static_cast<unsigned long>(g_collisionTrisVisited / frames),
+		g_profCalls[PCALL_FLOORS] / static_cast<int>(frames), g_profCalls[PCALL_RAYS] / static_cast<int>(frames),
+		g_profCalls[PCALL_STEPS] / static_cast<int>(frames));
+	g_collisionTrisVisited = 0;
+	for (int& c : g_profCalls)
+		c = 0;
 	// (where the run is: a scripted or manual check reads this back to see what the pad's steps did)
 	const World& w = s_session.w;
 	logf("profile state: t %.1f screen %d menu %d name %d dialogue %d cell %s player=(%.2f,%.2f,%.2f) yaw=%.3f "
