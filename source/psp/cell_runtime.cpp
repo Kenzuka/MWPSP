@@ -3382,6 +3382,8 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 	// and the game stopped before drawing a frame). Textures still come from the heap: the GE wants them 64-byte
 	// aligned and the arena aligns to 8)
 	cellArenaInit(2u << 20);
+	// (before the cell: the water surface's frames need 164 KB and after a cell there are tens of KB free)
+	pspRendererLoadWaterFrames(dataRoot);
 	consoleProfileInit(false, pspHeapFreeBytes());
 	if (!audioInit(dataRoot))
 	{
@@ -3394,6 +3396,7 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 	{
 		s_session.shutdown();
 		audioExit();
+		pspRendererFreeWaterFrames();
 		distantFree();
 		linearRetire();
 		s_runtimeInitialized = false;
@@ -5325,6 +5328,7 @@ extern "C" void pspCellRuntimeShutdown(void)
 	if (s_runtimeInitialized)
 	{
 		audioExit();
+		pspRendererFreeWaterFrames();
 		distantFree();
 		deferredTexDelete(&s_worldMapTexture);
 		for (PlatformTexture& texture : s_worldMapDetailTextures)

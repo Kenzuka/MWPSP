@@ -771,6 +771,13 @@ static void unloadLevelCell(World& w, int index)
 	LevelCell& lc = w.cells[index];
 	if (!lc.live)
 		return;
+	// The cell the player stands in is what the body walks on: unloading it leaves no floor and no water under the feet
+	// (a fall out of the world), so it never goes, whatever asked for the room
+	if (index == w.current)
+	{
+		monitorOnce("keepcurrent", "cell %s is the player's own: not unloaded for its memory", lc.file.c_str());
+		return;
+	}
 	// The index buffers holding hidden references go away with the geometry
 	for (int i = lc.refBase; i < lc.refBase + lc.refCount; i++)
 	{

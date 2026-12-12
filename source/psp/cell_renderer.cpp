@@ -19,12 +19,53 @@
 #include "mwworld/livecellref.hpp"
 #include "components/debug/log.hpp"
 #include "platform/cache.hpp"
+#include "platform/linear.hpp"
 #include "platform/render_types.hpp"
 #include "psp/uv_animation.hpp"
 #include "psp/effect_render.hpp"
 #include "psp/render_profile.hpp"
 
 float g_pspRenderProfile[PSP_RP_COUNT];
+
+// Morrowind's water surface is a sequence of pictures the 3DS cycles at the game's water rate (art/water/waterNN.t3x).
+// The PSP package carries the same frames as PTX1 (tools/convert/waterframes.py); a scrolling batch whose texture is the
+// water surface draws with the frame due now instead of one static ripple slid along.
+namespace
+{
+std::vector<PlatformTexture> s_waterFrames;
+const PlatformTexture* s_waterFrameNow;
+bool s_waterTried;
+}
+
+// Morrowind's water surface frames, read once before the first cell (while the heap still has room for them: after a cell
+// there are tens of KB, and 32 frames of 64x64 paletted want 164 KB). tools/convert/waterframes.py writes them.
+void pspRendererLoadWaterFrames(const char* dataDir)
+{
+	if (s_waterTried)
+		return;
+	s_waterTried = true;
+	const std::string dir = std::string(dataDir ? dataDir : "") + "/art/water/water";
+	for (int i = 0; i < 64; ++i)
+	{
+		char path[256];
+		std::snprintf(path, sizeof(path), "%s%02d.ptx", dir.c_str(), i);
+		PlatformTexture frame{};
+		if (!texImportFile(&frame, path))
+			break;
+		s_waterFrames.push_back(frame);
+	}
+	logf("psp renderer: %d water frames from %s", (int)s_waterFrames.size(), dir.c_str());
+}
+
+void pspRendererFreeWaterFrames()
+{
+	for (PlatformTexture& frame : s_waterFrames)
+		deferredTexDelete(&frame);
+	s_waterFrames.clear();
+	s_waterFrameNow = nullptr;
+	s_waterTried = false;
+}
+
 
 namespace
 {
@@ -344,6 +385,15 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 	const PlatformTexture* texture = useOverride ? overrideTexture : nullptr;
 	if (!useOverride && batch.tex >= 0 && static_cast<size_t>(batch.tex) < cell.textures.size())
 		texture = cell.textures[batch.tex];
+	// (the water surface: a scrolling batch textured with the cell's water picture - water_water00 - takes the frame
+	// due now, as the 3DS does, so the ripples change shape instead of one picture sliding)
+	if (s_waterFrameNow && (batch.flags & BATCH_SCROLL) && batch.tex >= 0
+		&& static_cast<size_t>(batch.tex) < cell.textureNames.size())
+	{
+		const std::string& name = cell.textureNames[batch.tex];
+		if (name.size() > 6 && name.compare(0, 6, "water_") == 0)
+			texture = s_waterFrameNow;
+	}
 	setTexture(texture, batch);
 	setBlend(batch);
 	// Match the inherited renderer: ordinary geometry needs a strict depth test;
@@ -927,6 +977,18 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	if (s_cachedCell != &cell || s_cachedBatchCount != static_cast<unsigned int>(cell.batches.size()))
 		buildStaticCache(cell);
 	s_frameGeometryUsed = s_staticGeometryEnd;
+	if (!s_waterFrames.empty() && world)
+	{
+		// (the package may carry fewer frames than the game's sequence, evenly spaced: played slower so the ripples keep
+		// the game's own loop instead of running fast)
+		float fps = world->game.waterFps > 0.0f ? world->game.waterFps : 12.0f;
+		if (s_waterFrames.size() < 32)
+			fps *= static_cast<float>(s_waterFrames.size()) / 32.0f;
+		const int frame = static_cast<int>(std::max(0.0f, s_worldTime) * fps) % static_cast<int>(s_waterFrames.size());
+		s_waterFrameNow = &s_waterFrames[frame < 0 ? 0 : frame];
+	}
+	else
+		s_waterFrameNow = nullptr;
 	s_transparentCount = 0;
 	s_spriteCount = 0;
 	const float cp = std::cos(camera.pitch);

@@ -8,6 +8,11 @@ struct PlayerBody;
 struct Session;
 struct ViewModel;
 
+// Morrowind's animated water surface: the frames the package carries (art/water/waterNN.ptx), read once before the first
+// cell is loaded so they have room. A scrolling batch textured with the water picture draws with the frame due now.
+void pspRendererLoadWaterFrames(const char* dataDir);
+void pspRendererFreeWaterFrames();
+
 // Draws ordinary static batches, shared placements, loaded actors, swinging
 // doors, and the converted sky into an already-open GU list. Cell/weather fog
 // is applied where available. Blended cell, placement, actor, and door meshes

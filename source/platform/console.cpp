@@ -59,9 +59,13 @@ void consoleProfileInit(bool new3ds, size_t heapBytes)
 	}
 	p.smallHeap = heapBytes < (64u << 20);
 	p.refBudget = p.smallHeap ? 5000 : 20000;
-	// (sounds are DSP-ADPCM, a little over a quarter of the PCM16 the caps were once set for: half the bytes holds
-	// nearly twice the sounds)
+	// (the 3DS's sounds are DSP-ADPCM, a little over a quarter of the PCM16 the caps were once set for: half the bytes
+	// holds nearly twice the sounds. The PSP decodes PCM16 and has 16 MB of user memory, not 22, and its exterior cells
+	// were arriving with tens of KB free: 384 KB still holds a score of sounds and gives the water frames their room)
 	p.soundCacheBytes = p.smallHeap ? 1u << 20 : 3u << 20;
+#if defined(PSP)
+	p.soundCacheBytes = 384u << 10;
+#endif
 	p.cleanAtDoors = p.smallHeap;
 	p.streamWaitsForBlock = p.smallHeap;
 	p.spriteBudget = p.slowCpu ? 200 : 400;
