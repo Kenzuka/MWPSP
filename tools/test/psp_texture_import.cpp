@@ -135,6 +135,34 @@ int main()
 	ok &= require(writeFile(path, trailingBytes.data(), trailingBytes.size()), "write trailing-byte PTX1 fixture");
 	ok &= require(!texImportFile(&texture, path), "file loader rejects trailing bytes");
 
+	// An 8-bit indexed texture: indices, then a 256-entry RGBA8888 palette on a 16-byte boundary
+	const unsigned int paletteAt = ptx1::paletteOffset(2, 2);
+	std::vector<unsigned char> indexed(ptx1::kHeaderBytes + paletteAt + ptx1::kPaletteBytes, 0);
+	std::memcpy(indexed.data(), "PTX1", 4);
+	write16(indexed.data(), 4, ptx1::kVersion);
+	indexed[6] = ptx1::kIndexed8;
+	write16(indexed.data(), 8, 2);
+	write16(indexed.data(), 10, 2);
+	write16(indexed.data(), 12, 2);
+	write32(indexed.data(), 16, paletteAt + ptx1::kPaletteBytes);
+	for (unsigned int i = 0; i < 4; ++i)
+		indexed[ptx1::kHeaderBytes + i] = static_cast<unsigned char>(i);
+	indexed[ptx1::kHeaderBytes + paletteAt] = 0xF0;        // (the palette's first entry, R in the low byte)
+	texture = {};
+	ok &= require(texImportMemory(&texture, indexed.data(), indexed.size()), "memory loader imports indexed8");
+	ok &= require(texture.format == GU_PSM_T8, "memory loader maps indexed8 to GU_PSM_T8");
+	ok &= require(texture.palette == static_cast<unsigned char*>(texture.data) + paletteAt,
+		"memory loader points at the palette after the indices");
+	if (texture.palette)
+		ok &= require(*static_cast<unsigned char*>(texture.palette) == 0xF0, "indexed8 palette is kept as read");
+	std::free(texture.data);
+
+	std::vector<unsigned char> wrongPalette = indexed;
+	write32(wrongPalette.data(), 16, paletteAt + ptx1::kPaletteBytes + 4);
+	texture = {};
+	ok &= require(!texImportMemory(&texture, wrongPalette.data(), wrongPalette.size()),
+		"indexed8 rejects a payload that is not indices plus a 256-entry palette");
+
 	std::remove(path);
 	if (ok)
 		std::puts("PASS: PSP PTX1 memory and file import");

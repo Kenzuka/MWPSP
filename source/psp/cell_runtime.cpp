@@ -5159,11 +5159,13 @@ extern "C" void pspCellRuntimeLogProfile(unsigned int frames)
 		c = 0;
 	// (where the run is: a scripted or manual check reads this back to see what the pad's steps did)
 	const World& w = s_session.w;
-	logf("profile state: t %.1f screen %d menu %d name %d dialogue %d cell %s player=(%.2f,%.2f,%.2f) yaw=%.3f "
+	logf("profile state: t %.1f screen %d menu %d name %d dialogue %d cell %s grid %d,%d player=(%.2f,%.2f,%.2f) yaw=%.3f "
 		"controls %d off %u paused %d move=(%.2f,%.2f) look=(%.2f,%.2f)",
 		w.time, static_cast<int>(s_session.screen), s_session.menuOpen() ? 1 : 0, s_session.wantName ? 1 : 0,
 		s_session.dlg.open ? 1 : 0,
 		w.current >= 0 && static_cast<size_t>(w.current) < w.cells.size() ? w.cellName().c_str() : "none",
+		w.current >= 0 && static_cast<size_t>(w.current) < w.cells.size() ? w.cells[w.current].gx : 0,
+		w.current >= 0 && static_cast<size_t>(w.current) < w.cells.size() ? w.cells[w.current].gy : 0,
 		w.player.feet[0], w.player.feet[1], w.player.feet[2], w.player.yaw,
 		w.controlsEnabled ? 1 : 0, w.controlsOff, s_session.worldPaused() ? 1 : 0,
 		s_dbgMoveX, s_dbgMoveY, s_dbgLookX, s_dbgLookY);
@@ -5199,6 +5201,18 @@ extern "C" void pspCellRuntimeLogProfile(unsigned int frames)
 extern "C" int pspCellRuntimeWantsQuit(void)
 {
 	return s_loaded && s_session.wantQuit;}
+
+// What a scripted run's `goto` step steers by (source/psp/autoinput.c): only compiled into measurement builds
+extern "C" int pspAutoInputPose(float* x, float* y, float* yaw)
+{
+	if (!s_loaded || !x || !y || !yaw)
+		return 0;
+	const World& w = s_session.w;
+	*x = w.player.feet[0];
+	*y = w.player.feet[1];
+	*yaw = w.player.yaw;
+	return 1;
+}
 
 extern "C" int pspCellRuntimeDraw(void)
 {

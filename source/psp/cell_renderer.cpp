@@ -115,6 +115,12 @@ void setTexture(const PlatformTexture* texture, const CellBatch& batch)
 	sceGuTexScale(1.0f, 1.0f);
 	sceGuTexOffset(0.0f, 0.0f);
 	sceGuTexMode(texture->format, 0, 0, 0);
+	if (texture->format == GU_PSM_T8 && texture->palette)
+	{
+		// (an indexed texture's CLUT: 256 entries, RGBA8888, loaded before the draw that uses it)
+		sceGuClutMode(GU_PSM_8888, 0, 0xFF, 0);
+		sceGuClutLoad(32, texture->palette);
+	}
 	sceGuTexImage(0, texture->width, texture->height, texture->stride, texture->data);
 	sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
 	sceGuTexFilter(GU_LINEAR, GU_LINEAR);

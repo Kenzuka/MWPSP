@@ -2,6 +2,7 @@
 
 #include <pspctrl.h>
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +26,9 @@ typedef struct
 	unsigned int duration_us;
 	unsigned int held;
 	float stick_x, stick_y;
+	// (`goto x y`: steer the pad toward that point instead of holding fixed inputs)
+	int goto_step;
+	float goto_x, goto_y;
 } Step;
 
 static Step s_steps[MAX_STEPS];
@@ -75,7 +79,7 @@ int pspAutoInputLoad(const char *path)
 	while (s_step_count < MAX_STEPS && fgets(line, (int)sizeof(line), input))
 	{
 		// (a step lasts 400 ms unless it gives its own length)
-		Step step = { 400000, 0, 0.0f, 0.0f };
+		Step step = { 400000, 0, 0.0f, 0.0f, 0, 0.0f, 0.0f };
 		bool has_length = false;
 		bool has_stick = false;
 		int field = 0;
@@ -106,6 +110,30 @@ int pspAutoInputLoad(const char *path)
 				step.stick_y = strtof(cursor, &end);
 				if (end != cursor)
 					cursor = end;
+				continue;
+			}
+			if (strcmp(token, "goto") == 0)
+			{
+				char *end = NULL;
+				step.goto_step = 1;
+				step.duration_us = 12000000;   // (a cap: the step ends when the player arrives)
+				has_length = true;
+				has_stick = true;
+				step.goto_x = strtof(cursor, &end);
+				if (end != cursor)
+					cursor = end;
+				step.goto_y = strtof(cursor, &end);
+				if (end != cursor)
+					cursor = end;
+				continue;
+			}
+			// (one frame: a button the game must see as a tap - its Use action ignores a hold of a quarter second or more)
+			if (strcmp(token, "tap") == 0)
+			{
+				// (a tenth of a second: one frame at the harness's 100 ms clamp, and still a tap to the game, whose Use
+				// action wants the button back within a quarter)
+				step.duration_us = 100000;
+				has_length = true;
 				continue;
 			}
 			if (field == 1 && !has_length && token[0] >= '0' && token[0] <= '9')
@@ -163,13 +191,47 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 	}
 	if (s_elapsed >= s_until)
 		s_finished = true;
-	const Step *step = &s_steps[s_index];
+	Step *step = &s_steps[s_index];
+	float stick_x = step->stick_x, stick_y = step->stick_y;
+	if (!s_finished && step->goto_step)
+	{
+		// A point to walk to: turn toward it with the look stick, and run with the move stick once roughly facing it.
+		// The game's forward direction is (sin yaw, cos yaw) in world units.
+		float px, py, yaw;
+		if (!pspAutoInputPose(&px, &py, &yaw))
+		{
+			stick_x = stick_y = 0.0f;
+		}
+		else
+		{
+			const float dx = step->goto_x - px, dy = step->goto_y - py;
+			const float distance = sqrtf(dx * dx + dy * dy);
+			if (distance < 110.0f)
+			{
+				// Arrived: end this step now (the next one, usually a tap, takes over)
+				s_until = s_elapsed;
+				stick_x = stick_y = 0.0f;
+			}
+			else
+			{
+				const float kPi = 3.14159265f;
+				float bearing = atan2f(dx, dy);      // (the game's yaw: 0 is +y, a quarter turn is +x)
+				float turn = bearing - yaw;
+				while (turn > kPi) turn -= 2.0f * kPi;
+				while (turn < -kPi) turn += 2.0f * kPi;
+				stick_x = turn * 2.0f;
+				if (stick_x > 1.0f) stick_x = 1.0f;
+				if (stick_x < -1.0f) stick_x = -1.0f;
+				stick_y = (turn > -0.45f && turn < 0.45f) ? 1.0f : 0.0f;
+			}
+		}
+	}
 	const unsigned int held = s_finished ? 0 : step->held;
 	snapshot->held = held;
 	snapshot->pressed = held & ~s_previous_held;
 	snapshot->released = s_previous_held & ~held;
-	snapshot->stick_x = step->stick_x;
-	snapshot->stick_y = step->stick_y;
+	snapshot->stick_x = stick_x;
+	snapshot->stick_y = stick_y;
 	s_previous_held = held;
 	if (s_finished)
 		s_running = false;

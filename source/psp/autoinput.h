@@ -24,6 +24,10 @@ int pspAutoInputFinished(void);
 int pspAutoInputStep(void);
 unsigned int pspAutoInputHeld(void);
 
+// What a `goto` step steers by: the player's feet and facing. The runtime provides it (cell_runtime.cpp); 0 when no
+// world is loaded yet, and the harness then holds the pad still.
+int pspAutoInputPose(float *x, float *y, float *yaw);
+
 #ifdef __cplusplus
 }
 #endif

@@ -123,6 +123,8 @@ void Session::aimAndActivate(const PlayerInput& in, bool menu)
 #if defined(__PSP__)
 	if (!menu && in.activate)
 	{
+		logf("use: tap on %d (%s), controls %d", target,
+			target >= 0 ? w.refs[target].id.c_str() : "nothing", w.controlsEnabled ? 1 : 0);
 		if (target >= 0 && w.controlsEnabled)
 			playerActivate(target);
 	}

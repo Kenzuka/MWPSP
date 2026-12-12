@@ -21,7 +21,14 @@ void setTexture(PlatformTexture* texture, unsigned int format, unsigned int widt
 	texture->width = static_cast<std::uint16_t>(width);
 	texture->height = static_cast<std::uint16_t>(height);
 	texture->stride = static_cast<std::uint16_t>(stride);
-	texture->format = static_cast<std::uint8_t>(format == ptx1::kRgb565 ? GU_PSM_5650 : GU_PSM_4444);
+	if (format == ptx1::kIndexed8)
+	{
+		texture->format = GU_PSM_T8;
+		// (the palette follows the indices, 16-byte aligned: the GE loads its CLUT from there)
+		texture->palette = static_cast<unsigned char*>(data) + ptx1::paletteOffset(stride, height);
+	}
+	else
+		texture->format = static_cast<std::uint8_t>(format == ptx1::kRgb565 ? GU_PSM_5650 : GU_PSM_4444);
 	texture->ownsData = true;
 }
 

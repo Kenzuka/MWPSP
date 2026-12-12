@@ -4,6 +4,49 @@
 
 See [RUNTIME_ISSUE_TRIAGE.md](RUNTIME_ISSUE_TRIAGE.md) for the active opening-scene issues and per-issue evidence. The user visually confirmed the lower hull stays visible without stripes, Jiub's eyes are red, and his face is upright. Source review found the opaque texture bug: PSP PTX RGB565 encoded red and blue in opposite bit positions from PSPSDK `GU_PSM_5650`. PTX1 is version 3 and the PSP conversion cache key is version 3. The user's existing original-derived package was converted in-place by swapping only those color bitfields; raw source reconversion was unavailable because Python `miniaudio` is missing.
 
+## Handoff 2026-12-12 (8-bit paletted textures: two exterior cells resident)
+
+Measured first, then fixed. `ext_m2_m10` needs **4.33 MB** of textures and its neighbour `ext_m2_m9` **11.06 MB** (8.6 MB of
+them not shared) at 16 bits — every one of those textures is a 256×256×2-byte blob — so the neighbour could never fit and
+outdoors stayed at one cell. Halving the bytes per texel is what makes two cells possible.
+
+- `source/platform/ptx1_format.hpp`: PTX1 gains format 3, **8-bit indices plus a 256-entry RGBA8888 palette** at the end of
+  the payload (palette offset aligned to 16, as the GE's CLUT load wants it). Old packages (formats 1 and 2) are still
+  valid; the version stays 3.
+- `source/platform/psp_texture.cpp`: format 3 becomes `GU_PSM_T8` with `texture->palette` pointing into the same block.
+  `source/psp/cell_renderer.cpp` loads the CLUT (`sceGuClutMode(GU_PSM_8888, …)`, `sceGuClutLoad(32, palette)`) before
+  drawing an indexed texture.
+- `tools/convert/psptexture.py`: `encode_indexed`, palette by median cut on the colours actually present, pixels mapped
+  through a 5-bit-per-channel lookup. On a real cell texture: 131,092 → 66,580 bytes, **PSNR 40.1 dB**, 0.1 s each.
+  `tools/convert/palettize.py` re-encodes a converted package's textures (in place or `--dry-run`, `--cell` to choose).
+- `source/mwrender/objects.cpp`: the cache's byte count is now one function (`platformTextureBytes`) used by both the add
+  and the release. Before that the indexed size was added and the 16-bit size subtracted, so the count wrapped to 4 GB.
+
+Result in PPSSPP (L3), same run as before: the 278 textures of the two Seyda Neen cells went **12.7 MB → 6.6 MB**, the
+first cell's texture spend fell `4,435 → 2,314 KB`, and **`ext_m2_m9` now loads whole** — `336 batches, 85,438 tris, 2 doors,
+3 sky, 13 actors, collision 15,706 tris, textures 4,444 KB, 0 missing` — where before it ended at 0 batches. A screenshot of
+the paletted exterior looks the same as the 16-bit one (no banding, HUD intact).
+
+What this exposed, measured on the next run: with **both** cells in, the heap is at 48 KB, and a build that *starts* in the
+bigger cell (`MWPSP_START_CELL=ext_m2_m9`) fails outright — `cell: ext_m2_m9.cel: 336 batches … textures 5895 KB` then
+`world: failed to load ext_m2_m9`, `16276 KB of heap used, biggest free block 48 KB`. So the port now has two cells in the
+worst case and needs the next step on memory (4-bit paletted textures, eviction of cells behind the player, or a smaller
+distant-land/sound budget) before a grid boundary can be crossed in this area.
+
+Scripted-run harness additions (`MWPSP_AUTOINPUT=1`, dev builds only): a `tap <button>` step (one frame, so the game sees
+a Use tap rather than a hold) and a `goto <x> <y>` step that steers the pad toward a world point using the player's pose
+(`pspAutoInputPose`, provided by the runtime). With them the door path is instrumented end to end:
+
+```
+use: tap on 8 (ex_nord_door_01), controls 1
+door: ex_nord_door_01 is shut (lock 100, gate 0)
+```
+
+That door is the census office's, locked at 100 until chargen ends — faithful to the original. The office has three other
+doors to Seyda Neen (unlocked), and the ship has `chargen_shipdoor`; none of those transition runs completed yet because
+straight-line pursuit keeps meeting furniture and NPCs inside the office, and the exterior walk needs the memory headroom
+above. That is the next task.
+
 ## Handoff 2026-12-12 (exterior check: Seyda Neen loads and renders)
 
 Built with `MWPSP_START_CELL=ext_m2_m10` (a Seyda Neen grid cell) and run in PPSSPP. `World::load` found the cell by its

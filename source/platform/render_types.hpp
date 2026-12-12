@@ -8,6 +8,7 @@
 struct PlatformTexture
 {
 	void* data = nullptr;
+	void* palette = nullptr;     // indexed textures: the 256 RGBA8888 entries, inside the same block as data
 	std::uint16_t width = 0, height = 0, stride = 0;
 	std::uint8_t format = 0, mipLevels = 0;
 	bool ownsData = false;

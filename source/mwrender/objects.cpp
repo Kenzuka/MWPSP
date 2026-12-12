@@ -17,6 +17,11 @@
 #include "platform/psp_memory.h"
 #include "components/files/zfile.hpp"
 #include "platform/mwc1_format.hpp"
+#include "platform/ptx1_format.hpp"
+
+#if defined(PSP)
+#include <pspgu.h>
+#endif
 
 #if !defined(PSP)
 #include <3ds.h>
@@ -349,6 +354,17 @@ static bool readShared(BoundedFileReader& f, Cell& cell, u32 version)
 
 volatile bool g_streamCancel = false;
 
+#if defined(PSP)
+// What a texture holds: 16-bit texels, or 8-bit indices with a 256-entry palette (the two places that add and subtract
+// it must agree, or the cache's own count wraps)
+static size_t platformTextureBytes(const PlatformTexture& tex)
+{
+	return tex.format == GU_PSM_T8
+		? ptx1::paletteOffset(tex.stride, tex.height) + ptx1::kPaletteBytes
+		: static_cast<size_t>(tex.stride) * tex.height * 2;
+}
+#endif
+
 struct TextureCache::Entry
 {
 	TextureHandle tex{};
@@ -405,7 +421,7 @@ static void tryLoad(TextureCache& c, TextureCache::Entry* e, const char* dataDir
 		e->tex = tex;
 		e->ok = true;
 		#if defined(PSP)
-		c.bytes += e->tex.stride * e->tex.height * 2;
+		c.bytes += platformTextureBytes(e->tex);
 		#else
 		c.bytes += C3D_TexCalcTotalSize(e->tex.size, e->tex.maxLevel);
 		#endif
@@ -485,7 +501,7 @@ void TextureCache::release(const std::string& name){
 	if (it->second->ok)
 	{
 		#if defined(PSP)
-		bytes -= it->second->tex.stride * it->second->tex.height * 2;
+		bytes -= platformTextureBytes(it->second->tex);
 		#else
 		bytes -= C3D_TexCalcTotalSize(it->second->tex.size, it->second->tex.maxLevel);
 		#endif

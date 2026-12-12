@@ -42,11 +42,17 @@ int Session::lockGate(int ref, const char* lockedSound)
 void Session::useDoor(int ref)
 {
 	Ref& r = w.refs[ref];
-	if (lockGate(ref, "LockedDoor") != 2)
+	const int gate = lockGate(ref, "LockedDoor");
+	if (gate != 2)
+	{
+		logf("door: %s is shut (lock %d, gate %d)", r.id.c_str(), (int)r.lockLevel, gate);
 		return;
+	}
 	if (r.hasDest)
 	{
 		int dest = r.destUnconverted ? -1 : r.destHasGrid ? w.gridCell(r.destGrid[0], r.destGrid[1]) : w.cellIndex(r.destCell);
+		logf("door: %s -> %s (unconverted %d, grid %d, index %d)", r.id.c_str(), r.destCell.c_str(),
+			r.destUnconverted ? 1 : 0, r.destHasGrid ? 1 : 0, dest);
 		if (dest < 0 && !r.destEnd)
 		{
 			notify(w.game.cellLabel(r.destCell) + " is not converted yet.");
