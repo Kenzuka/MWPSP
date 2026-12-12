@@ -42,6 +42,8 @@
 #include <pspkernel.h>
 
 std::string attrName(const World& world, int index);
+// (mwphysics/playerphysics.cpp: what last pushed the player's body back)
+extern const char* g_playerBlock;
 std::string skillName(const World& world, int index);
 std::string specName(const World& world, int index);
 
@@ -5174,6 +5176,9 @@ extern "C" void pspCellRuntimeLogProfile(unsigned int frames)
 		w.player.feet[0], w.player.feet[1], w.player.feet[2], w.player.yaw,
 		w.controlsEnabled ? 1 : 0, w.controlsOff, s_session.worldPaused() ? 1 : 0,
 		s_dbgMoveX, s_dbgMoveY, s_dbgLookX, s_dbgLookY);
+	// (what pushed the body back this frame: a wall of the mesh, a shut door, a person. A walk that stops has its reason)
+	if (g_playerBlock && *g_playerBlock)
+		logf("profile block: %s (feet %.0f %.0f %.0f)", g_playerBlock, w.player.feet[0], w.player.feet[1], w.player.feet[2]);
 	// (the opening's own scripts drive the ship: their states answer why the player is held still, and they change a
 	// handful of times a session, so only a change is written)
 	std::string hold;

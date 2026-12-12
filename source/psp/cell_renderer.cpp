@@ -222,12 +222,17 @@ void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const flo
 	}
 }
 
+// (the sky dome is drawn with the depth test off, around the camera: it must not write depth either, or it fills the
+// buffer at its own (near) depth and the sea beyond it never passes the test - the water was drawn every frame and
+// never seen)
+bool s_noDepthWrite;
+
 void setBlend(const CellBatch& batch)
 {
 	if (!(batch.flags & (BATCH_BLEND | BATCH_ADDITIVE)))
 	{
 		sceGuDisable(GU_BLEND);
-		sceGuDepthMask((batch.flags & BATCH_DECAL) ? GU_TRUE : GU_FALSE);
+		sceGuDepthMask((s_noDepthWrite || (batch.flags & BATCH_DECAL)) ? GU_TRUE : GU_FALSE);
 		return;
 	}
 	sceGuEnable(GU_BLEND);
@@ -235,7 +240,7 @@ void setBlend(const CellBatch& batch)
 		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_FIX, 0, 0x00FFFFFF);
 	else
 		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
-	sceGuDepthMask((batch.flags & BATCH_TEST) ? GU_FALSE : GU_TRUE);
+	sceGuDepthMask(s_noDepthWrite || (batch.flags & BATCH_TEST) ? GU_FALSE : GU_TRUE);
 }
 
 inline size_t alignGeometry(size_t value, size_t alignment)
@@ -385,6 +390,20 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 	const PlatformTexture* texture = useOverride ? overrideTexture : nullptr;
 	if (!useOverride && batch.tex >= 0 && static_cast<size_t>(batch.tex) < cell.textures.size())
 		texture = cell.textures[batch.tex];
+	// (the water surface, once: what it is made of - a blended batch that never shows means its alpha, its texture or
+	// its place in the queue, and this says which)
+	static int waterLogged;
+	if (waterLogged < 3 && !useOverride && batch.tex >= 0
+		&& static_cast<size_t>(batch.tex) < cell.textureNames.size()
+		&& cell.textureNames[batch.tex].compare(0, 6, "water_") == 0)
+	{
+		++waterLogged;
+		logf("water batch: %lu verts, %lu indices, flags %lu, vert0 u %.3f v %.3f colour %08lx at %.1f %.1f %.1f, texture %s (%d)",
+			(unsigned long)batch.numVerts, (unsigned long)batch.numIndices, (unsigned long)batch.flags,
+			(double)vertices[0].u, (double)vertices[0].v,
+			(unsigned long)vertices[0].color, (double)vertices[0].x, (double)vertices[0].y, (double)vertices[0].z,
+			cell.textureNames[batch.tex].c_str(), texture && texture->data ? 1 : 0);
+	}
 	// (the water surface: a scrolling batch textured with the cell's water picture - water_water00 - takes the frame
 	// due now, as the 3DS does, so the ripples change shape instead of one picture sliding)
 	if (s_waterFrameNow && (batch.flags & BATCH_SCROLL) && batch.tex >= 0
@@ -729,7 +748,10 @@ bool drawSky(const Cell& cell, World& world, const RenderCamera& camera)
 				tint[c] = world.weatherColour(1, c) + 0.13f;
 			tintPtr = tint;
 		}
-		if (!drawBatch(cell, cell.sky[i], centered, nullptr, 1.0f, tintPtr))
+		s_noDepthWrite = true;
+		const bool ok = drawBatch(cell, cell.sky[i], centered, nullptr, 1.0f, tintPtr);
+		s_noDepthWrite = false;
+		if (!ok)
 		{
 			sceGuEnable(GU_DEPTH_TEST);
 			return false;
