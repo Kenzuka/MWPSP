@@ -436,7 +436,8 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 	else
 	{
 		sceGuEnable(GU_CULL_FACE);
-		// Match the inherited renderer's GPU_CULL_BACK_CCW front-face convention.
+		// Match the inherited renderer's GPU_CULL_BACK_CCW front-face convention. (Tried GU_CW on the theory that the
+		// GE's y-down viewport flips the winding: it culls the dock and the ground instead, so CCW is right here.)
 		sceGuFrontFace(GU_CCW);
 	}
 	sceGumDrawArray(GU_TRIANGLES,
