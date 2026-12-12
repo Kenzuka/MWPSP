@@ -497,7 +497,14 @@ static bool readLibrary(ActorSet& set, Actor& a, const std::string& path, const 
 	FILE* f = zopen(path.c_str());
 	if (!f)
 	{
-		logf("actors: no %s", path.c_str());
+		// (a library that is on the card but cannot be read is out of memory, not missing: the two read very differently
+		// in a log, and the PSP's whole-file MWZ1 inflate needs the memory up front)
+		struct stat st;
+		if (stat(path.c_str(), &st) == 0)
+			logf("actors: %s is there (%ld bytes) but could not be read (%lu KB linear free)",
+				path.c_str(), (long)st.st_size, (unsigned long)(linearSpaceFree() / 1024));
+		else
+			logf("actors: no %s", path.c_str());
 		return true;              // drawn without meshes, but the cell still loads
 	}
 	char magic[4];
