@@ -1,5 +1,49 @@
 # PSP port status
 
+## Handoff 2026-12-13 (first cell crossing, dialogue and inventory verified; Seyda Neen's texture wall measured)
+
+Verified in PPSSPP (L3). Physical PSP (L4/L5) still **NOT RUN**.
+
+**A boundary crossing, on the ground.** On a region package whose walkable rectangle contains the cells (`--towns "Seyda
+Neen" --margin 9`: 464 cells, 277 actors, 5.7 MB of game data, 2 interiors), a scripted walk south from `ext_m7_0` across
+`y=0` logs:
+
+```
+world: outside in Bitter Coast Region (2 cells loaded), linear free 8448 KB
+world: outside in Bitter Coast Region (-7 -1)
+profile state: t28.0 grid -7,-1 player=(-52743.59,-44.64,212.18) ...
+profile body: swim 0 ground 1 vz 0 waterZ 0
+cellmem: Bitter Coast Region entered, 5040 KB linear free (visit 2): textures 1737, cells 2321, actors 706
+```
+
+Two cells resident, 16 actors inflated, standing on land (not swimming, no fall, no held-at-edge), frame 26.0 ms (draw
+10.1: two full cells). The earlier failures were not steering: `MWPSP_START_CELL` had selected a horizon-ring cell whose
+spawn lies outside the package's walkable rectangle, so `clampPlayerToBounds` pinned the feet to the rectangle's corner.
+
+**Neighbours wait for room for their whole read.** `g_profile.streamMinFree` is 5 MB as before and 8 MB on PSP: a 3 MB
+cell begun with 5.8 MB free ran the heap to its last kilobytes (`new` for 3 KB returned null, 18.3 MB in use) and stopped
+the game mid-load.
+
+**Dialogue and inventory.** In the census office, `tap` on Socucius Ergalla gives `use: tap on 2 (chargen class)` and
+`screen 1 menu 1 dialogue 1`, with a wrapped greeting, service rows and the footer legend; `circle` held opens the
+inventory (`INVENTORY`, `GOLD 100`, iron dagger / common pants, shirt, shoes, `WEIGHT 3`, control hints). Screenshot
+review found and fixed three UI defects: `uiText` cut every string at 30 characters (the hints ended mid-word), the 5×7
+font had no punctuation at all (`LEFT/RIGHT` drew as `LEFT RIGHT`, `FILTER:` as `?? TILTED OIL`), and the filter/weight
+lines overlapped the item rows. The harness's `tap` also pressed nothing; it now sends CROSS.
+
+**The blocker this exposed — Seyda Neen's town cell.** `ext_m2_m9` (336 batches, 85,438 triangles, 13 actors) needs
+**5,895 KB of textures and 1,938 KB of geometry**; with the 5.7 MB of game tables the heap is left with **416 KB**. A
+session that starts inside this cell hangs before its first profile second, and no neighbour can ever load. The cells
+around it (`ext_m2_m10`, 152 KB) fit, so the town itself is the pressure point — exactly where the main quest begins.
+
+This is a maintainer decision: keeping the original textures at full resolution does not fit beside the game tables on
+the PSP. The options are (a) downscale the largest tiling textures (visual compromise, needs approval), (b) keep them and
+stream textures per batch from the card (no visual loss, large renderer change), or (c) 4-bit palettes where the colours
+allow it (measured: only 6 of 278 textures have ≤16 colours, so this buys little).
+
+Reproduce: `MW3DS_PROFILE=psp MW3DS_OUT=out/region9 /tmp/mwpsp-conv/bin/python tools/convert/level.py --towns "Seyda Neen"
+--margin 9 --interiors office --jobs 14`, then `python3 tools/convert/palettize.py out/region9`.
+
 ## Exterior renderer follow-up
 
 The PSP world pass now draws visible loaded neighboring cells and fills gaps with coarse terrain
