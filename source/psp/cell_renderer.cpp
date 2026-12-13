@@ -684,6 +684,18 @@ int drawExteriorFallback(const Cell& here, const World& world, const WorldView& 
 			if (!drawBatch(here, batch, nullptr, nullptr, 1.0f, nullptr, waterTexture, water))
 				return -1;
 			++draws;
+			// (the cell's big objects - buildings, walls, towers - as the converter simplified them: with the coarse land
+			// they are what makes a distant village look like a village instead of a bare hillside)
+			if (!water)
+				for (const DistantCell& distant : distantCells())
+					if (distant.gx == gx && distant.gy == gy && distant.statics.verts && distant.statics.numIndices >= 3
+						&& view.visible(distant.statics.bmin, distant.statics.bmax))
+					{
+						if (!drawBatch(here, distant.statics))
+							return -1;
+						++draws;
+						break;
+					}
 		}
 	return draws;
 }
