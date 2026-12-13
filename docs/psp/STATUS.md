@@ -35,9 +35,24 @@ reload: free after the session        4,189 KB destructor
 world: outside in Seyda Neen (0 cells loaded), linear free 32 KB
 ```
 
-On the retry the destructor leaves 8.6 MB free, but the kept game tables (5.7 MB) and distant land leave
-too little for the town cell's ~8 MB, so `ext_m2_m9` still fails to load from a save. The reload budget
-(or reading the cell before the kept data) is the next fix.
+The reload's fixes so far: `cellLoad` now takes its texture budget from the heap it actually finds
+(largest block + spare, less a reserve; 4 MB normally, 8 MB when a save is loading), and a save's load
+frees the distant land before reading the cell and skips it for that session. The saved cell now loads
+with 0 missing textures and the session starts:
+
+```
+cell: ext_m2_m9.cel: texture budget 855 KB of 3584 KB: the heap has 9047 KB for everything
+cell: ext_m2_m9.cel: 336 batches, 85,438 tris, 13 actors, geometry 1,938 KB,
+      textures 866 KB (0 missing, 196 deferred)
+world: outside in Seyda Neen (1 cells loaded), linear free 688 KB
+cellmem: Seyda Neen entered, 224 KB linear free: textures 1412, cells 1938, actors 1125, sounds 247 KB
+frame 55.4 ms (update 30.2, draw 11.5)  [the first seconds, while the save's objects stream in]
+```
+
+It is not playable yet: the save writes cell `ext_m2_m10` while the player stands in `ext_m2_m9` (the
+world's current cell did not follow the feet on this start path), so the reload enters `m2_m10` and then
+streams `m2_m9` — two cells, 0 KB free, frames 55-365 ms. The saved cell and the saved position must agree
+before the reload can be called working; that is the next fix.
 
 **Draw cost did not move.** The batches now draw in a texture-sorted order (`Cell::drawOrder`) and a batch
 whose nearest point is past the cell's fog end is skipped; at Fargoth's corner the frame stayed
