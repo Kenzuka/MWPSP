@@ -177,17 +177,46 @@ const unsigned char* uiGlyph(char c)
 		{ 0x3e,0x49,0x49,0x49,0x32 }, { 0x01,0x71,0x09,0x05,0x03 }, { 0x36,0x49,0x49,0x49,0x36 },
 		{ 0x26,0x49,0x49,0x49,0x3e }
 	};
+	// (the marks the game's own text uses: the labels above cut theirs, and a name like Morrowind's "Dagoth Ur's
+	// 'Sunder'" or a line's punctuation must not run its words together. A column is 5 cells wide, a row a bit, top
+	// first, as the letters above)
+	static const unsigned char punctuation[][5] = {
+		{ 0x00,0x00,0x40,0x00,0x00 },   // .
+		{ 0x00,0x00,0x60,0x00,0x00 },   // ,
+		{ 0x00,0x00,0x24,0x00,0x00 },   // :
+		{ 0x00,0x50,0x24,0x00,0x00 },   // ;
+		{ 0x03,0x00,0x00,0x00,0x00 },   // '
+		{ 0x03,0x00,0x03,0x00,0x00 },   // "
+		{ 0x40,0x30,0x08,0x06,0x01 },   // /
+		{ 0x08,0x08,0x3e,0x08,0x08 },   // +
+		{ 0x08,0x08,0x08,0x08,0x08 },   // -
+		{ 0x00,0x00,0x5f,0x00,0x00 },   // !
+		{ 0x02,0x01,0x51,0x09,0x06 },   // ?
+		{ 0x00,0x1c,0x22,0x41,0x00 },   // (
+		{ 0x00,0x41,0x22,0x1c,0x00 },   // )
+		{ 0x23,0x13,0x08,0x64,0x62 },   // %
+		{ 0x14,0x08,0x3e,0x08,0x14 },   // *
+		{ 0x08,0x14,0x22,0x41,0x00 },   // <
+		{ 0x00,0x41,0x22,0x14,0x08 },   // >
+		{ 0x41,0x41,0x41,0x41,0x41 },   // _
+	};
+	static const char punctuationKeys[] = ".,:;'\"/+-!?()%*<>_";
 	if (c >= 'a' && c <= 'z')
 		c = static_cast<char>(c - 'a' + 'A');
 	if (c >= 'A' && c <= 'Z')
 		return glyphs[c - 'A'];
-	return c >= '0' && c <= '9' ? digits[c - '0'] : nullptr;
+	if (c >= '0' && c <= '9')
+		return digits[c - '0'];
+	for (int i = 0; punctuationKeys[i]; ++i)
+		if (punctuationKeys[i] == c)
+			return punctuation[i];
+	return nullptr;
 }
 
 void uiText(const char* text, float x, float y, unsigned int color)
 {
 	int chars = 0, count = 0;
-	for (int i = 0; text[i] && i < 30; ++i)
+	for (int i = 0; text[i]; ++i)
 	{
 		const unsigned char* glyph = uiGlyph(text[i]);
 		if (!glyph)
@@ -2484,12 +2513,12 @@ void drawPspInventory(Session& session)
 	static const char* const tabNames[5] = { "All", "Weapon", "Apparel", "Magic", "Misc" };
 	const int tab = std::max(0, std::min(session.invTab, 4));
 	const std::string filter = "FILTER: " + session.w.game.gmstLabel(tabKeys[tab], tabNames[tab]) + "  LEFT/RIGHT";
-	uiText(filter.c_str(), 46.0f, 51.0f, GU_RGBA(205,184,145,255));
+	uiText(filter.c_str(), 46.0f, 50.0f, GU_RGBA(205,184,145,255));
 	char gold[24];
 	snprintf(gold, sizeof(gold), "GOLD %d", session.w.itemCount("gold_001"));
 	uiText(gold, 342.0f, 35.0f, GU_RGBA(205, 184, 145, 255));
 	if (rows.empty())
-		uiText("NO ITEMS", 48.0f, 66.0f, GU_RGBA(205, 184, 145, 255));
+		uiText("NO ITEMS", 48.0f, 68.0f, GU_RGBA(205, 184, 145, 255));
 	const int first = std::max(0, s_inventoryFocus - 4);
 	const int last = std::min(static_cast<int>(rows.size()), first + 8);
 	for (int i = first; i < last; ++i)
@@ -2501,7 +2530,7 @@ void drawPspInventory(Session& session)
 			label += " X " + std::to_string(item.count);
 		if (item.equipped)
 			label = "* " + label;
-		const float y = 62.0f + (i - first) * 18.0f;
+		const float y = 68.0f + (i - first) * 17.0f;
 		if (i == s_inventoryFocus)
 			uiRect(40.0f, y - 2.0f, 400.0f, 17.0f, GU_RGBA(77, 59, 34, 255));
 		uiText(label.c_str(), 48.0f, y, i == s_inventoryFocus
@@ -2515,11 +2544,11 @@ void drawPspInventory(Session& session)
 		{
 			char details[32];
 			snprintf(details, sizeof(details), "WEIGHT %d", static_cast<int>(object->weight * item.count));
-			uiText(details, 48.0f, 216.0f, GU_RGBA(205, 184, 145, 255));
+			uiText(details, 48.0f, 203.0f, GU_RGBA(205, 184, 145, 255));
 		}
 	}
-	uiText("CROSS USE  SQUARE DROP  TRI ENCHANT", 46.0f, 224.0f, GU_RGBA(205,184,145,255));
-	uiText("L+DPAD QUICKKEY  L+TRI CHARGE  CIRCLE BACK", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("CROSS USE  SQUARE DROP  TRI ENCHANT", 46.0f, 219.0f, GU_RGBA(205,184,145,255));
+	uiText("L+DPAD QUICKKEY  L+TRI CHARGE  CIRCLE BACK", 46.0f, 234.0f, GU_RGBA(205, 184, 145, 255));
 	if (session.dropCounting)
 	{
 		const bool hasSelection = !rows.empty() && s_inventoryFocus >= 0 && s_inventoryFocus < static_cast<int>(rows.size());
