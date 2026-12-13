@@ -832,7 +832,12 @@ void cellFree(Cell& cell, TextureCache& cache)
 		lockedLinearFree(m.colors);
 	for (auto& d : cell.doors)
 		freeBatches(d.batches);
-	for (auto& name : cell.textureNames)
-		cache.release(name);
+	// (only the names this cell actually acquired a reference for: under a texture budget the rest are deferred, and
+	// releasing a deferred name would take a neighbour's - or an actor's - reference off a texture still in use, freeing
+	// it under the GE. That is what drew Seyda Neen's walls as rainbow noise)
+	const size_t held = std::min(cell.textures.size(), cell.textureNames.size());
+	for (size_t i = 0; i < held; ++i)
+		if (cell.textures[i])
+			cache.release(cell.textureNames[i]);
 	cell = Cell();
 }

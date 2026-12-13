@@ -80,7 +80,7 @@ void consoleProfileInit(bool new3ds, size_t heapBytes)
 	// Seyda Neen's town cell is 233 textures, 5,895 KB, beside 5.7 MB of game tables: it cannot hold them all with room
 	// to play. The nearest 3.5 MB stay, the rest give way to the town ahead and come back behind the player
 	p.cellTextureBudget = 3584u << 10;
-	p.cellTextureStreaming = false;   // (reads during play corrupt palettes in PPSSPP: see the header)
+	p.cellTextureStreaming = true;
 #endif
 	p.spriteBudget = p.slowCpu ? 200 : 400;
 	p.spriteBudgetMin = p.slowCpu ? 100 : 200;
