@@ -29,11 +29,21 @@ after   frame 25.8-29.5 ms  draw 8.9-12.4 (actors 1.0, expand 5.7 with the playe
 took a third of a second on a full heap) ran every half second and showed as 20-28 ms a frame of "stream". It is probed
 every ten seconds now; steady state is 0.07-0.10 ms.
 
-**Open fault: textures read during play have corrupt palettes** (rainbow walls; the files decode correctly on the host,
-so it is the live path or the emulator's handling of it). `g_profile.cellTextureStreaming` is false on PSP until that is
-understood: the load-time budget still bounds the cell, but a town cannot stream its textures while walking yet. The
-resident-bytes line also printed absurd totals (777,637 KB / 4,094,046 KB) while streaming was on, another sign of
-handles going stale in that path.
+**The rainbow walls were a use-after-free, now fixed.** `cellFree` released *every* name in `cell.textureNames`. A
+deferred texture has a name and no handle, so that release took a reference off a texture another cell or an actor still
+held and freed it under the GE; the resident-bytes line's absurd totals (777,637 KB / 4,094,046 KB) came from the same
+freed handles. `cellFree` now releases only slots that hold a handle, and streaming reads are clean:
+
+```
+tex: 157 resident textures (3,581 KB) across 1 cells, free 1,184 KB
+tex: 179 resident textures (4,068 KB) across 1 cells, free   882 KB
+```
+
+`g_profile.cellTextureStreaming` is on: the town's textures follow the player (the screenshot at Fargoth's corner shows
+the stone tower, timber walls, ground and people correctly textured; only the far end of town stays in vertex colours).
+A 3.0 MB budget was tried for headroom and starved the view model instead (`no block of 227 KB`, 16 KB free), so 3.5 MB
+stays. The worst spot measured in Seyda Neen is **33.2-34.4 ms** a frame (update 3.0, draw 14.4, vblank 15.3-16.8) — 29-30
+fps, not comfortably above the line; the 336 batches' state changes and CLUT loads are the next draw-side target.
 
 **Dialogue interaction.** The harness gains `face x y` (goto's steering without the walk) so a tap can be aimed. With
 it, Ergalla's dialogue rows are selected with DOWN + CROSS, and TRAINING opens with his skills and prices
