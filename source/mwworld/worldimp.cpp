@@ -642,7 +642,10 @@ bool World::load(const char* dir, const std::string& startCell)
 		if (!gameLoad(game, path))
 			return false;
 	}
-	distantLoad(dir);
+	if (g_profile.skipDistantOnLoad)
+		logf("world: distant land skipped for the save load (its memory is the saved cell's)");
+	else
+		distantLoad(dir);
 	if (g_sharedSkeletons.empty())
 	{
 		snprintf(path, sizeof(path), "%s/cells/skeletons.skl", dir);

@@ -45,6 +45,8 @@ struct ConsoleProfile
 	bool streamWaitsForBlock;        // a cell streams in only when the heap has a block big enough for it
 	unsigned streamMinFree;          // ... and only with this much linear memory left (a big cell's read needs more than
 	                                 // its own texture and geometry bytes: its buffers, objects and actors come besides)
+	bool reloadingSave = false;     // a save's session is starting: the heap already holds the kept tables and distant
+	bool skipDistantOnLoad = false; // the distant land was let go for a save's load: no horizon for this session
 	bool cellTextureStreaming;      // a budgeted cell's textures follow the player after the load
 	size_t cellTextureBudget;       // the bytes of one cell's textures kept resident (0: all of them, as on the 3DS).
 	                                 // A town whose whole set does not fit is held to the budget by distance

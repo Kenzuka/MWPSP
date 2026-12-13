@@ -649,6 +649,25 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 	}
 
 	bool ok = readBatches(reader, cell.batches, cell, h.version);
+	// What the heap can give right now (the largest block a real allocation gets, plus the arena's spare). A save's load
+	// runs with the game tables and the distant land already kept, and the same 3.5 MB of textures that fits at boot then
+	// leaves nothing for the cell's geometry, objects and actors: the texture budget shrinks to what is actually there,
+	// less a reserve for all the rest, and the streaming pass fills in as the player looks around
+	const size_t available = heapLargestBlock() + pspHeapFreeBytes();
+	size_t textureBudget = g_profile.cellTextureBudget;
+	if (textureBudget)
+	{
+		// (geometry, collision, objects, actors, the read context, the view model; a save's load starts with the kept
+		// tables and distant land already in the heap, so it must keep more back)
+		const size_t reserve = (g_profile.reloadingSave ? 8u : 4u) << 20;
+		const size_t afford = available > reserve ? available - reserve : 0;
+		if (afford < textureBudget)
+			textureBudget = afford;
+		if (textureBudget < g_profile.cellTextureBudget)
+			logf("cell: %s: texture budget %lu KB of %lu KB: the heap has %lu KB for everything",
+				cellFile, (unsigned long)(textureBudget / 1024), (unsigned long)(g_profile.cellTextureBudget / 1024),
+				(unsigned long)(available / 1024));
+	}
 	// The room its textures will want, from what they have taken so far (a cell's own files are not read twice to find
 	// out): not enough and the cell waits for a later frame rather than loading half of itself
 	if (ok && numTextures)
@@ -659,13 +678,13 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 				++fresh;
 		const size_t average = cache.averageBytes();
 		size_t wanted = average ? average * fresh : 0;
-		if (g_profile.cellTextureBudget && wanted > g_profile.cellTextureBudget)
-			wanted = g_profile.cellTextureBudget;
-		if (wanted && heapLargestBlock() + pspHeapFreeBytes() < wanted)
+		if (textureBudget && wanted > textureBudget)
+			wanted = textureBudget;
+		if (wanted && available < wanted)
 		{
 			logf("cell: %s: %lu of its %lu textures are new and want about %lu KB, %lu KB can be had: it waits",
 				cellFile, (unsigned long)fresh, (unsigned long)numTextures, (unsigned long)(wanted / 1024),
-				(unsigned long)((heapLargestBlock() + pspHeapFreeBytes()) / 1024));
+				(unsigned long)(available / 1024));
 			ok = false;
 		}
 	}
@@ -677,7 +696,7 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 		// their vertex colours, as any missing texture is) and the streaming pass brings the near ones back and forth
 		std::vector<u32> order;
 		std::vector<float> best;
-		if (g_profile.cellTextureBudget && numTextures)
+		if (textureBudget && numTextures)
 		{
 			order.resize(numTextures);
 			for (u32 i = 0; i < numTextures; ++i)
@@ -707,7 +726,7 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 		{
 			const u32 i = order.empty() ? k : order[k];
 			const std::string& name = cell.textureNames[i];
-			if (g_profile.cellTextureBudget && used >= g_profile.cellTextureBudget)
+			if (textureBudget && used >= textureBudget)
 			{
 				cell.textures[i] = nullptr;
 				++deferred;

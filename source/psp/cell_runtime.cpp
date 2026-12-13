@@ -3355,6 +3355,14 @@ bool restartSessionFromSave(const std::string& path)
 	s_ownedSavePath = newGame ? std::string() : path;
 	s_session.dataDir = s_dataRoot.c_str();
 	const char* savePath = newGame ? nullptr : s_ownedSavePath.c_str();
+	g_profile.reloadingSave = !newGame;
+	if (!newGame)
+	{
+		// (the distant land stayed from the last session; a save's load has the tables kept as well and the cell needs
+		// the room more than the far horizon does. It comes back with the next new game)
+		distantFree();
+		g_profile.skipDistantOnLoad = true;
+	}
 	if (s_session.start(s_dataRoot.c_str(), newGame ? s_startCell : std::string(), savePath))
 	{
 		pspInputSetDeadZone(g_stickZonePct / 100.0f);
@@ -3367,9 +3375,13 @@ bool restartSessionFromSave(const std::string& path)
 		s_menuMode = 0;
 		s_menuFocus = 0;
 		s_menuNotice = false;
+		g_profile.reloadingSave = false;
+		g_profile.skipDistantOnLoad = false;
 		return true;
 	}
 
+	g_profile.reloadingSave = false;
+	g_profile.skipDistantOnLoad = false;
 	pspLogf("save load failed for %s; restoring starting cell", path.c_str());
 	pspLogf("reload: free before shutdown %lu KB", (unsigned long)(pspHeapFreeBytes() / 1024));
 	s_session.shutdown();
