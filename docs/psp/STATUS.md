@@ -1,5 +1,46 @@
 # PSP port status
 
+## Handoff 2026-12-13 (Seyda Neen enterable on a texture budget; actors culled; the live-read palette fault)
+
+PPSSPP (L3) only; physical PSP (L4/L5) still **NOT RUN**.
+
+**The town cell loads and plays.** Seyda Neen's `ext_m2_m9` is 233 textures, 5,895 KB, beside 5.7 MB of game tables.
+Loading all of them ran the heap dry (`18,331 KB in use`, `new` for 203 KB returned null) and the game stopped before
+its first profile second. The loader now reads to `g_profile.cellTextureBudget` (3.5 MB on PSP, unlimited on 3DS),
+nearest the player's feet first; the rest are deferred and drawn in their vertex colours:
+
+```
+cell: ext_m2_m9.cel: 336 batches, 85,438 tris, 13 actors, geometry 1,938 KB, textures 3,594 KB (0 missing, 80 deferred)
+start: Seyda Neen, chargen skipped, feet -12104 -74572 364
+bootstrap clean exit
+profile body: swim 0 ground 1 vz 0 waterZ 0
+```
+
+**Actors no longer expand off-screen.** A box around each actor is frustum-tested before its meshes are expanded; in the
+square that took actors from 19.8 ms to 1.0 ms a frame:
+
+```
+before  frame 54.5 ms  draw 27.3 (actors 19.8, expand 19.4)
+after   frame 25.8-29.5 ms  draw 8.9-12.4 (actors 1.0, expand 5.7 with the player's body)
+        standing in the square: 17-19 ms
+```
+
+**The heap probe is out of the streaming pass.** `heapLargestBlock()` (13 real mallocs, one a failed 128 MB request that
+took a third of a second on a full heap) ran every half second and showed as 20-28 ms a frame of "stream". It is probed
+every ten seconds now; steady state is 0.07-0.10 ms.
+
+**Open fault: textures read during play have corrupt palettes** (rainbow walls; the files decode correctly on the host,
+so it is the live path or the emulator's handling of it). `g_profile.cellTextureStreaming` is false on PSP until that is
+understood: the load-time budget still bounds the cell, but a town cannot stream its textures while walking yet. The
+resident-bytes line also printed absurd totals (777,637 KB / 4,094,046 KB) while streaming was on, another sign of
+handles going stale in that path.
+
+**Dialogue interaction.** The harness gains `face x y` (goto's steering without the walk) so a tap can be aimed. With
+it, Ergalla's dialogue rows are selected with DOWN + CROSS, and TRAINING opens with his skills and prices
+(SNEAK 5 → 6, 57G) — a dialogue row's branch rendered end to end. A live training purchase and save/load are **not yet**
+exercised; Fargoth wanders from his reference position, so blind aiming cannot reach him (a `face npc <id>` step using the
+live actor position is the next harness addition).
+
 ## Handoff 2026-12-13 (first cell crossing, dialogue and inventory verified; Seyda Neen's texture wall measured)
 
 Verified in PPSSPP (L3). Physical PSP (L4/L5) still **NOT RUN**.
