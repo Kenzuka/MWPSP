@@ -49,10 +49,18 @@ cellmem: Seyda Neen entered, 224 KB linear free: textures 1412, cells 1938, acto
 frame 55.4 ms (update 30.2, draw 11.5)  [the first seconds, while the save's objects stream in]
 ```
 
-It is not playable yet: the save writes cell `ext_m2_m10` while the player stands in `ext_m2_m9` (the
-world's current cell did not follow the feet on this start path), so the reload enters `m2_m10` and then
-streams `m2_m9` — two cells, 0 KB free, frames 55-365 ms. The saved cell and the saved position must agree
-before the reload can be called working; that is the next fix.
+The reloaded session **is at the saved position and playing**:
+
+```
+profile state: screen 0 menu 0 ... cell Seyda Neen grid -2,-9
+               player=(-10826.65,-71259.99,187.08)
+frame 55.4 ms (update 30.2, draw 11.5)   [first seconds after the load]
+```
+
+But the same save writes cell `ext_m2_m10` while the player stands in `ext_m2_m9` (the world's current cell
+did not follow the feet on this start path), so the load enters `m2_m10` and then streams `m2_m9`: two
+cells, 0 KB free, 196 deferred textures and 55 ms. The saved cell and the saved position must agree, and the
+second cell must not load, before the reload meets the 30 fps and fidelity goals; that is the next fix.
 
 **Draw cost did not move.** The batches now draw in a texture-sorted order (`Cell::drawOrder`) and a batch
 whose nearest point is past the cell's fog end is skipped; at Fargoth's corner the frame stayed
