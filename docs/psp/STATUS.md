@@ -24,9 +24,20 @@ save: ms0:/PSP/GAME/MWPSP/saves/save_001.json written (Seyda Neen): 11 KB in 54 
       (put together 3, packed 23, card 28), file 3 KB, 1 cells' changes kept, 24 refs changed
 ```
 
-Loading it back in the same session is **not verified**: the reload keeps the game data and re-reads
-`ext_m2_m9`, and its textures start failing (`cell: texture failed ... tx_siltstrider_skin_04.ptx`), so the
-old world's memory is not all returned before the new cell reads. The reload teardown is the next fix.
+Loading it back in the same session is **not verified**. `TextureCache` had no destructor (a torn-down
+session dropped its entry pointers and left their textures allocated); it now frees them, and the reload
+drains after the destructor. The measured stages:
+
+```
+reload: free before shutdown            893 KB
+reload: free after shutdown (cells)   3,072 KB
+reload: free after the session        4,189 KB destructor
+world: outside in Seyda Neen (0 cells loaded), linear free 32 KB
+```
+
+On the retry the destructor leaves 8.6 MB free, but the kept game tables (5.7 MB) and distant land leave
+too little for the town cell's ~8 MB, so `ext_m2_m9` still fails to load from a save. The reload budget
+(or reading the cell before the kept data) is the next fix.
 
 **Draw cost did not move.** The batches now draw in a texture-sorted order (`Cell::drawOrder`) and a batch
 whose nearest point is past the cell's fog end is skipped; at Fargoth's corner the frame stayed
