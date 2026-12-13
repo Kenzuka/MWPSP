@@ -536,11 +536,28 @@ struct WorldView
 int drawCellGeometry(const Cell& cell, const WorldView& view, const World* world, bool decals)
 {
 	int draws = 0;
-	for (std::size_t i = 0; i < cell.batches.size(); ++i)
+	// (the order by texture, and nothing entirely past the fog: a batch whose nearest point is beyond the fog's end is
+	// already the fog colour, and expanding its vertices every frame was part of the town's draw cost)
+	const bool ordered = cell.drawOrder.size() == cell.batches.size();
+	const float fogLimit = cell.fogEnd > 0.0f ? cell.fogEnd + 512.0f : 0.0f;
+	for (std::size_t k = 0; k < cell.batches.size(); ++k)
 	{
+		const std::size_t i = ordered ? cell.drawOrder[k] : k;
 		const CellBatch& batch = cell.batches[i];
 		if (bool(batch.flags & BATCH_DECAL) != decals || !view.visible(batch.bmin, batch.bmax))
 			continue;
+		if (fogLimit > 0.0f)
+		{
+			float d2 = 0.0f;
+			for (int a = 0; a < 3; ++a)
+			{
+				const float v = view.camera.pos[a] < batch.bmin[a] ? batch.bmin[a] - view.camera.pos[a]
+					: view.camera.pos[a] > batch.bmax[a] ? view.camera.pos[a] - batch.bmax[a] : 0.0f;
+				d2 += v * v;
+			}
+			if (d2 > fogLimit * fogLimit)
+				continue;
+		}
 		const float center[3] = { (batch.bmin[0] + batch.bmax[0]) * 0.5f,
 			(batch.bmin[1] + batch.bmax[1]) * 0.5f, (batch.bmin[2] + batch.bmax[2]) * 0.5f };
 		if (!drawOrDefer(cell, batch, view.camera, center, nullptr, nullptr, 1.0f, nullptr, nullptr, false, 0.0f, 0.0f,

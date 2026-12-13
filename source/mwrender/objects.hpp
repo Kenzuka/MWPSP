@@ -164,6 +164,7 @@ struct Cell
 	std::vector<TextureHandle*> textures; // from the TextureCache; nullptr = missing
 	std::vector<std::string> textureNames;
 	std::vector<CellBatch> batches;
+	std::vector<u32> drawOrder;           // batches by texture: the PSP's state changes come in runs (cellLoad)
 	std::vector<CellBatch> shared;        // format 11: the shared models' batches (SharedModel), in their own space
 	std::vector<SharedModel> models;
 	std::vector<SharedPlace> places;

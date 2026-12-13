@@ -27,6 +27,10 @@ unsigned int pspAutoInputHeld(void);
 // What a `goto` step steers by: the player's feet and facing. The runtime provides it (cell_runtime.cpp); 0 when no
 // world is loaded yet, and the harness then holds the pad still.
 int pspAutoInputPose(float *x, float *y, float *yaw);
+// A live actor's position by id (the harness aims at where a person stands now, not where the ESM placed them)
+int pspAutoInputTarget(const char *id, float *x, float *y);
+// The Use action on a named reference (the harness's way into a dialogue without a lucky aim)
+int pspAutoInputTalk(const char *id);
 
 #ifdef __cplusplus
 }

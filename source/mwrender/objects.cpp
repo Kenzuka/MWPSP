@@ -708,7 +708,18 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 				}
 			}
 		}
-		cell.textureDeferred = deferred;
+			// The order the batches are drawn in: by texture, so the GE's texture and CLUT changes come in runs
+		cell.drawOrder.resize(cell.batches.size());
+		for (size_t i = 0; i < cell.drawOrder.size(); ++i)
+			cell.drawOrder[i] = static_cast<u32>(i);
+		std::stable_sort(cell.drawOrder.begin(), cell.drawOrder.end(), [&](u32 a, u32 b) {
+			const CellBatch& x = cell.batches[a];
+			const CellBatch& y = cell.batches[b];
+			if (x.tex != y.tex)
+				return x.tex < y.tex;
+			return (x.flags & (BATCH_BLEND | BATCH_TEST | BATCH_DECAL)) < (y.flags & (BATCH_BLEND | BATCH_TEST | BATCH_DECAL));
+		});
+	cell.textureDeferred = deferred;
 #if defined(MWPSP_PROFILE)
 		if (deferred && !order.empty())
 		{

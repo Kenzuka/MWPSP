@@ -5274,6 +5274,34 @@ extern "C" int pspAutoInputPose(float* x, float* y, float* yaw)
 	return 1;
 }
 
+extern "C" int pspAutoInputTarget(const char* id, float* x, float* y)
+{
+	if (!s_loaded || !id || !*id || !x || !y)
+		return 0;
+	World& w = s_session.w;
+	const int ref = w.findRefAnywhere(id);
+	if (ref < 0 || static_cast<size_t>(ref) >= w.refs.size())
+		return 0;
+	*x = w.refs[ref].pos[0];
+	*y = w.refs[ref].pos[1];
+	return 1;
+}
+
+extern "C" int pspAutoInputTalk(const char* id)
+{
+	if (!s_loaded || !id || !*id)
+		return 0;
+	World& w = s_session.w;
+	const int ref = w.findRefAnywhere(id);
+	if (ref < 0)
+	{
+		logf("autoinput: talk to %s: no such reference", id);
+		return 0;
+	}
+	s_session.playerActivate(ref);
+	return 1;
+}
+
 extern "C" int pspCellRuntimeDraw(void)
 {
 	if (!s_loaded)

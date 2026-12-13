@@ -29,6 +29,8 @@ typedef struct
 	// (`goto x y`: steer the pad toward that point instead of holding fixed inputs; `face x y`: turn to it, not walk)
 	int goto_step;
 	int face_step;
+	int talk_step;
+	char target[64];        // (`goto npc <id>` / `face npc <id>`: resolved from the live actor each frame)
 	float goto_x, goto_y;
 } Step;
 
@@ -90,7 +92,7 @@ int pspAutoInputLoad(const char *path)
 	while (s_step_count < MAX_STEPS && fgets(line, (int)sizeof(line), input))
 	{
 		// (a step lasts 400 ms unless it gives its own length)
-		Step step = { 400000, 0, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0 };
+		Step step = { 400000, 0, 0.0f, 0.0f, 0, 0, 0, { 0 }, 0.0f, 0.0f };
 		bool has_length = false;
 		bool has_stick = false;
 		int field = 0;
@@ -137,6 +139,37 @@ int pspAutoInputLoad(const char *path)
 				step.goto_y = strtof(cursor, &end);
 				if (end != cursor)
 					cursor = end;
+				// (`npc <id>`: the point is the person's live position, asked for every frame)
+				{
+					char *scan = cursor;
+					while (*scan == ' ' || *scan == '\t')
+						++scan;
+					if (strncmp(scan, "npc", 3) == 0 && (scan[3] == ' ' || scan[3] == '\t'))
+					{
+						scan += 4;
+						int n = 0;
+						while (*scan && *scan != ' ' && *scan != '\t' && *scan != '\r' && *scan != '\n' && n < (int)sizeof(step.target) - 1)
+							step.target[n++] = *scan++;
+						step.target[n] = 0;
+						cursor = scan;
+					}
+				}
+				continue;
+			}
+			if (strcmp(token, "talk") == 0)
+			{
+				// (`talk <id>`: Use on that person, wherever they stand; a dev harness step, not a player input)
+				char *scan = cursor;
+				while (*scan == ' ' || *scan == '\t')
+					++scan;
+				int n = 0;
+				while (*scan && *scan != ' ' && *scan != '\t' && *scan != '\r' && *scan != '\n' && n < (int)sizeof(step.target) - 1)
+					step.target[n++] = *scan++;
+				step.target[n] = 0;
+				step.talk_step = n > 0;
+				step.duration_us = 400000;
+				has_length = true;
+				cursor = scan;
 				continue;
 			}
 			// (one frame: a button the game must see as a tap - its Use action ignores a hold of a quarter second or more)
@@ -218,13 +251,27 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 		}
 		else
 		{
-			const float dx = step->goto_x - px, dy = step->goto_y - py;
+			float gx = step->goto_x, gy = step->goto_y;
+			bool resolved = true;
+			if (step->target[0])
+			{
+				float tx, ty;
+				resolved = pspAutoInputTarget(step->target, &tx, &ty) != 0;
+				gx = resolved ? tx : px;
+				gy = resolved ? ty : py;
+			}
+			const float dx = gx - px, dy = gy - py;
 			const float distance = sqrtf(dx * dx + dy * dy);
+			if (!resolved)
+			{
+				// (the person's cell is not read yet: stand and wait for them, not "arrived at 0,0")
+				stick_x = stick_y = 0.0f;
+			}
+			else
 			// (a door that moved the player to another cell leaves this point behind: the step is over, not a wall ahead)
 			if (s_goto_last_index == s_index && distance > s_goto_best + 2000.0f)
 			{
-				pspLogf("autoinput: left the area (%.0f %.0f, %.0f units from %.0f %.0f): step done", px, py, distance,
-					step->goto_x, step->goto_y);
+				pspLogf("autoinput: left the area (%.0f %.0f, %.0f units from %.0f %.0f): step done", px, py, distance, gx, gy);
 				s_until = s_elapsed;
 				stick_x = stick_y = 0.0f;
 			}
@@ -249,7 +296,7 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 				{
 					s_until = s_elapsed;
 					stick_x = 0.0f;
-					pspLogf("autoinput: facing %.0f %.0f (was %.3f off)", step->goto_x, step->goto_y, turn);
+					pspLogf("autoinput: facing %.0f %.0f (was %.3f off)", gx, gy, turn);
 				}
 			}
 			else
@@ -303,7 +350,7 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 								s_goto_detour_dir = -s_goto_detour_dir;
 							else
 								s_goto_best = distance;
-							pspLogf("autoinput: detour at %.0f %.0f toward %.0f %.0f", px, py, step->goto_x, step->goto_y);
+							pspLogf("autoinput: detour at %.0f %.0f toward %.0f %.0f", px, py, gx, gy);
 						}
 					}
 				}
@@ -336,15 +383,41 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 			float px, py, yaw;
 			if (pspAutoInputPose(&px, &py, &yaw))
 			{
-				const float dx = step->goto_x - px, dy = step->goto_y - py;
+				float gx = step->goto_x, gy = step->goto_y;
+				if (step->target[0])
+				{
+					float tx, ty;
+					if (!pspAutoInputTarget(step->target, &tx, &ty))
+					{
+						gx = px;
+						gy = py;
+					}
+					else
+					{
+						gx = tx;
+						gy = ty;
+					}
+				}
+				const float dx = gx - px, dy = gy - py;
 				const float bearing = atan2f(dx, dy);
 				float turn = bearing - yaw;
 				while (turn > 3.14159265f) turn -= 6.2831853f;
 				while (turn < -3.14159265f) turn += 6.2831853f;
 				pspLogf("autoinput: goto %.0f %.0f from %.0f %.0f yaw %.3f bearing %.3f turn %.3f stick %.2f %.2f",
-					step->goto_x, step->goto_y, px, py, yaw, bearing, turn, stick_x, stick_y);
+					gx, gy, px, py, yaw, bearing, turn, stick_x, stick_y);
 			}
 		}
+	}
+	{
+		static int talked = -1;
+		if (step->talk_step && !s_finished && talked != s_index)
+		{
+			talked = s_index;
+			pspAutoInputTalk(step->target);
+			pspLogf("autoinput: talk to %s", step->target);
+		}
+		if (!step->talk_step && talked == s_index)
+			talked = -1;
 	}
 	unsigned int held = s_finished ? 0 : step->held;
 	if (s_goto_tap)
