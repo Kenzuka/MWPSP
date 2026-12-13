@@ -141,8 +141,10 @@ int pspAutoInputLoad(const char *path)
 			if (strcmp(token, "tap") == 0)
 			{
 				// (a tenth of a second: one frame at the harness's 100 ms clamp, and still a tap to the game, whose Use
-				// action wants the button back within a quarter)
+				// action wants the button back within a quarter. It is CROSS that goes down: a `tap` that held nothing
+				// read as a step that did nothing, and a Use test waited out its run for a tap never sent)
 				step.duration_us = 100000;
+				step.held |= PSP_CTRL_CROSS;
 				has_length = true;
 				continue;
 			}
