@@ -33,6 +33,9 @@ struct TextureCache
 	size_t averageBytes();
 	// Already in memory (a neighbouring cell shares most of its textures with the one before it)
 	bool has(const std::string& name);
+	// (a session torn down for a save load destroys its cache: whatever entries the cells did not let go of are freed
+	// here, so the next session reads with the memory the last one held)
+	~TextureCache();
 	// What one of its textures takes in memory (0 for none): a cell's budget is kept in these bytes
 	size_t handleBytes(const TextureHandle* tex) const;
 };

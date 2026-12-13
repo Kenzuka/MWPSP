@@ -494,6 +494,24 @@ size_t TextureCache::averageBytes()
 	return loaded ? bytes / loaded : 0;
 }
 
+TextureCache::~TextureCache()
+{
+	for (auto& entry : entries)
+	{
+		if (entry.second->ok)
+		{
+#if defined(PSP)
+			deferredTexDelete(&entry.second->tex);
+#else
+			C3D_TexDelete(&entry.second->tex);
+#endif
+		}
+		delete entry.second;
+	}
+	entries.clear();
+	bytes = 0;
+}
+
 size_t TextureCache::handleBytes(const TextureHandle* tex) const
 {
 	if (!tex)

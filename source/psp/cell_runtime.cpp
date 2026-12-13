@@ -3344,9 +3344,13 @@ bool restartSessionFromSave(const std::string& path)
 	s_bookText.clear();
 	s_bookKey.clear();
 	s_bookPages.clear();
+	pspLogf("reload: free before shutdown %lu KB", (unsigned long)(pspHeapFreeBytes() / 1024));
 	s_session.shutdown();
+	pspLogf("reload: free after shutdown %lu KB", (unsigned long)(pspHeapFreeBytes() / 1024));
 	linearRetire();
 	s_session.~Session();
+	pspLogf("reload: free after the session destructor %lu KB", (unsigned long)(pspHeapFreeBytes() / 1024));
+	linearRetire();      // (the cache's own last entries, freed as it went)
 	new (&s_session) Session();
 	s_ownedSavePath = newGame ? std::string() : path;
 	s_session.dataDir = s_dataRoot.c_str();
@@ -3367,9 +3371,13 @@ bool restartSessionFromSave(const std::string& path)
 	}
 
 	pspLogf("save load failed for %s; restoring starting cell", path.c_str());
+	pspLogf("reload: free before shutdown %lu KB", (unsigned long)(pspHeapFreeBytes() / 1024));
 	s_session.shutdown();
+	pspLogf("reload: free after shutdown %lu KB", (unsigned long)(pspHeapFreeBytes() / 1024));
 	linearRetire();
 	s_session.~Session();
+	pspLogf("reload: free after the session destructor %lu KB", (unsigned long)(pspHeapFreeBytes() / 1024));
+	linearRetire();
 	new (&s_session) Session();
 	s_ownedSavePath.clear();
 	s_session.dataDir = s_dataRoot.c_str();
