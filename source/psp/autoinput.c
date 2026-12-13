@@ -26,8 +26,9 @@ typedef struct
 	unsigned int duration_us;
 	unsigned int held;
 	float stick_x, stick_y;
-	// (`goto x y`: steer the pad toward that point instead of holding fixed inputs)
+	// (`goto x y`: steer the pad toward that point instead of holding fixed inputs; `face x y`: turn to it, not walk)
 	int goto_step;
+	int face_step;
 	float goto_x, goto_y;
 } Step;
 
@@ -89,7 +90,7 @@ int pspAutoInputLoad(const char *path)
 	while (s_step_count < MAX_STEPS && fgets(line, (int)sizeof(line), input))
 	{
 		// (a step lasts 400 ms unless it gives its own length)
-		Step step = { 400000, 0, 0.0f, 0.0f, 0, 0.0f, 0.0f };
+		Step step = { 400000, 0, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0 };
 		bool has_length = false;
 		bool has_stick = false;
 		int field = 0;
@@ -122,11 +123,12 @@ int pspAutoInputLoad(const char *path)
 					cursor = end;
 				continue;
 			}
-			if (strcmp(token, "goto") == 0)
+			if (strcmp(token, "goto") == 0 || strcmp(token, "face") == 0)
 			{
 				char *end = NULL;
 				step.goto_step = 1;
-				step.duration_us = 12000000;   // (a cap: the step ends when the player arrives)
+				step.face_step = strcmp(token, "face") == 0;   // (a turn only: the pad's look stick, no move)
+				step.duration_us = step.face_step ? 6000000 : 12000000;   // (a cap: the step ends when it is done)
 				has_length = true;
 				has_stick = true;
 				step.goto_x = strtof(cursor, &end);
@@ -231,6 +233,24 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 				// Arrived: end this step now (the next one, usually a tap, takes over)
 				s_until = s_elapsed;
 				stick_x = stick_y = 0.0f;
+			}
+			else if (step->face_step)
+			{
+				// Turn where the point lies and stop there: the aim a tap needs, which a walk's last leg only approximates
+				const float kPi = 3.14159265f;
+				float turn = atan2f(dx, dy) - yaw;
+				while (turn > kPi) turn -= 2.0f * kPi;
+				while (turn < -kPi) turn += 2.0f * kPi;
+				stick_x = turn * 2.0f;
+				if (stick_x > 1.0f) stick_x = 1.0f;
+				if (stick_x < -1.0f) stick_x = -1.0f;
+				stick_y = 0.0f;
+				if (fabsf(turn) < 0.03f)
+				{
+					s_until = s_elapsed;
+					stick_x = 0.0f;
+					pspLogf("autoinput: facing %.0f %.0f (was %.3f off)", step->goto_x, step->goto_y, turn);
+				}
 			}
 			else
 			{

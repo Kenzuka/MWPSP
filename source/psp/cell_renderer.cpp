@@ -756,7 +756,7 @@ bool drawTransparentQueue()
 	return true;
 }
 
-bool drawActors(World& world, const RenderCamera& camera, PlayerBody* playerBody)
+bool drawActors(World& world, const RenderCamera& camera, const WorldView& view, PlayerBody* playerBody)
 {
 	constexpr float actorDistance = 4000.0f;
 	const float actorDistance2 = actorDistance * actorDistance;
@@ -776,6 +776,14 @@ bool drawActors(World& world, const RenderCamera& camera, PlayerBody* playerBody
 			const float dy = actor.place[7] - camera.pos[1];
 			if (dx * dx + dy * dy > actorDistance2)
 				continue;
+			// (behind or beside the view: its meshes were all expanded on the CPU first and thrown away by the GE. In the
+			// town square a dozen people around the player cost 20 ms of expansion a frame, most of it out of sight)
+			{
+				const float lo[3] = { actor.place[3] - 110.0f, actor.place[7] - 110.0f, actor.place[11] - 60.0f };
+				const float hi[3] = { actor.place[3] + 110.0f, actor.place[7] + 110.0f, actor.place[11] + 240.0f };
+				if (!view.visible(lo, hi))
+					continue;
+			}
 			if (!actor.deformed || actor.skinSerial != actor.poseSerial || actor.frozen)
 			{
 				std::uint32_t since = profNow();
@@ -1288,7 +1296,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	draws += distantDraws;
 	profAdd(PSP_RP_SHARED, since);
 
-	if (world && !drawActors(*world, camera, playerBody))
+	if (world && !drawActors(*world, camera, view, playerBody))
 		return -1;
 	profAdd(PSP_RP_ACTORS, since);
 	if (world && !drawDoors(*world, camera))

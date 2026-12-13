@@ -70,11 +70,17 @@ void consoleProfileInit(bool new3ds, size_t heapBytes)
 	p.streamWaitsForBlock = p.smallHeap;
 	// (the 3DS's figure: a cell takes 1 to 3 MB of linear memory and its read's transients besides)
 	p.streamMinFree = 5u << 20;
+	p.cellTextureBudget = 0;          // (the 3DS's heap holds a cell's whole set)
+	p.cellTextureStreaming = false;
 #if defined(PSP)
 	// Measured on the whole-island and Seyda Neen region packages: a 3 MB cell started with 5.8 MB free ran the heap
 	// to its last kilobytes and the next `new` returned null. The transients are most of a cell's size again, so a
 	// neighbour is only begun with enough left for both (and a little over)
 	p.streamMinFree = 8u << 20;
+	// Seyda Neen's town cell is 233 textures, 5,895 KB, beside 5.7 MB of game tables: it cannot hold them all with room
+	// to play. The nearest 3.5 MB stay, the rest give way to the town ahead and come back behind the player
+	p.cellTextureBudget = 3584u << 10;
+	p.cellTextureStreaming = false;   // (reads during play corrupt palettes in PPSSPP: see the header)
 #endif
 	p.spriteBudget = p.slowCpu ? 200 : 400;
 	p.spriteBudgetMin = p.slowCpu ? 100 : 200;

@@ -567,11 +567,12 @@ static bool cellLoadHasRoom()
 
 // Reads a cell's files (safe on the streaming thread: touches nothing shared but the locked
 // linear heap and texture cache)
-static bool readLevelCell(const char* dataDir, const std::string& file, TextureCache& cache, LoadedCell* l)
+static bool readLevelCell(const char* dataDir, const std::string& file, TextureCache& cache, LoadedCell* l,
+	const float* near = nullptr)
 {
 	g_heapProbeFailed = false;
 	CellScope scope;                  // (all it builds goes with the cell: the cells' arena, platform/cellarena.hpp)
-	if (!cellLoad(l->cell, dataDir, (file + ".cel").c_str(), cache) || (g_streamCancel && !platformIsMainThread()))
+	if (!cellLoad(l->cell, dataDir, (file + ".cel").c_str(), cache, near) || (g_streamCancel && !platformIsMainThread()))
 	{
 		cellFree(l->cell, cache);
 		return false;
@@ -605,7 +606,7 @@ static bool loadLevelCell(World& w, int index)
 	LoadedCell* l = new LoadedCell();
 	l->index = index;
 	logf("world: loading %s", lc.file.c_str());
-	if (!readLevelCell(w.dataDir, lc.file, w.textures, l))
+	if (!readLevelCell(w.dataDir, lc.file, w.textures, l, w.player.feet))
 	{
 		delete l;
 		return false;
@@ -713,7 +714,7 @@ static void startStreamJob(World& w, int index)
 		return;
 	LoadedCell* cell = new LoadedCell();
 	cell->index = index;
-	if (readLevelCell(w.dataDir, w.cells[index].file, w.textures, cell))
+	if (readLevelCell(w.dataDir, w.cells[index].file, w.textures, cell, w.player.feet))
 		integrateLevelCell(w, index, cell);
 	else
 		delete cell;
@@ -1273,26 +1274,164 @@ void World::releaseCellTextures(int index)
 	}
 }
 
+static float textureBoxDistanceSq(const float* p, const float* bmin, const float* bmax)
+{
+	float d = 0.0f;
+	for (int a = 0; a < 3; ++a)
+	{
+		const float v = p[a] < bmin[a] ? bmin[a] - p[a] : p[a] > bmax[a] ? p[a] - bmax[a] : 0.0f;
+		d += v * v;
+	}
+	return d;
+}
+
+// A cell's textures, held to the profile's budget by distance from the player: the nearest stay, the rest give way and
+// are read back when the player comes nearer (the renderer draws a batch whose texture is not in at the moment in its
+// vertex colours, so the town is whole, only its far half plainer). This is what lets Seyda Neen's 233 textures,
+// 5,895 KB, share the heap with the game tables on the PSP: no resolution is given up, only residency.
 void World::retryMissingTextures(float dt)
 {
-	// Textures a loaded cell couldn't read (linear memory full when it loaded) are tried again every few seconds:
-	// one stayed plain, in its vertex colours, until the cell was entered again
 	retryTimer += dt;
-	if (retryTimer < 3.0f)
+	if (!g_profile.cellTextureBudget)
+	{
+		// (an Old 3DS: its heap holds the whole set; a texture that failed for memory is tried again now and then)
+		if (retryTimer < 3.0f)
+			return;
+		retryTimer = 0.0f;
+		for (LoadedCell* l : loaded)
+		{
+			const LevelCell& lc = cells[l->index];
+			const float x0 = lc.gx * 8192.0f, y0 = lc.gy * 8192.0f;
+			const float ox = fmaxf(fmaxf(x0 - player.feet[0], player.feet[0] - (x0 + 8192.0f)), 0.0f);
+			const float oy = fmaxf(fmaxf(y0 - player.feet[1], player.feet[1] - (y0 + 8192.0f)), 0.0f);
+			if (!lc.interior && sqrtf(ox * ox + oy * oy) > kExteriorFogStart)
+				continue;
+			for (size_t i = 0; i < l->cell.textures.size(); i++)
+				if (!l->cell.textures[i] && !l->cell.textureNames[i].empty())
+					l->cell.textures[i] = textures.retry(dataDir, l->cell.textureNames[i]);
+		}
+		return;
+	}
+	if (retryTimer < 0.5f)
 		return;
 	retryTimer = 0.0f;
+	if (!g_profile.cellTextureStreaming)
+		return;      // (the load's budget alone; see the profile: reading during play corrupts palettes in PPSSPP)
+	const size_t budget = g_profile.cellTextureBudget;
+	const size_t tickBytes = 320u << 10;      // read per pass at most: a frame's hitch stays bounded (L4 to measure)
+	const size_t reserve = 256u << 10;        // ... and never leave the heap with less than this (largest texture 66 KB)
+	// One estimate for every texture, resident or not: sizing by what is loaded flips the set back and forth (a missing
+	// texture read as small fits, then as 66 KB does not, and is let go to be read again next pass)
+	const size_t estimate = 20u << 10;      // (measured: 135 of Seyda Neen's textures took 2,572 KB, 19 KB each)
+	const u64 passStart = platformMonotonicMilliseconds();
+	int released = 0, read = 0;
+	size_t readBytes = 0;
 	for (LoadedCell* l : loaded)
 	{
-		// (a cell past the fog had its textures let go on purpose to make room: reading them back here would take the
-		// room again every three seconds)
-		const LevelCell& lc = cells[l->index];
-		const float x0 = lc.gx * 8192.0f, y0 = lc.gy * 8192.0f;
-		const float ox = fmaxf(fmaxf(x0 - player.feet[0], player.feet[0] - (x0 + 8192.0f)), 0.0f);
-		const float oy = fmaxf(fmaxf(y0 - player.feet[1], player.feet[1] - (y0 + 8192.0f)), 0.0f);
-		if (!lc.interior && sqrtf(ox * ox + oy * oy) > kExteriorFogStart)
+		Cell& cell = l->cell;
+		const size_t n = cell.textureNames.size();
+		if (!n)
 			continue;
-		for (size_t i = 0; i < l->cell.textures.size(); i++)
-			if (!l->cell.textures[i] && !l->cell.textureNames[i].empty())
-				l->cell.textures[i] = textures.retry(dataDir, l->cell.textureNames[i]);
+		const LevelCell& lc = cells[l->index];
+		bool far = false;
+		if (!lc.interior)
+		{
+			const float x0 = lc.gx * 8192.0f, y0 = lc.gy * 8192.0f;
+			const float ox = fmaxf(fmaxf(x0 - player.feet[0], player.feet[0] - (x0 + 8192.0f)), 0.0f);
+			const float oy = fmaxf(fmaxf(y0 - player.feet[1], player.feet[1] - (y0 + 8192.0f)), 0.0f);
+			far = sqrtf(ox * ox + oy * oy) > kExteriorFogStart;
+		}
+		// Each texture's distance: the nearest batch that uses it (one used by no static batch - a door's, an actor's -
+		// is kept first: it is where the player is going)
+		std::vector<float> best(n, -1.0f);
+		for (const CellBatch& b : cell.batches)
+			if (b.tex >= 0 && static_cast<size_t>(b.tex) < n)
+			{
+				const float d = textureBoxDistanceSq(player.feet, b.bmin, b.bmax);
+				if (best[b.tex] < 0.0f || d < best[b.tex])
+					best[b.tex] = d;
+			}
+		std::vector<u32> order(n);
+		for (size_t i = 0; i < n; ++i)
+			order[i] = static_cast<u32>(i);
+		std::sort(order.begin(), order.end(), [&](u32 a, u32 b) {
+			const float da = best[a] < 0.0f ? 0.0f : best[a], db = best[b] < 0.0f ? 0.0f : best[b];
+			return da != db ? da < db : a < b;
+		});
+		std::vector<u8> wanted(n, 0);
+		size_t held = 0;
+		if (!far)
+			for (size_t k = 0; k < n; ++k)
+			{
+				const u32 i = order[k];
+				const float d = best[i] < 0.0f ? 0.0f : best[i];
+				if (d > kExteriorFogEnd * kExteriorFogEnd)
+					break;
+				const size_t bytes = estimate;
+				if (held + bytes > budget)
+					break;
+				wanted[i] = 1;
+				held += bytes;
+			}
+		for (size_t i = 0; i < n; ++i)
+			if (cell.textures[i] && !wanted[i])
+			{
+				textures.release(cell.textureNames[i]);
+				cell.textures[i] = nullptr;
+				++released;
+			}
+		// (the heap probe is a halving search with real mallocs: 13 of them, and on a heap this full a failed 128 MB
+		// request took a third of a second - once a pass was a third of a second of the frame. Every ten seconds is
+		// enough: an acquire that finds no room returns null and the batch stays in its vertex colours until the next)
+		static u64 roomProbedAt = 0;
+		const u64 nowMs = platformMonotonicMilliseconds();
+		static bool haveRoom = true;
+		if (nowMs - roomProbedAt >= 10000)
+		{
+			roomProbedAt = nowMs;
+			const size_t largest = linearSpaceFree();
+			haveRoom = largest > reserve;
+			if (!haveRoom)
+				logf("tex: no room to read textures: largest block %lu KB, free %lu KB", (unsigned long)(largest / 1024),
+					(unsigned long)(pspHeapFreeBytes() / 1024));
+		}
+		if (!far && haveRoom)
+		{
+			size_t readNow = 0;
+			for (size_t k = 0; k < n && readNow < tickBytes; ++k)
+			{
+				const u32 i = order[k];
+				if (!wanted[i] || cell.textures[i] || cell.textureNames[i].empty())
+					continue;
+				cell.textures[i] = textures.acquire(dataDir, cell.textureNames[i]);
+				if (cell.textures[i])
+				{
+					const size_t got = textures.handleBytes(cell.textures[i]);
+					readNow += got;
+					readBytes += got;
+					++read;
+				}
+			}
+		}
 	}
+	if (released)
+		linearReclaim();      // (the deferred frees wait for the GE otherwise, and the room made is not really back)
+	(void)passStart; (void)read; (void)readBytes;      // (the profile build logs them)
+#if defined(MWPSP_PROFILE)
+	if (released || read)
+		logf("tex: %d let go, %d read (%lu KB) in %llu ms", released, read, (unsigned long)(readBytes / 1024),
+			(unsigned long long)(platformMonotonicMilliseconds() - passStart));
+	static u64 loggedAt = 0;
+	const u64 nowLog = platformMonotonicMilliseconds();
+	if (nowLog - loggedAt >= 15000)
+	{
+		loggedAt = nowLog;
+		size_t resident = 0, bytes = 0;
+		for (const LoadedCell* l : loaded)
+			for (const TextureHandle* t : l->cell.textures)
+				if (t) { ++resident; bytes += textures.handleBytes(t); }
+		logf("tex: %lu resident textures (%lu KB) across %d cells, free %lu KB", (unsigned long)resident,
+			(unsigned long)(bytes / 1024), (int)loaded.size(), (unsigned long)(pspHeapFreeBytes() / 1024));
+	}
+#endif
 }

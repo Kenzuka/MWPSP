@@ -45,6 +45,11 @@ struct ConsoleProfile
 	bool streamWaitsForBlock;        // a cell streams in only when the heap has a block big enough for it
 	unsigned streamMinFree;          // ... and only with this much linear memory left (a big cell's read needs more than
 	                                 // its own texture and geometry bytes: its buffers, objects and actors come besides)
+	bool cellTextureStreaming;      // a budgeted cell's textures follow the player after the load (off on the PSP for now:
+	                                 // textures read while the world runs arrive with a corrupt palette in PPSSPP)
+	size_t cellTextureBudget;       // the bytes of one cell's textures kept resident (0: all of them, as on the 3DS).
+	                                 // A town whose whole set does not fit is held to the budget by distance
+	                                 // (World::retryMissingTextures), its farther batches in their vertex colours
 };
 
 extern ConsoleProfile g_profile;

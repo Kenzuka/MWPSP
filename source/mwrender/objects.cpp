@@ -3,6 +3,7 @@
 #include "components/misc/planes.hpp"
 #include "components/files/datapath.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cmath>
 #include <cstring>
@@ -493,6 +494,17 @@ size_t TextureCache::averageBytes()
 	return loaded ? bytes / loaded : 0;
 }
 
+size_t TextureCache::handleBytes(const TextureHandle* tex) const
+{
+	if (!tex)
+		return 0;
+#if defined(PSP)
+	return platformTextureBytes(*tex);
+#else
+	return C3D_TexCalcTotalSize(tex->size, tex->maxLevel);
+#endif
+}
+
 void TextureCache::release(const std::string& name){
 	CacheGuard guard(&lock);
 	auto it = entries.find(name);
@@ -511,7 +523,7 @@ void TextureCache::release(const std::string& name){
 	entries.erase(it);
 }
 
-bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCache& cache)
+bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCache& cache, const float* near)
 {
 	std::string name = cellFile, ext;
 	size_t dot = name.rfind('.');
@@ -628,7 +640,9 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 			if (!cache.has(cell.textureNames[i]))
 				++fresh;
 		const size_t average = cache.averageBytes();
-		const size_t wanted = average ? average * fresh : 0;
+		size_t wanted = average ? average * fresh : 0;
+		if (g_profile.cellTextureBudget && wanted > g_profile.cellTextureBudget)
+			wanted = g_profile.cellTextureBudget;
 		if (wanted && heapLargestBlock() + pspHeapFreeBytes() < wanted)
 		{
 			logf("cell: %s: %lu of its %lu textures are new and want about %lu KB, %lu KB can be had: it waits",
@@ -637,20 +651,90 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 			ok = false;
 		}
 	}
+	u32 deferred = 0;
 	if (ok)
-		for (u32 i = 0; i < numTextures; i++)
+	{
+		// The order the textures are read in: nearest the player first, when the profile gives the cell a budget. A town
+		// whose 233 textures are 5,895 KB beside 5,7 MB of tables cannot hold them all; its far half gives way (drawn in
+		// their vertex colours, as any missing texture is) and the streaming pass brings the near ones back and forth
+		std::vector<u32> order;
+		std::vector<float> best;
+		if (g_profile.cellTextureBudget && numTextures)
 		{
-			const std::string& name = cell.textureNames[i];
-			cell.textures[i] = cache.acquire(dataDir, name);
-			missing += cell.textures[i] == nullptr;
-			if (!cell.textures[i] && !(g_streamCancel && !platformIsMainThread()))     // (a cancelled read skips them: not missing)
+			order.resize(numTextures);
+			for (u32 i = 0; i < numTextures; ++i)
+				order[i] = i;
+			const float* at = near ? near : cell.spawn;
+			best.assign(numTextures, -1.0f);
+			for (const CellBatch& b : cell.batches)
 			{
-				CellScopeOff heap;        // (the warnings' list outlives the cell)
-				monitorOnce((std::string("tex:") + name).c_str(), "missing texture %s (first seen in %s)", name.c_str(), cellFile);
+				if (b.tex < 0 || static_cast<u32>(b.tex) >= numTextures)
+					continue;
+				float d = 0.0f;
+				for (int a = 0; a < 3; ++a)
+				{
+					const float v = at[a] < b.bmin[a] ? b.bmin[a] - at[a] : at[a] > b.bmax[a] ? at[a] - b.bmax[a] : 0.0f;
+					d += v * v;
+				}
+				if (best[b.tex] < 0.0f || d < best[b.tex])
+					best[b.tex] = d;
+			}
+			std::sort(order.begin(), order.end(), [&](u32 a, u32 b) {
+				const float da = best[a] < 0.0f ? 0.0f : best[a], db = best[b] < 0.0f ? 0.0f : best[b];
+				return da != db ? da < db : a < b;
+			});
+		}
+		size_t used = 0;
+		for (u32 k = 0; k < numTextures; ++k)
+		{
+			const u32 i = order.empty() ? k : order[k];
+			const std::string& name = cell.textureNames[i];
+			if (g_profile.cellTextureBudget && used >= g_profile.cellTextureBudget)
+			{
+				cell.textures[i] = nullptr;
+				++deferred;
+				continue;
+			}
+			cell.textures[i] = cache.acquire(dataDir, name);
+			if (cell.textures[i])
+				used += cache.handleBytes(cell.textures[i]);
+			else
+			{
+				++missing;
+				if (!(g_streamCancel && !platformIsMainThread()))     // (a cancelled read skips them: not missing)
+				{
+					CellScopeOff heap;        // (the warnings' list outlives the cell)
+					monitorOnce((std::string("tex:") + name).c_str(), "missing texture %s (first seen in %s)", name.c_str(), cellFile);
+				}
 			}
 		}
-	// newly loaded; the rest was shared (textures freed meanwhile by the main thread can make it negative)
-	cell.textureBytes = cache.bytes > before ? cache.bytes - before : 0;
+		cell.textureDeferred = deferred;
+#if defined(MWPSP_PROFILE)
+		if (deferred && !order.empty())
+		{
+			int nearDeferred = 0, shown = 0;
+			for (u32 i = 0; i < numTextures; ++i)
+				if (!cell.textures[i] && best[i] >= 0.0f && best[i] < 400.0f * 400.0f)
+				{
+					++nearDeferred;
+					if (shown++ < 6)
+						logf("cell: %s: near texture deferred: %s (%.0f units)", cellFile,
+							cell.textureNames[i].c_str(), (double)sqrtf(best[i]));
+				}
+			if (nearDeferred)
+				logf("cell: %s: %d deferred textures are within 400 units", cellFile, nearDeferred);
+		}
+#endif
+	}
+	// what this cell holds now: its own handles, shared ones included (the cache counts a shared texture once, but the
+	// budget is about what this cell needs resident)
+	{
+		size_t own = 0;
+		for (const TextureHandle* t : cell.textures)
+			own += cache.handleBytes(t);
+		cell.textureBytes = static_cast<u32>(own);
+	}
+	(void)before;
 	if (ok && h.version >= 2)
 	{
 		if (!collisionRead(cell.collision, reader, h.version))
@@ -715,9 +799,9 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 	int lamps = 0;
 	for (auto& b : cell.batches)
 		lamps += b.lamp[0] > 0.0f || b.lamp[1] > 0.0f || b.lamp[2] > 0.0f;
-	logf("cell: %s: %d batches (%d lamp lit), %lu tris, %d doors, %d sky, %d actors, collision %d tris, geometry %lu KB, textures %lu KB (%d missing)",
+	logf("cell: %s: %d batches (%d lamp lit), %lu tris, %d doors, %d sky, %d actors, collision %d tris, geometry %lu KB, textures %lu KB (%d missing, %lu deferred)",
 		cellFile, (int)cell.batches.size(), lamps, cell.numTris, (int)cell.doors.size(), (int)cell.sky.size(), (int)cell.actors.size(),
-		(int)cell.collision.tris.size() / 3, cell.geometryBytes / 1024, cell.textureBytes / 1024, missing);
+		(int)cell.collision.tris.size() / 3, cell.geometryBytes / 1024, cell.textureBytes / 1024, missing, (unsigned long)cell.textureDeferred);
 	if (!cell.models.empty())
 		logf("cell: %s: %d shared models, %d placements", cellFile, (int)cell.models.size(), (int)cell.places.size());
 #if defined(PSP)

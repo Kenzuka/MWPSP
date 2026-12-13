@@ -33,6 +33,8 @@ struct TextureCache
 	size_t averageBytes();
 	// Already in memory (a neighbouring cell shares most of its textures with the one before it)
 	bool has(const std::string& name);
+	// What one of its textures takes in memory (0 for none): a cell's budget is kept in these bytes
+	size_t handleBytes(const TextureHandle* tex) const;
 };
 
 // Set while the world is let go of (World::freeAll: the quit, a save's load): the cell the streaming thread reads is
@@ -177,8 +179,10 @@ struct Cell
 	bool underSky() const { return !(flags & CELL_INTERIOR) || (flags & CELL_SKY); }
 	bool bounded() const { return bounds[2] > bounds[0]; }
 	u32 textureBytes = 0, geometryBytes = 0, numTris = 0;
+	u32 textureDeferred = 0;      // (a budgeted cell: textures left for the streaming pass, drawn in vertex colours)
 };
 
-// Loads <dataDir>/cells/<cellFile> and the textures it references.
-bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCache& cache);
+// Loads <dataDir>/cells/<cellFile> and the textures it references. `near` (the player's feet, else the cell's spawn) is
+// the point whose nearest textures are kept first when the profile gives the cell a texture budget.
+bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCache& cache, const float* near = nullptr);
 void cellFree(Cell& cell, TextureCache& cache);
