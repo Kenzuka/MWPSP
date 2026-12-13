@@ -3394,7 +3394,7 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 	// cost more than the megabyte it freed (measured: two exterior cells left 48 KB free with 2 MB and 0 KB with 1 MB,
 	// and the game stopped before drawing a frame). Textures still come from the heap: the GE wants them 64-byte
 	// aligned and the arena aligns to 8)
-	cellArenaInit(2u << 20);
+	cellArenaInit(1536u << 10);
 	// (before the cell: the water surface's frames need 164 KB and after a cell there are tens of KB free)
 	pspRendererLoadWaterFrames(dataRoot);
 	consoleProfileInit(false, pspHeapFreeBytes());

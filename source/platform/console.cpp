@@ -64,7 +64,7 @@ void consoleProfileInit(bool new3ds, size_t heapBytes)
 	// were arriving with tens of KB free: 384 KB still holds a score of sounds and gives the water frames their room)
 	p.soundCacheBytes = p.smallHeap ? 1u << 20 : 3u << 20;
 #if defined(PSP)
-	p.soundCacheBytes = 384u << 10;
+	p.soundCacheBytes = 192u << 10;
 #endif
 	p.cleanAtDoors = p.smallHeap;
 	p.streamWaitsForBlock = p.smallHeap;
