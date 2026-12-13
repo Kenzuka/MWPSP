@@ -35,6 +35,9 @@ struct CachedSound
 bool s_enabled = false;
 std::string s_dataDir;
 std::unordered_map<std::string, CachedSound> s_cache;
+// (a sound that cannot be cached is refused once, not every frame it is asked for: the sea's ambience is 245 KB and
+// a limit smaller than it filled the log at every frame, the persistent log's 64 KiB gone in half a minute)
+std::unordered_map<std::string, char> s_refused;
 struct ChannelState { std::string file; float volume = 0.0f; float pan = 0.0f; };
 std::array<ChannelState, kVoiceCount> s_channels;
 std::unordered_map<std::string, int> s_started;
@@ -289,6 +292,8 @@ CachedSound* load(const std::string& file)
 		found->second.lastUse = platformMonotonicMilliseconds();
 		return &found->second;
 	}
+	if (s_refused.count(file))
+		return nullptr;
 	const std::string path = shardedPath(s_dataDir, "snd", file);
 	FILE* input = std::fopen(path.c_str(), "rb");
 	if (!input)
@@ -310,6 +315,7 @@ CachedSound* load(const std::string& file)
 	{
 		std::fclose(input);
 		logf("audio: cache limit prevents loading %s (%lu bytes)", file.c_str(), static_cast<unsigned long>(bytes));
+		s_refused[file] = 1;
 		return nullptr;
 	}
 	CachedSound sound;

@@ -43,6 +43,8 @@ struct ConsoleProfile
 	unsigned soundCacheBytes;
 	bool cleanAtDoors;               // a door frees what the last place left (Session::cleanForLoad, skeletons, string pool)
 	bool streamWaitsForBlock;        // a cell streams in only when the heap has a block big enough for it
+	unsigned streamMinFree;          // ... and only with this much linear memory left (a big cell's read needs more than
+	                                 // its own texture and geometry bytes: its buffers, objects and actors come besides)
 };
 
 extern ConsoleProfile g_profile;

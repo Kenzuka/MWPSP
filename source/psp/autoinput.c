@@ -305,6 +305,25 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 			}
 		}
 	}
+	{
+		// (once a second: what the steer saw, so a walk that will not start can be told from a stick that never moved)
+		static uint32_t diag_at;
+		if (step->goto_step && now_us - diag_at > 1000000u)
+		{
+			diag_at = now_us;
+			float px, py, yaw;
+			if (pspAutoInputPose(&px, &py, &yaw))
+			{
+				const float dx = step->goto_x - px, dy = step->goto_y - py;
+				const float bearing = atan2f(dx, dy);
+				float turn = bearing - yaw;
+				while (turn > 3.14159265f) turn -= 6.2831853f;
+				while (turn < -3.14159265f) turn += 6.2831853f;
+				pspLogf("autoinput: goto %.0f %.0f from %.0f %.0f yaw %.3f bearing %.3f turn %.3f stick %.2f %.2f",
+					step->goto_x, step->goto_y, px, py, yaw, bearing, turn, stick_x, stick_y);
+			}
+		}
+	}
 	unsigned int held = s_finished ? 0 : step->held;
 	if (s_goto_tap)
 	{

@@ -64,10 +64,18 @@ void consoleProfileInit(bool new3ds, size_t heapBytes)
 	// were arriving with tens of KB free: 384 KB still holds a score of sounds and gives the water frames their room)
 	p.soundCacheBytes = p.smallHeap ? 1u << 20 : 3u << 20;
 #if defined(PSP)
-	p.soundCacheBytes = 192u << 10;
+	p.soundCacheBytes = 256u << 10;   // (and the sea's 245 KB ambience, the biggest of the looping ones)
 #endif
 	p.cleanAtDoors = p.smallHeap;
 	p.streamWaitsForBlock = p.smallHeap;
+	// (the 3DS's figure: a cell takes 1 to 3 MB of linear memory and its read's transients besides)
+	p.streamMinFree = 5u << 20;
+#if defined(PSP)
+	// Measured on the whole-island and Seyda Neen region packages: a 3 MB cell started with 5.8 MB free ran the heap
+	// to its last kilobytes and the next `new` returned null. The transients are most of a cell's size again, so a
+	// neighbour is only begun with enough left for both (and a little over)
+	p.streamMinFree = 8u << 20;
+#endif
 	p.spriteBudget = p.slowCpu ? 200 : 400;
 	p.spriteBudgetMin = p.slowCpu ? 100 : 200;
 	p.spriteBudgetMax = p.slowCpu ? 400 : 600;

@@ -1136,7 +1136,7 @@ void World::streamExterior(bool all)
 	// (a cell takes 1 to 3 MB of the heap - its textures are the bigger half - and its read's buffers besides. Until the
 	// read reserves its own room per cell (R11 in RUNTIME_ISSUE_TRIAGE.md), a cell started with less ran out halfway
 	// through: 4.5 MB of its textures in the cache, no geometry, and 48 KB of heap left for everything else)
-	bool linearRoom = !g_profile.streamWaitsForBlock || linearSpaceFree() >= (5u << 20);
+	bool linearRoom = !g_profile.streamWaitsForBlock || linearSpaceFree() >= g_profile.streamMinFree;
 	if (!linearRoom && !noLinearNoted)
 		logf("world: %lu KB of linear memory left: the neighbouring cells wait for room", (unsigned long)(linearSpaceFree() / 1024));
 	noLinearNoted = !linearRoom;
