@@ -1,5 +1,39 @@
 # PSP port status
 
+## Handoff 2026-12-13 (Fargoth's dialogue, a written save, and the draw cost that sorting did not move)
+
+PPSSPP (L3) only; physical PSP (L4/L5) still **NOT RUN**.
+
+**Dialogue with a walking NPC.** The harness gained `goto npc <id>` and `face npc <id>` (the live
+position each frame, `World::findRefAnywhere`, waiting rather than "arrived" when the ref's cell is not
+read) and `talk <id>` (the Use action on that reference, through the same `Session::playerActivate` the
+ray calls; a dev step, not a player input). In Seyda Neen:
+
+```
+use: tap on 4 (fargoth), controls 1
+profile state: screen 1 menu 1 dialogue 1 ... yaw -1.405
+dialogue: the talk read 0 topics back whole (0 KB) and probed 6 (163 responses walked, 33 decoded), 2 reads of the card, 92 ms
+```
+
+Fargoth's greeting and topics render (PERSUASION, RING); DOWN + CROSS fetches the RING response.
+
+**A save is written.**
+
+```
+save: ms0:/PSP/GAME/MWPSP/saves/save_001.json written (Seyda Neen): 11 KB in 54 ms
+      (put together 3, packed 23, card 28), file 3 KB, 1 cells' changes kept, 24 refs changed
+```
+
+Loading it back in the same session is **not verified**: the reload keeps the game data and re-reads
+`ext_m2_m9`, and its textures start failing (`cell: texture failed ... tx_siltstrider_skin_04.ptx`), so the
+old world's memory is not all returned before the new cell reads. The reload teardown is the next fix.
+
+**Draw cost did not move.** The batches now draw in a texture-sorted order (`Cell::drawOrder`) and a batch
+whose nearest point is past the cell's fog end is skipped; at Fargoth's corner the frame stayed
+**33.8-35.2 ms** (draw 14.4-14.8, actors 7.2-7.4) against 33.2-34.4 before. The converter already grouped
+textures; the actor expansion of the two or three people in view is the remaining cost, and the square
+can reach 54 ms with thirteen actors. 30 fps is still not met there.
+
 ## Handoff 2026-12-13 (Seyda Neen enterable on a texture budget; actors culled; the live-read palette fault)
 
 PPSSPP (L3) only; physical PSP (L4/L5) still **NOT RUN**.
