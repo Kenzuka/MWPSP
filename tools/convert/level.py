@@ -49,7 +49,7 @@ from npclooks import looks_entry
 from terrain import CELL_SIZE
 from terrain import Terrain
 from worldmap import build_map, town_labels
-from uiassets import build_ui
+from uiassets import build_ui, build_ui_psp
 from artassets import build_art
 from movies import build_movies
 from textures import OUT, PROFILE, TextureSet, migrate_flat, shard_dir
@@ -526,7 +526,11 @@ def parallel_cells(items, jobs, max_tex, bounds, walk, weather_name):
 def main():
     faulthandler.enable()        # a native crash prints where it happened
     ap = argparse.ArgumentParser()
-    ap.add_argument("--max-tex", type=int, default=256, help="largest texture edge (texels)")
+    # A PSP cell's texture set has to fit beside its geometry and actors in 64 MiB: at 256 the Seyda Neen cell holds
+    # 5,895 KB and leaves 76 textures deferred (drawn untextured, in the fog); at 128 the near set fits whole and the
+    # roofs and walls keep their pictures. The 3DS profile keeps 256.
+    ap.add_argument("--max-tex", type=int, default=128 if PROFILE == "psp" else 256,
+                    help="largest texture edge (texels; 128 on PSP, 256 on 3DS)")
     ap.add_argument("--mips", choices=["all", "few", "none"], default="all",
                     help="which textures carry smaller copies (texencode.py): all (a New 3DS), few (an Old 3DS: the "
                          "ground and Project Atlas's sheets), none")
@@ -931,14 +935,18 @@ def main():
     if PROFILE == "psp":
         places = sorted({rec.id for xy, rec in db["CELL"].items() if isinstance(xy, tuple) and rec.id})
         game["map"] = build_map(db, arch, terrain, town_labels(db, places))
-        game["ui"] = {}
-        game["school_icons"] = []
-        game["art"] = {}
+        schools = [{"icon": rf"k\magic_{s}.dds"} for s in ("alteration", "conjuration", "destruction", "illusion", "mysticism", "restoration")]
+        game["ui"], ui_report = build_ui_psp(arch, ini_section(ini, "Font Color"), game["objects"],
+                                              list(game["magic_effects"].values()) + schools)
+        game["school_icons"] = [s.get("ic", -1) for s in schools]
+        game["art"] = build_art(arch, DATA_FILES.parent if DATA_FILES.suffix else DATA_FILES, game["birthsigns"], world=False)
         water_frames, source_frames, water_fps = write_water_frames(arch, ini_section(ini, "Water"), OUT)
         game["water_fps"] = water_fps
         game["water_source_frames"] = source_frames
         game["movies"] = {}
-        print("PSP profile: writing PTX1 world map; skipping 3DS UI, art and movie assets", flush=True)
+        print("PSP profile: writing PTX1 world map, original UI font/frames/icons/menu buttons; skipping 3DS art and movies",
+              flush=True)
+        print(" ", ui_report)
         print(f"  PSP water: {water_frames} of {source_frames} frames at source rate {water_fps:g} FPS", flush=True)
     else:
         # Every named place outdoors gets a label; the 3DS shows those visited or revealed (ShowMap)

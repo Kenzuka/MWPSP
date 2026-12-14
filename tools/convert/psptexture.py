@@ -169,6 +169,39 @@ def encode_indexed(image, output):
             "alpha": bool((rgba[..., 3] != 255).any()), "bytes": len(header) + len(payload)}
 
 
+def encode_alpha8(image, output):
+    """Write PTX1 with 8-bit indices used as alpha (white glyphs, A8 in the GE's T8 format).
+
+    A font is a 256x256 alpha sheet. Direct RGBA4444 would cost 128 KB and lose alpha levels; indexed T8
+    costs 64 KB and keeps all 256. Palette entry i is white with alpha i, so the renderer tints the glyphs.
+    """
+    import numpy as np
+
+    image = image.convert("L")
+    width, height = image.size
+    if not (0 < width <= MAX_SIDE and 0 < height <= MAX_SIDE):
+        raise ValueError(f"PSP texture dimensions exceed 1..{MAX_SIDE}: {width}x{height}")
+    if width & (width - 1) or height & (height - 1):
+        raise ValueError(f"PSP texture dimensions must be powers of two: {width}x{height}")
+
+    indices = np.asarray(image, dtype=np.uint8).tobytes()
+    stride = width
+    entries = bytearray(256 * 4)
+    for i in range(256):
+        entries[i * 4 + 0] = 255
+        entries[i * 4 + 1] = 255
+        entries[i * 4 + 2] = 255
+        entries[i * 4 + 3] = i
+    padding = bytes(palette_offset(stride, height) - len(indices))
+    payload = indices + padding + bytes(entries)
+    header = HEADER.pack(MAGIC, VERSION, FORMAT_INDEXED8, 0, width, height, stride, 0, len(payload))
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(header + payload)
+    return {"width": width, "height": height, "stride": stride, "format": FORMAT_INDEXED8,
+            "alpha": True, "bytes": len(header) + len(payload)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)

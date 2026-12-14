@@ -30,6 +30,11 @@ FRAME_PARTS = ["top_left_corner", "top", "top_right_corner", "left", "right",
 FRAMES = ["menu_thin_border", "menu_thick_border", "menu_button_frame", "menu_head_block"]
 SINGLES = ["menu_head_block_middle", "menu_icon_equip", "menu_icon_magic", "menu_icon_magic_equip",
            "menu_icon_barter", "compass", "door_icon"]
+# The original title/game menu buttons. Their visible text is baked into the 128x64 image, so they are used as
+# pictures rather than re-typeset: New, Load, Options, Credits, Exit, Return, Save.
+MENU_BUTTONS = ["menu_newgame", "menu_loadgame", "menu_options", "menu_credits", "menu_exitgame",
+                "menu_return", "menu_savegame"]
+MENU_SCALE = 0.75                 # 128x64 at 640x480 -> 96x48 at 480x272
 
 FONT = "magic_cards_regular"
 FNT_HEADER = 296                 # float size, int 1, int 1, char name[284]
@@ -272,3 +277,234 @@ def build_ui(arch, font_color_section, objects, extra=()):
               f"{len(atlas['pieces']) if atlas else 0} window pieces, "
               f"font {'Magic Cards, %d glyphs' % len(font['glyphs']) if font else 'not found (system font)'}")
     return ui, report
+
+
+def write_psp(image, path):
+    """Encode one power-of-two UI image as PTX1 (RGBA4444 when it has alpha)."""
+    from psptexture import encode as encode_psp
+    return encode_psp(image, path, alpha=True)
+
+
+def build_menu_psp(arch):
+    """The original 128x64 menu buttons as one PTX1 atlas at the PSP screen's 0.75 scale.
+
+    Their labels are part of the art, so the menu does not have to reproduce the original font to say 'New' or
+    'Return'. Only the normal state is packed: focus is a gold outline, pressed a darker tint. That keeps the atlas
+    at 128 KB instead of 256-384 KB, which matters while a cell is resident.
+    """
+    images = {}
+    for name in MENU_BUTTONS:
+        img = read_image(arch, f"textures\\{name}.dds")
+        if img is None:
+            continue
+        w, h = img.size
+        images[name] = img.resize((max(1, round(w * MENU_SCALE)), max(1, round(h * MENU_SCALE))), Image.LANCZOS)
+    if not images:
+        return None
+    width = 256
+    spots, height = pack(images, width)
+    while height > 512:
+        width *= 2
+        spots, height = pack(images, width)
+    atlas = Image.new("RGBA", (width, pow2(height)), (0, 0, 0, 0))
+    for name, (x, y) in spots.items():
+        atlas.paste(images[name], (x, y))
+    write_psp(atlas, OUT / "ui/menu.ptx")
+    return {"file": "ui/menu.ptx", "width": atlas.size[0], "height": atlas.size[1],
+            "pieces": {n: [x, y, images[n].size[0], images[n].size[1]] for n, (x, y) in spots.items()}}
+
+
+def build_icons_psp(arch, objects, extra=()):
+    """Same icon pages as the 3DS build, encoded as PTX1 (RGBA4444) for the PSP GE."""
+    objects = list(objects.values()) if isinstance(objects, dict) else objects
+    extra = list(extra)
+    paths = sorted({o["icon"].lower().replace("/", "\\") for o in objects + extra if o.get("icon")} | {DEFAULT_ICON})
+    index, images, missing = {}, [], []
+    for path in paths:
+        img = read_image(arch, "icons\\" + path)
+        if img is None:
+            missing.append(path)
+            continue
+        if img.size != (ICON, ICON):
+            img = img.resize((ICON, ICON), Image.LANCZOS)
+        index[path] = len(images)
+        images.append(img)
+    per_row = ICON_PAGE // ICON
+    per_page = per_row * per_row
+    UI_DIR.mkdir(parents=True, exist_ok=True)
+    for old in UI_DIR.glob("icons_*.ptx"):
+        old.unlink()
+    pages = []
+    for first in range(0, len(images), per_page):
+        chunk = images[first:first + per_page]
+        rows = (len(chunk) + per_row - 1) // per_row
+        page = Image.new("RGBA", (ICON_PAGE, pow2(rows * ICON)), (0, 0, 0, 0))
+        for k, img in enumerate(chunk):
+            page.paste(img, ((k % per_row) * ICON, (k // per_row) * ICON))
+        name = f"ui/icons_{len(pages)}.ptx"
+        write_psp(page, OUT / name)
+        pages.append({"file": name, "height": page.size[1]})
+    for o in objects:
+        ic = index.get((o.get("icon") or "").lower().replace("/", "\\"), index.get(DEFAULT_ICON))
+        if ic is not None and o.get("type") in ITEM_TYPES:
+            o["ic"] = ic
+    for e in extra:
+        ic = index.get((e.get("icon") or "").lower().replace("/", "\\"))
+        if ic is not None:
+            e["ic"] = ic
+    return {"size": ICON, "page": ICON_PAGE, "pages": pages}, len(images), missing
+
+
+def build_atlas_psp(arch):
+    """Window frame pieces as one PTX1 RGBA4444 atlas (the original 9-slice borders and buttons)."""
+    images = {}
+    for frame in FRAMES:
+        for part in FRAME_PARTS:
+            img = read_image(arch, f"textures\\{frame}_{part}.dds")
+            if img is not None:
+                images[f"{frame}_{part}"] = img
+    for single in SINGLES:
+        img = read_image(arch, f"textures\\{single}.dds")
+        if img is not None:
+            images[single] = img
+    if not images:
+        return None
+    for name, img in list(images.items()):
+        w, h = img.size
+        if w > 128 or h > 128:
+            images[name] = img.resize((min(w, 128), min(h, 128)), Image.LANCZOS)
+    width = 256
+    spots, height = pack(images, width)
+    if height > 256:
+        width = 512
+        spots, height = pack(images, width)
+    atlas = Image.new("RGBA", (width, pow2(height)), (0, 0, 0, 0))
+    for name, (x, y) in spots.items():
+        atlas.paste(images[name], (x, y))
+    write_psp(atlas, OUT / "ui/atlas.ptx")
+    return {"file": "ui/atlas.ptx", "width": atlas.size[0], "height": atlas.size[1],
+            "pieces": {n: [x, y, images[n].size[0], images[n].size[1]] for n, (x, y) in spots.items()}}
+
+
+def build_font_psp(arch):
+    """The Magic Cards font as PTX1 A8-in-T8: 64 KB instead of 128 KB RGBA4444, with all 256 alpha levels."""
+    try:
+        fnt = arch.read(f"fonts\\{FONT}.fnt")
+        name = fnt[12:FNT_HEADER].split(b"\0")[0].decode("latin-1") or FONT
+        tex = arch.read(f"fonts\\{name}.tex")
+    except (FileNotFoundError, KeyError, OSError):
+        return None
+    parsed = parse_font(fnt, tex)
+    if parsed is None:
+        return None
+    img, glyphs, line = parsed
+    from psptexture import encode_alpha8
+    encode_alpha8(img, OUT / "ui/font.ptx")
+    return {"file": "ui/font.ptx", "width": img.size[0], "height": img.size[1], "line": line,
+            "glyphs": {str(k): v for k, v in glyphs.items()}}
+
+
+FONT_FILES = {"magic": "magic_cards_regular", "gothic": "century_gothic_font_regular",
+              "gothic_big": "century_gothic_big", "daedric": "daedric_font"}
+
+
+def write_psp_padded(image, path, alpha=True):
+    """Pad to power-of-two sides and encode PTX1; returns the picture's own size."""
+    w, h = image.size
+    tw, th = pow2(w), pow2(h)
+    canvas = Image.new("RGBA" if alpha else "RGB", (tw, th), (0, 0, 0, 0) if alpha else (0, 0, 0))
+    canvas.paste(image.convert("RGBA" if alpha else "RGB"), (0, 0))
+    from psptexture import encode as encode_psp
+    encode_psp(canvas, path, alpha=alpha)
+    return w, h
+
+
+def build_menu_textures_psp(arch):
+    """Every original menu/HUD texture (bars, scrollbars, dots, dividers, logo, compass, target, cursor, scroll)."""
+    names = [n for n in arch.names() if n.startswith("textures\\menu") and n.endswith(".dds")]
+    names += ["textures\\compass.dds", "textures\\target.dds", "textures\\cursor_drop.dds",
+              "textures\\cursor_drop_ground.dds", "textures\\scroll.dds"]
+    files = {}
+    for name in sorted(set(names)):
+        img = read_image(arch, name)
+        if img is None:
+            continue
+        if max(img.size) > 512:
+            scale = 512.0 / max(img.size)
+            img = img.resize((max(1, round(img.size[0] * scale)), max(1, round(img.size[1] * scale))), Image.LANCZOS)
+        key = name.rsplit("\\", 1)[-1].rsplit(".", 1)[0].lower()
+        w, h = write_psp_padded(img, OUT / "ui" / "textures" / f"{key}.ptx", alpha=True)
+        files[key] = {"file": f"ui/textures/{key}.ptx", "w": w, "h": h}
+    return {"files": files}
+
+
+def build_key_icons_psp(arch):
+    """The 32x32 icons\\k attribute, skill, health/magicka/fatigue and sneak pictures, separately from item icons."""
+    files = {}
+    for name in sorted(arch.names()):
+        if not name.startswith("icons\\k\\") or not name.endswith(".dds"):
+            continue
+        img = read_image(arch, name)
+        if img is None:
+            continue
+        key = name.rsplit("\\", 1)[-1].rsplit(".", 1)[0].lower()
+        w, h = write_psp_padded(img, OUT / "ui" / "keyicons" / f"{key}.ptx", alpha=True)
+        files[key] = {"file": f"ui/keyicons/{key}.ptx", "w": w, "h": h}
+    return {"files": files}
+
+
+def build_fonts_psp(arch):
+    """All original fonts: Magic Cards (UI), Century Gothic regular/big (book/journal) and Daedric."""
+    fonts = {}
+    for key, name in FONT_FILES.items():
+        try:
+            fnt = arch.read(f"fonts\\{name}.fnt")
+            tex_name = fnt[12:FNT_HEADER].split(b"\0")[0].decode("latin-1") or name
+            tex = arch.read(f"fonts\\{tex_name}.tex")
+        except (FileNotFoundError, KeyError, OSError):
+            continue
+        parsed = parse_font(fnt, tex)
+        if parsed is None:
+            continue
+        img, glyphs, line = parsed
+        from psptexture import encode_alpha8
+        file = "ui/font.ptx" if key == "magic" else f"ui/font_{key}.ptx"
+        encode_alpha8(img, OUT / file)
+        fonts[key] = {"file": file, "width": img.size[0], "height": img.size[1], "line": line,
+                      "glyphs": {str(k): v for k, v in glyphs.items()}}
+    return fonts
+
+
+def build_ui_psp(arch, font_color_section, objects=None, extra=()):
+    """The complete PSP UI theme: original font, 9-slice frames, item icons, menu buttons and colours."""
+    ui = {"colors": colors(font_color_section)}
+    report = []
+    if objects is not None:
+        icons, count, missing = build_icons_psp(arch, objects, extra)
+        ui["icons"] = icons
+        report.append(f"{count} item icons in {len(icons['pages'])} pages" +
+                      (f" ({len(missing)} missing)" if missing else ""))
+    atlas = build_atlas_psp(arch)
+    if atlas:
+        ui["atlas"] = atlas
+        report.append(f"{len(atlas['pieces'])} frame pieces")
+    menu = build_menu_psp(arch)
+    if menu:
+        ui["menu"] = menu
+        report.append(f"{len(menu['pieces'])} original menu buttons")
+    textures = build_menu_textures_psp(arch)
+    if textures["files"]:
+        ui["textures"] = textures
+        report.append(f"{len(textures['files'])} menu/HUD textures")
+    keyicons = build_key_icons_psp(arch)
+    if keyicons["files"]:
+        ui["key_icons"] = keyicons
+        report.append(f"{len(keyicons['files'])} attribute/skill/HUD icons")
+    fonts = build_fonts_psp(arch)
+    if fonts:
+        ui["fonts"] = fonts
+        if "magic" in fonts:
+            ui["font"] = fonts["magic"]
+        report.append(f"{len(fonts)} original fonts")
+    report.append(f"{len(ui['colors'])} font colours")
+    return ui, "ui: " + ", ".join(report)

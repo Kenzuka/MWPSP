@@ -20,7 +20,9 @@ from pathlib import Path
 from PIL import Image
 
 from mwfiles import bloodmoon, game_path
-from textures import OUT, encode_image
+from textures import OUT, encode_image, PROFILE
+
+ART_EXT = ".ptx" if PROFILE == "psp" else ".t3x"
 
 SPLASH_SIZE = (400, 240)          # the top screen
 # The reading screen on the bottom screen: OpenMW's book window shows tx_menubook's middle (its 512 x 256 stretched
@@ -39,13 +41,21 @@ def pow2(v):
     return p
 
 
-def encode(img, out_path, alpha):
+def encode(img, out_path, alpha, indexed=False):
     """Pads to powers of two (top-left), writes the texture; returns (w, h) of the picture."""
     w, h = img.size
     canvas = Image.new("RGBA" if alpha else "RGB", (pow2(w), pow2(h)), (0, 0, 0, 0) if alpha else (0, 0, 0))
     canvas.paste(img, (0, 0))
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    encode_image(canvas, out_path, "rgba4" if alpha else "rgb565")
+    if PROFILE == "psp":
+        if indexed:
+            from psptexture import encode_indexed as encode_psp
+            encode_psp(canvas, out_path)
+        else:
+            from psptexture import encode as encode_psp
+            encode_psp(canvas, out_path, alpha=alpha)
+    else:
+        encode_image(canvas, out_path, "rgba4" if alpha else "rgb565")
     return w, h
 
 
@@ -122,17 +132,17 @@ def weather_art(arch):
             if gain != 1.0:
                 r, g, b, a = img.split()
                 img = Image.merge("RGBA", (r, g, b, a.point(lambda x: min(255, round(x * gain)))))
-            encode(img, OUT / "art" / "weather" / f"{key}.t3x", True)
+            encode(img, OUT / "art" / "weather" / f"{key}{ART_EXT}", True)
     if bloodmoon() and arch.exists(r"textures\tx_bm_snowflakes_01.dds"):
         sheet = Image.open(io.BytesIO(arch.read(r"textures\tx_bm_snowflakes_01.dds"))).convert("RGBA")
-        encode(snow_sheet(sheet), OUT / "art" / "weather" / "snow_flake.t3x", True)
+        encode(snow_sheet(sheet), OUT / "art" / "weather" / "snow_flake" + ART_EXT, True)
     if arch.exists(r"textures\tx_raindrop_01.dds"):
         drop = Image.open(io.BytesIO(arch.read(r"textures\tx_raindrop_01.dds"))).convert("RGBA")
-        encode(rain_sheet(drop), OUT / "art" / "weather" / "rain_sheet.t3x", True)
-        encode(splash_ring(), OUT / "art" / "weather" / "splash.t3x", True)
+        encode(rain_sheet(drop), OUT / "art" / "weather" / "rain_sheet" + ART_EXT, True)
+        encode(splash_ring(), OUT / "art" / "weather" / "splash" + ART_EXT, True)
 
 
-def build_art(arch, data_files, birthsigns=()):
+def build_art(arch, data_files, birthsigns=(), world=True):
     art = {"splash": [], "levelup": {}, "bookart": {}, "hud": {}, "birthsign": {}}
     # The birthsign menu's constellations (the sign record's texture), by sign id: shown on the top screen
     for sign in birthsigns:
@@ -147,8 +157,8 @@ def build_art(arch, data_files, birthsigns=()):
             if img.size[0] > 256:
                 img = img.resize((256, max(1, round(img.size[1] * 256 / img.size[0]))), Image.LANCZOS)
             stem = re.sub(r"[^a-z0-9_]", "_", sign["id"].lower())
-            w, h = encode(img, OUT / "art" / "birthsign" / f"{stem}.t3x", False)
-            art["birthsign"][sign["id"].lower()] = {"file": f"art/birthsign/{stem}.t3x", "w": w, "h": h}
+            w, h = encode(img, OUT / "art" / "birthsign" / f"{stem}{ART_EXT}", False)
+            art["birthsign"][sign["id"].lower()] = {"file": f"art/birthsign/{stem}{ART_EXT}", "w": w, "h": h}
             break
     # HUD pieces: the sneak eye (shown while sneaking unseen)
     # ... and Bloodmoon's werewolf: the view's overlay (the fur at the edges, drawn over the whole top screen while the
@@ -161,8 +171,8 @@ def build_art(arch, data_files, birthsigns=()):
             img = Image.open(io.BytesIO(arch.read(path))).convert("RGBA")
             if max(img.size) > 256:
                 img = img.resize((min(256, img.size[0]), min(256, img.size[1])), Image.LANCZOS)
-            w, h = encode(img, OUT / "art" / "hud" / f"{key}.t3x", True)
-            art["hud"][key] = {"file": f"art/hud/{key}.t3x", "w": w, "h": h}
+            w, h = encode(img, OUT / "art" / "hud" / f"{key}{ART_EXT}", True)
+            art["hud"][key] = {"file": f"art/hud/{key}{ART_EXT}", "w": w, "h": h}
     # The reading screen: the open book, the scroll, their buttons
     art["book"] = {}
     for key, path, crop, size in (("book", r"textures\tx_menubook.dds", BOOK_CROP, BOOK_SIZE),
@@ -173,22 +183,30 @@ def build_art(arch, data_files, birthsigns=()):
                 img = img.crop(crop)
             # (on black, as the screen behind it: RGB565 keeps the parchment's shading, RGBA4 bands it)
             img = Image.alpha_composite(Image.new("RGBA", size, (0, 0, 0, 255)), img.resize(size, Image.LANCZOS))
-            w, h = encode(img.convert("RGB"), OUT / "art" / "book" / f"{key}.t3x", False)
-            art["book"][key] = {"file": f"art/book/{key}.t3x", "w": w, "h": h}
+            if PROFILE == "psp":
+                # The reading screen has a cell's textures resident beside it. 256 indexed texels is 66 KB instead
+                # of the 512x256 RGB565 pad's 256 KB, and still fits the open book's detail at 480x272.
+                if img.size[0] > 256:
+                    img = img.resize((256, max(1, round(img.size[1] * 256.0 / img.size[0]))), Image.LANCZOS)
+                w, h = encode(img.convert("RGB"), OUT / "art" / "book" / f"{key}{ART_EXT}", False, indexed=True)
+            else:
+                w, h = encode(img.convert("RGB"), OUT / "art" / "book" / f"{key}{ART_EXT}", False)
+            art["book"][key] = {"file": f"art/book/{key}{ART_EXT}", "w": w, "h": h}
     for key in BOOK_BUTTONS:
         path = rf"textures\tx_menubook_{key}.dds"
         if arch.exists(path):
             img = Image.open(io.BytesIO(arch.read(path))).convert("RGBA")
-            w, h = encode(img, OUT / "art" / "book" / f"{key}.t3x", True)
-            art["book"][key] = {"file": f"art/book/{key}.t3x", "w": w, "h": h}
+            w, h = encode(img, OUT / "art" / "book" / f"{key}{ART_EXT}", True)
+            art["book"][key] = {"file": f"art/book/{key}{ART_EXT}", "w": w, "h": h}
     # Enchanted items' shimmer: the 32 frames of textures\magicitem\caust (32 x 32), drawn over the item in the
     # colour of its enchantment's first effect; the engine finds them at art/magicitem/caustNN.t3x
     for i in range(32):
         path = rf"textures\magicitem\caust{i:02d}.dds"
         if arch.exists(path):
             img = Image.open(io.BytesIO(arch.read(path))).convert("RGB")
-            encode(img, OUT / "art" / "magicitem" / f"caust{i:02d}.t3x", False)
-    weather_art(arch)
+            encode(img, OUT / "art" / "magicitem" / f"caust{i:02d}{ART_EXT}", False)
+    if world:
+        weather_art(arch)
     # The water surface's frames, as Morrowind and OpenMW animate water (Morrowind.ini [Water]: SurfaceTexture, frames
     # SurfaceFrameCount at SurfaceFPS, SurfaceTextureSize texels): data/art/water/waterNN.t3x, ETC1. The ripples change
     # shape; one picture slid over the water looked still on the console
@@ -203,7 +221,7 @@ def build_art(arch, data_files, birthsigns=()):
     except OSError:
         pass
     stem = ini.get("surfacetexture", "water")
-    count = int(float(ini.get("surfaceframecount", 32) or 32))
+    count = 0 if not world else int(float(ini.get("surfaceframecount", 32) or 32))
     size = pow2(int(float(ini.get("surfacetexturesize", 128) or 128)))
     frames = 0
     for i in range(min(count, 64)):
@@ -211,7 +229,7 @@ def build_art(arch, data_files, birthsigns=()):
             img = Image.open(io.BytesIO(arch.read(f"textures\\water\\{stem}{i:02d}.dds"))).convert("RGB")
         except (KeyError, OSError):
             break
-        out = OUT / "art" / "water" / f"water{i:02d}.t3x"
+        out = OUT / "art" / "water" / f"water{i:02d}{ART_EXT}"
         out.parent.mkdir(parents=True, exist_ok=True)
         encode_image(img.resize((size, size), Image.LANCZOS), out, "etc1")
         frames += 1
@@ -227,8 +245,8 @@ def build_art(arch, data_files, birthsigns=()):
         cw = min(w, round(h * SPLASH_SIZE[0] / SPLASH_SIZE[1]))
         ch = min(h, round(cw * SPLASH_SIZE[1] / SPLASH_SIZE[0] / 1.5))
         img = img.crop(((w - cw) // 2, (h - ch) // 2, (w - cw) // 2 + cw, (h - ch) // 2 + ch)).resize(SPLASH_SIZE, Image.LANCZOS)
-        w, h = encode(img, OUT / "art" / "menu_morrowind.t3x", False)
-        art["menu"] = {"file": "art/menu_morrowind.t3x", "w": w, "h": h}
+        w, h = encode(img, OUT / "art" / ("menu_morrowind" + ART_EXT), False)
+        art["menu"] = {"file": "art/menu_morrowind" + ART_EXT, "w": w, "h": h}
     except (KeyError, OSError):
         pass
     # Loading screens
@@ -239,8 +257,14 @@ def build_art(arch, data_files, birthsigns=()):
         except Exception:
             continue
         name = re.sub(r"[^a-z0-9_]", "_", p.stem.lower())
-        w, h = encode(img, OUT / "art" / "splash" / f"{name}.t3x", False)
-        art["splash"].append({"file": f"art/splash/{name}.t3x", "w": w, "h": h})
+        if PROFILE == "psp":
+            # A loading splash is shown beside the old cell's textures on a save load: 256 wide indexed8 is ~66 KB
+            # instead of the 512x256 RGB565 pad's 256 KB.
+            img = img.resize((256, max(1, round(img.size[1] * 256.0 / img.size[0]))), Image.LANCZOS)
+            w, h = encode(img, OUT / "art" / "splash" / f"{name}{ART_EXT}", False, indexed=True)
+        else:
+            w, h = encode(img, OUT / "art" / "splash" / f"{name}{ART_EXT}", False)
+        art["splash"].append({"file": f"art/splash/{name}{ART_EXT}", "w": w, "h": h})
     # Level-up art, one per class, and book pictures
     for name in sorted(arch.names()):
         low = name.lower().replace("/", "\\")
@@ -258,10 +282,10 @@ def build_art(arch, data_files, birthsigns=()):
         if scale < 1.0:
             img = img.resize((max(1, int(img.size[0] * scale)), max(1, int(img.size[1] * scale))), Image.LANCZOS)
         stem = re.sub(r"[^a-z0-9_]", "_", low.rsplit("\\", 1)[-1].rsplit(".", 1)[0])
-        w, h = encode(img, OUT / "art" / kind / f"{stem}.t3x", alpha)
+        w, h = encode(img, OUT / "art" / kind / f"{stem}{ART_EXT}", alpha)
         # books name their pictures by path (BOOKART\\X.dds), level-up art by class
         key = low.rsplit("\\", 1)[-1].rsplit(".", 1)[0] if kind == "levelup" else low
-        art[kind][key] = {"file": f"art/{kind}/{stem}.t3x", "w": w, "h": h}
+        art[kind][key] = {"file": f"art/{kind}/{stem}{ART_EXT}", "w": w, "h": h}
     return art
 
 
