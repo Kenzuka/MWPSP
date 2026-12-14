@@ -1,5 +1,318 @@
 # PSP port status
 
+## Handoff 2026-12-14 (dialogue window chrome; backlog progress)
+
+Branch `psp/render-texture-correctness`, worktree based on `929d050` with the uncommitted work. PPSSPP 1.20.4
+windowed, 128-texel package. **L1/L2/L3 PASS** for this pass; **L4/L5 NOT RUN**. Work list: [BACKLOG.md](BACKLOG.md).
+
+**Dialogue window now follows `openmw_dialogue_window.layout`.** `drawPspDialogue` draws the framed `MW_Window` with the
+NPC's name, the left history page (`MW_Box` + `MW_BookPage`) with the original `MW_VScroll` track and a proportional
+thumb, word-wrapped page text (no mid-word cuts), the right column's disposition bar (`MW_Progress_Blue` with `N/100`),
+the clipped topic/service list with the focus kept in view, and the `sGoodbye` button (`MW_Button`). Layout proportions
+come from the 588×433 window (left 318, right 136, the original margins). The page scroll uses L/R and the existing
+`kPspDialogueTextRows = 16` fixed; the scene behind the window is the original dark fill, as the PSP has no page art
+yet. Evidence `/tmp/mwpsp-dialogue.png`; logs `psp runtime: force-screen dialog`, `force-dialogue: … ref 0`,
+`profile state: … screen 1 … dialogue 1`.
+
+**Verification.** `host0:/mwpsp-force-screen.txt` now also accepts `dialog` (opens the dialogue with the first live
+actor). The audit gained `--expect-dialogue` (force-screen dialog, force-dialogue, an open dialogue screen) and the
+dialogue log/screenshot join the strict run: **RENDER AUDIT: NO ISSUES FOUND**.
+
+**Backlog corrected.** Outdoor fog of war is **not** a gap: the reference draws the 32×32 fog grid for interiors only and
+uses the saved per-cell discovery set outdoors, which the PSP already dims. P0-2 is done. Remaining P0s: werewolf
+view/claw (art not converted for PSP), save/load dialog, weather precipitation, dynamic sky/lights, enchantment caustics.
+
+**Builds.** Strict `build/psp-ui-releaseXX` and verification sizes are in BUILD.md (dialogue code is target-shared).
+L4/L5 remain blocked (no hardware).
+
+## Handoff 2026-12-14 (music playback fixed; hit indicators, hurt flash, blind; backlog)
+
+Branch `psp/render-texture-correctness`, worktree based on `929d050` with the uncommitted renderer/UI work. PPSSPP
+1.20.4 windowed, default 128-texel package. **L1/L2/L3 PASS** for this pass; **L4/L5 NOT RUN**. The prioritised work
+list is now [BACKLOG.md](BACKLOG.md).
+
+**Music playback was broken and is fixed.** A PSP thread created with `sceKernelCreateThread` has no working directory,
+and PPSSPP refuses every path there with `SCE_KERNEL_ERROR_NOCWD` (absolute or not: a literal
+`host0:/data/game.json` failed too). The reader thread therefore could not open any track — every run logged
+`audio: missing music …` for valid SND1 files, on every package, and music was silent for effects-only reasons. The
+reader no longer touches paths: `requestMusicOpen()` asks the game thread, `serviceMusicOpen()` (called from
+`audioUpdate`, i.e. `Session::update`/the loading screen) opens the file, validates the SND1 header and exact length and
+hands the descriptor over; the reader reads it with `sceIoRead`. Logs now show
+`audio: music music_explore_mx_explore_2.snd 22050 Hz, 4100544 samples` and the mixer reports `underruns=0`.
+
+**HUD behaviours from MW3DS/OpenMW that the PSP lacked.**
+- **Hit indicators** (`Session::addIndicator`, the “Hit Numbers” option): floating damage/absorb numbers, rising and
+  fading near the crosshair. The 3DS ticks them while drawing; the PSP ticks them once per update (`worldPaused` stops
+  them) and draws them before the crosshair. The option defaults off, as MW3DS's does.
+- **Hurt flash** (`Session::hurtFlash`): the four-band red edge vignette, fade inward, drawn over the HUD as on the 3DS.
+- **Blind** (`Session::blindView`): the black fader over the world, under the HUD. `blindView()` moved from the
+  3DS-only `source/mwgui/hud.cpp` into shared `source/mwbase/session.cpp` so both targets use one implementation.
+- Verification-only `host0:/mwpsp-force-hudfx.txt` (AUTOINPUT builds) keeps an indicator and the flash on for the
+  capture. Evidence `/tmp/mwpsp-hud-fx.png`; logs `hud: hit indicators 1`, `hud: hurt flash 0.6`,
+  `psp runtime: force-hudfx`.
+
+**Audit.** `tools/test/psp_render_audit.py` gained `--expect-music` (`audio: music … Hz`) and `--expect-hudfx`
+(force-hudfx, hit indicators, hurt flash). The combined strict run adds
+`/tmp/mwpsp-hudfx-evidence.log` and `/tmp/mwpsp-hud-fx.png`; result **RENDER AUDIT: NO ISSUES FOUND**.
+
+**Builds.** Strict `build/psp-ui-release28/EBOOT.PBP` and verification `build/psp-capture-ui/EBOOT.PBP` sizes are
+reported in BUILD.md after rebuild (music/HUD changes are target code, so both carry them).
+
+**Remaining (see BACKLOG.md).** Dialogue/inventory/journal/service window chrome, werewolf overlay/claw (art not
+converted for PSP), save dialog, outdoor fog of war, weather precipitation, dynamic sky/lights, enchantment caustics,
+widgets/fonts routing, movies/credits, far-texture and terrain-layer limits, exterior neighbour `Z_MEM_ERROR`, then
+M5 behaviour validation and L4/L5 hardware (BLOCKED).
+
+## Handoff 2026-12-14 (HUD at the original's pixel sizes; enemy-bar capture fix)
+
+Branch `psp/render-texture-correctness`, worktree based on `929d050` with the uncommitted renderer/UI work. PPSSPP 1.20.4 windowed, default 128-texel package. **L2/L3 PASS**; **L4/L5 NOT RUN**.
+
+**HUD size.** The composition still follows `openmw_hud.layout`, but the 300×200 design is no longer enlarged to the 272-pixel screen height (scale 1.36), which made every element about a third bigger than the original. `drawPspHud` now uses one `kHudScale = 1.0` (the layout's own pixel sizes) and anchors the design's bottom edge to the screen bottom, its left/right margins to the screen edges: design y maps to `272 - (200 - y) * kHudScale`. Result: 65×12 bars (were 88×16), 36×36 weapon/spell/sneak boxes (49), 65×65 minimap (88), 27 px crosshair (37), 230×58 Breath panel (314×79), 20 px effect icons (24), 32 px compass (44); text, anchors and margins are unchanged. `kHudScale` is the single tuning point for a future proportional change.
+
+**Double health bar.** The second red bar was the enemy-health bar pinned open by the AUTOINPUT force-play block for captures. That pin is removed; the forced target now only feeds the crosshair target name (`hud: target … hp …`, which the audit checks). Combat still shows the enemy bar through the shared `Session::enemyRef`/`enemyUntil` for 6 s, above the player's bar, as OpenMW does.
+
+**Evidence.** `/tmp/mwpsp-hud-65.png` (normal play, no force flags: three bars, 36 px boxes, 65 px minimap), `/tmp/mwpsp-fog-hud.png` (fog + note marker; the Breath panel and target name are the verification-only forces), `/tmp/mwpsp-hud-normal.png` (the previous 88 px HUD for comparison), logs under `/tmp/mwpsp-fog-hud-evidence/`. Strict audit re-run with `--expect-fog --expect-markers`: `RENDER AUDIT: NO ISSUES FOUND`.
+
+**Builds.** Strict `build/psp-ui-release28/EBOOT.PBP` is **2,533,328 bytes**; verification `build/psp-capture-ui/EBOOT.PBP` is **2,554,104 bytes**.
+
+**Limitations.** Physical PSP L4/L5 remain NOT RUN. The target name and cell name still use the 0.78–0.8 text scale tuned for the old HUD; they are legible but unchanged. The HUD preview in the old handoff screenshots below shows the previous 88 px sizes.
+
+## Handoff 2026-12-14 (smooth interior fog and Tribunal map notes; L1/L2/L3 clean)
+
+Branch `psp/render-texture-correctness`, worktree based on `929d050` with the earlier uncommitted renderer/UI changes plus this pass. PPSSPP 1.20.4, windowed captures, default 128-texel package `/tmp/mwpsp-psp128`. **L1/L2/L3 PASS** for this pass; **L4/L5 NOT RUN** (no PSP-2000/3000 hardware).
+
+**Smooth interior fog.** `drawPspHud` and `drawPspMap` no longer loop the saved 32×32 `World::mapFog` grid with one `uiRect` per square (which showed 32×32 stair steps). `pspFogTexture` builds one 32×32 `GU_PSM_4444` texture (2 KiB, static `s_fogTexels`, no heap allocation) from the cell's grid: alpha = level×17, black RGB, ABGR4444 in the low nibbles. It is rebuilt only when the cell or the grid content changes (FNV hash), written back with `sceKernelDcacheWritebackRange`, and drawn as one quad through `pspDrawUiPiece` (already `GU_LINEAR`/clamp/modulate). The HUD quad is clipped to the minimap's inner 84×84 box with scissor, mapped by the existing `pspInteriorMapBounds`/`mapScreenX`/`mapScreenY` formulas; the map screen quad uses `s_mapCenterX`/`s_mapExtent`/`mapHeight` and clips to the screen. The scissor is restored to the full 480×272 afterwards. Exteriors keep the existing per-cell dimming: the interior grid is not applied outdoors, as recorded in [research/M4_UI_GAP.md](research/M4_UI_GAP.md). Logs: `hud: fog 32x32 bilinear`, `map: fog 32x32 bilinear`.
+
+**Tribunal custom map notes.** `World::mapNotes` are now drawn as the original small red square marker (dark rim + red fill, 7 px HUD / 9 px map screen, `pspDrawMapNoteMarker`): interior notes of the current lowercase cell on the HUD minimap and on the local interior map; empty-cell (outdoors) notes within the current 1024-unit minimap extent on the HUD, and empty-cell notes on the local exterior and world maps at the same transform as the player arrow/doors. No interaction/tooltip was added. Verification-only hook `host0:/mwpsp-force-mapnote.txt` (AUTOINPUT builds only, never in a release build, never saved) adds one note at the player's settled position in the current cell after 90 updates; it logs `map: note marker "…" at x y (cell …)`. Marker draws log once: `hud: note markers N`, `map: note markers N`.
+
+**Map screen first-open centring.** Capturing the map screen exposed a pre-existing gap: `s_mapCenterX/Y/Extent/HomeExtent` were only set when the player pressed Square (the local/world toggle), so a map opened for the first time drew from uninitialised values. The update now centres the view on first open exactly as the Square local branch does (interior bounds via `pspInteriorMapBounds`, else the player with a 12288-unit extent), and `pspDrawFogRect` rejects non-finite rectangles defensively.
+
+**Evidence (all local, none committed).** `--expect-fog --expect-markers` now check the new log lines. Captures: `/tmp/mwpsp-fog-hud.png` (office minimap: smooth fog + red note marker), `/tmp/mwpsp-fog-map.png` (local interior map: fog + note marker), plus supplemental outdoor runs `/tmp/mwpsp-markers-ext-hud.png` (HUD minimap note marker, no interior fog outdoors) and `/tmp/mwpsp-markers-ext-map.png` (local exterior map note marker). Logs: `/tmp/mwpsp-fog-hud-evidence/boot.log` (`hud: fog 32x32 bilinear`, `hud: note markers 1`), `/tmp/mwpsp-fog-map-evidence/boot.log` (`map: fog 32x32 bilinear`, `map: note markers 1`), `/tmp/mwpsp-fog-ext-evidence/`.
+
+**Audit.** The strict 128 run (with the two new logs/screens and no legacy allowances) prints `RENDER AUDIT: NO ISSUES FOUND`:
+
+```text
+python3 tools/test/psp_render_audit.py --data /tmp/mwpsp-psp128 \
+  --expect-inventory --expect-viewmodel --expect-animation --expect-icons --expect-hud \
+  --expect-minimap --expect-chargen --expect-book --expect-splash --expect-door \
+  --expect-fog --expect-markers \
+  --log /tmp/mwpsp-inv4/… --log /tmp/mwpsp-hud18/… --log /tmp/mwpsp-hud19/… \
+  --log /tmp/mwpsp-stats6/… --log /tmp/mwpsp-birth5/… --log /tmp/mwpsp-class2/… \
+  --log /tmp/mwpsp-book5/… --log /tmp/mwpsp-splash1/… --log /tmp/mwpsp-door128/… \
+  --log /tmp/mwpsp-fog-hud-evidence/boot.log --log /tmp/mwpsp-fog-map-evidence/boot.log \
+  --screenshot /tmp/mwpsp-inv4.png … --screenshot /tmp/mwpsp-fog-hud.png \
+  --screenshot /tmp/mwpsp-fog-map.png
+RENDER AUDIT: NO ISSUES FOUND
+```
+
+**Builds.** Strict `build/psp-ui-release28/EBOOT.PBP` is **2,533,152 bytes** (no profile/autoinput/chargen/capture flags). Verification `build/psp-capture-ui/EBOOT.PBP` is **2,553,976 bytes**; the outdoor verification build (`MWPSP_START_CELL=ext_m2_m9`) is 2,553,976 bytes.
+
+**Limitations / follow-up.**
+- Interior fog only. The world map keeps the saved per-cell dimming; a correct outdoor fog texture is not attempted. (Documented scope, not a silent omission.)
+- The supplemental outdoor logs contain pre-existing `zfile: inflate failed (-4)` (zlib `Z_MEM_ERROR`) while streaming neighbour `ext_m2_m10` at the exterior memory budget. A control run with no note hook shows the same 10 failures, so the note/fog change is not the cause; it is the known tight exterior streaming memory limit. The strict audit therefore uses the office/HUD/map logs; the outdoor screenshots are attached as marker evidence only.
+- Physical PSP L4/L5, real GE bilinear sampling, VRAM and Memory Stick timing remain **NOT RUN/BLOCKED** (no hardware).
+
+## Handoff 2026-12-14 (original HUD layout, minimap, fitted HUD/chargen text; L3 clean)
+
+Branch `psp/render-texture-correctness`, worktree based on `929d050` with uncommitted changes. PPSSPP 1.20.4, windowed captures, local `out/region9` package. **L1/L2/L3 PASS** for this pass; **L4/L5 NOT RUN**.
+
+**HUD now follows OpenMW's `openmw_hud.layout`, not the previous adaptation.** At 480×272 the height scale is 1.36 and right/left anchors keep the original composition: the health/magicka/fatigue bars are three stacked 88×16 bars at x=16 (y=200, 220.5, 241); the weapon and spell boxes are 49×49 at x=110/165 with their 49×8 status bars below; the sneak box is at x=219; the active-effect icons sit left of the minimap on the bottom edge; the minimap is the 88×88 box at (376,169) with the rotating `compass` in its bottom-left; the cell name is right-aligned at x=456; the enemy health bar is above the player's; the target name is below the crosshair; the Breath dialogue is the centred top panel; the crosshair is `target.dds`.
+
+**Minimap.** The HUD minimap renders the local map each frame into the box, then draws the saved 32×32 interior fog-of-war and hollow-square door markers (OpenMW's `LocalMapBase` behaviour). The black scene seen in the first attempt was a GU viewport bug: the world depends on the init viewport centre 2048 and offset `2048 - screen/2`, and the minimap replaced them. `pspRenderLocalMapRect` now sets a rect-local offset, restores the exact init viewport/offset, and stops depth testing before the 2D overlays. `hud: minimap 88x88 local map draws 119` is logged. Evidence: `/tmp/mwpsp-hud18.png`.
+
+**Text fitting.** The Magic Cards font is built for menu-size text and overflowed the HUD's small areas. `pspThemeTextScaled`/`uiTextScaled` now draw the same original glyphs at 0.78–0.8 for the cell name, transient weapon/spell name and target name. The cell name uses the local part of a long "Region, Cell" name, is right-aligned at 456, and moves just below the Breath panel while the panel shows (it used to be covered by it and to run into the crosshair). The transient weapon/spell name is lifted over the enemy bar; the target name stays below the crosshair. Evidence: `/tmp/mwpsp-hud18.png`.
+
+**Character creation, stats, magic and level-up.** The stats screen now draws the original `icons\k` attribute and skill pictures (8+27, loaded on demand) beside every row. The birthsign screen draws the selected constellation from `art/birthsign`, word-wraps its description and lists its gifts; the class list draws the class's `art/levelup` picture and description. Both two-column screens sit inside one 432-wide window, with their hint badge inside the frame. The custom-class editor draws the chosen attribute/skill icon on every field and choice row. The magic list draws each spell's first-effect icon and each enchanted item's item icon. The level-up screen draws the class's level-up picture dimmed behind the attribute picker (the original window's class image). The d-pad hint badges now draw left/right/up/down arrows instead of blank squares (`FILTER: All ◄ / ►`), and the magic/options panels have a separated footer tall enough for their hints. Evidence: `/tmp/mwpsp-stats6.png`, `/tmp/mwpsp-birth5.png`, `/tmp/mwpsp-class2.png`, `/tmp/mwpsp-classcreate1.png`, `/tmp/mwpsp-magic2.png`, `/tmp/mwpsp-levelup8.png`, `/tmp/mwpsp-inv4.png`, `/tmp/mwpsp-options4.png`.
+
+**Reading screen.** The book now draws the original open-book art (`textures/tx_menubook`, converted to `art/book/book.ptx`) with the text on the two pages; scrolls draw the rolled `scroll.dds` art with the text on the parchment. Pagination is 32 chars × 18 lines for a book spread and 40 × 15 for a scroll; the left/right buttons turn the spread, Cross takes a world book, Circle closes. Page text uses the original **Century Gothic** font loaded on demand (the Magic Cards title bar stays), and the whole screen is under the original bottom-bar layout with page number and hints. The PSP conversion now emits the book/scroll pictures as 256×256 indexed8 PTX1 (~66 KB each instead of 256 KB RGB565) so they fit beside a resident cell; old packages without the art fall back to the plain parchment panel. Evidence: `/tmp/mwpsp-book5.png`, `/tmp/mwpsp-scroll3.png`; logs `book: art book 256x174 (ptx 256x256)`, `book: art scroll 256x186 (ptx 256x256)`, `book: font gothic 256x256`.
+
+**Loading splash.** New Game, Load and save-reload/death requests are now queued instead of loading in the input handler. The main loop draws one converted `art/splash/*.ptx` (the original 11 Bone Lord/Clannfear/etc. loading pictures) for one frame, swaps it in, then runs the synchronous load while the picture is on screen; `pspCellRuntimeBeginLoad` frees the splash texture before reading the cell. The splash path first gives back the title/menu/HUD/class/reading art so the 66 KB splash fits beside an in-game save load. The pictures are now 256-wide indexed8 (66 KB) rather than 512×256 RGB565 (256 KB). Evidence: `/tmp/mwpsp-splash1.png` (Bone Lord splash) and `/tmp/mwpsp-splash-after.png` (the office after the same load); logs `menu: title action 1`, `loading: splash splash_bonelord 256x256`, then `menu: started ...`. Door and other travel transitions now go through the same path: `Session::update` sets `travelCell`, and the runtime defers `finishTravel()` to `pspCellRuntimeBeginLoad()` after the splash frame. See the door evidence below.
+
+**Door splash.** A door or travel request sets `travelCell` during `Session::update`; instead of calling `finishTravel()` immediately, the runtime queues `PSP_LOAD_TRAVEL` and returns. The main loop draws the splash, then `pspCellRuntimeBeginLoad()` calls `finishTravel()` while the splash is on screen. A verification-only `host0:/mwpsp-force-door.txt` activates a named door; the office exit run logged `force-door: activating chargen door exit ref 5`, `door: chargen door exit -> Seyda Neen ...`, `loading: splash splash_bonelord 256x256`, and `travel: Seyda Neen in 4483 ms`. Evidence on the regenerated default 128-texel package (`/tmp/mwpsp-psp128`, 57 cells, `max_texture_edge=128`): `/tmp/mwpsp-door128-splash.png` (Bone Lord during the door load) and `/tmp/mwpsp-door128-after.png` (Seyda Neen afterwards). The 128 door run logged `texture budget 3712 KB of 4096 KB`, **no `near texture deferred` lines**, and `travel: Seyda Neen in 5355 ms`; the strict audit passed without `--allow-legacy-*` flags. The older 256-texel package still defers near textures on this transition, but it is the legacy visual package, not the default profile.
+
+**2D screen state.** A full-screen 2D pass now calls `pspBegin2d()` first: it restores the full scissor, the 2048-centred viewport and the init offset. A screen reached after the HUD minimap had left a sub-viewport could otherwise draw only a few stray triangles over the world (the level-up screen did exactly that before the reset). The book, level-up, options, stats and HUD captures all use the reset.
+
+**Verification hook.** `host0:/mwpsp-force-screen.txt` (AUTOINPUT builds only) opens one screen after the cell loads: `stats`, `birth`, `class list`, `magic`, `map`, `journal`, `inventory` or `options`. It exists so screens whose controller shortcut is not finalised can still be rendered and captured; release builds exclude it.
+
+**Audit.** `tools/test/psp_render_audit.py` gained `--expect-minimap` (minimap log) and `--expect-chargen` (birthsign art and stats icon logs). Final command and result:
+
+```text
+python3 tools/test/psp_render_audit.py --data /tmp/mwpsp-psp128 \
+  --expect-inventory --expect-viewmodel --expect-animation --expect-icons --expect-hud \
+  --expect-minimap --expect-chargen --expect-book --expect-splash --expect-door \
+  --log /tmp/mwpsp-inv4/.../boot.log --log /tmp/mwpsp-hud18/.../boot.log \
+  --log /tmp/mwpsp-hud19/.../boot.log --log /tmp/mwpsp-stats6/.../boot.log \
+  --log /tmp/mwpsp-birth5/.../boot.log --log /tmp/mwpsp-class2/.../boot.log \
+  --log /tmp/mwpsp-book5/.../boot.log --log /tmp/mwpsp-splash1/.../boot.log \
+  --log /tmp/mwpsp-door128/.../boot.log \
+  --screenshot /tmp/mwpsp-inv4.png --screenshot /tmp/mwpsp-vm-window.png \
+  --screenshot /tmp/mwpsp-hud19.png --screenshot /tmp/mwpsp-title-final5.png \
+  --screenshot /tmp/mwpsp-stats6.png --screenshot /tmp/mwpsp-birth5.png \
+  --screenshot /tmp/mwpsp-class2.png --screenshot /tmp/mwpsp-magic2.png \
+  --screenshot /tmp/mwpsp-options4.png --screenshot /tmp/mwpsp-book5.png \
+  --screenshot /tmp/mwpsp-scroll3.png --screenshot /tmp/mwpsp-levelup8.png \
+  --screenshot /tmp/mwpsp-classcreate1.png --screenshot /tmp/mwpsp-splash1.png \
+  --screenshot /tmp/mwpsp-splash-after.png --screenshot /tmp/mwpsp-door128-splash.png \
+  --screenshot /tmp/mwpsp-door128-after.png
+RENDER AUDIT: NO ISSUES FOUND
+```
+
+The hint also covers `stats: attribute and skill icons from icons/k`, `chargen: birthsign art Fay 256x128`, `chargen: class art warrior 256x128`, `book: art book 256x174 (ptx 256x256)`, `book: font gothic 256x256`, `loading: splash splash_bonelord 256x256`, `door: chargen door exit -> Seyda Neen`, `travel: Seyda Neen in 5355 ms`, `hud: minimap ...`, `hud: weapon charge`, `hud: spell ... cost`, `hud: target`, `hud: breath` and `hud: cell`.
+
+**Builds.** Strict `build/psp-ui-release27/EBOOT.PBP` is **2,530,736 bytes** (no profile/autoinput/chargen/capture flags). Verification `build/psp-capture-ui/EBOOT.PBP` is **2,549,304 bytes**; the title-menu splash build is 2,548,360 bytes. The HUD/minimap/chargen/reading captures are verification builds; the release carries the same renderer/UI code.
+
+**Cost.** In the office the minimap/fog adds about 1 ms to the 45–46 ms draw (HUD13 vs HUD12, PPSSPP; not hardware timing). The local map is still re-rendered every frame; caching it would be the next HUD cost reduction.
+
+**Remaining.**
+- The door transition splash is covered. The regenerated 128-texel package loads the interior→Seyda Neen transition with no near-texture deferrals; the 256-texel legacy package still defers them, so keep the 128 default.
+- Dialogue/inventory/journal/service windows still use the port's layouts, not the original MyGUI windows; original frames/tabs/scrollbars/headers are the largest remaining GUI gap.
+- The Daedric font is converted but unused; the big Century Gothic font is unused (books use the regular one).
+- HUD/map fog is the saved 32×32 grid, not smooth per-pixel fog; Tribunal custom map markers are not drawn.
+- Terrain texture-layer edges are a converter representation limit; far (>400-unit) textures are deferred by the memory budget, as documented.
+- Physical PSP L4/L5, real GE/VRAM and Memory Stick timing remain blocked (no hardware).
+The inventory header still uses the Magic Cards font's baked shadow. The book/scroll art and Century Gothic page font now work; the class editor and level-up picture use the original `icons\k`/`textures/levelup` art.
+
+## Handoff 2026-12-14 (in-game render follow-up: shader light parity, viewmodel, item icons, button badges; L3 clean)
+
+Branch `psp/render-texture-correctness`, worktree based on `929d050` with uncommitted changes. PPSSPP 1.20.4, windowed captures (no fullscreen), local `out/region9` package for the visual run and the 128-texel profile as the default. **L1/L2/L3 PASS** for the follow-up; **L4/L5 NOT RUN**.
+
+**Shader light parity.** The 3DS vertex shader adds two runtime terms the PSP fixed-function path ignored: the low sun's side light (the colour's alpha is east/west facing) and the lamps' share at night (the packed vertex w is brightness). `source/psp/cell_renderer.cpp::makeVertex` now bakes both, using `World::sunSide`/`World::daylight`; the static cache is rebuilt when the sun's side light or land tint changes materially. Static cell geometry, doors, shared placements and the exterior fallback now also receive the 3DS `worldTint()` (the hour's land tint), which the PSP had skipped. Interior scenes are unchanged (land tint 1, side light 0). A/B captures of the town's west-facing walls are unchanged because those facets point away from the side sun; their hard facets are the inherited baked face/vertex shading, not a PSP light-path bug. The term matters on east-facing walls and at night lamps.
+
+**Terrain wedges are data, not a PSP shadow path.** A ray-hit audit of the town sampled the actual base layer under a dark wedge and under a bright ground patch: both hit `tx_bc_moss.ptx` with vertex colours ~250; the wedge texel is `(24,52,49)` and the bright patch `(49,80,82)`. The expected `texture x vertex colour` matches the rendered wedge. The dark triangles are the converted moss texture and the inherited per-chunk texture-layer approximation; they are not a missing texture, bad depth or a PSP-only effect. This is documented as a converter/lighting limitation, not claimed fixed.
+
+**Viewmodel.** The converted chargen save sheaths the weapon (`ViewModel::update` correctly hides `VM_NONE`). Verification builds now honour `host0:/mwpsp-force-play.txt` (AUTOINPUT only): menus enabled, `weaponDrawn=true`, `vm.action=VM_IDLE`, `sheatheTimer=0`. The viewmodel then logs **15 mesh draws**; the PSP path was missing the 3DS view-model depth squeeze (`C3D_DepthMap(-0.1, 0.9)`). `pspRenderViewModel` now clears the world depth, draws the arms with their own depth, and uses a 75° first-person projection (the arms sit just below the world camera's 60° view). Evidence: `/tmp/mwpsp-vm-window.png` shows the Imperial arm and iron dagger in the office, fully textured. No fullscreen was used.
+
+**Inventory icons and button badges.** `drawPspInventory`, `drawPspContainer` and `drawPspBarter` now load the original item-icon pages on demand (three-page cache, 256×256 pages, 8×8 icons) and draw each row's `Object::iconIx`. The shared `uiText` path detects button words in hints (`CROSS`, `CIRCLE`, `SQUARE`, `TRIANGLE`, `TRI`, `START`, `SELECT`, `DPAD`, `L`, `R`, arrows) and draws coloured PSP badges (X/O/square/triangle/L/R/d-pad) instead of the words. Evidence: `/tmp/mwpsp-inv-evidence.png` — Iron Dagger, Common Pants, Common Shirt and Common Shoes rows with icons, and X USE / square DROP / triangle ENCHANT / L + d-pad QUICKKEY / L + triangle CHARGE / O BACK badges. The office also shows the forced viewmodel arm behind the panel.
+
+**HUD boxes and icons (superseded by the original-layout section above).** `drawPspHud` now shows the equipped weapon and selected spell in a bordered box (weapon icon from the item pages), up to six active-effect icons at the top right, the sneak icon when sneaking, the original health/magicka/fatigue `icons\k` pictures beside the bars, and a scrolling compass tape with ticks, N/E/S/W and the original rose, the cell name (the local part of a long region/cell name), a spell-cost bar under the spell, a weapon-charge bar under the weapon icon, aimed-actor name + red health bar over the crosshair, and the breath/drowning bar. The item-icon page cache now stays resident during play for these HUD icons. Evidence: `/tmp/mwpsp-hud16.png` shows WATER SPEAR + the weapon charge bar, DRAIN DEST + the spell-cost bar, the compass tape + E, BREATH, CENSUS AND EXCISE OFFICE, GANCIELE DOUAR + red health and the three bar icons. The verification force-play file equips the first charge-bearing enchanted weapon, selects a costed spell, points the HUD target at an actor and sets breath for the capture; the log records `hud: weapon charge 150/150`, `hud: spell drain destruction cost 56, magicka 60`, `hud: compass tape 160x26 yaw 1.57 heading E`, `hud: target Ganciele Douar hp 170/170`, `hud: breath 10.0`, `hud: cell Census and Excise Office` and `hud: weapon water spear icon 641, spell drain destruction icon 532, effects 1, sneak 0`.
+
+**Title contrast.** The full-screen title art put the menu over the bright logo, hiding New. Each menu button now draws a translucent dark plate under its art; the logo stays visible between buttons and New/Load/Options/Credits/Exit gain their own background. Evidence: `/tmp/mwpsp-title-final5.png`.
+
+**Audit.** `tools/test/psp_render_audit.py` now accepts `--expect-inventory`, `--expect-viewmodel`, `--expect-animation`, `--expect-icons` and `--expect-hud`, combines evidence from multiple logs, and fails on UI load errors. The office logs contain `profile state: ... screen 4`, `viewmodel draw: 15 mesh draws`, `actors 6.94 ... deform 1.35`, `ui: item icon page ...`, `ui: button-word hints use PSP badges` and `hud: weapon iron dagger ... effects 1`. Final run:
+
+```text
+python3 tools/test/psp_render_audit.py --data /tmp/mwpsp-psp128 \
+  --expect-inventory --expect-viewmodel --expect-animation --expect-icons --expect-hud \
+  --log /tmp/mwpsp-inv3/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log \
+  --log /tmp/mwpsp-hud9/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log \
+  --screenshot /tmp/mwpsp-inv-evidence.png --screenshot /tmp/mwpsp-vm-window.png \
+  --screenshot /tmp/mwpsp-hud16.png --screenshot /tmp/mwpsp-title-final5.png
+RENDER AUDIT: NO ISSUES FOUND
+```
+
+The 128-texel package remains the PSP default for memory; the 256 package was used only because the 128 tree in `/tmp` was cleaned before the final visual captures. The cell/UI asset audit still passes for all 57 cells.
+
+**Builds.** Strict `build/psp-ui-release15/EBOOT.PBP` is **2,500,288 bytes** (no profile, autoinput, chargen or capture flags). Verification `build/psp-capture-ui/EBOOT.PBP` is 2,514,600 bytes; the direct town capture build is 2,504,696 bytes. The viewmodel/inventory/HUD captures are verification builds; the release carries the same renderer/UI code.
+
+**Limitations.** The per-button plates keep the logo but New still sits over the logo's title line (it is legible on its plate). The HUD was later moved to the exact OpenMW 65×12 composition and the minimap landed; see the handoff above. The remaining GUI gaps are listed there and in [research/M4_UI_GAP.md](research/M4_UI_GAP.md). The inventory header's Magic Cards glyphs show the font's baked shadow (inherited). The terrain's texture-layer edges and the far (>400 unit) deferral policy are the known converter/streaming limits. Physical PSP L4/L5, real GE/VRAM and Memory Stick timing remain pending. Dialogue reward and character-creation icon widgets are still tracked GUI gaps.
+
+## Handoff 2026-12-13 (M4 rendering audit; 128-texel PSP profile; L3 clean)
+
+Branch `psp/render-texture-correctness`, worktree based on `929d050` with uncommitted changes. PPSSPP 1.20.4 with a locally regenerated PSP package at `--max-tex 128` (the new PSP default). **L1/L2/L3 PASS** for the rendering audit; **L4/L5 NOT RUN**.
+
+**Texture residency fixes.** The 256-texel Seyda Neen cell holds 5,895 KB of textures beside its geometry and actors; only 3,584–3,744 KB fit, so 76 textures were deferred and drawn in vertex colours. That was the cause of the pale walls and the white/green triangular roof patches. The PSP converter now defaults to a 128-texel world-texture edge (the 3DS profile keeps 256), the streaming reserve is 64 KB instead of 256 KB, and the per-cell cap is 4,096 KB instead of 3,584 KB. In the audit run the cell loaded **0 missing, 28 far textures deferred**; the streaming pass held **203 resident textures (3,965 KB) with 904 KB free**, and **no texture within 400 units was deferred**. Roofs, walls, ground and doors keep their pictures.
+
+**Overlap fixes.** The exterior fallback no longer draws coarse terrain for loaded cells or for the 3×3 streamed area around the camera, and it no longer draws a neighbour's simplified distant buildings inside that area. Those coarse surfaces could win the depth test over the detailed cell and cover it with large untextured polygons. The distant land beyond the streamed area still draws.
+
+**Other checks.** The first-person viewmodel is invisible in the chargen save because `weaponDrawn` is false during character generation (`ViewModel::update` correctly clears `visible` in `VM_NONE`); the 12 meshes and dagger load, so this is game state, not a missing mesh. Actor animation ran in both scenes (`actors` draw 5.5–6.8 ms, `deform` 0.4–0.5 ms per frame); a second town frame shows an NPC walking into view. The interior shows the office, NPC, furniture, candles, tapestries and HUD bars fully textured.
+
+**Final audit.** `python3 tools/test/psp_render_audit.py --data /tmp/mwpsp-psp128 --log .../boot.log --screenshot ...` checks every cell texture file, every batch texture index and triangle index, all UI atlas/font/icon/menu files, the runtime log and the screenshots. The last run printed **`RENDER AUDIT: NO ISSUES FOUND`**. Evidence (local, not committed): `/tmp/mwpsp-town-final1.png`, `/tmp/mwpsp-town-final2.png`, `/tmp/mwpsp-office-128.png`, `/tmp/mwpsp-office-128b.png`, `/tmp/mwpsp-psp128/`, and the boot logs under `/tmp/mwpsp-town-final/` and `/tmp/mwpsp-office-128/`.
+
+**Builds.** Strict release `build/psp-ui-release3/EBOOT.PBP` is **2,485,904 bytes** (no `MWPSP_PROFILE`, `MWPSP_AUTOINPUT` or `MWPSP_CHARGEN_DONE`). Verification town `build/psp-verify-town/EBOOT.PBP` (2,500,864 bytes) and direct office `build/psp-verify-office/EBOOT.PBP` (2,501,024 bytes) carry only the profile/script flags needed for L3.
+
+**Limitations.** The terrain's baked vertex-colour shadows are still very dark and hard-edged in places (inherited MW3DS/Morrowind lighting approximation, not a missing texture or geometry hole). Textures farther than 400 units may remain deferred until the player approaches; the 28 deferred in this cell are all outside that radius. Physical PSP L4/L5 and real GE/VRAM sampling remain pending.
+
+## Handoff 2026-12-13 (M4-UI full original theme conversion; font and frames; L2 only)
+
+No PPSSPP run was made for this change, by the maintainer's instruction. Branch `psp/render-texture-correctness`, worktree based on `929d050` with uncommitted changes. The previous title/game-menu L3 evidence predates this work; the new font/frame code has **L2 only** and visual verification is **NOT RUN**.
+
+- **Full static UI conversion.** `build_ui_psp` now emits the complete original static theme: 737 item icons in 12 PTX1 pages, 39 window frame pieces, 130 individual menu/HUD textures (bars, scrollbars, dots, dividers, target, compass, cursors, scroll, all `menu_*` files), 39 `icons\k` attribute/skill/HUD icons, four original fonts (Magic Cards, Century Gothic regular/big, Daedric; Magic Cards is A8-in-T8, 311 glyphs), the 7 menu-button images, and 18 `[Font Color]` colours. `artassets.py` also emits PTX1 for the title logo, 11 loading splashes, 21 level-up pictures, 35 book pictures, 14 book/scroll/button pieces, 13 birthsign constellations and the sneak eye. Bink movies (intro, menu background loop, credits) remain unconverted. The local `out/region9` package carries all static assets in `game.json`/`game_ui.json` and `art/`; 1,543 objects have icon indices and the six school icons are set. All assets derive from the player's own installation and stay local. The complete gap list is in [research/M4_UI_GAP.md](research/M4_UI_GAP.md).
+- **Runtime font/frames/HUD.** `pspThemeText` draws UTF-8 text with the original glyph metrics; `uiText` uses it automatically whenever the theme is open and falls back to the 5×7 font otherwise. `pspFrame` draws the original 9-slice `menu_thin_border` / `menu_thick_border`. `pspUiThemeTick` loads the font and frame atlas only while a menu or message is up and releases them on returning to play. Message boxes, confirmations, Options and the save/load list use the frame+font. The title draws the original Morrowind logo picture, menu focus uses the original `_over` button art, and the HUD bars/crosshair use the original `menu_bar_red/blue/green`, `menu_small_energy_bar_*` frame and `target` textures. `gameLoadUiTheme` now falls back to `game_ui.json`, which is where a normal conversion splits the `ui` section; without that fallback a fresh package would have lost the title menu/logo. Other screens render their text in Magic Cards but still use the port's panel layouts and do not draw item icons.
+- **L1 PASS.** `python3 -m py_compile tools/convert/psptexture.py tools/convert/uiassets.py tools/convert/level.py`; PTX headers checked for font (format 3, 256×256, alpha 0–255, palette white with alpha), atlas/menu/icons (format 2, 256×256); `psp_texture_profile.py` and `psp_asset_manifest.py` pass.
+- **L2 PASS.** Strict `make -j8 -f Makefile.psp PSP=1 BUILD=build/psp-ui-release2 TARGET=build/psp-ui-release2/mwpsp-bootstrap` emitted a 2,485,776-byte EBOOT.PBP. Diagnostic with `BUILD=build/psp-ui-test ... MWPSP_PROFILE=1 MWPSP_AUTOINPUT=1 MWPSP_LOG_KB=512 MWPSP_BOOT_MENU=1` emitted a 2,499,824-byte EBOOT.PBP.
+- **L3/L4/L5 NOT RUN.** No emulator or hardware run for the font/frame change. The earlier L3 menu flow (title New, Save/Load, Quit-to-title, title Load) used the 2,465,776/2,480,016-byte build before this code and remains valid only for that build.
+- **Remaining.** The audit in [research/M4_UI_GAP.md](research/M4_UI_GAP.md) lists the exact gaps: HUD weapon/spell/sneak/effect boxes and minimap, original energy-bar 9-slice frame, per-window layouts/icons for inventory/dialogue/journal/book/map/character creation and services, Century Gothic/Daedric font routing, book/loading/level-up/birthsign art use, scrollbar/checkbox/slider/pressed states, menu video/credits and physical PSP validation. The next prompt is in [NEXT_AGENT_PROMPT.md](NEXT_AGENT_PROMPT.md).
+
+## Handoff 2026-12-13 (M4-UI: original title and game menus)
+
+Branch `psp/render-texture-correctness`, worktree based on `929d050` with uncommitted changes. PPSSPP 1.20.4 with the local `out/region9` package, patched locally with the new UI atlas. **L3 PASS** for the title/game menu flow; **L4/L5 NOT RUN**.
+
+**What changed.**
+
+- `tools/convert/uiassets.py` now builds a PSP UI theme. It reads the player's own `textures/menu_newgame`, `menu_loadgame`, `menu_options`, `menu_credits`, `menu_exitgame`, `menu_return` and `menu_savegame` images, scales the original 128×64 art to 96×48, and packs it into a 256×256 PTX1 RGBA4444 atlas at `ui/menu.ptx` (131,092 bytes). `level.py`'s PSP branch calls `build_ui_psp` instead of writing an empty `ui` section. The labels are part of the art, so the menu wording does not depend on a re-typed font.
+- `source/mwgui/uitheme.hpp` and `source/mwworld/esmstore.cpp` carry `menuFile`, `menuW`, `menuH` and `menuPieces` in `UiThemeDef`; `gameLoadUiTheme` accepts a menu-only theme (the title screen loads before a cell exists).
+- `source/psp/cell_runtime.cpp` has the original title and game menu screens. `MWPSP_BOOT_MENU` (default 1) boots to the title menu before loading a cell; direct-start verification builds set it to 0. Main menu: **New, Load, Options, Credits, Exit**. In game: **Return, New, Save, Load, Options, Quit**. The title menu is bottom-centred with the version line bottom-right; the game menu is vertically centred over the paused scene. Save and Load are shown dimmed when unavailable, as in the original set. New and Quit ask for confirmation; Quit returns to the title screen (the manual's "Quit returns to the Start screen"), and the menu atlas is freed before a cell loads.
+
+**L3 flow (PPSSPP).** The title loaded the original atlas (`ui: original menu buttons 256x256 ... 7 pieces`), New started the census office at `-48,-135,192` with `MWPSP_CHARGEN_DONE`, the game menu opened with original art, Save wrote 7 KB in 30 ms, Load restored the same office and feet, Exit confirmed and returned to the title, then the title's Load reopened `save_001` and resumed at `-48,-135,192`; the runtime exited cleanly at 65.1 s. The final run used the Dec 13 2026 17:55:35 build (2,465,776 / 2,480,016-byte EBOOTs). Local visual evidence: `/tmp/mwpsp-menu5.png` (title), `/tmp/mwpsp-game-menu2.png` (in-game), `/tmp/mwpsp-confirm.png` (in-game New confirmation; its footer is shortened after that capture). Game data, saves and screenshots stayed local.
+
+**Verification.**
+
+- **L1 PASS.** `python3 -m py_compile tools/convert/uiassets.py tools/convert/level.py`; `python3 tools/test/psp_texture_profile.py` (4 tests); `python3 tools/test/psp_asset_manifest.py` (3 tests).
+- **L2 PASS.** Strict: `make -j8 -f Makefile.psp PSP=1 BUILD=build/psp-ui-release2 TARGET=build/psp-ui-release2/mwpsp-bootstrap` emitted a 2,465,776-byte EBOOT.PBP with the title menu enabled. Diagnostic: `BUILD=build/psp-ui-test TARGET=build/psp-ui-test/mwpsp-bootstrap MWPSP_DATA_ROOT=host0:/data MWPSP_START_CELL=seyda_neen__census_and_excise_office MWPSP_CHARGEN_DONE=1 MWPSP_PROFILE=1 MWPSP_AUTOINPUT=1 MWPSP_LOG_KB=512 MWPSP_BOOT_MENU=1` emitted a 2,480,016-byte EBOOT.PBP. A direct-start build with `MWPSP_BOOT_MENU=0` also compiled and started the office at `-48,-135,192` and exited cleanly, so scripted route work keeps its old entry point. The artifact-free build with no `manifest.json` still takes the synthetic renderer path.
+- **L4/L5 NOT RUN.** Physical PSP-2000/3000 remains unavailable.
+
+**Limitations of this slice.** The original title background video and credits movie are not converted for PSP, so the title uses the dark screen and Credits reports that the movie is unavailable. Focus is a gold outline rather than the original `_over` button art (the normal art is packed to keep the atlas at 128 KB). The save/load list, Options, message boxes and the other windows still use the port's layouts; the original Magic Cards font and 9-slice window atlas are converted by `uiassets.py` for 3DS but are not wired into PSP yet. An old package without `ui/menu.ptx` falls back to text buttons. The in-game New confirmation was displayed and captured; its **Yes** branch was not completed (title New and Quit exercise the same start/teardown helpers). The next M4-UI slice is the original font/frames and the message-box/save/options windows.
+
+## Handoff 2026-12-13 (M4 census office ↔ Seyda Neen round trip, saves on both sides)
+
+Branch `psp/render-texture-correctness`, worktree based on `929d050` with uncommitted changes. PPSSPP 1.20.4 with the local `out/region9` PSP package, one isolated emulator profile per run. **L3 PASS** for the route and both reloads; **L4/L5 NOT RUN**.
+
+**Route and controls.** A scripted pad (`MWPSP_AUTOINPUT=1`) started in the census office at its converted entry, walked the office path, opened the hall door with Use, and left through `chargen door exit`. It saved and reloaded in Seyda Neen, returned through `ex_nord_door_01`, saved and reloaded in the office, then repeated the round trip. The shared `Session` activation path logged every transition:
+
+```text
+use: tap on 5 (chargen door exit)
+door: chargen door exit -> Seyda Neen (unconverted 0, grid 1, index 243)
+travel: Seyda Neen in 4869 ms, feet -11056 -72286 190
+...
+use: tap on 20 (ex_nord_door_01)
+door: ex_nord_door_01 -> Seyda Neen, Census and Excise Office (unconverted 0, grid 0, index 1)
+travel: Seyda Neen, Census and Excise Office in 5505 ms, feet 673 896 192
+...
+travel: Seyda Neen in 3988 ms, feet -11056 -72286 190
+...
+travel: Seyda Neen, Census and Excise Office in 5476 ms, feet 673 896 192
+```
+
+All four arrivals restored the exact destination feet with `controls 1`; the body settled on `ground 1` within a second. Movement after each reload changed the feet (exterior `-11056,-72286` → `-11282,-72058` and back to the door; office `673,896` → `654,896` → `345,896`), and collision ran every frame (exterior ~830–966 triangles/frame; office ~48–149). Every outdoor stage reported `1 cells loaded`; the interiors had one cell. The exterior had all 13 actors. The route ended with `bootstrap clean exit`.
+
+**Saves and reloads.**
+
+| Stage | Save written | Free heap before / after destructor / after start | Cell textures | Resident cells |
+|---|---|---|---|---|
+| Office, direct start (short run) | 7 KB in 30 ms | 131 / 6,681 / 287 KB | 2,923 KB (0 deferred) | 1 |
+| Seyda Neen, first arrival | 12 KB in 56 ms | 400 / 10,392 / 990 KB | 2,727 KB (115 deferred) | 1 |
+| Office, return by door | 15 KB door autosave, then 7 KB in 31 ms | 3,558 / 10,404 / 3,997 KB | 2,923 KB (0 deferred) | 1 |
+| Seyda Neen, repeated arrival | no save | — | 1,614 KB (160 deferred) | 1 |
+| Office, repeated arrival | no save | — | 2,923 KB (0 deferred) | 1 |
+
+Each reload applied the save at the recorded cell and feet: Seyda Neen `-11056,-72286,190`, office `673,896,192`; the direct office run restored `-48,-135,192`. The save format was unchanged. The door autosave writes on its writer thread; the menu save is synchronous. The repeated office visit ended with `world: ext_m2_m9 objects out of memory (316, changes kept)` and `268 objects in memory, 1 cells' changes kept` under final memory pressure, but the route and both saves stayed usable.
+
+**Headroom.** After the first cell loads, the largest-malloc probe (`linearSpaceFree`) settles at 1,840–1,872 KB outdoors and in the office; the office also reports 5,648 KB linear free on the very first start. The newlib free-inside-arena figure is much lower (58–159 KB after textures) and is not total free memory. The second outdoor arrival is the tight case: its per-cell texture budget fell to 1,614 KB of 3,584 KB because the largest free block was 1,840 KB, so only 73 of 233 town textures were resident (137 on the first arrival, 3,104 KB). Repeated transitions therefore reduce texture residency before they fail; no unbounded growth or crash was observed.
+
+**Frame time (PPSSPP only, not PSP performance).** Steady office frames were 16.6–16.9 ms (update 1.4, draw 3.6–3.8, vblank ~11). Seyda Neen frames were 51–52 ms (update 4.6–5.7, draw 24–25, vblank ~22). The first seconds after each load include 4.9–5.6 s emulator stalls (PPSSPP shader/load), excluded from the steady figures.
+
+**New diagnostic knob.** `MWPSP_LOG_KB` sets the boot-log file cap (default 64 KiB; Memory Stick bytes only, no heap or EBOOT growth). The per-second profile report had filled 64 KiB at about 57 s and hidden the route tail; this run used `MWPSP_LOG_KB=512`. Documented in [BUILD.md](BUILD.md).
+
+**Maintainer request — original menus (future M4-UI).** All menus, popups and the main menu must reproduce the original Morrowind presentation rather than the port's provisional layouts. The reference is OpenMW `apps/openmw/mwgui/` and its `.layout` files under `files/mygui/`; the task and acceptance criteria are recorded in [ROADMAP.md](ROADMAP.md). It is a future presentation task and does not change this route's gameplay evidence.
+
+- **L1 PASS.** `python3 tools/test/psp_cell_collision.py`, `python3 tools/test/psp_collision_grid.py`, `python3 tools/test/psp_texture_profile.py`, the save replacement/recovery test in [BUILD.md](BUILD.md), the `tools/test/psp_uv_animation.cpp` host check, `tools/test/data_path_safety.cpp`, and the host manifest validator against `out/region9` all passed.
+- **L2 PASS.** Strict: `make -j8 -f Makefile.psp PSP=1 BUILD=build/psp-route-release2 TARGET=build/psp-route-release2/mwpsp-bootstrap` emitted a 2,445,408-byte EBOOT.PBP. Diagnostic: `make -j8 -f Makefile.psp PSP=1 BUILD=build/psp-route2 TARGET=build/psp-route2/mwpsp-bootstrap MWPSP_DATA_ROOT=host0:/data MWPSP_START_CELL=seyda_neen__census_and_excise_office MWPSP_CHARGEN_DONE=1 MWPSP_PROFILE=1 MWPSP_AUTOINPUT=1 MWPSP_LOG_KB=512` emitted a 2,459,552-byte EBOOT.PBP.
+- **L3 PASS, route.** Evidence is local at `/tmp/mwpsp-route-full/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log` (1,371 lines) and the office-only run at `/tmp/mwpsp-route2/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log`. Converted game data and saves stayed outside the repository.
+- **L4/L5 NOT RUN.** Physical PSP-2000/3000 remains unavailable here. The maintained next prompt is in [NEXT_AGENT_PROMPT.md](NEXT_AGENT_PROMPT.md); the original-menu fidelity task is tracked as **M4-UI** in [ROADMAP.md](ROADMAP.md).
+
+## Handoff 2026-12-13 (M4 exterior save and reload)
+
+Branch `psp/render-texture-correctness`, worktree based on `929d050`. This entry supersedes the earlier save-load results below.
+
+- `World::freeAll` clears the current-cell selection during teardown so the streaming guard releases that cell's geometry and actors. In the baseline save replay, the free-heap reading after the session destructor rose from 4,193 KiB to 11,582 KiB with this fix alone.
+- Exterior saves identify the grid under the player's feet. Reload resolves that grid before opening a cell, including for older saves that name the adjacent grid. Interiors use their saved cell identity. The save format stays the same.
+- PSP cells load geometry, collision and actors before assigning optional texture residency. The loader measures available heap without adding overlapping free-space figures and reserves 2 MiB for subsequent work. The initial and streaming residency limits count actual PTX payload bytes, including shared handles. Distant terrain reuses its file-backed index on reload.
+- **L1 PASS.** `python3 tools/test/psp_cell_collision.py` covers the valid and corrupt cell fixtures, exact-fit and too-small texture caps, and shared texture lifetime. `python3 tools/test/psp_collision_grid.py`, `python3 tools/test/psp_texture_profile.py`, and the PSP save replacement test in [BUILD.md](BUILD.md) also passed. The modified shared units passed a host syntax check using the native 3DS stubs.
+- **L2 PASS.** `make -j8 -f Makefile.psp PSP=1 BUILD=build/psp-save-release TARGET=build/psp-save-release/mwpsp-bootstrap` emitted the ELF, map, and 2,445,408-byte EBOOT.PBP. The diagnostic build uses `BUILD=build/psp-save-verified TARGET=build/psp-save-verified/mwpsp-bootstrap MWPSP_DATA_ROOT=host0:/data MWPSP_START_CELL=ext_m2_m9 MWPSP_CHARGEN_DONE=1 MWPSP_PROFILE=1 MWPSP_AUTOINPUT=1`.
+- **L3 PASS for repeated legacy reload.** PPSSPP 1.20.4, local PSP `region9` conversion, and the pause menu's Load Game flow. A local copy of a save stored `ext_m2_m10` with coordinates inside `ext_m2_m9`. Two consecutive loads opened `ext_m2_m9` first and entered with one resident cell, all 13 actors, 3,584 KiB of town textures and distant terrain. Both restored the saved position and accepted controller movement. The runtime exited cleanly. The startup free-heap readings after reload were 390 and 388 KiB, so arrival still has a narrow margin. Evidence is local at `/tmp/mwpsp-save-check.hakuiyq1/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log`.
+- **L4/L5 NOT RUN.** The next M4 check is a controller-driven census office exit and return, with saves on both sides and repeated transitions. The next agent prompt is in [NEXT_AGENT_PROMPT.md](NEXT_AGENT_PROMPT.md).
+- **Maintainer request (recorded 2026-12-13):** the native PSP menus, popups and main menu must reproduce the original Morrowind UI rather than the port's re-invented layouts. Tracked as **M4-UI** in [ROADMAP.md](ROADMAP.md), with OpenMW `apps/openmw/mwgui/` and its `.layout` files as the reference; it does not block the current door/save slice.
+
 ## Handoff 2026-12-13 (Fargoth's dialogue, a written save, and the draw cost that sorting did not move)
 
 PPSSPP (L3) only; physical PSP (L4/L5) still **NOT RUN**.

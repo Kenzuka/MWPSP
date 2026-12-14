@@ -1,0 +1,86 @@
+# PSP backlog (prioritised)
+
+Derived from the current code and L3 evidence, not the stale PORTING_MATRIX. One item per commit/branch; keep
+`docs/psp/STATUS.md` as the handoff and this file as the ordered work list. Status: **OPEN**, **PARTIAL**, **DONE**.
+
+## P0 — correctness and visible defects
+
+### P0-1 Music never opened by the reader thread — DONE (2026-12-14)
+`source/mwsound/soundmanager_psp.cpp`. A fresh PSP thread has no working directory; PPSSPP refuses every path there
+(`SCE_KERNEL_ERROR_NOCWD`), so `fopen`/`sceIoOpen` failed for all tracks (`audio: missing music`). The game thread now
+opens and validates the SND1 header/size and hands the descriptor to the reader (`requestMusicOpen` /
+`serviceMusicOpen`), which reads with `sceIoRead`. Evidence: `audio: music … 22050 Hz, … samples`, `underruns=0`.
+**Follow-up:** verify playlist advance/loop and title music, and real Memory Stick reads (L4).
+
+### P0-2 Dialogue window chrome — DONE (2026-12-14)
+`drawPspDialogue` now follows `openmw_dialogue_window.layout`: framed `MW_Window`, the left history page (`MW_Box` +
+`MW_BookPage`) with the original `MW_VScroll` track/thumb, the right column's disposition bar (`N/100`), the topic list
+(clipped, focus kept in view) and the `sGoodbye` button, with word-wrapped page text. Evidence: `/tmp/mwpsp-dialogue.png`
+(`force-dialogue: … ref 0`, `screen 1 … dialogue 1`). Remaining refinements: the history page's parchment art, the
+journal font (Century Gothic) and the inline persuasion/barter rows of the original window.
+
+### P0-3 Werewolf view and hand-to-hand icon
+3DS: `Session::drawWerewolfView` (`source/mwgui/hud.cpp`), `werewolf_hand` (`art/hud`). PSP has neither, and the PSP
+converter does not emit `werewolf_overlay`/`werewolf_hand` (`tools/convert/artassets.py`, PSP branch skips 3DS art).
+**Acceptance:** overlay drawn in first person while `stats.werewolf`, claw icon in the hand box, both from converted art,
+and memory reported; falls back explicitly if the art is absent.
+
+### P0-4 Save/load window and save pictures
+`drawPspSaveList`/save code in `source/psp/cell_runtime.cpp`; reference `openmw_savegamedialog.layout`.
+**Acceptance:** original dialog frame/rows, save time/level/location, scrollbar, confirmation, and no regression in the
+`.tmp`/`.bak` replacement path.
+
+### P0-5 Outdoor fog of war — NOT A GAP (reviewed 2026-12-14)
+The reference (`source/mwgui/mapwindow.cpp`) draws the 32×32 fog grid for **interiors only**; outdoors it relies on the
+saved per-cell discovery set, which the PSP already dims on the world map. Keep the per-cell dimming; no fog texture.
+
+### P0-6 Weather precipitation
+Only weather fog/colour/sounds are ported; the 3DS `source/mwrender/sky.cpp` draws rain/snow/ash/blizzard/dust and
+lightning. **Acceptance:** precipitation quads with the same density/wind rules, within the sprite budget, and a
+verified clear/rainy/ashstorm capture.
+
+### P0-7 Dynamic sky and dynamic lights
+`Session::updateSky`/`updateLights` are explicit stubs (`source/psp/session_platform_services.cpp`): no sun/moon/stars/
+clouds, no carried lights or per-actor light tints. **Acceptance:** sky layers and light terms match the 3DS reference,
+or a documented, tracked visual limitation with a feature flag (never a silent stub).
+
+### P0-8 Enchantment caustics
+`source/mwstate/statemanagerimp.cpp` logs “enchantment caustics are unavailable”. **Acceptance:** the caustic frames
+animate on enchanted armour/clothing as on the 3DS, or an explicit, documented omission.
+
+## P1 — GUI fidelity (port's layouts still used)
+
+| Item | Where | Done when |
+|---|---|---|
+| Inventory tabs/equipment/weight/gold | `drawPspInventory` | original window chrome + icons, filters preserved |
+| Journal book skin + Century Gothic | `drawPspJournal` | original journal art/font, quest filters unchanged |
+| Dialogue page parchment + journal font | `drawPspDialogue` | `MW_BookPage` page art and Century Gothic history text |
+| Map window chrome | `drawPspMap`/`drawPspWorldMap` | original frame/compass/scroll, local/world parity |
+| Book/scroll buttons + `bookart/` pictures | `drawPspBook` | take/close/next/prev art and picture tags drawn |
+| Services windows | barter/container/travel/training/repair/spellmaking/enchanting/recharge/persuasion/spell buying | original frames/headers/rows/scrollbars |
+| Rest/wait, level-up, arrest, death, end | `drawPspRest` etc. | original dialog metrics |
+| Options: full pages + key rebinding | `drawPspOptions` | controls/display/audio pages, rebinding, menu transparency |
+| Controls/display/console screens | `pspScreenImplemented` | implemented (console may stay explicitly unavailable) |
+| Message boxes/confirmations | `drawPspMessage` | original `HUD_Box` fill/wrap/button row |
+| Widgets | UI | scrollbar, slider, checkbox/dots, spinners, `_pressed`, cursors, `menu_map_*` |
+| Fonts | UI | Century Gothic big and Daedric routing |
+| Tooltips + quick-keys menu | UI | effect/skill tooltips; quick-keys screen |
+| Title/credits movies | `Session::playMovie` | Bink frames + sound converted for PSP, or explicitly unavailable |
+
+## P2 — memory, streaming, converter
+
+- **Far texture deferral** (>400 units): decide the budget policy or stream earlier (measured memory first).
+- **Terrain texture-layer edges**: converter representation; soften on the conversion side, not in the renderer.
+- **Exterior neighbour inflate failure**: `zfile: inflate failed (-4)` (`Z_MEM_ERROR`) when a door/arrival streams a
+  neighbour; reproduce, measure the scratch need and either reserve it or fail with a clear re-try.
+- **Async cell streaming**: PSP loads synchronously under the splash; a bounded worker with explicit ownership if the
+  measured load time justifies it.
+- **Sprite ring**: 400 quads/frame cap; measure a heavy spell scene before changing it.
+
+## P3 — verification
+
+- M5 behavioural validation (combat/magic/AI/quests/main quest) with the inherited case semantics.
+- PSP gameplay test adapter (PPSSPP) that reuses `tools/test/cases/` assertions without weakening them.
+- CI job for the PSP cross-build + asset-free checks (no game data).
+- Physical PSP L4/L5: boot, GE/VRAM, Memory Stick saves, audio, suspend/resume, 30-minute soak. **BLOCKED** (no hardware).
+- Reproducible 3DS baseline build (DEVKITARM absent here).

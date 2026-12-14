@@ -1,54 +1,28 @@
-# Next agent prompt: hardware measurement and the rest of the opening
+# MWPSP handoff for the next agent
 
-Copy the prompt below to the next agent. The issue-by-issue evidence is in [RUNTIME_ISSUE_TRIAGE.md](RUNTIME_ISSUE_TRIAGE.md); read it before changing code.
-
----
-
-You are continuing MWPSP, the native PSP port of MW3DS. Read the repository `AGENTS.md`, applicable nested instructions, `docs/psp/STATUS.md`, `docs/psp/RUNTIME_ISSUE_TRIAGE.md`, and the relevant specifications before editing. Preserve upstream gameplay behavior and original user-supplied game data. Do not invent, recolor, replace, or commit game textures/assets. Keep 3DS behavior intact. Start by checking `git status`, current branch/HEAD, and the existing diff; do not overwrite existing work.
-
-## Objective
-
-The opening now runs end to end in PPSSPP under scripted input: Jiub's greeting, the name panel, the guard's script through `EnablePlayerControls`, his tutorial message box, and walking with the nub. The measured CPU bottlenecks were removed (51–54 ms/frame against 94–101 ms before). The next step is **physical PSP measurement**, plus the few PPSSPP checks that are still open (the guard's *visible* walk-out). Do not call the engine PSP-ready until the required verification gates have evidence.
-
-## Current state and evidence
-
-- Branch: `psp/render-texture-correctness`. Check the live HEAD and worktree before starting.
-- Strict PSP cross-build (the reference command):
-  `make -f Makefile.psp PSP=1 BUILD=build/psp-host0-rel TARGET=build/psp-host0-rel/mwpsp-bootstrap MWPSP_DATA_ROOT=host0:/data`
-- Measurement runs need `MWPSP_PROFILE=1`, and scripted runs also need `MWPSP_AUTOINPUT=1` plus a `host0:/mwpsp-input.txt`. Both are documented in `docs/psp/BUILD.md`; neither is in a normal build.
-- Steady opening scene in PPSSPP (L3): 46 ms/frame, update ~5.3 ms (world 0.7, player 0.76, scripts 0.3, sound 0.02), draw ~6 ms (cell 0.7, actors 5.2, expand 3.9, deform 0.8), GE sync 0.02 ms, vblank ~36 ms. With the vblank wait removed the same scene runs at 21 ms. PPSSPP's pacing and its JIT say nothing about PSP milliseconds, so hardware numbers are the only basis for the 30 fps goal.
-- Fixed and measured: per-frame expansion of the cell's static batches (draw 35 → 6 ms); music-stream submission that blocked the game thread on the mixer's lock (sound 11.5–19 → 0.02 ms); the missing script message-box screen, which had frozen the chargen escort script at its `MenuMode` guard and left `controlsEnabled` false (the player could never move); and a collision query grid so coarse that the body's eight queries were handed 5,100 triangles a frame (now 500, player 4.6 → 0.76 ms), with `tools/test/psp_collision_grid.py` proving the answers unchanged.
-- Name entry: redrawn (letters in their own grid with Y/Z on the last row, SPACE/DELETE/DONE as wide buttons, cursor enters the button row) and the 3D scene is skipped while it is up. A scripted run typed and committed a name. Perceived input lag on hardware is still unmeasured.
-- PTX1 v3 is visually confirmed (Jiub's eyes red, face upright); the hull stays visible and no stripes returned.
-- The guard's script is now traced from the converted data and reaches every state (`CharGenWalkNPC` 0, 5, 10, 20, 30, 40, 50 in the log). Whether his mesh *visibly* walks out is still not confirmed by screenshots.
-- Remaining known costs: the player update (~4.5 ms) and actor skinning plus submission (~5.2 ms). The music `fread` is still on the game thread: ~0.02 ms in steady play, a few ms when refilling after a stall.
-- PPSSPP shows one 6–8 s `sceDisplayWaitVblankStart` stall after the cell loads (shader compilation). Treat it as an emulator artifact; the scripted harness ignores single frames over 100 ms so runs are not corrupted.
-- The full raw converter is still not runnable here (`miniaudio` missing from `/usr/bin/python3`). Do not mistake the repaired package for fresh conversion, and never commit game data.
-- One PPSSPP instance per deliberate run, killed by PID (`pgrep -x PPSSPPSDL`), verified closed afterwards. All PPSSPP numbers are L3 only.
-
-## Work order
-
-1. Review the current diff and preserve it. Rebuild the strict default target and confirm it still passes.
-2. Take a screenshot series through `CharGenWalkNPC` states 5–50 with the scripted harness to settle R7 (does the guard visibly walk out and turn?). If the mesh does not move while his ref position does, investigate actor draw-side position/visibility for scripts moving a ref during chargen.
-3. Boot on PSP-2000/3000 (L4). Record model, firmware, loader, CPU/bus clock, measured frame-time distribution, heap/linear high-water marks, and the same scripted opening. Compare against the PPSSPP split rather than assuming it transfers: the writeback cost of `platformWritebackDataCache` and the GE's own throughput are the two costs PPSSPP cannot show.
-4. If hardware shows the music read or actor skinning as dominant, act on that measurement (moving the music `fread` to its own thread is the prepared fix; VFPU work needs a scalar reference and tests first).
-5. Continue the evidence-led work after the opening: interior/exterior transitions, doors, save/load, dialogue and inventory flows on hardware, then physics/collision against the inherited specs.
-6. Record every run with build SHA, package/profile/version, scene, device, and tool; report L3 and L4/L5 separately.
-
-## Acceptance criteria
-
-- The opening is playable on physical hardware from the ship through the census office with PSP controls alone, including name entry, dialogue, the guard's escort and doors.
-- Frame pacing and memory are measured on hardware and reported as L4/L5; emulator numbers are never presented as PSP performance.
-- No regression in the fixed items (static-batch cache, audio ring, message boxes, name entry, PTX1 v3 colors, hull clipping).
-- Relevant tests and the strict PSP build pass; no commercial data committed; docs updated with measurements and remaining limitations.
-
-## Relevant source map
-
-- Rendering and timing: `source/psp/cell_renderer.cpp` (static-batch cache, `g_pspRenderProfile`), `source/psp/render_profile.hpp`, `source/psp/main.c`.
-- Frontend UI/input: `source/psp/cell_runtime.cpp` (`drawPspNameEntry`, `drawPspMessage`, `moveNameCursor`, `pspCellRuntimeUpdate`), `source/psp/input_game.cpp`, `source/psp/autoinput.c`.
-- Profiling: `source/mwbase/sessiontypes.hpp`, `source/mwbase/sessionhelpers.hpp`, `source/mwbase/session.cpp`.
-- Chargen/control flow: `source/mwstate/statemanagerimp.cpp`, `source/mwscript/controlextensions.cpp`, `source/mwscript/guiextensions.cpp`, `source/mwmechanics/aipackage.cpp`, `source/mwmechanics/aisequence.cpp`.
-- Audio: `source/platform/audio_psp.cpp` (lock-free ring, chunked mixing), `source/mwsound/soundmanager_psp.cpp` (`pumpMusic`, `audioUpdate`, `say`/`sayDone`).
-- Texture profile: `tools/convert/psptexture.py`, `source/platform/ptx1_format.hpp`, `source/platform/asset_manifest.cpp`.
+Copy the prompt below into a new agent thread in this repository.
 
 ---
+
+Continue MWPSP, the native PSP port of MW3DS. Read `AGENTS.md`, `docs/psp/STATUS.md`, `docs/psp/ROADMAP.md`, `docs/psp/research/M4_UI_GAP.md`, and the relevant parts of `docs/psp/BUILD.md` before editing. Check `git status --short --branch` and the actual diff. The last work was on `psp/render-texture-correctness`, based on `929d050`. The worktree can contain uncommitted porting changes and maintainer edits. Preserve them. Codex owns the plan, integration and independent verification. Delegate implementation to OpenCode Go with `opencode-go/deepseek-v4.1-flash` as directed by `AGENTS.md`. Keep converted game data, saves and runtime captures local.
+
+The complete original GUI asset set is now converted for PSP and wired at the framework level, but it has **L2 only**: no PPSSPP or hardware run was made for the font/frame/HUD/logo change, by the maintainer's instruction. Converted: four fonts (Magic Cards, Century Gothic regular/big, Daedric), 39 frame pieces, 737 item icons, 39 attribute/skill/HUD icons, 130 menu/HUD textures, all 7 menu buttons with `_over`/`_pressed` files, title logo, book/scroll art, 11 loading splashes, 21 level-up pictures, 35 book pictures, 13 birthsign constellations. Runtime now uses Magic Cards globally in menus, 9-slice frames in message/confirm/Options/save, the original title logo, original `_over` button art, and original HUD bar/crosshair textures. `research/M4_UI_GAP.md` is the authoritative list of what is still missing.
+
+Take the next M4-UI slice from that gap list:
+
+1. **HUD.** Reproduce the original HUD layout adapted to 480×272: energy-bar 9-slice frames (`menu_small_energy_bar_top/bottom/vert`), equipped weapon and selected spell boxes (`HUD_Box` + `menu_icon_*` + item/spell icons + charge bars), sneak box (`icons\k\stealth_sneak`), spell-effect box, compass/minimap box (`compass.dds`, `menu_compass_large`), cell-name display, enemy-health bar and drowning bar. Keep the existing health/magicka/fatigue logic.
+2. **Inventory / dialogue / journal / book / map.** Use the original frame/header pieces, tabs, item icons, book/scroll art and Century Gothic where OpenMW uses `Journalbook DefaultFont`; Daedric where the text is daedric. Draw item icons from `ui.icons` and attribute/skill icons from `ui.key_icons`.
+3. **Character creation** (race/class/birthsign/review/name), then barter/container/travel/services/rest/level-up/arrest/death/end and the save/options dialogs. Replace the remaining port layouts; do not re-invent structure where OpenMW defines it.
+4. **Widgets/chrome.** Use the converted scrollbars, dots/checkboxes, sliders, number inc/dec, dividers, size button, map markers and cursors where the original shows them. Wire the menu-transparency setting to menu backdrops. Use `_pressed` art for button presses.
+5. **Movies.** The Bink intro, menu background loop and credits are still not converted; if a lawful decoder/still extractor is available, add them; otherwise keep the explicit unavailability and the original logo picture.
+
+Constraints:
+
+- `MWPSP_BOOT_MENU=1` is the product default; direct-start verification builds use `MWPSP_BOOT_MENU=0`.
+- Fresh conversion: `MW3DS_PROFILE=psp MW3DS_OUT=<out> python3 tools/convert/level.py ...`; UI files are under `<out>/ui/`, GUI art under `<out>/art/`, metadata in `game.json`/`game_ui.json`. Never commit converted assets.
+- Use a fresh `BUILD` directory for distinct flags. Strict target: `make -f Makefile.psp PSP=1`. PPSSPP diagnostics: `MWPSP_PROFILE=1 MWPSP_AUTOINPUT=1`, `MWPSP_LOG_KB=512` for long runs, and a watcher that closes PPSSPP after `bootstrap clean exit`.
+- Preserve the title/game menu structure exactly (original order, bottom-centred title, centred game menu, dimmed unavailable entries, confirmations, Quit-to-title).
+- When the maintainer authorizes a run, verify each restyled window, the HUD, font routing, icons, save/load/quit and the title menu in PPSSPP (L3), then physical PSP L4/L5. Until then mark visual verification **NOT RUN**.
+- Record exact commands, build identity, memory and per-screen evidence in `STATUS.md`; update `M4_UI_GAP.md` and this prompt.
+
+Acceptance for the next slice: the HUD and at least inventory/dialogue/journal/book/map use the original frames/headers/icons/fonts, no gameplay regression, strict PSP build passes, and the gap list shrinks with evidence.

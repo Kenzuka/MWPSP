@@ -1,4 +1,4 @@
-# AGENTS.md — MWPSP
+# AGENTS.md — MWPSP - Normal
 
 ## 1. Mission and scope
 

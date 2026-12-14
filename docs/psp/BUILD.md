@@ -18,7 +18,7 @@ Outputs: `build/psp/mwpsp-bootstrap.elf` (unstripped local ELF with debug info),
 
 Verified here: `make -f Makefile.psp PSP=1` returned 0; the bootstrap ELF and PBP were emitted, and the current gameplay archive members compiled with `-Wall -Wextra -Werror`. The linker uses function/data sections and `--gc-sections`; `source/psp/nid_keep.ld` retains PSPSDK import stub and NID sections together so `psp-fixup-imports` succeeds. The current EBOOT enters through `source/psp/main.c`, initializes PSP services, then calls the native GU cell runtime, which starts and updates shared `Session`; the clean converted-world build emitted a 2,385,040-byte EBOOT.PBP (historical build; current `build/psp/EBOOT.PBP` is 2,402,304 bytes and the 2026-12-12 host0 EBOOT.PBP is 2,402,304 bytes (stripped ELF 2,401,944 bytes)). If `manifest.json` is absent, the bootstrap reports that condition and runs only the synthetic renderer fixture. A present but invalid package or failed runtime initialization now reports an error and exits instead of silently showing the fixture. A 2026-12-12 PPSSPP 1.20.4 run of the current EBOOT loaded the converted package and Imperial Prison Ship, completed initial scripts and ran the shared update loop for over 20 seconds. The log reported about 11 emulator FPS and 117 submitted cell batches; visible output remains unverified. Controller input, UI workflows, save/load, rendering correctness, persistence and physical PSP behavior remain unverified. No physical PSP run has occurred.
 
-The bootstrap uses PSP GU clear, a generated 16×16 RGBA8888 checker and indexed triangle via libGU/libGUM, held/pressed/released controller sampling with a configurable radial dead zone, system time, and a 64 KiB bounded file logger at `ms0:/PSP/GAME/MWPSP/logs/boot.log`. It reports `mallinfo()` arena/used/free values, probes direct user-partition allocation in descending blocks through 32 MiB, and binary-searches the largest currently allocatable `malloc` block. In the current converted-world PPSSPP run, post-session newlib reported a 12,290 KiB arena (12,131 KiB used, 158 KiB free) and a 7,904 KiB largest block; after ship-cell entry, `linearSpaceFree()` reported a 6,736 KiB largest successful allocation request. On PSP this probe can grow the C heap, so the value is not total free linear memory. These are PPSSPP-only values, not PSP hardware measurements. The PSPSDK `pspSdkTotalFreeUserMemSize` call stalled in PPSSPP. At startup it rotates the preceding run to `boot.previous.log`; writes are synchronized only when a diagnostic is emitted, not per frame. The retained normal-profile boot log records converted-world startup, ship-cell entry, view-model load, renderer diagnostics and repeated update-loop frames. No input was injected, and storage persistence remains unverified. Controller input and storage persistence remain unverified. Actual suspend/resume, storage persistence, CPU clock and loader memory behavior remain unverified.
+The bootstrap uses PSP GU clear, a generated 16×16 RGBA8888 checker and indexed triangle via libGU/libGUM, held/pressed/released controller sampling with a configurable radial dead zone, system time, and a bounded file logger at `ms0:/PSP/GAME/MWPSP/logs/boot.log` (64 KiB by default, `MWPSP_LOG_KB` for diagnostic runs). It reports `mallinfo()` arena/used/free values, probes direct user-partition allocation in descending blocks through 32 MiB, and binary-searches the largest currently allocatable `malloc` block. In the current converted-world PPSSPP run, post-session newlib reported a 12,290 KiB arena (12,131 KiB used, 158 KiB free) and a 7,904 KiB largest block; after ship-cell entry, `linearSpaceFree()` reported a 6,736 KiB largest successful allocation request. On PSP this probe can grow the C heap, so the value is not total free linear memory. These are PPSSPP-only values, not PSP hardware measurements. The PSPSDK `pspSdkTotalFreeUserMemSize` call stalled in PPSSPP. At startup it rotates the preceding run to `boot.previous.log`; writes are synchronized only when a diagnostic is emitted, not per frame. The retained normal-profile boot log records converted-world startup, ship-cell entry, view-model load, renderer diagnostics and repeated update-loop frames. No input was injected, and storage persistence remains unverified. Controller input and storage persistence remain unverified. Actual suspend/resume, storage persistence, CPU clock and loader memory behavior remain unverified.
 
 After a converted cell and Session start successfully, `source/psp/main.c` logs a second `mallinfo()` snapshot and calls `pspHeapLargestAllocatableBlock()` for a real allocation probe up to 128 MiB. This distinguishes allocator arena accounting from the largest currently successful `malloc` request. The probe may expand the C heap; collect and report the resulting log before treating it as a stable free-memory measurement. It has not yet been run after the latest change.
 
@@ -34,9 +34,93 @@ The host manifest validator check compiles the same runtime parser with cJSON an
 
 The engine bootstrap and source compilation do not need commercial game data. Local conversion does: set `MW3DS_MORROWIND_DIR` to the directory containing `Morrowind.ini` and `Data Files/` in the ignored `.env` file (copy `.env.example` as a starting point), or export that variable in the shell. A shell value takes precedence over `.env`, so each contributor can point at their own legitimate installation. This checkout's ignored `.env` points to `/mnt/nvme_games/steamapps/common/Morrowind`; the converter resolves `Morrowind.esm` and `Morrowind.bsa` there. The path is not committed, and the game installation is read as converter input only.
 
-For the partial PSP conversion profile, use a separate output tree: `MW3DS_PROFILE=psp MW3DS_OUT=out/psp/data python3 tools/convert/level.py`. This emits an MWPSP package manifest, MWC1 cells, PTX1 world textures, a PTX1 global map and PTX1 detail tiles. PSP UI/art/movie assets remain omitted, so this is not a complete PSP asset package. The PSP runtime requires the manifest and rejects older conversion output without it; regenerate packages after profile changes. The converter reads the local `MW3DS_MORROWIND_DIR` configured in `.env` or the shell. Omit `MW3DS_PROFILE` for the existing 3DS T3X profile.
+For the partial PSP conversion profile, use a separate output tree: `MW3DS_PROFILE=psp MW3DS_OUT=out/psp/data python3 tools/convert/level.py --max-tex 128`. This emits an MWPSP package manifest, MWC1 cells, PTX1 world textures, a PTX1 global map and detail tiles, and the original GUI as PTX1 (four fonts, 9-slice window frames, item and attribute icons, all menu/HUD textures, menu buttons, title logo, book/scroll art, loading/level-up/birthsign art, `[Font Color]` colours). The PSP profile defaults to a 128-texel texture edge; 256-texel world sets do not fit beside a town cell's geometry and actors (76 of Seyda Neen's 233 textures were deferred, drawn untextured). `--max-tex` can raise the cap to 512 for a deliberately larger package. Bink movies remain omitted, so this is not a complete PSP asset package. The PSP runtime requires the manifest and rejects older conversion output without it; regenerate packages after profile changes. The converter reads the local `MW3DS_MORROWIND_DIR` configured in `.env` or the shell. Omit `MW3DS_PROFILE` for the existing 3DS T3X profile.
 
-Verified locally against the configured base-game install with an isolated Python environment at `/tmp/mwpsp-convert-py314`. Create it with `python3 -m venv --system-site-packages /tmp/mwpsp-convert-py314 && /tmp/mwpsp-convert-py314/bin/python -m pip install -r requirements.txt`, then run `MW3DS_PROFILE=psp MW3DS_OUT=/tmp/mwpsp-opening-map-20261211 /tmp/mwpsp-convert-py314/bin/python tools/convert/level.py --towns 'Seyda Neen' --interiors office --margin 0 --jobs 1`. On 2026-12-11 this emitted 57 MWC1 cells, 2,051 PTX1 textures, 3,595 voice lines and audio/music data, a PSP manifest, and one global map base plus four detail PTX1 files; the package occupied 551 MiB. The host runtime validator passed against this output: `gcc -Isource -c source/extern/cjson/cJSON.c -o /tmp/mwpsp-cjson.o && g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_asset_manifest.cpp source/platform/asset_manifest.cpp /tmp/mwpsp-cjson.o -o /tmp/mwpsp-asset-manifest && /tmp/mwpsp-asset-manifest /tmp/mwpsp-opening-map-20261211`. The output contains private converted game data and must not be committed or redistributed. It remains separate from the normal PPSSPP `ms0:` tree; the successful run exposed it via `host0:/data`.
+After a rendering change, run the package/log/screenshot audit (it needs no game data of its own):
+
+```sh
+python3 tools/test/psp_render_audit.py --data /tmp/mwpsp-psp128 \
+  --log /tmp/mwpsp-town-final/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log \
+  --screenshot /tmp/mwpsp-town-final1.png
+```
+
+It checks every cell texture file, batch texture index and triangle index, every UI atlas/font/icon/menu file, the runtime's missing-texture/OOM lines and the screenshots; the last run printed `RENDER AUDIT: NO ISSUES FOUND`.
+
+For a visual UI/viewmodel run, a verification EBOOT built with `MWPSP_AUTOINPUT=1` also reads `host0:/mwpsp-force-play.txt`: if present, it enables the finished-character menus, draws the weapon (`weaponDrawn`, `vm.action=VM_IDLE`, `sheatheTimer=0`) and logs `psp runtime: force-play file`. This is only for the converted chargen saves used by the renderer tests, never a release path. Keep a long final `autoinput` wait in the script: the harness exits the loop when the script ends, and the inventory/viewmodel capture must finish first. The audit's `--expect-inventory --expect-viewmodel --expect-animation --expect-icons --expect-hud --expect-minimap --expect-chargen --expect-book --expect-splash --expect-door` flags require the matching log lines (`screen 4`, `viewmodel draw: N mesh draws`, `deform`, `ui: item icon page`, `ui: button-word hints`, `hud: ...`, `hud: minimap ...`, `chargen: birthsign art ...`, `stats: attribute and skill icons from icons/k` and `book: art ...`, `loading: splash ...`, and the `chargen door exit -> Seyda Neen`/`travel: Seyda Neen` pair). `--allow-legacy-texture-cap` accepts a 256-texel package for a visual run; the PSP default remains 128. The final strict run above uses the 128 package and no legacy allowances.
+
+For the fog and Tribunal map-note evidence, the verification build also reads `host0:/mwpsp-force-mapnote.txt`: it adds one note at the player's settled position in the current cell (interior notes carry the cell's lowercase name, outdoor notes an empty cell) and logs `map: note marker "…" at x y (cell …)`. The marker draws are logged once as `hud: note markers N` / `map: note markers N`; the interior fog logs `hud: fog 32x32 bilinear` and `map: fog 32x32 bilinear`. These are AUTOINPUT-only (never release/save). The audit flags `--expect-fog` and `--expect-markers` require those lines. The map screen's first open now centres its view on the interior bounds or the player, matching the Square local/world toggle.
+
+For screens without a final controller shortcut, the same verification build reads an optional `host0:/mwpsp-force-screen.txt` and opens `stats`, `birth`, `class list`, `class create`, `magic`, `map`, `journal`, `inventory`, `options`, `levelup`, `book` or `scroll` once after the cell loads. It is excluded from release builds.
+
+For the fog/note captures, start each run with a fresh PPSSPP config directory (`XDG_CONFIG_HOME`/`XDG_DATA_HOME` under `/tmp`): reusing one across a killed instance left a black emulator window while the guest kept running. The `--graphics=vulkan` backend produced the stable windowed captures in this pass.
+
+The final HUD/minimap/chargen evidence run was:
+
+```sh
+python3 tools/test/psp_render_audit.py --data /tmp/mwpsp-psp128 \
+  --expect-inventory --expect-viewmodel --expect-animation --expect-icons --expect-hud \
+  --expect-minimap --expect-chargen --expect-book --expect-splash --expect-door \
+  --log /tmp/mwpsp-inv4/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log \
+  --log /tmp/mwpsp-hud18/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log \
+  --log /tmp/mwpsp-hud19/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log \
+  --log /tmp/mwpsp-stats6/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log \
+  --log /tmp/mwpsp-birth5/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log \
+  --log /tmp/mwpsp-class2/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log \
+  --log /tmp/mwpsp-book5/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log \
+  --log /tmp/mwpsp-splash1/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log \
+  --log /tmp/mwpsp-door128/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log \
+  --screenshot /tmp/mwpsp-inv4.png --screenshot /tmp/mwpsp-vm-window.png \
+  --screenshot /tmp/mwpsp-hud19.png --screenshot /tmp/mwpsp-title-final5.png \
+  --screenshot /tmp/mwpsp-stats6.png --screenshot /tmp/mwpsp-birth5.png \
+  --screenshot /tmp/mwpsp-class2.png --screenshot /tmp/mwpsp-magic2.png \
+  --screenshot /tmp/mwpsp-options4.png --screenshot /tmp/mwpsp-book5.png \
+  --screenshot /tmp/mwpsp-scroll3.png --screenshot /tmp/mwpsp-levelup8.png \
+  --screenshot /tmp/mwpsp-classcreate1.png --screenshot /tmp/mwpsp-splash1.png \
+  --screenshot /tmp/mwpsp-splash-after.png --screenshot /tmp/mwpsp-door128-splash.png \
+  --screenshot /tmp/mwpsp-door128-after.png
+# RENDER AUDIT: NO ISSUES FOUND
+```
+
+## Fog and Tribunal map note evidence (2026-12-14)
+
+Verification EBOOT (same flags as above):
+
+```sh
+make -j8 -f Makefile.psp PSP=1 BUILD=build/psp-capture-ui \
+  TARGET=build/psp-capture-ui/mwpsp-bootstrap \
+  MWPSP_DATA_ROOT=host0:/data \
+  MWPSP_START_CELL=seyda_neen__census_and_excise_office \
+  MWPSP_CHARGEN_DONE=1 MWPSP_PROFILE=1 MWPSP_AUTOINPUT=1 \
+  MWPSP_LOG_KB=512 MWPSP_BOOT_MENU=0 MWPSP_CAPTURE_FRAME=1
+```
+
+The run directory holds `EBOOT.PBP`, a `data` link to `/tmp/mwpsp-psp128`, `mwpsp-input.txt` (`5000` then a long step), `mwpsp-force-play.txt`, `mwpsp-force-mapnote.txt` (`Test note`) and, for the map screen, `mwpsp-force-screen.txt` (`map`). Launch PPSSPP windowed with a fresh `XDG_CONFIG_HOME`/`XDG_DATA_HOME` under `/tmp`; the captures used `--graphics=vulkan`. Activate the game window with a KWin script that matches `resourceClass === "ppssppsdl"`, then take the screenshot with Spectacle (`spectacle -a -b -n -o <png>`) once the log shows `hud: note markers`/`map: note markers`.
+
+Evidence: `/tmp/mwpsp-fog-hud.png`, `/tmp/mwpsp-fog-map.png` (`/tmp/mwpsp-markers-hud.png`, `/tmp/mwpsp-markers-map.png` are copies), and the supplemental outdoor `/tmp/mwpsp-markers-ext-hud.png`, `/tmp/mwpsp-markers-ext-map.png`. Logs under `/tmp/mwpsp-fog-hud-evidence/`, `/tmp/mwpsp-fog-map-evidence/`, `/tmp/mwpsp-fog-ext-evidence/`. The outdoor runs start at `ext_m2_m9`; their logs contain a pre-existing `zfile: inflate failed (-4)` (`Z_MEM_ERROR`) while streaming `ext_m2_m10` (also with no note hook), so they are not part of the strict audit.
+
+The final strict 128-texel fog/marker audit command is the combined run in the STATUS handoff; it adds `--expect-fog --expect-markers` plus the two new logs and screenshots and still prints `RENDER AUDIT: NO ISSUES FOUND`.
+
+Strict `build/psp-ui-release28/EBOOT.PBP` is 2,538,640 bytes; verification `build/psp-capture-ui/EBOOT.PBP` is 2,560,968 bytes. The dialogue window now follows `openmw_dialogue_window.layout` (frame, page + scrollbar, disposition bar, topic list, sGoodbye button); `host0:/mwpsp-force-screen.txt` accepts `dialog` for its capture. Music playback is fixed (the reader gets an already-open descriptor from the game thread; see STATUS), and the HUD draws hit indicators, the hurt flash and the blind fader. The HUD now draws `openmw_hud.layout` at its own pixel sizes (65×12 bars, 36×36 boxes, 65×65 minimap, 27 px crosshair) with `kHudScale = 1.0` in `drawPspHud`; the previous 1.36 enlargement is gone. The verification-only enemy-health-bar pin was removed, so captures show one health bar in normal play.
+
+Strict `build/psp-ui-release27/EBOOT.PBP` is 2,530,736 bytes; verification `build/psp-capture-ui/EBOOT.PBP` is 2,549,304 bytes; the title-menu splash build is 2,548,360 bytes.
+
+The loading splash is verified from a title-menu build:
+
+```sh
+make -f Makefile.psp PSP=1 BUILD=build/psp-capture-splash \
+  TARGET=build/psp-capture-splash/mwpsp-bootstrap \
+  MWPSP_DATA_ROOT=host0:/data MWPSP_START_CELL=seyda_neen__census_and_excise_office \
+  MWPSP_CHARGEN_DONE=1 MWPSP_PROFILE=1 MWPSP_AUTOINPUT=1 MWPSP_LOG_KB=512 \
+  MWPSP_BOOT_MENU=1 MWPSP_CAPTURE_FRAME=1
+```
+
+Run it with `2000 / 300 cross / 300 / 20000` in `mwpsp-input.txt` and capture about 4 s after launch: the log shows `loading: splash splash_bonelord 256x256` while the load runs, and the picture is `/tmp/mwpsp-splash1.png`; `/tmp/mwpsp-splash-after.png` is the same run after the office loaded. The splash art is converted at 256 wide indexed8 by `artassets.py`; reconvert an older package to shrink the 256 KB RGB565 splash files to 66 KB.
+
+Door transitions use the same frame: `MWPSP_AUTOINPUT` builds read `host0:/mwpsp-force-door.txt` and call `playerActivate` on the named reference after the cell loads. On the regenerated default 128-texel package (`/tmp/mwpsp-psp128`, built with `--towns 'Seyda Neen' --interiors office --margin 0 --max-tex 128`), `chargen door exit` produced `door: chargen door exit -> Seyda Neen`, `loading: splash splash_bonelord 256x256` and `travel: Seyda Neen in 5355 ms`; the cell loaded with `texture budget 3712 KB of 4096 KB` and **no near-texture deferrals**. Screenshots are `/tmp/mwpsp-door128-splash.png` and `/tmp/mwpsp-door128-after.png`. The 256-texel legacy package still defers near textures; `--allow-legacy-near-deferral` exists only for that package.
+
+The reading pictures changed representation: `tools/convert/artassets.py` now writes the PSP book/scroll art as a 256-wide indexed8 PTX (66 KB) instead of the 512×256 RGB565 pad (256 KB). Reconvert the local package to pick that up; an older package still opens the reading screen with the plain parchment fallback.
+
+Verified locally against the configured base-game install with an isolated Python environment at `/tmp/mwpsp-convert-py314`. Create it with `python3 -m venv --system-site-packages /tmp/mwpsp-convert-py314 && /tmp/mwpsp-convert-py314/bin/python -m pip install -r requirements.txt`, then run `MW3DS_PROFILE=psp MW3DS_OUT=/tmp/mwpsp-opening-map-20261211 /tmp/mwpsp-convert-py314/bin/python tools/convert/level.py --towns 'Seyda Neen' --interiors office --margin 0 --jobs 1 --max-tex 128`. On 2026-12-11 the 256-texel form emitted 57 MWC1 cells, 2,051 PTX1 textures, 3,595 voice lines and audio/music data, a PSP manifest, and one global map base plus four detail PTX1 files; the package occupied 551 MiB. The 2026-12-13 128-texel form emitted the same cells/assets at 525 MiB and loaded the Seyda Neen cell with 0 missing and no near deferrals. The host runtime validator passed against the output: `gcc -Isource -c source/extern/cjson/cJSON.c -o /tmp/mwpsp-cjson.o && g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_asset_manifest.cpp source/platform/asset_manifest.cpp /tmp/mwpsp-cjson.o -o /tmp/mwpsp-asset-manifest && /tmp/mwpsp-asset-manifest /tmp/mwpsp-opening-map-20261211`. The output contains private converted game data and must not be committed or redistributed. It remains separate from the normal PPSSPP `ms0:` tree; the successful run exposed it via `host0:/data`.
 
 ## Converted package PPSSPP run (2026-12-11)
 
@@ -91,7 +175,11 @@ make -f Makefile.psp PSP=1 BUILD=build/psp-host0-prof TARGET=build/psp-host0-pro
   MWPSP_DATA_ROOT=host0:/data MWPSP_PROFILE=1 MWPSP_AUTOINPUT=1
 ```
 
-`MWPSP_PROFILE=1` writes `profile update per frame`, `profile sound per frame`, `profile other per frame`, `profile draw per frame` and a `profile state` line each second (plus `profile scripts` whenever a `CharGen*` script's state changes). The counters themselves always run — a handful of clock reads a frame — but the report fills the 64 KiB boot log within a minute, so it is off unless asked for. Note that `MWPSP_CAPTURE_FRAME` and these flags change `CFLAGS`, so use a dedicated `BUILD` directory.
+`MWPSP_BOOT_MENU` (default 1) boots to the original title menu. Set `MWPSP_BOOT_MENU=0` for a scripted build that must start directly in `MWPSP_START_CELL`, as the door/save verification builds do.
+
+The PSP converter emits the complete original UI theme from the player's own data: `ui/menu.ptx` (title/game menu buttons), `ui/font*.ptx` (Magic Cards/Century Gothic/Daedric, A8-in-T8), `ui/atlas.ptx` (9-slice frame pieces), `ui/icons_*.ptx` (item icons), `ui/keyicons/*.ptx` (attribute/skill/HUD icons), `ui/textures/*.ptx` (all menu/HUD textures) and `art/*.ptx` (logo, book/scroll, loading, level-up, birthsign); the `ui` section goes to `game.json`/`game_ui.json`. Old packages without these files fall back to the port's procedural UI; reconvert after updating the converter. The files are user-converted data and are not committed.
+
+`MWPSP_PROFILE=1` writes `profile update per frame`, `profile sound per frame`, `profile other per frame`, `profile draw per frame` and a `profile state` line each second (plus `profile scripts` whenever a `CharGen*` script's state changes). The counters themselves always run — a handful of clock reads a frame — but the report fills the default 64 KiB boot log within a minute, so it is off unless asked for; see `MWPSP_LOG_KB` below for longer runs. Note that `MWPSP_CAPTURE_FRAME` and these flags change `CFLAGS`, so use a dedicated `BUILD` directory.
 
 `MWPSP_AUTOINPUT=1` reads a step list from `host0:/mwpsp-input.txt`, next to the EBOOT:
 
@@ -114,6 +202,8 @@ make -f Makefile.psp PSP=1 BUILD=build/psp-host0-prof TARGET=build/psp-host0-pro
 ```
 
 Button names are `up down left right cross circle square triangle start select l r`. The harness synthesises the pressed/released edges a player's fingers produce (release happens on the step *after* the press, which is why the gaps above matter: the name panel types on release) and its clock ignores any single frame longer than 100 ms, so an emulator stall cannot swallow steps. It logs `autoinput: N steps from ...`, `autoinput: step N` with the frames/s line, and exits the runtime when the list runs out.
+
+The boot log is capped at 64 KiB by default. The per-second profile report fills that in about a minute, which can truncate a long scripted route. Raise the cap for a diagnostic build with `MWPSP_LOG_KB=512` (Memory Stick bytes only; the EBOOT and heap are unchanged).
 
 Run PPSSPP by invoking the Flatpak binary directly — `flatpak run` sandboxes `/tmp` and cannot see `host0:/data`:
 
