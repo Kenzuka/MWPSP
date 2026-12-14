@@ -155,8 +155,12 @@ struct World
 	bool pcSleeping = false;          // GetPCSleep: resting in bed or on the ground
 	bool wakeUp = false;              // WakeUpPC: a script ended the rest
 
-	// startCell: cell to begin in ("" = the level's starting cell)
-	bool load(const char* dataDir, const std::string& startCell = "");
+	// startCell: cell to begin in ("" = the level's starting cell). resumeFeet, when given, is where the player stood
+	// when the level (a save) was left: an exterior resumes in the cell under it (the cell the save named can be a
+	// neighbour, from the current-cell hysteresis at a border), and a cell's textures are ordered from there.
+	// requireStartCell: a non-empty startCell not in the level fails instead of falling back (a save's named cell)
+	bool load(const char* dataDir, const std::string& startCell = "", const float* resumeFeet = nullptr,
+		bool requireStartCell = false);
 	void keepGame();                  // hand the game data to the next session (Session::shutdown)
 	// Moves the player's cell to cells[index] and loads what that needs (the interior alone, or the
 	// exterior cells around it), freeing the rest; references keep their state.
@@ -171,6 +175,9 @@ struct World
 	float retryTimer = 0.0f;
 	int cellIndex(const std::string& name) const;       // by name or file; -1 when the level doesn't include it
 	int gridCell(int gx, int gy) const;                 // exterior cell at that grid position, or -1
+	// The exterior cell under a position, by streaming's 8192-unit grid; -1 when the feet are non-finite or a
+	// coordinate is outside int range (no undefined float-to-int cast). Streaming, saving and a save's resume share it
+	int gridCellAt(const float* feet) const;
 	std::string cellName() const { return cells[current].name; }
 	bool isStartCell() const;
 	// The cell the player is in (an empty stand-in if it failed to load, so nothing crashes)
@@ -429,7 +436,10 @@ struct World
 	// card while play goes on: the door's autosave. Synchronous saves return SAVE_WRITTEN / SAVE_FAILED
 	SaveOutcome saveGame(const char* path, bool legacy = false, bool background = false) const;
 	static std::string savedCell(const char* path);     // "" when there is no usable save
-	bool applySave(const char* path);                   // after load(dataDir, savedCell(path))
+	// ... and the position it resumes at: feet[3] and whether the save had three usable ones. feetInvalid: the save has
+	// a feet key that is not three finite, representable numbers, so it must be refused rather than guessed at
+	static std::string savedCell(const char* path, float feet[3], bool* haveFeet, bool* feetInvalid = nullptr);
+	bool applySave(const char* path);                   // after load(dataDir, savedCell(path), savedFeet)
 	std::string saveMissingAddon(const char* path) const;   // the add-on the save needs that the data lacks, or ""
 	int findRef(const std::string& id) const;            // by object id, case-insensitive; loaded cells first
 	int findRefAnywhere(const std::string& id);          // also reads cells that hold it (scripts)

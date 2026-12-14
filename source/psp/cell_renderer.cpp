@@ -136,7 +136,9 @@ struct TransparentDraw
 };
 
 TransparentDraw s_transparent[kMaxTransparentDraws];
+#if !MWPSP_NO_TRANSPARENT
 unsigned short s_transparentOrder[kMaxTransparentDraws];
+#endif
 unsigned int s_transparentCount;
 bool s_transparentOverflowLogged;
 float s_cameraForward[3];
@@ -167,17 +169,32 @@ void setTexture(const PlatformTexture* texture, const CellBatch& batch)
 		(batch.flags & BATCH_CLAMP) ? GU_CLAMP : GU_REPEAT);
 }
 
+// The 3DS vertex shader (source/shaders/cell.v.pica) adds two runtime light terms to the baked vertex colour:
+//  - the low sun's side light: a side-lit opaque batch keeps its east/west facing in the colour's alpha; the sun's
+//    current colour (World::sunSide) is added where the facing points at it;
+//  - the lamps' share at night: the packed position's w is the vertex's brightness, and the batch carries the lamp
+//    colour; it is added in the share the hour's land tint no longer covers.
+// The PSP GE has no programmable vertex shader, so bake both into the expanded/cached vertex colours here. A cached
+// cell is rebuilt when the sun's side light or the land tint changes materially (see pspRenderCellBatches).
+float s_sideNow[4] = { 0.0f, 0.0f, 0.0f, 0.0f };   // rgb on a wall facing the sun, w +1 east / -1 west
+float s_landNow[3] = { 1.0f, 1.0f, 1.0f };          // daylight land tint (1: no lamps needed)
+float s_cachedSide[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+float s_cachedLand[3] = { 1.0f, 1.0f, 1.0f };
+bool s_cacheLightValid;
+
 void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const float* transform,
 	const unsigned char* colors, float uvOffsetU, float uvOffsetV,
 	float alpha = 1.0f, const float* tint = nullptr, bool flipV = false)
 {
 	const unsigned char* src = static_cast<const unsigned char*>(batch.verts) + i * batch.stride;
+	float lampBrightness = 0.0f;
 	if (batch.stride == CELL_VERTEX_SIZE_PACKED || batch.stride == CELL_VERTEX_SIZE_SHARED)
 	{
 		std::int16_t pos[4] = {};
 		std::int16_t uv[2] = {};
 		std::memcpy(pos, src, sizeof(pos));
 		std::memcpy(uv, src + sizeof(pos), sizeof(uv));
+		lampBrightness = pos[3] * (1.0f / 16383.0f);   // convert_cell.py lamp_channel: k x LAMP_SCALE
 		out.x = batch.posOffset[0] + pos[0] * batch.posScale[0];
 		out.y = batch.posOffset[1] + pos[1] * batch.posScale[1];
 		out.z = batch.posOffset[2] + pos[2] * batch.posScale[2];
@@ -218,6 +235,26 @@ void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const flo
 		for (int c = 0; c < 3; ++c)
 			rgba[c] = static_cast<unsigned char>(std::min(255.0f, rgba[c] * tint[c]));
 	}
+	unsigned char* rgba = reinterpret_cast<unsigned char*>(&out.color);
+	const unsigned char facing = rgba[3];
+	if (batch.side && s_sideNow[3] != 0.0f)
+	{
+		// shaders/cell.v.pica: r7 = sideLight.w x facing + lamp.w (w 2d/255 and -d), not below 0
+		const float k = s_sideNow[3] * (2.0f * facing / 255.0f - 1.0f);
+		if (k > 0.0f)
+			for (int c = 0; c < 3; ++c)
+				rgba[c] = static_cast<unsigned char>(std::min(255.0f, rgba[c] + k * s_sideNow[c] * 255.0f));
+	}
+	if (lampBrightness > 0.0f)
+	{
+		// shaders/cell.v.pica lamp x (1 - the land tint), x each vertex's brightness
+		for (int c = 0; c < 3; ++c)
+		{
+			const float lit = batch.lamp[c] * lampBrightness * (1.0f - s_landNow[c]) * 255.0f;
+			if (lit > 0.0f)
+				rgba[c] = static_cast<unsigned char>(std::min(255.0f, rgba[c] + lit));
+		}
+	}
 }
 
 // (the sky dome is drawn with the depth test off, around the camera: it must not write depth either, or it fills the
@@ -225,6 +262,7 @@ void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const flo
 // never seen)
 bool s_noDepthWrite;
 
+#if !MWPSP_DEBUG_BATCH_COLORS
 void setBlend(const CellBatch& batch, bool writeBlendDepth)
 {
 	const bool blended = batch.flags & BATCH_BLEND;
@@ -242,6 +280,7 @@ void setBlend(const CellBatch& batch, bool writeBlendDepth)
 		&& (!blended || (batch.flags & BATCH_TEST) || writeBlendDepth);
 	sceGuDepthMask(writes ? GU_FALSE : GU_TRUE);
 }
+#endif
 
 inline size_t alignGeometry(size_t value, size_t alignment)
 {
@@ -286,13 +325,18 @@ void buildStaticCache(const Cell& cell)
 			continue;
 		GuVertex* vertices = reinterpret_cast<GuVertex*>(s_frameGeometry + vertexOffset);
 		for (unsigned int v = 0; v < batch.numVerts; ++v)
-			makeVertex(batch, v, vertices[v], nullptr, nullptr, 0.0f, 0.0f);
+			makeVertex(batch, v, vertices[v], nullptr, nullptr, 0.0f, 0.0f, 1.0f, s_landNow);
 		s_cachedBatches[i] = { batch.verts, vertexOffset };
 		used = vertexOffset + vertexBytes;
 		++cachedBatches;
 	}
 	s_staticGeometryEnd = alignGeometry(used, 64);
 	platformWritebackDataCache(s_frameGeometry, s_staticGeometryEnd);
+	for (int c = 0; c < 4; ++c)
+		s_cachedSide[c] = s_sideNow[c];
+	for (int c = 0; c < 3; ++c)
+		s_cachedLand[c] = s_landNow[c];
+	s_cacheLightValid = true;
 	logf("psp renderer: cached %u of %u static batches (%lu KB); %lu KB a frame left for animated draws",
 		cachedBatches, s_cachedBatchCount, static_cast<unsigned long>(s_staticGeometryEnd / 1024),
 		static_cast<unsigned long>((kFrameGeometryBytes - s_staticGeometryEnd) / 1024));
@@ -376,7 +420,25 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 		s_frameGeometryUsed = vertexOffset + bytes;
 		profAdd(PSP_RP_EXPAND, since);
 	}
-	const GuVertex* vertices = reinterpret_cast<const GuVertex*>(s_frameGeometry + vertexOffset);
+	GuVertex* vertices = reinterpret_cast<GuVertex*>(s_frameGeometry + vertexOffset);
+#if MWPSP_DEBUG_BATCH_COLORS
+	// Diagnostic: a flat colour per static batch (R = index low byte, G = index high byte), no texture, no blend, so a
+	// screenshot's pixel names the geometry that covers it.
+	{
+		int index = -1;
+		if (!cell.batches.empty() && &batch >= &cell.batches[0] && &batch < &cell.batches[0] + cell.batches.size())
+			index = static_cast<int>(&batch - &cell.batches[0]);
+		else if (!cell.shared.empty() && &batch >= &cell.shared[0] && &batch < &cell.shared[0] + cell.shared.size())
+			index = static_cast<int>(cell.batches.size() + (&batch - &cell.shared[0]));
+		if (index >= 0)
+		{
+			const std::uint32_t c = 0xFF000000u | ((index & 0xFF) << 0) | (((index >> 8) & 0xFF) << 8);
+			for (unsigned int i = 0; i < batch.numVerts; ++i)
+				vertices[i].color = c;
+			platformWritebackDataCache(vertices, vertexBytes);
+		}
+	}
+#endif
 	const PlatformTexture* texture = useOverride ? overrideTexture : nullptr;
 	if (!useOverride && batch.tex >= 0 && static_cast<size_t>(batch.tex) < cell.textures.size())
 		texture = cell.textures[batch.tex];
@@ -403,9 +465,19 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 		if (name.size() > 6 && name.compare(0, 6, "water_") == 0)
 			texture = s_waterFrameNow;
 	}
+#if MWPSP_DEBUG_BATCH_COLORS
+	texture = nullptr;
+#endif
 	pspReserveDrawList(512);
 	setTexture(texture, batch);
+#if MWPSP_DEBUG_BATCH_COLORS
+	(void)writeBlendDepth;
+	sceGuDisable(GU_BLEND);
+	sceGuDisable(GU_ALPHA_TEST);
+	sceGuDepthMask(GU_FALSE);
+#else
 	setBlend(batch, writeBlendDepth);
+#endif
 	// Match the inherited renderer: ordinary geometry needs a strict depth test;
 	// only coplanar decals may pass at the depth already stored by their base mesh.
 	sceGuDepthFunc((batch.flags & BATCH_DECAL) ? GU_GEQUAL : GU_GREATER);
@@ -544,6 +616,12 @@ int drawCellGeometry(const Cell& cell, const WorldView& view, const World* world
 	{
 		const std::size_t i = ordered ? cell.drawOrder[k] : k;
 		const CellBatch& batch = cell.batches[i];
+#if MWPSP_NO_TERRAIN
+		if (!decals && batch.flags == BATCH_TWO_SIDED && batch.numVerts == 289 && batch.tex >= 0
+			&& static_cast<size_t>(batch.tex) < cell.textureNames.size()
+			&& cell.textureNames[batch.tex].compare(0, 6, "tx_bc_") == 0)
+			continue;
+#endif
 		if (bool(batch.flags & BATCH_DECAL) != decals || !view.visible(batch.bmin, batch.bmax))
 			continue;
 		if (fogLimit > 0.0f)
@@ -560,7 +638,7 @@ int drawCellGeometry(const Cell& cell, const WorldView& view, const World* world
 		}
 		const float center[3] = { (batch.bmin[0] + batch.bmax[0]) * 0.5f,
 			(batch.bmin[1] + batch.bmax[1]) * 0.5f, (batch.bmin[2] + batch.bmax[2]) * 0.5f };
-		if (!drawOrDefer(cell, batch, view.camera, center, nullptr, nullptr, 1.0f, nullptr, nullptr, false, 0.0f, 0.0f,
+		if (!drawOrDefer(cell, batch, view.camera, center, nullptr, nullptr, 1.0f, s_landNow, nullptr, false, 0.0f, 0.0f,
 			false, false, static_cast<int>(i)))
 			return -1;
 		if (batch.numIndices >= 3 && batch.verts && batch.indices)
@@ -603,7 +681,8 @@ int drawCellGeometry(const Cell& cell, const WorldView& view, const World* world
 			const CellBatch& batch = cell.shared[i];
 			if (batch.colorAt > model.numVerts || batch.numVerts > model.numVerts - batch.colorAt)
 				continue;
-			if (!drawOrDefer(cell, batch, view.camera, center, place.m, placeColors + batch.colorAt * 4))
+			if (!drawOrDefer(cell, batch, view.camera, center, place.m, placeColors + batch.colorAt * 4,
+				1.0f, s_landNow))
 				return -1;
 			if (batch.numIndices >= 3 && batch.verts && batch.indices)
 				++draws;
@@ -669,9 +748,34 @@ int drawExteriorFallback(const Cell& here, const World& world, const WorldView& 
 			const int index = world.gridCell(gx, gy);
 			if (index >= 0 && world.cells[index].live)
 				continue;
+			// A loaded cell's detailed geometry (terrain included) is drawn by drawCellGeometry. Its coarse stand-in must
+			// not be drawn over it: at the cell's border the two surfaces differ by a few units, and the coarse one wins
+			// the depth test wherever it sits above, covering the detailed ground with big untextured triangles.
+			bool loadedHere = false;
+			for (const LoadedCell* l : world.loaded)
+				if (l && l->index >= 0 && world.cells[l->index].gx == gx && world.cells[l->index].gy == gy)
+				{
+					loadedHere = true;
+					break;
+				}
+			if (loadedHere)
+				continue;
+#if defined(MWPSP_PROFILE)
+			static bool loggedFallback;
+			if (!loggedFallback && !water)
+			{
+				logf("fallback terrain: drawing cell %d,%d (index %d, center %d,%d)", gx, gy, index, centerX, centerY);
+				if (std::abs(gx - centerX) <= 1 && std::abs(gy - centerY) <= 1)
+					loggedFallback = true;
+			}
+#endif
 			CellBatch batch{};
 			if (!water)
 			{
+				// (the 3x3 around the camera is the detailed streamed area: its cells' own terrain is drawn, and a coarse
+				// stand-in there only competes with it in depth)
+				if (std::abs(gx - centerX) <= 1 && std::abs(gy - centerY) <= 1)
+					continue;
 				if (!distantTerrainBatch(gx, gy, batch) || !view.visible(batch.bmin, batch.bmax))
 					continue;
 			}
@@ -698,17 +802,19 @@ int drawExteriorFallback(const Cell& here, const World& world, const WorldView& 
 				batch.numVerts = kSeaTilesPerSide * kSeaTilesPerSide * 4;
 				batch.numIndices = kSeaTilesPerSide * kSeaTilesPerSide * 6;
 			}
-			if (!drawBatch(here, batch, nullptr, nullptr, 1.0f, nullptr, waterTexture, water))
+			if (!drawBatch(here, batch, nullptr, nullptr, 1.0f, s_landNow, waterTexture, water))
 				return -1;
 			++draws;
 			// (the cell's big objects - buildings, walls, towers - as the converter simplified them: with the coarse land
-			// they are what makes a distant village look like a village instead of a bare hillside)
-			if (!water)
+			// they are what makes a distant village look like a village instead of a bare hillside. A neighbour's
+			// simplified buildings can overlap the loaded cell at the border and cover it with untextured polygons:
+			// leave the 3x3 cells around the camera to the detailed cells, and draw only the farther silhouettes.)
+			if (!water && (std::abs(gx - centerX) > 1 || std::abs(gy - centerY) > 1))
 				for (const DistantCell& distant : distantCells())
 					if (distant.gx == gx && distant.gy == gy && distant.statics.verts && distant.statics.numIndices >= 3
 						&& view.visible(distant.statics.bmin, distant.statics.bmax))
 					{
-						if (!drawBatch(here, distant.statics))
+						if (!drawBatch(here, distant.statics, nullptr, nullptr, 1.0f, s_landNow))
 							return -1;
 						++draws;
 						break;
@@ -724,6 +830,7 @@ void transformPoint(const float transform[12], const float point[3], float out[3
 			+ transform[row * 4 + 2] * point[2] + transform[row * 4 + 3];
 }
 
+#if !MWPSP_NO_TRANSPARENT
 bool drawTransparentQueue()
 {
 	for (unsigned int i = 0; i < s_transparentCount; ++i)
@@ -772,6 +879,7 @@ bool drawTransparentQueue()
 	s_transparentCount = 0;
 	return true;
 }
+#endif
 
 bool drawActors(World& world, const RenderCamera& camera, const WorldView& view, PlayerBody* playerBody)
 {
@@ -951,7 +1059,7 @@ bool drawDoors(World& world, const RenderCamera& camera, float maxDistance = 716
 					(batch.bmin[1] + batch.bmax[1]) * 0.5f, (batch.bmin[2] + batch.bmax[2]) * 0.5f };
 				float center[3];
 				transformPoint(transform, objectCenter, center);
-				if (!drawOrDefer(loaded->cell, batch, camera, center, transform))
+				if (!drawOrDefer(loaded->cell, batch, camera, center, transform, nullptr, 1.0f, s_landNow))
 					return false;
 			}
 		}
@@ -959,6 +1067,7 @@ bool drawDoors(World& world, const RenderCamera& camera, float maxDistance = 716
 	return true;
 }
 
+#if !MWPSP_NO_SKY
 bool drawSky(const Cell& cell, World& world, const RenderCamera& camera)
 {
 	if (cell.sky.empty() || world.underWater(camera.pos[2]))
@@ -995,6 +1104,7 @@ bool drawSky(const Cell& cell, World& world, const RenderCamera& camera)
 	sceGuEnable(GU_DEPTH_TEST);
 	return true;
 }
+#endif
 
 void effectPlace(const World& world, const RenderState::Vfx& visual, const FpPiece& piece, float out[12])
 {
@@ -1236,7 +1346,33 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	s_frameGeometryUsed = 0; // the preceding frame finished at main.c's sceGuSync
 	if (!(fovDegrees > 0.0f && fovDegrees < 180.0f) || !(nearPlane > 0.0f) || !(farPlane > nearPlane))
 		return -1;
-	if (s_cachedCell != &cell || s_cachedSerial != cell.renderSerial)
+	// The hour's side light and land tint (World::sunSide/daylight), as the 3DS shader gets them every frame.
+	s_sideNow[0] = s_sideNow[1] = s_sideNow[2] = s_sideNow[3] = 0.0f;
+	s_landNow[0] = s_landNow[1] = s_landNow[2] = 1.0f;
+	if (world && cell.underSky() && world->game.hasWeather)
+	{
+		world->sunSide(s_sideNow);
+		float skyTint[3], fogTint[3];
+		world->daylight(s_landNow, skyTint, fogTint);
+	}
+#if defined(MWPSP_PROFILE)
+	static bool loggedSide;
+	if (!loggedSide && cell.underSky())
+	{
+		logf("psp renderer: side light %.3f %.3f %.3f dir %.1f, land %.3f %.3f %.3f",
+			(double)s_sideNow[0], (double)s_sideNow[1], (double)s_sideNow[2], (double)s_sideNow[3],
+			(double)s_landNow[0], (double)s_landNow[1], (double)s_landNow[2]);
+		loggedSide = true;
+	}
+#endif
+	bool relight = !s_cacheLightValid;
+	for (int c = 0; c < 3 && !relight; ++c)
+		if (std::fabs(s_sideNow[c] - s_cachedSide[c]) > 0.04f
+			|| std::fabs(s_landNow[c] - s_cachedLand[c]) > 0.04f)
+			relight = true;
+	if (std::fabs(s_sideNow[3] - s_cachedSide[3]) > 0.0f)
+		relight = true;                 // east/west changes sign once a day
+	if (s_cachedCell != &cell || s_cachedSerial != cell.renderSerial || relight)
 		buildStaticCache(cell);
 	s_frameGeometryUsed = s_staticGeometryEnd;
 	s_worldTime = pspUV::sanitizeWorldTime(world ? world->time : 0.0f);
@@ -1280,8 +1416,10 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	sceGuScissor(0, 0, 480, 272);
 	sceGuDisable(GU_FOG);
 	std::uint32_t since = profNow();
+#if !MWPSP_NO_SKY
 	if (world && world->current >= 0 && !drawSky(cell, *world, camera))
 		return -1;
+#endif
 	setupFog(cell, world, camera, farPlane);
 	profAdd(PSP_RP_SETUP, since);
 	const bool exterior = world && !(cell.flags & CELL_INTERIOR);
@@ -1307,7 +1445,24 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 			}
 #endif
 		}
+#if MWPSP_NO_DISTANT
+	const int distantDraws = 0;
+#else
+#if defined(MWPSP_PROFILE)
+	if (exterior && world)
+	{
+		static bool loggedCell;
+		if (!loggedCell)
+		{
+			logf("psp renderer: cell %s at grid %d,%d (current %d)", cell.textureNames.empty() ? "?" : "cell",
+				world->current >= 0 ? world->cells[world->current].gx : 0,
+				world->current >= 0 ? world->cells[world->current].gy : 0, world->current);
+			loggedCell = true;
+		}
+	}
+#endif
 	const int distantDraws = exterior ? drawExteriorFallback(cell, *world, view, false) : 0;
+#endif
 	if (distantDraws < 0)
 		return -1;
 	draws += distantDraws;
@@ -1323,7 +1478,11 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 		return -1;
 	profAdd(PSP_RP_EFFECTS, since);
 	// Draw terrain overlays in package order after opaque depth is complete.
+#if MWPSP_NO_DECALS
+	const int decals = 0;
+#else
 	const int decals = drawCellGeometry(cell, view, world, true);
+#endif
 	if (decals < 0)
 		return -1;
 	draws += decals;
@@ -1332,7 +1491,11 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 		{
 			if (!loaded || &loaded->cell == &cell || (loaded->cell.flags & CELL_INTERIOR))
 				continue;
+#if MWPSP_NO_DECALS
+			const int neighborDecals = 0;
+#else
 			const int neighborDecals = drawCellGeometry(loaded->cell, view, world, true);
+#endif
 			if (neighborDecals < 0)
 				return -1;
 			draws += neighborDecals;
@@ -1350,8 +1513,10 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 		reportedExterior = true;
 	}
 #endif
+#if !MWPSP_NO_TRANSPARENT
 	if (!drawTransparentQueue())
 		return -1;
+#endif
 	profAdd(PSP_RP_TRANSPARENT, since);
 	sceGuDisable(GU_ALPHA_TEST);
 	sceGuDisable(GU_BLEND);
@@ -1366,6 +1531,16 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 
 int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& camera)
 {
+#if defined(MWPSP_PROFILE)
+	static int lastAction = -99, lastVisible = -1, lastReady = -1;
+	const int shown = viewModel.visible ? 1 : 0, ready = viewModel.ready ? 1 : 0;
+	if (viewModel.action != lastAction || shown != lastVisible || ready != lastReady)
+	{
+		logf("viewmodel draw: ready %d visible %d action %d meshes %lu", ready, shown, viewModel.action,
+			(unsigned long)viewModel.set.actors.empty() ? 0UL : (unsigned long)viewModel.set.actors[0].meshes.size());
+		lastAction = viewModel.action; lastVisible = shown; lastReady = ready;
+	}
+#endif
 	if (!viewModel.ready || !viewModel.visible || viewModel.set.actors.empty())
 		return 0;
 	Actor& actor = viewModel.set.actors[0];
@@ -1406,6 +1581,21 @@ int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& c
 				shieldBone = static_cast<int>(i);
 				break;
 			}
+	// The 3DS renderer squeezes the view model's depth in front of the world (C3D_DepthMap(-0.1, 0.9)) so the arms
+	// never sink into walls. The GE has no depth map: clear the world's depth now, then draw the arms with their own
+	// depth test. The colour buffer is untouched, and the 2D HUD after this does not use depth.
+	pspReserveDrawList(256);
+	sceGuClearDepth(0);
+	sceGuClear(GU_DEPTH_BUFFER_BIT);
+	sceGuDepthRange(65535, 0);
+	sceGuDepthFunc(GU_GREATER);
+	sceGuDepthMask(GU_FALSE);
+	// The arms sit just below the world camera's 60-degree vertical view (their first vertices about 32-39 units from
+	// the eye). The 3DS gives the first-person rig its own focus; the GE gets its own, wider first-person projection.
+	sceGumMatrixMode(GU_PROJECTION);
+	sceGumLoadIdentity();
+	sceGumPerspective(75.0f, 480.0f / 272.0f, 1.0f, 7168.0f);
+	sceGumMatrixMode(GU_MODEL);
 	int draws = 0;
 	const Cell& textureCell = world.here();
 	for (ActorMesh& mesh : actor.meshes)
@@ -1428,6 +1618,21 @@ int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& c
 			batch.flags |= BATCH_BLEND;
 		float transform[12];
 		actorMeshMatrix(actor, mesh, transform);
+#if defined(MWPSP_PROFILE)
+		static int loggedMeshes;
+		if (loggedMeshes < 6 && mesh.verts && mesh.numVerts)
+		{
+			const float* v = static_cast<const float*>(mesh.verts);
+			float world[3];
+			transformPoint(transform, v, world);
+			const float dx = world[0] - camera.pos[0], dy = world[1] - camera.pos[1], dz = world[2] - camera.pos[2];
+			logf("viewmodel mesh %d tex %d first %.1f %.1f %.1f world %.1f %.1f %.1f dist %.1f",
+				loggedMeshes, mesh.tex, (double)v[0], (double)v[1], (double)v[2],
+				(double)world[0], (double)world[1], (double)world[2],
+				(double)std::sqrt(dx * dx + dy * dy + dz * dz));
+			++loggedMeshes;
+		}
+#endif
 		const PlatformTexture* texture = mesh.tex >= 0 && static_cast<size_t>(mesh.tex) < viewModel.textures.size()
 			? viewModel.textures[mesh.tex] : nullptr;
 		if (!drawBatch(textureCell, batch, transform, nullptr, alpha, nullptr, texture, true,
@@ -1436,6 +1641,19 @@ int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& c
 		if (mesh.numIndices >= 3 && mesh.verts && mesh.indices)
 			++draws;
 	}
+#if defined(MWPSP_PROFILE)
+	static int loggedDraws = -1;
+	if (draws != loggedDraws)
+	{
+		logf("viewmodel draw: %d mesh draws", draws);
+		loggedDraws = draws;
+	}
+#endif
+	// Restore the world projection for any later 3D pass.
+	sceGumMatrixMode(GU_PROJECTION);
+	sceGumLoadIdentity();
+	sceGumPerspective(60.0f, 480.0f / 272.0f, 5.0f, 7168.0f);
+	sceGumMatrixMode(GU_MODEL);
 	// First-person particle records use the animated mesh's bone transform. Evaluate their ages from
 	// the current animation clock, including the converter's bounded repeat schedule.
 	for (ActorMesh& mesh : actor.meshes)
@@ -1511,15 +1729,22 @@ int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& c
 	return draws;
 }
 
-int pspRenderLocalMap(World& world, float centerX, float centerY, float extent, float topZ, float depth)
+int pspRenderLocalMapRect(World& world, float centerX, float centerY, float extent, float topZ, float depth,
+	int vx, int vy, int vw, int vh)
 {
-	if (world.current < 0 || !(extent > 0.0f) || !(depth > 0.5f))
+	if (world.current < 0 || !(extent > 0.0f) || !(depth > 0.5f) || vw <= 0 || vh <= 0)
 		return -1;
 	s_worldTime = pspUV::sanitizeWorldTime(world.time);
-	const float mapHeight = extent * (272.0f / 480.0f);
+	const float mapHeight = extent * (static_cast<float>(vh) / static_cast<float>(vw));
 	ScePspFVector3 eye = { centerX, centerY, topZ };
 	ScePspFVector3 target = { centerX, centerY, topZ - 1.0f };
 	ScePspFVector3 up = { 0.0f, 1.0f, 0.0f };
+	sceGuEnable(GU_SCISSOR_TEST);
+	sceGuScissor(vx, vy, vw, vh);
+	// The world relies on the init viewport (center 2048, offset 2048 - screen/2) to map NDC to 480x272. A sub-viewport
+	// keeps the center and shifts the offset by the rect's own center, so the map's NDC lands inside the rect.
+	sceGuOffset(2048 - (vx + vw / 2), 2048 - (vy + vh / 2));
+	sceGuViewport(2048, 2048, vw, vh);
 	sceGuClearDepth(0);
 	sceGuClear(GU_DEPTH_BUFFER_BIT);
 	sceGuDisable(GU_FOG);
@@ -1528,8 +1753,6 @@ int pspRenderLocalMap(World& world, float centerX, float centerY, float extent, 
 	sceGuEnable(GU_DEPTH_TEST);
 	sceGuDepthFunc(GU_GEQUAL);
 	sceGuDepthMask(GU_TRUE);
-	sceGuEnable(GU_SCISSOR_TEST);
-	sceGuScissor(0, 0, 480, 272);
 	sceGumMatrixMode(GU_PROJECTION);
 	sceGumLoadIdentity();
 	sceGumOrtho(-extent * 0.5f, extent * 0.5f, -mapHeight * 0.5f, mapHeight * 0.5f, 0.5f, depth);
@@ -1538,13 +1761,16 @@ int pspRenderLocalMap(World& world, float centerX, float centerY, float extent, 
 	sceGumLookAt(&eye, &target, &up);
 	sceGumMatrixMode(GU_MODEL);
 	sceGumLoadIdentity();
-	sceGuDisable(GU_FOG);
+	const bool cull = vw < 480;
+	const float x0 = centerX - extent * 0.5f, x1 = centerX + extent * 0.5f;
+	const float y0 = centerY - mapHeight * 0.5f, y1 = centerY + mapHeight * 0.5f;
 	const Cell& cell = world.here();
 	int draws = 0;
-	// (the same batch bytes the world pass cached: from above, a batch's vertices are still the batch's)
 	for (std::size_t i = 0; i < cell.batches.size(); ++i)
 	{
 		const CellBatch& batch = cell.batches[i];
+		if (cull && (batch.bmax[0] < x0 || batch.bmin[0] > x1 || batch.bmax[1] < y0 || batch.bmin[1] > y1))
+			continue;
 		if (!drawBatch(cell, batch, nullptr, nullptr, 1.0f, nullptr, nullptr, false, 0.0f, 0.0f, false,
 			static_cast<int>(i)))
 			return -1;
@@ -1553,6 +1779,8 @@ int pspRenderLocalMap(World& world, float centerX, float centerY, float extent, 
 	}
 	for (const SharedPlace& place : cell.places)
 	{
+		if (cull && (place.bmax[0] < x0 || place.bmin[0] > x1 || place.bmax[1] < y0 || place.bmin[1] > y1))
+			continue;
 		if (place.ref >= 0 && (static_cast<size_t>(place.ref) >= world.refs.size()
 			|| world.refs[place.ref].at >= 0 || !world.refs[place.ref].visible()))
 			continue;
@@ -1597,5 +1825,20 @@ int pspRenderLocalMap(World& world, float centerX, float centerY, float extent, 
 	sceGumLoadIdentity();
 	sceGumMatrixMode(GU_MODEL);
 	sceGumLoadIdentity();
+	// Restore the world/2D viewport exactly: the next frame's scene draws need the 2048 center and the init offset.
+	sceGuViewport(2048, 2048, 480, 272);
+	sceGuScissor(0, 0, 480, 272);
+	sceGuOffset(2048 - 480 / 2, 2048 - 272 / 2);
+	// The HUD and map overlays that follow are 2D: the local map's depth test and its depth writes stop here.
+	sceGuDisable(GU_DEPTH_TEST);
+	sceGuDepthMask(GU_FALSE);
+	sceGuDisable(GU_BLEND);
+	sceGuDisable(GU_ALPHA_TEST);
+	sceGuDisable(GU_TEXTURE_2D);
 	return draws;
+}
+
+int pspRenderLocalMap(World& world, float centerX, float centerY, float extent, float topZ, float depth)
+{
+	return pspRenderLocalMapRect(world, centerX, centerY, extent, topZ, depth, 0, 0, 480, 272);
 }

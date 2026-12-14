@@ -16,12 +16,33 @@ MWPSP_AUTOINPUT ?= 0
 MWPSP_CHARGEN_DONE ?= 0
 # Per-second update/draw breakdown in the boot log (a few kilobytes a second): for measurement runs only.
 MWPSP_PROFILE ?= 0
+# Boot-log file cap in KiB. The profile report fills 64 KiB in about a minute, so a long scripted route needs more;
+# the bytes are Memory Stick only, not heap. Released builds keep 64.
+MWPSP_LOG_KB ?= 64
+# Show the original title main menu before starting a game. Verification builds that drive a start cell directly set
+# this to 0.
+MWPSP_BOOT_MENU ?= 1
+# Rendering diagnostics: skip terrain decal overlays or distant land, to isolate artifacts in a scene.
+MWPSP_NO_DECALS ?= 0
+MWPSP_NO_DISTANT ?= 0
+# Diagnostic: draw each static cell batch in a flat colour derived from its index, to identify geometry.
+MWPSP_DEBUG_BATCH_COLORS ?= 0
+# Diagnostic: skip the deferred (blended) draws, to identify geometry they cover.
+MWPSP_NO_TRANSPARENT ?= 0
+# Diagnostic: skip the sky dome.
+MWPSP_NO_SKY ?= 0
+# Diagnostic: skip the exterior terrain base tiles.
+MWPSP_NO_TERRAIN ?= 0
+# Diagnostic: skip the first-person viewmodel.
+MWPSP_NO_VIEWMODEL ?= 0
+# Diagnostic: skip the HUD minimap.
+MWPSP_NO_MINIMAP ?= 0
 # World::load accepts the indexed cell name or filename stem (without .cel).
 MWPSP_START_CELL ?= imperial_prison_ship
 
 OBJS = $(BUILD)/main.o $(BUILD)/input.o $(BUILD)/log.o $(BUILD)/threadid.o $(BUILD)/renderer_smoke.o $(BUILD)/cell_runtime.o
 PSP_DATA_FLAGS = -DMWPSP_DATA_ROOT='"$(MWPSP_DATA_ROOT)"' -DMWPSP_START_CELL='"$(MWPSP_START_CELL)"'
-CFLAGS = -O2 -g -Wall -Wextra -Werror -G0 -ffunction-sections -fdata-sections -MMD -MP -DPSP $(PSP_DATA_FLAGS)
+CFLAGS = -O2 -g -Wall -Wextra -Werror -G0 -ffunction-sections -fdata-sections -MMD -MP -DPSP $(PSP_DATA_FLAGS) -DPSP_LOG_LIMIT_KB=$(MWPSP_LOG_KB) -DMWPSP_BOOT_MENU=$(MWPSP_BOOT_MENU) -DMWPSP_NO_DECALS=$(MWPSP_NO_DECALS) -DMWPSP_NO_DISTANT=$(MWPSP_NO_DISTANT) -DMWPSP_DEBUG_BATCH_COLORS=$(MWPSP_DEBUG_BATCH_COLORS) -DMWPSP_NO_TRANSPARENT=$(MWPSP_NO_TRANSPARENT) -DMWPSP_NO_SKY=$(MWPSP_NO_SKY) -DMWPSP_NO_TERRAIN=$(MWPSP_NO_TERRAIN) -DMWPSP_NO_VIEWMODEL=$(MWPSP_NO_VIEWMODEL) -DMWPSP_NO_MINIMAP=$(MWPSP_NO_MINIMAP)
 ifeq ($(MWPSP_CAPTURE_FRAME),1)
 PSP_CAPTURE_FLAGS = -DMWPSP_CAPTURE_FRAME=1
 endif

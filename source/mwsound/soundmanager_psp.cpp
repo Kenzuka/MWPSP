@@ -10,6 +10,8 @@
 #include "platform/memstat.hpp"
 #include "platform/time.hpp"
 
+#include <pspiofilemgr.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -58,8 +60,18 @@ std::vector<std::string> s_playlist;      // the reader's own: the last request 
 std::size_t s_track = 0;
 bool s_musicLoop = true;
 float s_musicVolumeRequested = 0.0f;
-FILE* s_musicFile = nullptr;
+// The reader thread cannot open files: on the PSP a fresh thread has no working directory, and PPSSPP refuses every
+// path it is given there (SCE_KERNEL_ERROR_NOCWD), absolute or not. The game thread therefore opens a track and the
+// reader only reads that descriptor. Requests and replies pass under s_musicOpenLock; the game thread never waits for
+// the reader.
+SceUID s_musicFd = -1;
 std::uint32_t s_musicLeft = 0;
+enum MusicOpenState { kMusicOpenIdle = 0, kMusicOpenRequested = 1, kMusicOpenReady = 2, kMusicOpenFailed = 3 };
+PlatformMutex s_musicOpenLock("MWPSP music open");
+volatile int s_musicOpenState = kMusicOpenIdle;
+std::string s_musicOpenName;
+SceUID s_musicOpenFd = -1;
+std::uint32_t s_musicOpenRate = 0, s_musicOpenSamples = 0;
 std::uint32_t s_musicPending = 0;
 std::uint32_t s_musicPendingAt = 0;
 // (a Memory Stick read costs more than the bytes: read several blocks at a time, and hand them to the mixer block by block)
@@ -81,10 +93,56 @@ bool safeSoundName(const std::string& file);
 
 void closeMusicFile()
 {
-	if (s_musicFile)
-		std::fclose(s_musicFile);
-	s_musicFile = nullptr;
+	if (s_musicFd >= 0)
+		sceIoClose(s_musicFd);
+	s_musicFd = -1;
 	s_musicLeft = 0;
+}
+
+// The reader's half of the handshake: ask the game thread for a descriptor and wait for its reply.
+bool requestMusicOpen(const std::string& name)
+{
+	s_musicOpenLock.lock();
+	s_musicOpenName = name;
+	s_musicOpenState = kMusicOpenRequested;
+	s_musicOpenLock.unlock();
+	for (int i = 0; i < 2000; ++i)
+	{
+		s_musicOpenLock.lock();
+		const int state = s_musicOpenState;
+		SceUID fd = s_musicOpenFd;
+		const std::uint32_t rate = s_musicOpenRate, samples = s_musicOpenSamples;
+		if (state == kMusicOpenReady || state == kMusicOpenFailed)
+		{
+			s_musicOpenState = kMusicOpenIdle;
+			s_musicOpenFd = -1;
+		}
+		s_musicOpenLock.unlock();
+		if (state == kMusicOpenReady)
+		{
+			if (s_musicRate && rate != s_musicRate)
+			{
+				sceIoClose(fd);
+				logf("audio: incompatible PSP music %s", name.c_str());
+				return false;
+			}
+			s_musicRate = rate;
+			s_musicFd = fd;
+			s_musicLeft = samples;
+			logf("audio: music %s %u Hz, %u samples", name.c_str(), (unsigned)rate, (unsigned)samples);
+			return true;
+		}
+		if (state == kMusicOpenFailed)
+			return false;
+		sceKernelDelayThread(1000);
+	}
+	// (the game thread never serviced it: drop the request and let the playlist advance)
+	s_musicOpenLock.lock();
+	if (s_musicOpenState == kMusicOpenRequested)
+		s_musicOpenState = kMusicOpenIdle;
+	s_musicOpenLock.unlock();
+	logf("audio: music open timed out for %s", name.c_str());
+	return false;
 }
 
 bool openNextTrack()
@@ -108,33 +166,8 @@ bool openNextTrack()
 			logf("audio: rejected unsafe music filename");
 			continue;
 		}
-		const std::string path = s_dataDir + "/music/" + name;
-		FILE* input = std::fopen(path.c_str(), "rb");
-		if (!input)
-		{
-			logf("audio: missing music %s", name.c_str());
+		if (!requestMusicOpen(name))
 			continue;
-		}
-		SoundHeader header{};
-		if (std::fread(&header, sizeof(header), 1, input) != 1 || std::memcmp(header.magic, "SND1", 4) != 0
-			|| !header.rate || header.rate > 48000 || !header.samples || header.samples > (1u << 28)
-			|| (s_musicRate && header.rate != s_musicRate))
-		{
-			std::fclose(input);
-			logf("audio: invalid/incompatible PSP music %s", name.c_str());
-			continue;
-		}
-		if (std::fseek(input, 0, SEEK_END) != 0 || std::ftell(input) != static_cast<long>(12ULL + header.samples * 2ULL)
-			|| std::fseek(input, sizeof(header), SEEK_SET) != 0)
-		{
-			std::fclose(input);
-			logf("audio: invalid length for music %s", name.c_str());
-			continue;
-		}
-		if (!s_musicRate)
-			s_musicRate = header.rate;
-		s_musicFile = input;
-		s_musicLeft = header.samples;
 		return true;
 	}
 	pspAudioStreamFinish();
@@ -145,12 +178,16 @@ bool pumpMusic()
 {
 	if (!s_musicPending)
 	{
-		while (!s_musicFile)
+		while (s_musicFd < 0)
 			if (!openNextTrack())
 				return false;
 		const std::uint32_t count = std::min<std::uint32_t>(kMusicReadSamples, s_musicLeft);
 		const u64 readAt = profTick();
-		s_musicPending = static_cast<std::uint32_t>(std::fread(s_musicScratch, sizeof(std::int16_t), count, s_musicFile));
+		// (a descriptor read: the reader thread has no path lookup, but an open descriptor reads normally)
+		const int bytes = s_musicFd >= 0
+			? static_cast<int>(sceIoRead(s_musicFd, s_musicScratch,
+				static_cast<SceSize>(count * sizeof(std::int16_t)))) : -1;
+		s_musicPending = bytes > 0 ? static_cast<std::uint32_t>(bytes / static_cast<int>(sizeof(std::int16_t))) : 0;
 		profAddPart(PROF_SOUND_READ, readAt);
 		s_musicLeft -= s_musicPending;
 		s_musicPendingAt = 0;
@@ -162,7 +199,7 @@ bool pumpMusic()
 		else if (!s_musicLeft)
 			closeMusicFile();
 		if (!s_musicPending)
-			return s_musicFile ? true : openNextTrack();
+			return s_musicFd >= 0 ? true : openNextTrack();
 	}
 	// (the ring holds a few blocks; hand it what room it has, and keep the rest for the next frames)
 	const std::uint32_t block = std::min<std::uint32_t>(PSP_AUDIO_STREAM_BLOCK_SAMPLES, s_musicPending);
@@ -215,7 +252,7 @@ int musicThread(SceSize, void*)
 	{
 		musicTakeRequest();
 		// (hand the ring block after block while it has room; sleep when it is full or there is nothing to play)
-		if (s_musicFile && pumpMusic())
+		if (s_musicFd >= 0 && pumpMusic())
 			continue;
 		sceKernelDelayThread(4000);
 	}
@@ -450,10 +487,72 @@ float audioMusicMix()
 	return s_musicMix;
 }
 
+// The game thread's half of the handshake: open the descriptor the reader asked for, validate the SND1 header and
+// size (path lookup works here), and hand it over. Never blocks on the reader.
+void serviceMusicOpen()
+{
+	std::string name;
+	s_musicOpenLock.lock();
+	if (s_musicOpenState != kMusicOpenRequested)
+	{
+		s_musicOpenLock.unlock();
+		return;
+	}
+	name = s_musicOpenName;
+	s_musicOpenLock.unlock();
+
+	const std::string path = s_dataDir + "/music/" + name;
+	SceUID fd = sceIoOpen(path.c_str(), PSP_O_RDONLY, 0);
+	std::uint32_t rate = 0, samples = 0;
+	if (fd < 0)
+		logf("audio: missing music %s", name.c_str());
+	else
+	{
+		SoundHeader header{};
+		const int got = static_cast<int>(sceIoRead(fd, &header, sizeof(header)));
+		if (got != static_cast<int>(sizeof(header)) || std::memcmp(header.magic, "SND1", 4) != 0
+			|| !header.rate || header.rate > 48000 || !header.samples || header.samples > (1u << 28))
+		{
+			logf("audio: invalid PSP music %s", name.c_str());
+			sceIoClose(fd);
+			fd = -1;
+		}
+		else
+		{
+			const SceOff size = sceIoLseek(fd, 0, PSP_SEEK_END);
+			if (size != static_cast<SceOff>(12ULL + static_cast<unsigned long long>(header.samples) * 2ULL)
+				|| sceIoLseek(fd, static_cast<SceOff>(sizeof(header)), PSP_SEEK_SET) < 0)
+			{
+				logf("audio: invalid length for music %s", name.c_str());
+				sceIoClose(fd);
+				fd = -1;
+			}
+			else
+			{
+				rate = header.rate;
+				samples = header.samples;
+			}
+		}
+	}
+	s_musicOpenLock.lock();
+	if (s_musicOpenState == kMusicOpenRequested && s_musicOpenName == name)
+	{
+		s_musicOpenFd = fd;
+		s_musicOpenRate = rate;
+		s_musicOpenSamples = samples;
+		s_musicOpenState = fd >= 0 ? kMusicOpenReady : kMusicOpenFailed;
+	}
+	else if (fd >= 0)
+		sceIoClose(fd);      // (a newer request replaced this one while the header was read)
+	s_musicOpenLock.unlock();
+}
+
 void audioUpdate()
 {
-	// (the music is the reader thread's now: the frame only starts it, once)
-	if (!s_enabled || s_musicThread >= 0)
+	if (!s_enabled)
+		return;
+	serviceMusicOpen();
+	if (s_musicThread >= 0)
 		return;
 	s_musicThreadRun = true;
 	s_musicThread = sceKernelCreateThread("MWPSP music", musicThread, 0x30, kMusicThreadStack, 0, nullptr);

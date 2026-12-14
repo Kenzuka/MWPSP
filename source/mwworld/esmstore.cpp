@@ -427,6 +427,24 @@ static void parseUiTheme(const cJSON* ui, UiThemeDef& t)
 			t.pieces[p->string] = { v(0), v(1), v(2), v(3) };
 		}
 	}
+	if (const cJSON* fs = cJSON_GetObjectItem(ui, "fonts"))
+	{
+		const cJSON* f;
+		cJSON_ArrayForEach(f, fs)
+		{
+			UiFontDef def;
+			def.file = str(f, "file");
+			def.w = num(f, "width"); def.h = num(f, "height"); def.line = num(f, "line");
+			const cJSON* gl;
+			cJSON_ArrayForEach(gl, cJSON_GetObjectItem(f, "glyphs"))
+			{
+				auto v = [&](int k) { const cJSON* e = cJSON_GetArrayItem(gl, k); return e ? (float)e->valuedouble : 0.0f; };
+				def.glyphs[(u32)strtoul(gl->string, nullptr, 10)] = { (u16)v(0), (u16)v(1), (u16)v(2), (u16)v(3), v(4), v(5), v(6) };
+			}
+			if (!def.file.empty())
+				t.fonts[f->string] = std::move(def);
+		}
+	}
 	if (const cJSON* f = cJSON_GetObjectItem(ui, "font"))
 	{
 		t.fontFile = str(f, "file");
@@ -437,6 +455,27 @@ static void parseUiTheme(const cJSON* ui, UiThemeDef& t)
 		{
 			auto v = [&](int k) { const cJSON* e = cJSON_GetArrayItem(gl, k); return e ? (float)e->valuedouble : 0.0f; };
 			t.glyphs[(u32)strtoul(gl->string, nullptr, 10)] = { (u16)v(0), (u16)v(1), (u16)v(2), (u16)v(3), v(4), v(5), v(6) };
+		}
+	}
+	auto parseFiles = [&](const char* key, std::unordered_map<std::string, UiTextureFile>& out) {
+		const cJSON* group = cJSON_GetObjectItem(ui, key);
+		if (!group)
+			return;
+		const cJSON* f;
+		cJSON_ArrayForEach(f, cJSON_GetObjectItem(group, "files"))
+			out[f->string] = { str(f, "file"), (int)num(f, "w"), (int)num(f, "h") };
+	};
+	parseFiles("textures", t.textures);
+	parseFiles("key_icons", t.keyIcons);
+	if (const cJSON* m = cJSON_GetObjectItem(ui, "menu"))
+	{
+		t.menuFile = str(m, "file");
+		t.menuW = num(m, "width"); t.menuH = num(m, "height");
+		const cJSON* p;
+		cJSON_ArrayForEach(p, cJSON_GetObjectItem(m, "pieces"))
+		{
+			auto v = [&](int k) { const cJSON* e = cJSON_GetArrayItem(p, k); return e ? (u16)e->valueint : (u16)0; };
+			t.menuPieces[p->string] = { v(0), v(1), v(2), v(3) };
 		}
 	}
 	const cJSON* c;
@@ -1392,13 +1431,31 @@ bool gameLoadUiTheme(const char* path, UiThemeDef& t)
 	free(text);
 	if (!root)
 		return false;
-	bool ok = false;
-	if (const cJSON* ui = section(root, "ui"))
-	{
-		parseUiTheme(ui, t);
-		ok = !t.fontFile.empty();
-	}
-	sectionDone();
+	auto parseRoot = [&](const cJSON* root) {
+		bool found = false;
+		if (const cJSON* ui = section(root, "ui"))
+		{
+			parseUiTheme(ui, t);
+			found = !t.fontFile.empty() || !t.atlasFile.empty() || !t.menuFile.empty();
+		}
+		sectionDone();
+		return found;
+	};
+	bool ok = parseRoot(root);
 	cJSON_Delete(root);
+	// (a normal conversion splits "ui" into game_ui.json; the title screen runs before the game loader, so it reads
+	// that section too. Always merging is harmless and covers a package whose game.json kept only a menu subset)
+	const std::string uiPath = s_dataDir + "/game_ui.json";
+	text = readFile(uiPath.c_str(), &size);
+	if (text)
+	{
+		root = cJSON_Parse(text);
+		free(text);
+		if (root)
+		{
+			ok = parseRoot(root) || ok;
+			cJSON_Delete(root);
+		}
+	}
 	return ok;
 }

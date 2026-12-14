@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "mwmechanics/magiceffects.hpp"
 #include "mwsound/soundmanagerimp.hpp"
 #include "platform/linear.hpp"
 #if defined(PSP)
@@ -26,6 +27,13 @@
 #include <malloc.h>
 #include "mwbase/sessionhelpers.hpp"
 
+
+// How much of the view Blind takes, 0 to 100 (god mode sees through it: OpenMW's Player::update). Shared: the 3DS HUD
+// and the PSP HUD both draw the black fader.
+int Session::blindView()
+{
+	return testGod ? 0 : std::max(0, std::min(100, static_cast<int>(w.effectTotal(EFF_BLIND))));
+}
 
 void Session::shutdown()
 {

@@ -30,6 +30,7 @@
 #include <sys/stat.h>
 #include "mwbase/session.hpp"
 #include <cmath>
+#include <limits>
 #include "mwsound/soundmanagerimp.hpp"
 #include <malloc.h>
 #include "mwstate/statehelpers.hpp"
@@ -458,7 +459,17 @@ SaveOutcome World::saveGame(const char* path, bool legacy, bool background) cons
 	u64 t0 = saveNow();
 	cJSON* root = cJSON_CreateObject();
 	cJSON_AddNumberToObject(root, "version", legacy ? 1 : kSaveVersion);
-	cJSON_AddStringToObject(root, "cell", cells[current].file.c_str());     // unique, unlike outdoor names
+	// The cell the save stands in: outdoors the cell under the feet, by streaming's grid (scene.cpp, streamExterior).
+	// The current cell keeps a hysteresis at a border and can be the neighbour left behind; naming it made a reload
+	// enter the wrong exterior. An interior keeps its own identity
+	int saveCell = current;
+	if (current >= 0 && !cells[current].interior)
+	{
+		const int under = gridCellAt(player.feet);
+		if (under >= 0)
+			saveCell = under;
+	}
+	cJSON_AddStringToObject(root, "cell", cells[saveCell].file.c_str());     // unique, unlike outdoor names
 	// (the add-ons the game was played with: a Tribunal save won't load on data without it)
 	if (!game.addons.empty())
 	{
@@ -1061,8 +1072,64 @@ static cJSON* readSave(const char* path, std::vector<std::pair<std::string, Worl
 
 std::string World::savedCell(const char* path)
 {
+	return savedCell(path, nullptr, nullptr, nullptr);
+}
+
+// A save's feet when it has them: three JSON numbers, finite, and representable on the streaming grid (x and y after
+// the 8192-unit division). Absent is not an error - a save from before feet were written keeps the load's older
+// fallback - but present and unusable refuses the save rather than putting the player somewhere undefined.
+static bool parseFeet(const cJSON* root, float out[3], bool* present)
+{
+	*present = false;
+	const cJSON* f = cJSON_GetObjectItem(root, "feet");
+	if (!f)
+		return true;
+	if (!cJSON_IsArray(f) || cJSON_GetArraySize(f) < 3)
+		return false;
+	float v[3];
+	for (int i = 0; i < 3; ++i)
+	{
+		const cJSON* e = cJSON_GetArrayItem(f, i);
+		if (!cJSON_IsNumber(e))
+			return false;
+		const double value = e->valuedouble;
+		if (!std::isfinite(value) || std::abs(value) > std::numeric_limits<float>::max())
+			return false;
+		v[i] = static_cast<float>(value);
+	}
+	const double lo = static_cast<double>(std::numeric_limits<int>::lowest());
+	const double hi = static_cast<double>(std::numeric_limits<int>::max());
+	for (int i = 0; i < 2; ++i)
+	{
+		const double g = static_cast<double>(v[i]) / 8192.0;
+		if (g < lo || g > hi)
+			return false;
+	}
+	memcpy(out, v, sizeof(v));
+	*present = true;
+	return true;
+}
+
+std::string World::savedCell(const char* path, float feet[3], bool* haveFeet, bool* feetInvalid)
+{
+	if (haveFeet)
+		*haveFeet = false;
+	if (feetInvalid)
+		*feetInvalid = false;
 	cJSON* root = readSave(path);
 	std::string cell = root ? str(root, "cell") : "";
+	if (root && feet)
+	{
+		feet[0] = feet[1] = feet[2] = 0.0f;
+		bool present = false;
+		if (!parseFeet(root, feet, &present))
+		{
+			if (feetInvalid)
+				*feetInvalid = true;
+		}
+		else if (haveFeet)
+			*haveFeet = present;
+	}
 	cJSON_Delete(root);
 	return cell;
 }
@@ -1102,7 +1169,16 @@ bool World::applySave(const char* path)
 		return false;
 	}
 	const cJSON* it;
-	readFloats(cJSON_GetObjectItem(root, "feet"), player.feet, 3);
+	bool feetPresent = false;
+	float saveFeet[3] = {};
+	if (!parseFeet(root, saveFeet, &feetPresent))
+	{
+		logf("save: %s: its feet are not three finite, representable numbers: not loaded", path);
+		cJSON_Delete(root);
+		return false;
+	}
+	if (feetPresent)
+		memcpy(player.feet, saveFeet, sizeof(player.feet));
 	player.yaw = num(root, "yaw");
 	player.pitch = num(root, "pitch");
 	player.vz = 0.0f;
@@ -1668,8 +1744,16 @@ bool Session::start(const char* dataDir, const std::string& startCell, const cha
 	// A save asked for that is there but won't read (damaged, or a newer version): nothing starts, the caller goes back
 	// to the title. A new game in its place autosaved over the player's save at the first door
 	bool asked = savePath && startCell.empty();
-	std::string savedCell = asked ? World::savedCell(savePath) : "";
+	float savedFeet[3] = {};
+	bool haveFeet = false, feetInvalid = false;
+	std::string savedCell = asked ? World::savedCell(savePath, savedFeet, &haveFeet, &feetInvalid) : "";
 	struct stat st;
+	if (asked && feetInvalid)
+	{
+		logf("save: %s: its feet are not three finite, representable numbers: not started", savePath);
+		saveUnreadable = true;
+		return false;
+	}
 	if (asked && savedCell.empty() && stat(savePath, &st) == 0)
 	{
 		logf("save: %s won't read: not started", savePath);
@@ -1678,12 +1762,18 @@ bool Session::start(const char* dataDir, const std::string& startCell, const cha
 	}
 	if (!savedCell.empty())
 	{
-		if (!w.load(dataDir, savedCell))
+		// (the feet decide the exterior cell to enter and which of its textures to keep first: worldimp.cpp, World::load.
+		// requireStartCell: the save's named cell must exist; the load must not silently fall back to another cell)
+		if (!w.load(dataDir, savedCell, haveFeet ? savedFeet : nullptr, true))
 			return false;
 #if !defined(PSP)
 		rendererLoadWaterFrames(dataDir, w.game.waterFps);
 #endif
-		if (w.cellIndex(savedCell) == w.current && w.applySave(savePath))
+		// (the cell the save named must be part of the level: an unknown one still refuses it. It need not be the one
+		// the feet stand in - an older save can name the neighbour its current-cell hysteresis kept - the feet cell
+		// was loaded above and applySave's own cell changes follow their cells)
+		const int savedIndex = w.cellIndex(savedCell);
+		if (savedIndex >= 0 && w.applySave(savePath))
 		{
 			// An Old 3DS: the far places read only to put the save's changes in (people moved elsewhere, objects global
 			// scripts run on) go again before play, as at a far trip. Kept, thirteen of them, 2,800 objects, took the

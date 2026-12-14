@@ -1,11 +1,11 @@
 // The loaded cells: entering, streaming exterior cells, memory, eviction
 #include "mwworld/worldimp.hpp"
 #include "components/files/datapath.hpp"
+#include "platform/psp_memory.h"
+#include "platform/threadid.hpp"
+#include "platform/time.hpp"
 
 #if defined(PSP)
-#include "platform/psp_memory.h"
-#include "platform/time.hpp"
-#include "platform/threadid.hpp"
 #include "components/debug/log.hpp"
 #define MARK(where) ((void)0)
 #define osGetTime() platformMonotonicMilliseconds()
@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 
 #include "platform/linear.hpp"
 #include "platform/console.hpp"
@@ -408,6 +409,20 @@ int World::gridCell(int gx, int gy) const
 	return it == gridIndex.end() ? -1 : it->second;
 }
 
+int World::gridCellAt(const float* feet) const
+{
+	if (!feet || !std::isfinite(feet[0]) || !std::isfinite(feet[1]))
+		return -1;
+	// (double, then the range check, before any cast: a huge coordinate must not be an undefined conversion)
+	const double gx = static_cast<double>(feet[0]) / 8192.0;
+	const double gy = static_cast<double>(feet[1]) / 8192.0;
+	const double lo = static_cast<double>(std::numeric_limits<int>::lowest());
+	const double hi = static_cast<double>(std::numeric_limits<int>::max());
+	if (gx < lo || gx > hi || gy < lo || gy > hi)
+		return -1;
+	return gridCell(static_cast<int>(std::floor(gx)), static_cast<int>(std::floor(gy)));
+}
+
 bool World::isStartCell() const
 {
 	std::string l = lower(game.cellName);
@@ -431,7 +446,7 @@ Scene World::scene()
 	// where they are until it is, playerUpdate). Off the level's cells (the sea past the island) counts as loaded: as ever
 	if (current >= 0 && !cells[current].interior)
 	{
-		int under = gridCell((int)floorf(player.feet[0] / 8192.0f), (int)floorf(player.feet[1] / 8192.0f));
+		int under = gridCellAt(player.feet);
 		s.groundThere = under < 0 || cells[under].live != nullptr;
 	}
 	return s;
@@ -572,11 +587,15 @@ static bool readLevelCell(const char* dataDir, const std::string& file, TextureC
 {
 	g_heapProbeFailed = false;
 	CellScope scope;                  // (all it builds goes with the cell: the cells' arena, platform/cellarena.hpp)
-	if (!cellLoad(l->cell, dataDir, (file + ".cel").c_str(), cache, near) || (g_streamCancel && !platformIsMainThread()))
+	if (!cellLoad(l->cell, dataDir, (file + ".cel").c_str()) || (g_streamCancel && !platformIsMainThread()))
 	{
 		cellFree(l->cell, cache);
 		return false;
 	}
+#if defined(MWPSP_PROFILE)
+	logf("cellmem stage: after cellLoad free %lu KB (textures %lu KB)",
+		(unsigned long)(pspHeapFreeBytes() / 1024), (unsigned long)(l->cell.textureBytes / 1024));
+#endif
 	// A missing .act (actors.empty()) still loads the cell, as ever. A read that broke off midway
 	// (linear or heap memory short: readMesh / tryResize said no) frees the partials and fails the
 	// cell cleanly — it waits and is streamed again when there is room. Partial actor sets used to be
@@ -588,6 +607,22 @@ static bool readLevelCell(const char* dataDir, const std::string& file, TextureC
 		cellFree(l->cell, cache);
 		return false;
 	}
+#if defined(MWPSP_PROFILE)
+	logf("cellmem stage: after actorsLoad free %lu KB (%d actors)",
+		(unsigned long)(pspHeapFreeBytes() / 1024), (int)l->actors.actors.size());
+#endif
+	// The cell's textures last: optional residency, held to the heap the mandatory data above left (cellLoadTextures).
+	// Reading them before the actors consumed the room the actor set needed and failed the load on a save's start
+	if (!cellLoadTextures(l->cell, dataDir, (file + ".cel").c_str(), cache, near))
+	{
+		actorsFree(l->actors);
+		cellFree(l->cell, cache);
+		return false;
+	}
+#if defined(MWPSP_PROFILE)
+	logf("cellmem stage: after textures free %lu KB (textures %lu KB)",
+		(unsigned long)(pspHeapFreeBytes() / 1024), (unsigned long)(l->cell.textureBytes / 1024));
+#endif
 #if !defined(PSP)
 	if (!platformIsMainThread())
 		g_workerAt = "readLevelCell: actors read";
@@ -853,6 +888,8 @@ void World::freeAll()
 	g_streamCancel = true;
 	finishStreamJob(*this, true);
 	g_streamCancel = false;
+	// This is a teardown, so the streaming guard must not keep the player's cell alive.
+	current = -1;
 	u64 t1 = osGetTime();
 	int n = (int)loaded.size();
 	while (!loaded.empty())
@@ -944,9 +981,8 @@ void World::streamExterior(bool all)
 	MARK("streamExterior");
 	if (current < 0 || cells[current].interior)
 		return;
-	// Walked into another grid cell?
-	int gx = (int)floorf(player.feet[0] / 8192.0f), gy = (int)floorf(player.feet[1] / 8192.0f);
-	int under = gridCell(gx, gy);
+	// Walked into another grid cell? (bounds-checked: a non-finite or absurd position is no cell, not an undefined cast)
+	const int under = gridCellAt(player.feet);
 	// Just over the line into a next-door cell, the cell the player was in stays "current": a player pacing on a border
 	// freed the row of cells behind and loaded the row ahead on every crossing (uber bug 39). Past 512 units, or
 	// farther than a neighbour, it changes. Not, with the cells streaming in on a thread, when the cell under the player
@@ -968,6 +1004,8 @@ void World::streamExterior(bool all)
 	if (under >= 0 && under != current && !nearEdge)
 	{
 		current = under;
+		const int gx = static_cast<int>(std::floor(static_cast<double>(player.feet[0]) / 8192.0));
+		const int gy = static_cast<int>(std::floor(static_cast<double>(player.feet[1]) / 8192.0));
 		logf("world: outside in %s (%d %d)", cells[current].name.c_str(), gx, gy);
 	}
 	const LevelCell& c = cells[current];
@@ -1317,9 +1355,9 @@ void World::retryMissingTextures(float dt)
 	retryTimer = 0.0f;
 	if (!g_profile.cellTextureStreaming)
 		return;      // (the load's budget alone; see the profile: reading during play corrupts palettes in PPSSPP)
-	const size_t budget = g_profile.cellTextureBudget;
+	const size_t profileBudget = g_profile.cellTextureBudget;
 	const size_t tickBytes = 320u << 10;      // read per pass at most: a frame's hitch stays bounded (L4 to measure)
-	const size_t reserve = 256u << 10;        // ... and never leave the heap with less than this (largest texture 66 KB)
+	const size_t reserve = 64u << 10;         // ... and never leave the heap with less than this (largest texture 66 KB)
 	// One estimate for every texture, resident or not: sizing by what is loaded flips the set back and forth (a missing
 	// texture read as small fits, then as 66 KB does not, and is let go to be read again next pass)
 	const size_t estimate = 20u << 10;      // (measured: 135 of Seyda Neen's textures took 2,572 KB, 19 KB each)
@@ -1329,6 +1367,9 @@ void World::retryMissingTextures(float dt)
 	for (LoadedCell* l : loaded)
 	{
 		Cell& cell = l->cell;
+		// (the cap this cell was loaded with: a save's start can give it less than the profile's, its mandatory data
+		// already in the heap. A real cap of 0 keeps nothing - it is not "no cap")
+		const size_t budget = cell.textureBudgeted ? cell.textureBudget : profileBudget;
 		const size_t n = cell.textureNames.size();
 		if (!n)
 			continue;
@@ -1359,20 +1400,24 @@ void World::retryMissingTextures(float dt)
 			return da != db ? da < db : a < b;
 		});
 		std::vector<u8> wanted(n, 0);
-		size_t held = 0;
+		// Plan the set from zero in nearest-first order, adding each chosen slot's exact bytes: a cell's far textures give
+		// way to its nearer ones, and a too-big one does not shut out smaller ones behind it. Shared handles count too
 		if (!far)
+		{
+			size_t planned = 0;
 			for (size_t k = 0; k < n; ++k)
 			{
 				const u32 i = order[k];
 				const float d = best[i] < 0.0f ? 0.0f : best[i];
 				if (d > kExteriorFogEnd * kExteriorFogEnd)
 					break;
-				const size_t bytes = estimate;
-				if (held + bytes > budget)
-					break;
+				const size_t size = i < cell.textureSizes.size() && cell.textureSizes[i] ? cell.textureSizes[i] : estimate;
+				if (planned > budget || size > budget - planned)
+					continue;
 				wanted[i] = 1;
-				held += bytes;
+				planned += size;
 			}
+		}
 		for (size_t i = 0; i < n; ++i)
 			if (cell.textures[i] && !wanted[i])
 			{
@@ -1398,21 +1443,47 @@ void World::retryMissingTextures(float dt)
 		if (!far && haveRoom)
 		{
 			size_t readNow = 0;
+			// (the actual bytes after what was let go above, shared handles included: the read is checked against what
+			// is really left, with no sum that can overflow)
+			size_t retained = 0;
+			for (size_t i = 0; i < n; ++i)
+				if (cell.textures[i])
+					retained += textures.handleBytes(cell.textures[i]);
 			for (size_t k = 0; k < n && readNow < tickBytes; ++k)
 			{
 				const u32 i = order[k];
 				if (!wanted[i] || cell.textures[i] || cell.textureNames[i].empty())
 					continue;
+				const size_t size = i < cell.textureSizes.size() && cell.textureSizes[i] ? cell.textureSizes[i] : estimate;
+				if (retained > budget || size > budget - retained)
+					continue;      // (no room under the cap: it is not read at all)
 				cell.textures[i] = textures.acquire(dataDir, cell.textureNames[i]);
 				if (cell.textures[i])
 				{
 					const size_t got = textures.handleBytes(cell.textures[i]);
+					if (retained > budget || got > budget - retained)     // (shared handles included)
+					{
+						textures.release(cell.textureNames[i]);
+						cell.textures[i] = nullptr;
+						continue;
+					}
+					retained += got;
 					readNow += got;
 					readBytes += got;
 					++read;
 				}
 			}
 		}
+		// (what the cell keeps now, for the release decision above and the next pass)
+		size_t held = 0;
+		u32 deferred = 0;
+		for (size_t i = 0; i < n; ++i)
+			if (cell.textures[i])
+				held += textures.handleBytes(cell.textures[i]);
+			else
+				++deferred;
+		cell.textureBytes = static_cast<u32>(held);
+		cell.textureDeferred = deferred;
 	}
 	if (released)
 		linearReclaim();      // (the deferred frees wait for the GE otherwise, and the room made is not really back)

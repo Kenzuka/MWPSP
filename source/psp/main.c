@@ -30,6 +30,9 @@ extern int pspRenderCellSmoke(float angle);
 extern int pspCellRuntimeInit(const char *data_root, const char *cell_file);
 extern int pspCellRuntimeUpdate(const PspInputSnapshot *pad, float dt);
 extern int pspCellRuntimeDraw(void);
+extern int pspCellRuntimeLoadingPending(void);
+extern int pspCellRuntimeDrawLoadingSplash(void);
+extern void pspCellRuntimeBeginLoad(void);
 extern int pspCellRuntimeWantsQuit(void);
 extern void pspCellRuntimeLogProfile(unsigned int frames);
 extern void pspCellRuntimeShutdown(void);
@@ -54,6 +57,11 @@ static void *gu_displaybuffer;
 static void *gu_depthbuffer;
 #if defined(MWPSP_CAPTURE_FRAME)
 static void *active_draw_buffer;
+// A capture build draws a scripted route first: capture the framebuffer after a fixed time, not a frame count, because
+// the emulator's frame rate and the view model's load both vary. 12 s is past the office load, the hands and the menus.
+#ifndef MWPSP_CAPTURE_MS
+#define MWPSP_CAPTURE_MS 8000
+#endif
 #endif
 
 void pspFlushDrawList(void)
@@ -226,7 +234,7 @@ int main(void)
 	int log_warning_shown = 0;
 #if defined(MWPSP_CAPTURE_FRAME)
 	int frame_captured = 0;
-	int capture_frame_delay = 0;
+	uint32_t capture_start = 0;
 #endif
 
 	platformThreadInit();
@@ -287,12 +295,16 @@ int main(void)
 	}
 	const int runtime_status = pspCellRuntimeInit(MWPSP_DATA_ROOT, MWPSP_START_CELL);
 	const int cell_ready = runtime_status > 0;
+	const int menu_ready = runtime_status == 2;
 	if (cell_ready)
 	{
-		pspLogf("loaded converted cell %s/%s", MWPSP_DATA_ROOT, MWPSP_START_CELL);
+		if (menu_ready)
+			pspLogf("PSP original main menu ready for %s; no cell loaded yet", MWPSP_DATA_ROOT);
+		else
+			pspLogf("loaded converted cell %s/%s", MWPSP_DATA_ROOT, MWPSP_START_CELL);
 		const struct mallinfo runtime_heap = mallinfo();
 		const unsigned int runtime_largest = (unsigned int)pspHeapLargestAllocatableBlock();
-		pspLogf("post-session newlib heap: arena %lu KiB, used %lu KiB, free %lu KiB, largest block %lu KiB",
+		pspLogf("post-start newlib heap: arena %lu KiB, used %lu KiB, free %lu KiB, largest block %lu KiB",
 			(unsigned long)(runtime_heap.arena / 1024), (unsigned long)(runtime_heap.uordblks / 1024),
 			(unsigned long)(runtime_heap.fordblks / 1024), (unsigned long)(runtime_largest / 1024));
 	}
@@ -302,7 +314,9 @@ int main(void)
 		pspLogf("PSP runtime initialization failed for package %s; refusing smoke fallback", MWPSP_DATA_ROOT);
 #if !defined(MWPSP_CAPTURE_FRAME)
 	pspDebugScreenSetXY(0, 6);
-	if (cell_ready)
+	if (menu_ready)
+		pspDebugScreenPrintf("main menu: %s\n", MWPSP_START_CELL);
+	else if (cell_ready)
 		pspDebugScreenPrintf("converted cell: %s\n", MWPSP_START_CELL);
 	else if (runtime_status == 0)
 		pspDebugScreenPrintf("asset manifest absent; using renderer smoke fixture\n");
@@ -322,6 +336,10 @@ int main(void)
 	while (!exit_requested && runtime_status >= 0)
 	{
 		uint32_t now = sceKernelGetSystemTimeLow();
+#if defined(MWPSP_CAPTURE_FRAME)
+		if (!capture_start)
+			capture_start = now;
+#endif
 		const uint32_t frame_start = now;
 		const uint32_t frame_delta = (uint32_t)(now - previous_frame);
 		previous_frame = now;
@@ -351,15 +369,20 @@ int main(void)
 				break;
 		}
 
+		// A New/Load request is drawn as the original loading splash first; the synchronous load runs after the
+		// splash frame has been presented, so the picture stays up while the world is read.
+		const int load_pending = cell_ready && pspCellRuntimeLoadingPending();
 		const uint32_t draw_start = sceKernelGetSystemTimeLow();
 		sceGuStart(GU_DIRECT, gu_list);
 		sceGuClearColor(0xFF17120C);
 		sceGuClearDepth(0);
 		sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
 
-		const int draws = cell_ready
-			? pspCellRuntimeDraw()
-			: pspRenderCellSmoke((float)(now / 120000U) * (GU_PI / 180.0f));
+		const int draws = load_pending
+			? pspCellRuntimeDrawLoadingSplash()
+			: cell_ready
+				? pspCellRuntimeDraw()
+				: pspRenderCellSmoke((float)(now / 120000U) * (GU_PI / 180.0f));
 		if (draws < 0)
 		{
 			sceGuFinish();
@@ -392,9 +415,11 @@ int main(void)
 #endif
 		const uint32_t vblank_us = (uint32_t)(sceKernelGetSystemTimeLow() - vblank_start);
 		vblank_total_us += vblank_us;
+		if (load_pending)
+			pspCellRuntimeBeginLoad();
 		if (vblank_us > vblank_max_us) vblank_max_us = vblank_us;
 #if defined(MWPSP_CAPTURE_FRAME)
-		if (!frame_captured && ++capture_frame_delay >= 15)
+		if (!frame_captured && now - capture_start >= MWPSP_CAPTURE_MS * 1000U)
 		{
 			sceDisplayWaitVblankStart();
 			capture_frame_once();
@@ -415,7 +440,7 @@ int main(void)
 				(unsigned long)input.held, (unsigned long)input.pressed, (unsigned long)input.released);
 			pspDebugScreenPrintf("nub: %+.2f,%+.2f   frames/s: %lu\n", input.stick_x, input.stick_y,
 				(unsigned long)frames);
-				pspDebugScreenPrintf("persistent log stopped: 64 KiB limit or storage write/sync failure\n");
+				pspDebugScreenPrintf("persistent log stopped: size limit or storage write/sync failure\n");
 #endif
 			pspLogf("frames/s %lu; buttons held=%08lx down=%08lx up=%08lx; nub=%+.2f,%+.2f",
 				(unsigned long)frames, (unsigned long)input.held, (unsigned long)input.pressed,
@@ -436,7 +461,7 @@ int main(void)
 			if (log_ready && !log_warning_shown && !pspLogHealthy())
 			{
 #if !defined(MWPSP_CAPTURE_FRAME)
-				pspDebugScreenPrintf("persistent log stopped: 64 KiB limit or storage write/sync failure\n");
+				pspDebugScreenPrintf("persistent log stopped: size limit or storage write/sync failure\n");
 #endif
 				log_warning_shown = 1;
 			}

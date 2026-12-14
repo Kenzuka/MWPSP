@@ -619,7 +619,7 @@ void World::keepGame()
 	s_keptDir = dataDir ? dataDir : "";
 }
 
-bool World::load(const char* dir, const std::string& startCell)
+bool World::load(const char* dir, const std::string& startCell, const float* resumeFeet, bool requireStartCell)
 {
 	std::uint64_t loadStart = platformMonotonicMilliseconds();
 	dataDir = dir;
@@ -642,10 +642,8 @@ bool World::load(const char* dir, const std::string& startCell)
 		if (!gameLoad(game, path))
 			return false;
 	}
-	if (g_profile.skipDistantOnLoad)
-		logf("world: distant land skipped for the save load (its memory is the saved cell's)");
-	else
-		distantLoad(dir);
+	// (the horizon every start: the same package is file-backed and its index is reused, so a save's reload keeps it)
+	distantLoad(dir);
 	if (g_sharedSkeletons.empty())
 	{
 		snprintf(path, sizeof(path), "%s/cells/skeletons.skl", dir);
@@ -688,12 +686,34 @@ bool World::load(const char* dir, const std::string& startCell)
 		static_cast<unsigned long long>(platformMonotonicMilliseconds() - loadStart));
 	int start = startCell.empty() ? -1 : cellIndex(startCell);
 	if (!startCell.empty() && start < 0)
+	{
 		logf("world: start cell %s is not in the level", startCell.c_str());
+		// (a save's named cell: refuse before any fallback cell's geometry is read. A new game keeps the old fallback)
+		if (requireStartCell)
+			return false;
+	}
 	if (start < 0)
 		start = cellIndex(game.cellName);
+	const bool feetValid = resumeFeet && std::isfinite(resumeFeet[0]) && std::isfinite(resumeFeet[1])
+		&& std::isfinite(resumeFeet[2]);
+	// A save resumes where its feet are. The cell it names can be a neighbour: outdoors the current cell keeps a
+	// hysteresis at a border (scene.cpp, streamExterior), so an older save names the one left while the feet already
+	// stand in the next. The feet decide outdoors, by the same bounds-checked grid streaming uses; an interior keeps
+	// the save's own cell, its coordinates being no grid
+	if (feetValid && !(start >= 0 && cells[start].interior))
+	{
+		const int under = gridCellAt(resumeFeet);
+		if (under >= 0 && under != start)
+		{
+			logf("world: save cell %s is not where the feet are: starting in %s", startCell.c_str(), cells[under].file.c_str());
+			start = under;
+		}
+	}
 	start = start >= 0 ? start : 0;
-	// Outdoors the streaming follows the player: start them in the middle of their cell
-	if (!cells[start].interior)
+	if (feetValid)
+		memcpy(player.feet, resumeFeet, sizeof(player.feet));
+	// Outdoors, without a saved position, streaming follows the player from the middle of the starting cell
+	if (!feetValid && !cells[start].interior)
 	{
 		player.feet[0] = (cells[start].gx + 0.5f) * 8192.0f;
 		player.feet[1] = (cells[start].gy + 0.5f) * 8192.0f;

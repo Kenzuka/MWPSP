@@ -94,11 +94,6 @@ const char* Session::hudHandArt()
 	return w.game.art.hud.count("werewolf_hand") ? "werewolf_hand" : nullptr;
 }
 
-// How much of the view Blind takes, 0 to 100 (god mode sees through it: OpenMW's Player::update)
-int Session::blindView()
-{
-	return testGod ? 0 : std::max(0, std::min(100, (int)w.effectTotal(EFF_BLIND)));
-}
 
 void Session::drawTop()
 {

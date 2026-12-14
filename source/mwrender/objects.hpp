@@ -166,6 +166,7 @@ struct Cell
 	std::vector<CellBatch> sky;       // drawn around the camera, before everything else
 	std::vector<TextureHandle*> textures; // from the TextureCache; nullptr = missing
 	std::vector<std::string> textureNames;
+	std::vector<u32> textureSizes;        // PSP: each texture's exact PTX payload bytes (file length less the header), for the cap
 	std::vector<CellBatch> batches;
 	std::vector<u32> drawOrder;           // batches by texture: the PSP's state changes come in runs (cellLoad)
 	std::vector<CellBatch> shared;        // format 11: the shared models' batches (SharedModel), in their own space
@@ -183,10 +184,20 @@ struct Cell
 	bool underSky() const { return !(flags & CELL_INTERIOR) || (flags & CELL_SKY); }
 	bool bounded() const { return bounds[2] > bounds[0]; }
 	u32 textureBytes = 0, geometryBytes = 0, numTris = 0;
+	// What this cell may keep resident, bytes, measured after its mandatory data is in (cellLoadTextures).
+	// textureBudgeted separates "the profile gave it no cap" (the 3DS) from a real cap of 0 (the PSP with no room): the
+	// streaming pass must not fall back to the profile's figure when the load found none
+	u32 textureBudget = 0;
+	bool textureBudgeted = false;
 	u32 textureDeferred = 0;      // (a budgeted cell: textures left for the streaming pass, drawn in vertex colours)
 };
 
-// Loads <dataDir>/cells/<cellFile> and the textures it references. `near` (the player's feet, else the cell's spawn) is
-// the point whose nearest textures are kept first when the profile gives the cell a texture budget.
-bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCache& cache, const float* near = nullptr);
+// Reads <dataDir>/cells/<cellFile>'s header, geometry, collision and objects, and its texture names. The textures
+// themselves are left for cellLoadTextures, once the actors are in: they are optional residency and must not take the
+// room the rest of the cell needs (R11 in docs/psp/RUNTIME_ISSUE_TRIAGE.md)
+bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile);
+// The cell's textures, held to a per-cell budget measured from the heap left after its geometry, collision, objects and
+// actors. `near` (the player's feet, else the cell's spawn) is the point whose nearest textures are kept first. On a
+// profile with no cap (the 3DS) every texture is read, as cellLoad did before.
+bool cellLoadTextures(Cell& cell, const char* dataDir, const char* cellFile, TextureCache& cache, const float* near = nullptr);
 void cellFree(Cell& cell, TextureCache& cache);

@@ -113,7 +113,6 @@ void Session::finishTravel()
 	if (g_profile.cleanAtDoors && elsewhere)
 	{
 		w.freeAll();
-		w.current = -1;
 		cleanForLoad();
 		// (what freeAll let go is handed back only once the GE is done with it: now, before the next cell is read. The
 		// enterCell reclaim below covers cells it unloads itself, not this, and a door that emptied the world arrived at

@@ -364,6 +364,20 @@ static size_t platformTextureBytes(const PlatformTexture& tex)
 		? ptx1::paletteOffset(tex.stride, tex.height) + ptx1::kPaletteBytes
 		: static_cast<size_t>(tex.stride) * tex.height * 2;
 }
+
+// A texture's exact bytes from its sharded PTX file: the importer accepts only header + payload (texImportFile checks
+// for EOF after the payload), so the file length less the header is what it will hold. 0 when it cannot be measured:
+// acquiring it then reports the missing file, and the caller falls back to its size estimate
+static size_t textureFileBytes(const char* dataDir, const std::string& name)
+{
+	if (name.empty())
+		return 0;
+	struct stat st;
+	const std::string path = shardedPath(dataDir, "tex", name);
+	if (stat(path.c_str(), &st) != 0 || st.st_size < static_cast<off_t>(ptx1::kHeaderBytes))
+		return 0;
+	return static_cast<size_t>(st.st_size) - ptx1::kHeaderBytes;
+}
 #endif
 
 struct TextureCache::Entry
@@ -541,7 +555,7 @@ void TextureCache::release(const std::string& name){
 	entries.erase(it);
 }
 
-bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCache& cache, const float* near)
+bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile)
 {
 	std::string name = cellFile, ext;
 	size_t dot = name.rfind('.');
@@ -632,15 +646,15 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 		zclose(f);
 		return false;
 	}
-	if (!tryResize(cell.textures, numTextures) || !tryResize(cell.textureNames, numTextures))
+	if (!tryResize(cell.textures, numTextures) || !tryResize(cell.textureNames, numTextures)
+		|| !tryResize(cell.textureSizes, numTextures))
 	{
 		zclose(f);
 		return false;
 	}
-	int missing = 0;
-	u32 before = cache.bytes;
-	// (the names first, the geometry next, the textures last: a cell that cannot fit its geometry must not spend four
-	// megabytes of the texture cache first. R11 in docs/psp/RUNTIME_ISSUE_TRIAGE.md)
+	// (the names first, the geometry and the rest next: the textures are optional residency, read by cellLoadTextures
+	// after the cell and its actors are in, so they cannot take the room the mandatory data needs. R11 in
+	// docs/psp/RUNTIME_ISSUE_TRIAGE.md)
 	for (u32 i = 0; i < numTextures; i++)
 	{
 		char name[65] = {};
@@ -649,140 +663,6 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 	}
 
 	bool ok = readBatches(reader, cell.batches, cell, h.version);
-	// What the heap can give right now (the largest block a real allocation gets, plus the arena's spare). A save's load
-	// runs with the game tables and the distant land already kept, and the same 3.5 MB of textures that fits at boot then
-	// leaves nothing for the cell's geometry, objects and actors: the texture budget shrinks to what is actually there,
-	// less a reserve for all the rest, and the streaming pass fills in as the player looks around
-	const size_t available = heapLargestBlock() + pspHeapFreeBytes();
-	size_t textureBudget = g_profile.cellTextureBudget;
-	if (textureBudget)
-	{
-		// (geometry, collision, objects, actors, the read context, the view model; a save's load starts with the kept
-		// tables and distant land already in the heap, so it must keep more back)
-		const size_t reserve = (g_profile.reloadingSave ? 8u : 4u) << 20;
-		const size_t afford = available > reserve ? available - reserve : 0;
-		if (afford < textureBudget)
-			textureBudget = afford;
-		if (textureBudget < g_profile.cellTextureBudget)
-			logf("cell: %s: texture budget %lu KB of %lu KB: the heap has %lu KB for everything",
-				cellFile, (unsigned long)(textureBudget / 1024), (unsigned long)(g_profile.cellTextureBudget / 1024),
-				(unsigned long)(available / 1024));
-	}
-	// The room its textures will want, from what they have taken so far (a cell's own files are not read twice to find
-	// out): not enough and the cell waits for a later frame rather than loading half of itself
-	if (ok && numTextures)
-	{
-		size_t fresh = 0;
-		for (u32 i = 0; i < numTextures; ++i)
-			if (!cache.has(cell.textureNames[i]))
-				++fresh;
-		const size_t average = cache.averageBytes();
-		size_t wanted = average ? average * fresh : 0;
-		if (textureBudget && wanted > textureBudget)
-			wanted = textureBudget;
-		if (wanted && available < wanted)
-		{
-			logf("cell: %s: %lu of its %lu textures are new and want about %lu KB, %lu KB can be had: it waits",
-				cellFile, (unsigned long)fresh, (unsigned long)numTextures, (unsigned long)(wanted / 1024),
-				(unsigned long)(available / 1024));
-			ok = false;
-		}
-	}
-	u32 deferred = 0;
-	if (ok)
-	{
-		// The order the textures are read in: nearest the player first, when the profile gives the cell a budget. A town
-		// whose 233 textures are 5,895 KB beside 5,7 MB of tables cannot hold them all; its far half gives way (drawn in
-		// their vertex colours, as any missing texture is) and the streaming pass brings the near ones back and forth
-		std::vector<u32> order;
-		std::vector<float> best;
-		if (textureBudget && numTextures)
-		{
-			order.resize(numTextures);
-			for (u32 i = 0; i < numTextures; ++i)
-				order[i] = i;
-			const float* at = near ? near : cell.spawn;
-			best.assign(numTextures, -1.0f);
-			for (const CellBatch& b : cell.batches)
-			{
-				if (b.tex < 0 || static_cast<u32>(b.tex) >= numTextures)
-					continue;
-				float d = 0.0f;
-				for (int a = 0; a < 3; ++a)
-				{
-					const float v = at[a] < b.bmin[a] ? b.bmin[a] - at[a] : at[a] > b.bmax[a] ? at[a] - b.bmax[a] : 0.0f;
-					d += v * v;
-				}
-				if (best[b.tex] < 0.0f || d < best[b.tex])
-					best[b.tex] = d;
-			}
-			std::sort(order.begin(), order.end(), [&](u32 a, u32 b) {
-				const float da = best[a] < 0.0f ? 0.0f : best[a], db = best[b] < 0.0f ? 0.0f : best[b];
-				return da != db ? da < db : a < b;
-			});
-		}
-		size_t used = 0;
-		for (u32 k = 0; k < numTextures; ++k)
-		{
-			const u32 i = order.empty() ? k : order[k];
-			const std::string& name = cell.textureNames[i];
-			if (textureBudget && used >= textureBudget)
-			{
-				cell.textures[i] = nullptr;
-				++deferred;
-				continue;
-			}
-			cell.textures[i] = cache.acquire(dataDir, name);
-			if (cell.textures[i])
-				used += cache.handleBytes(cell.textures[i]);
-			else
-			{
-				++missing;
-				if (!(g_streamCancel && !platformIsMainThread()))     // (a cancelled read skips them: not missing)
-				{
-					CellScopeOff heap;        // (the warnings' list outlives the cell)
-					monitorOnce((std::string("tex:") + name).c_str(), "missing texture %s (first seen in %s)", name.c_str(), cellFile);
-				}
-			}
-		}
-			// The order the batches are drawn in: by texture, so the GE's texture and CLUT changes come in runs
-		cell.drawOrder.resize(cell.batches.size());
-		for (size_t i = 0; i < cell.drawOrder.size(); ++i)
-			cell.drawOrder[i] = static_cast<u32>(i);
-		std::stable_sort(cell.drawOrder.begin(), cell.drawOrder.end(), [&](u32 a, u32 b) {
-			const CellBatch& x = cell.batches[a];
-			const CellBatch& y = cell.batches[b];
-			if (x.tex != y.tex)
-				return x.tex < y.tex;
-			return (x.flags & (BATCH_BLEND | BATCH_TEST | BATCH_DECAL)) < (y.flags & (BATCH_BLEND | BATCH_TEST | BATCH_DECAL));
-		});
-	cell.textureDeferred = deferred;
-#if defined(MWPSP_PROFILE)
-		if (deferred && !order.empty())
-		{
-			int nearDeferred = 0, shown = 0;
-			for (u32 i = 0; i < numTextures; ++i)
-				if (!cell.textures[i] && best[i] >= 0.0f && best[i] < 400.0f * 400.0f)
-				{
-					++nearDeferred;
-					if (shown++ < 6)
-						logf("cell: %s: near texture deferred: %s (%.0f units)", cellFile,
-							cell.textureNames[i].c_str(), (double)sqrtf(best[i]));
-				}
-			if (nearDeferred)
-				logf("cell: %s: %d deferred textures are within 400 units", cellFile, nearDeferred);
-		}
-#endif
-	}
-	// what this cell holds now: its own handles, shared ones included (the cache counts a shared texture once, but the
-	// budget is about what this cell needs resident)
-	{
-		size_t own = 0;
-		for (const TextureHandle* t : cell.textures)
-			own += cache.handleBytes(t);
-		cell.textureBytes = static_cast<u32>(own);
-	}
-	(void)before;
 	if (ok && h.version >= 2)
 	{
 		if (!collisionRead(cell.collision, reader, h.version))
@@ -844,12 +724,20 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 		for (CellBatch& b : cell.sky)
 			trimClearTriangles(b);
 	zclose(f);
-	int lamps = 0;
-	for (auto& b : cell.batches)
-		lamps += b.lamp[0] > 0.0f || b.lamp[1] > 0.0f || b.lamp[2] > 0.0f;
-	logf("cell: %s: %d batches (%d lamp lit), %lu tris, %d doors, %d sky, %d actors, collision %d tris, geometry %lu KB, textures %lu KB (%d missing, %lu deferred)",
-		cellFile, (int)cell.batches.size(), lamps, cell.numTris, (int)cell.doors.size(), (int)cell.sky.size(), (int)cell.actors.size(),
-		(int)cell.collision.tris.size() / 3, cell.geometryBytes / 1024, cell.textureBytes / 1024, missing, (unsigned long)cell.textureDeferred);
+	if (ok)
+	{
+		// The order the batches are drawn in: by texture, so the GE's texture and CLUT changes come in runs
+		cell.drawOrder.resize(cell.batches.size());
+		for (size_t i = 0; i < cell.drawOrder.size(); ++i)
+			cell.drawOrder[i] = static_cast<u32>(i);
+		std::stable_sort(cell.drawOrder.begin(), cell.drawOrder.end(), [&](u32 a, u32 b) {
+			const CellBatch& x = cell.batches[a];
+			const CellBatch& y = cell.batches[b];
+			if (x.tex != y.tex)
+				return x.tex < y.tex;
+			return (x.flags & (BATCH_BLEND | BATCH_TEST | BATCH_DECAL)) < (y.flags & (BATCH_BLEND | BATCH_TEST | BATCH_DECAL));
+		});
+	}
 	if (!cell.models.empty())
 		logf("cell: %s: %d shared models, %d placements", cellFile, (int)cell.models.size(), (int)cell.places.size());
 #if defined(PSP)
@@ -858,6 +746,172 @@ bool cellLoad(Cell& cell, const char* dataDir, const char* cellFile, TextureCach
 		cell.renderSerial = ++nextRenderSerial;
 #endif
 	return ok;
+}
+
+// The cell's textures: optional residency, read only once the cell's geometry, collision, objects and actors are in.
+// What is left of the heap then is the cap (less a reserve for the rest of the load); the streaming pass keeps to the
+// same figure. A town whose 233 textures are 5,895 KB beside 5.7 MB of tables cannot hold them all: its far half gives
+// way (drawn in their vertex colours, as any missing texture is) and the streaming pass brings the near ones back and
+// forth. On a profile without a texture budget (the 3DS) every texture is read, as cellLoad used to.
+bool cellLoadTextures(Cell& cell, const char* dataDir, const char* cellFile, TextureCache& cache, const float* near)
+{
+	const u32 numTextures = static_cast<u32>(cell.textureNames.size());
+	std::vector<float> best;
+	u32 missing = 0;
+	if (g_streamCancel && !platformIsMainThread())
+		return true;      // (a cancelled read: no textures and no heap probe; its geometry goes with the cell)
+	size_t budget = g_profile.cellTextureBudget;
+	cell.textureBudgeted = g_profile.cellTextureBudget != 0;
+	if (budget)
+	{
+		// One probe of the heap's largest real allocation, then the aggregate free floor. mallinfo's free-inside-the-arena
+		// can be much larger than one contiguous block (a fragmented heap), while the largest block alone can be small;
+		// max() is the conservative amount a cell's many small textures can have. Adding the two counts the same space
+		// twice. Less 2 MiB of headroom for the rest of the load (the save's objects, the view model, the frame's work)
+		const size_t largest = heapLargestBlock();
+		const size_t aggregate = pspHeapFreeBytes();
+		const size_t available = std::max(largest, aggregate);
+		const size_t reserve = 2u << 20;
+		if (available < reserve)
+		{
+			logf("cell: %s: waits for room after its geometry and actors", cellFile);
+			g_heapProbeFailed = true;
+			return false;
+		}
+		const size_t afford = available - reserve;
+		if (afford < budget)
+			budget = afford;
+		cell.textureBudget = static_cast<u32>(budget);
+		if (budget < g_profile.cellTextureBudget)
+			logf("cell: %s: texture budget %lu KB of %lu KB (the heap can give %lu KB after geometry and actors: largest %lu KB, free %lu KB)",
+				cellFile, (unsigned long)(budget / 1024), (unsigned long)(g_profile.cellTextureBudget / 1024),
+				(unsigned long)(available / 1024), (unsigned long)(largest / 1024), (unsigned long)(aggregate / 1024));
+	}
+#if defined(PSP)
+	// Each texture's exact payload bytes (the importer accepts only header + payload, so the file length less the
+	// header is what the GE holds). The cap uses these real sizes, shared handles included, and the streaming pass
+	// reuses them instead of touching the card. 0 when the file cannot be measured: the read reports it
+	for (u32 i = 0; i < numTextures; ++i)
+		cell.textureSizes[i] = static_cast<u32>(std::min<size_t>(textureFileBytes(dataDir, cell.textureNames[i]),
+			0xffffffffu));
+#endif
+	if (cell.textureBudgeted && numTextures)
+	{
+		// The order the textures are read in: nearest the player first. A town whose whole set does not fit keeps its
+		// near half and the streaming pass exchanges the rest as the player looks around
+		std::vector<u32> order(numTextures);
+		for (u32 i = 0; i < numTextures; ++i)
+			order[i] = i;
+		const float* at = near ? near : cell.spawn;
+		best.assign(numTextures, -1.0f);
+		for (const CellBatch& b : cell.batches)
+		{
+			if (b.tex < 0 || static_cast<u32>(b.tex) >= numTextures)
+				continue;
+			float d = 0.0f;
+			for (int a = 0; a < 3; ++a)
+			{
+				const float v = at[a] < b.bmin[a] ? b.bmin[a] - at[a] : at[a] > b.bmax[a] ? at[a] - b.bmax[a] : 0.0f;
+				d += v * v;
+			}
+			if (best[b.tex] < 0.0f || d < best[b.tex])
+				best[b.tex] = d;
+		}
+		std::sort(order.begin(), order.end(), [&](u32 a, u32 b) {
+			const float da = best[a] < 0.0f ? 0.0f : best[a], db = best[b] < 0.0f ? 0.0f : best[b];
+			return da != db ? da < db : a < b;
+		});
+		// A size for a texture whose file could not be measured (0): the cache's loaded average, else the largest
+		// measured texture. The exact per-slot sizes above are what the cap normally uses
+		const size_t average = cache.averageBytes();
+		const size_t estimate = average ? average : (64u << 10);
+		size_t planned = 0;
+		u32 deferred = 0;
+		for (u32 k = 0; k < numTextures; ++k)
+		{
+			const u32 i = order[k];
+			const std::string& name = cell.textureNames[i];
+			// (the planned set starts from zero and adds the slots it keeps, nearest first: the real bytes, no sum
+			// that can overflow, and shared handles counted towards the cell's cap too)
+			const size_t size = (i < cell.textureSizes.size() && cell.textureSizes[i]) ? cell.textureSizes[i] : estimate;
+			if (planned > budget || size > budget - planned)
+			{
+				cell.textures[i] = nullptr;
+				++deferred;
+				continue;
+			}
+			cell.textures[i] = name.empty() ? nullptr : cache.acquire(dataDir, name);
+			if (cell.textures[i])
+			{
+				const size_t got = cache.handleBytes(cell.textures[i]);
+				if (planned > budget || got > budget - planned)     // (shared included: the cap is about residency)
+				{
+					cache.release(name);
+					cell.textures[i] = nullptr;
+					++deferred;
+					continue;
+				}
+				planned += got;
+			}
+			else if (!name.empty())
+			{
+				// (a cancelled read skips them: not missing)
+				if (g_streamCancel && !platformIsMainThread())
+					++deferred;
+				else
+				{
+					++missing;
+					CellScopeOff heap;        // (the warnings' list outlives the cell)
+					monitorOnce((std::string("tex:") + name).c_str(), "missing texture %s (first seen in %s)", name.c_str(), cellFile);
+				}
+			}
+		}
+		cell.textureDeferred = deferred;
+#if defined(MWPSP_PROFILE)
+		if (deferred && !best.empty())
+		{
+			int nearDeferred = 0, shown = 0;
+			for (u32 i = 0; i < numTextures; ++i)
+				if (!cell.textures[i] && best[i] >= 0.0f && best[i] < 400.0f * 400.0f)
+				{
+					++nearDeferred;
+					if (shown++ < 6)
+						logf("cell: %s: near texture deferred: %s (%.0f units)", cellFile,
+							cell.textureNames[i].c_str(), (double)sqrtf(best[i]));
+				}
+			if (nearDeferred)
+				logf("cell: %s: %d deferred textures are within 400 units", cellFile, nearDeferred);
+		}
+#endif
+	}
+	else if (!cell.textureBudgeted)
+		for (u32 i = 0; i < numTextures; ++i)
+		{
+			cell.textures[i] = cell.textureNames[i].empty() ? nullptr : cache.acquire(dataDir, cell.textureNames[i]);
+			if (!cell.textures[i] && !cell.textureNames[i].empty())
+				++missing;
+		}
+	// what this cell holds now: its own handles, shared ones included (the cache counts a shared texture once, but the
+	// budget is about what this cell needs resident)
+	size_t own = 0;
+	u32 nulls = 0;
+	for (u32 i = 0; i < numTextures; ++i)
+	{
+		if (cell.textures[i])
+			own += cache.handleBytes(cell.textures[i]);
+		else
+			++nulls;
+	}
+	cell.textureBytes = static_cast<u32>(own);
+	cell.textureDeferred = nulls > missing ? nulls - missing : 0;
+	int lamps = 0;
+	for (auto& b : cell.batches)
+		lamps += b.lamp[0] > 0.0f || b.lamp[1] > 0.0f || b.lamp[2] > 0.0f;
+	logf("cell: %s: %d batches (%d lamp lit), %lu tris, %d doors, %d sky, %d actors, collision %d tris, geometry %lu KB, textures %lu KB (%u missing, %u deferred)",
+		cellFile, (int)cell.batches.size(), lamps, (unsigned long)cell.numTris, (int)cell.doors.size(), (int)cell.sky.size(), (int)cell.actors.size(),
+		(int)cell.collision.tris.size() / 3, (unsigned long)(cell.geometryBytes / 1024), (unsigned long)(cell.textureBytes / 1024),
+		static_cast<unsigned>(missing), static_cast<unsigned>(cell.textureDeferred));
+	return true;
 }
 
 static void freeBatches(std::vector<CellBatch>& batches)

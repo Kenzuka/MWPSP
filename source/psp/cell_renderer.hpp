@@ -26,4 +26,6 @@ int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& c
 // Render the loaded current cell from above into the active GU list. `extent` is the horizontal world width;
 // the view keeps the same world-units-per-pixel scale vertically.
 int pspRenderLocalMap(World& world, float centerX, float centerY, float extent, float topZ, float depth);
+int pspRenderLocalMapRect(World& world, float centerX, float centerY, float extent, float topZ, float depth,
+	int x, int y, int width, int height);
 #endif

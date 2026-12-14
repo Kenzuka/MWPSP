@@ -10,7 +10,12 @@
 #define PSP_LOG_PATH "ms0:/PSP/GAME/MWPSP/logs/boot.log"
 #define PSP_LOG_PREVIOUS_PATH "ms0:/PSP/GAME/MWPSP/logs/boot.previous.log"
 #define PSP_LOG_DIR "ms0:/PSP/GAME/MWPSP/logs"
-#define PSP_LOG_LIMIT (64 * 1024)
+// (a verification build may raise this: the per-second profile report fills 64 KiB in about a minute, which cut off
+// the end of a long scripted route. The bytes are Memory Stick only, not heap: the EBOOT's memory is unchanged)
+#ifndef PSP_LOG_LIMIT_KB
+#define PSP_LOG_LIMIT_KB 64
+#endif
+#define PSP_LOG_LIMIT (PSP_LOG_LIMIT_KB * 1024)
 #define PSP_LOG_LINE 256
 
 static SceUID s_log_fd = -1;
