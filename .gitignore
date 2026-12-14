@@ -33,3 +33,7 @@ native_prof.txt
 # Scratch repros and probes (run by name: scratch\<case>)
 tools/test/cases/scratch/
 .claude
+
+# local agent scratch (working notes/skills), never project content
+.agents/
+AGN.*
