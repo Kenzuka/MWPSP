@@ -1214,7 +1214,7 @@ void pspMenuButton(const char* piece, const char* label, float x, float y, bool 
 	// hiding the logo behind a single panel.
 	sceGuEnable(GU_BLEND);
 	sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
-	uiRect(x, y, w, h, GU_RGBA(8, 6, 4, 105));
+	uiRect(x, y, w, h, GU_RGBA(8, 6, 4, 155));
 	sceGuDisable(GU_BLEND);
 	const UiPiece* art = pspMenuPiece(piece);
 	const bool over = focused && enabled && pspLoadMenuOver(piece);
