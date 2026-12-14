@@ -1,334 +1,205 @@
-# MW3DS: Morrowind for the 3DS
+# MWPSP — Morrowind on the PSP
 
-Play *The Elder Scrolls III: Morrowind* on a **Nintendo 3DS**. MW3DS is a from-scratch engine written in C++ for the 3DS.
-It runs the base game on real hardware and in the [Azahar](https://azahar-emu.org/) emulator.
-
-**It supports both the Old 3DS / 2DS and the New 3DS / New 2DS XL, with a separate build for each.** The converter
-(or the build script) makes a CIA for the console you choose: the New 3DS build has the full textures, the Old 3DS
-build quarter-size ones to fit its memory. The engine also knows which console it is on and takes a lighter profile on
-an Old 3DS (see [On an Old 3DS](#on-an-old-3ds)). Install the build made for your console: the New 3DS's on an Old 3DS
-shows a screen that says so and quits. It is under development: expect rough edges, and please report what you see (see
-[Testing and reporting](#testing-and-reporting)).
+MWPSP is an unofficial, native **Sony PlayStation Portable** port of
+[MW3DS](https://github.com/3ds-conspiracy/mw3ds), a from-scratch engine for *The Elder Scrolls III: Morrowind*. It runs
+the base game on a real **PSP-2000 / PSP-3000** and in [PPSSPP](https://www.ppsspp.org/), using your own legally
+obtained copy of Morrowind.
 
 > [!IMPORTANT]
-> **For testing and research only. You need your own legally obtained copy of Morrowind.**
-> This repository contains no Morrowind content. The tools convert the game files from your own install, on your own
-> machine. The converted data and any build made from it contain copyrighted material: keep them to yourself and never
-> share or upload them. MW3DS is an unofficial fan project, not affiliated with or endorsed by Bethesda Softworks or
-> ZeniMax Media.
+> **For testing and research only. You need your own copy of Morrowind.**
+> This repository contains no Morrowind content. The converter reads your installation on your machine; the converted
+> data and any build made from it contain copyrighted material. Keep them to yourself: never commit, upload or share
+> them, and do not attach them to issues. MWPSP is an unofficial fan project, not affiliated with or endorsed by
+> Bethesda Softworks or ZeniMax Media.
 
-## The converter (Windows, no setup)
+## Status
 
-The easiest way to get a CIA. You need no git, Python or devkitPro: just Windows, your Morrowind install (Steam, GOG or
-disc) and an internet connection.
+The opening is playable on PPSSPP (L2 build, L3 runtime): the title and game menus, character creation, the census
+office and Seyda Neen, HUD and minimap, dialogue, inventory, journal, map, books, services, saves/loads and audio all
+run. Physical PSP validation (L4/L5: real GE/VRAM/Memory Stick timing, suspend/resume, a 30-minute soak) is **not
+done** because no PSP hardware was available in the test environment.
 
-1. Download `MW3DS-Converter-<version>.zip` from [Releases](https://github.com/3ds-conspiracy/mw3ds/releases).
-2. Unzip it to a short folder with about 5 GB free, such as `C:\MW3DS` (deep folders under Downloads or OneDrive can
-   pass Windows' path length limit).
-3. Run `MW3DS Converter.exe`. Windows may warn about an unknown publisher: **More info**, then **Run anyway**.
-4. Pick your Morrowind folder, your console (New 3DS or Old 3DS) and the game's language, then **Start**. The first
-   run takes an hour or more and downloads ffmpeg (about 30 MB) and, with the optimization mods on, the mods (about
-   550 MB). Later runs reuse what was converted: keep the same work folder.
-5. Install `output\mw3ds.cia` with FBI (see [Install it](#6-install-it)).
+- Measured state, evidence and known limitations: [`docs/psp/STATUS.md`](docs/psp/STATUS.md)
+- Prioritised work list: [`docs/psp/BACKLOG.md`](docs/psp/BACKLOG.md)
+- Exact build/verification commands: [`docs/psp/BUILD.md`](docs/psp/BUILD.md)
+- Project rules for contributors and agents: [`AGENTS.md`](AGENTS.md)
 
-If it stops, the whole log is in `work\converter-log.txt`: attach it to a
-[bug report](#testing-and-reporting). To build from source instead, follow the Quick start below.
+## What you need
 
-Antivirus programs sometimes flag `MW3DS Converter.exe`: it is a small unsigned launcher (its source is
-`tools/release/launcher.cs`) that only starts the bundled Python on the wizard. Each release zip is built by GitHub
-Actions from the tagged source, and GitHub signs a statement saying so. To check your download with the
-[GitHub CLI](https://cli.github.com/):
-
-```sh
-gh attestation verify MW3DS-Converter-<version>.zip --repo 3ds-conspiracy/mw3ds
-```
-
-## The converter on Linux and the Steam Deck (podman)
-
-The same converter comes as a container image, with everything it needs inside: no Python, devkitPro or git. SteamOS
-ships podman, so on a Steam Deck switch to Desktop Mode, open Konsole and run (step by step, with the options and how
-to get the CIA onto the 3DS: [STEAM-DECK.md](STEAM-DECK.md)):
-
-```sh
-mkdir -p ~/mw3ds
-podman run --rm -v ~/.local/share/Steam/steamapps/common/Morrowind:/morrowind:ro -v ~/mw3ds:/out \
-    ghcr.io/3ds-conspiracy/mw3ds-converter:0.2.15 --tribunal --bloodmoon
-```
-
-The CIA lands in `~/mw3ds`. Leave out `--tribunal` / `--bloodmoon` for a game without those add-ons, and add
-`--old3ds` for an Old 3DS or 2DS. The first run downloads the image (about 80 MB, 330 MB unpacked), ffmpeg (about 30 MB) and the
-optimization mods (about 550 MB; `--no-mods` skips them) and takes an hour or more; later runs reuse what was
-converted in `~/mw3ds/work`, about 5 GB. `--help` lists the rest (the game's language, plugins).
-
-Elsewhere on Linux, point the first `-v` at your own Morrowind folder (the one holding `Data Files`). Docker works the
-same way: add `--user "$(id -u):$(id -g)"` so the files it writes are yours, and on Fedora and other SELinux systems add
-`:z` to the `/out` mount.
+- Windows, Linux or macOS with **Python 3.10+**.
+- **PSPDEV / PSPSDK** with `psp-config` in `PATH` (<https://github.com/pspdev/pspdev>). The Docker image works too; see
+  [`docs/psp/BUILD.md`](docs/psp/BUILD.md) for the verified toolchain versions.
+- **Morrowind** (base game). Tribunal/Bloodmoon can be converted with `--tribunal` / `--bloodmoon`, but the base game
+  is what the port is validated against.
+- Optional: **PPSSPP** 1.20+ to run without hardware; a **PSP-2000/3000 on custom firmware 6.60** for real testing.
 
 ## Quick start
 
 ### 1. Get the code
 
 ```sh
-git clone --recurse-submodules https://github.com/3ds-conspiracy/mw3ds.git
+git clone https://github.com/Kenzuka/MWPSP.git
+cd MWPSP
 ```
 
-`--recurse-submodules` also downloads the two optimization mods the builds use (see
-[The optimization mods](#the-optimization-mods)). Already cloned without it? The build downloads them itself.
-
-### 2. Install the prerequisites
-
-You need a Windows PC (Linux and macOS can build too: the scripts call `make` directly there, with devkitPro
-installed, `DEVKITPRO` set and `sudo dkp-pacman -S 3ds-dev 3ds-zlib`. A Linux build has been played on a New 3DS)
-with:
-
-- **Morrowind**, installed anywhere. Only the base game is used; Tribunal and Bloodmoon are not needed.
-- **[Python](https://www.python.org/downloads/) 3.10 or newer.** Tick "Add Python to PATH" in the installer.
-- **[Git](https://git-scm.com/download/win).**
-- **[MSYS2](https://www.msys2.org/)**, with devkitPro's pacman repository added to it. Follow
-  [devkitPro's instructions](https://devkitpro.org/wiki/devkitPro_pacman); you only need the part that sets up the
-  repository, the setup script below installs the packages.
-- **[Azahar](https://azahar-emu.org/)** (optional), the portable version, only to run the automated tests.
-- About 5 GB of free disk space (the mods, the converted game data, the copy staged for the CIA and the CIA itself).
-
-### 3. Tell the tools where things are
-
-Copy `.env.example` to `.env` in the repository folder and fill in your paths:
-
-```ini
-MW3DS_MORROWIND_DIR=C:\Games\Morrowind
-MW3DS_MSYS2_DIR=C:\msys64
-MW3DS_CTR_TOOLS_DIR=
-MW3DS_EMU_DIR=C:\Tools\azahar
-```
-
-| Setting | What to put |
-|---|---|
-| `MW3DS_MORROWIND_DIR` | Your Morrowind folder: the one with `Morrowind.ini` and `Data Files` in it |
-| `MW3DS_MSYS2_DIR` | Your MSYS2 folder |
-| `MW3DS_CTR_TOOLS_DIR` | Leave blank: the setup script downloads `makerom` and fills this in |
-| `MW3DS_EMU_DIR` | Your Azahar folder (only needed for the emulator and tests) |
-
-`.env` stays on your machine; git ignores it.
-
-### 4. Install the rest
+### 2. Point the converter at your game
 
 ```sh
-python tools/build/setup.py
+cp .env.example .env
 ```
 
-This installs the Python packages, the 3DS toolchain and `makerom`, then checks everything. If something is missing it
-says what and where to get it. Run it again with `--check` any time to see the state without installing anything.
-
-### 5. Build
-
-| Console | Command | Writes |
-|---|---|---|
-| **Old 3DS / Old 2DS** | `python tools/build/build_cia_mods.py --old3ds` | `build\mw3ds-o3ds.cia` |
-| New 3DS / New 2DS | `python tools/build/build_cia_mods.py` | `build\mw3ds.cia` |
-
-Each converts the game data from your Morrowind install (with the mods laid over it), builds the engine and packs both
-into the CIA (about 1 GB). The first run takes an hour or more; later runs reuse what is already converted.
-
-After changing only the engine code (a new commit), skip the conversion:
+Set `MW3DS_MORROWIND_DIR` in `.env` to the folder holding `Morrowind.ini` and `Data Files`. `.env` is git-ignored.
+Install the host Python requirements:
 
 ```sh
-git pull --recurse-submodules
-python tools/build/build_cia_mods.py --old3ds --skip-convert
+python3 -m pip install -r requirements.txt
 ```
 
-The Old 3DS data (textures at most 128 texels, a quarter of the memory) goes to `out\o3ds`, the New 3DS data to
-`out\data`: you can have both. Install the one for your console: an Old 3DS given the New 3DS's CIA shows a screen
-that says so and quits, rather than stopping on a black screen at the first load. (Data converted before 12 October
-2026 carries no mark of its console, so the check lets it through.)
+### 3. Convert the game data (PSP profile)
 
-### 6. Install it
+The PSP profile writes MWC1 cells and PTX1 textures and defaults to a 128-texel texture edge, which is what fits in
+the PSP's memory beside a cell's geometry and actors. Converted data is written outside the repository or to an
+ignored folder (`out/`), never committed.
 
-Copy the CIA to your 3DS's SD card and install it with your CIA installer (FBI, for example). It shows up on the HOME
-Menu as **MW3DS**. Saves and settings live in `sdmc:/3ds/mw3ds/`.
+A quick package for testing (Seyda Neen and the Census and Excise Office, 57 cells including the chargen ship):
 
-## On an Old 3DS
+```sh
+MW3DS_PROFILE=psp MW3DS_OUT=out/psp-test \
+  python3 tools/convert/level.py --towns 'Seyda Neen' --interiors office --margin 0 --max-tex 128
+```
 
-The engine finds out which console it is on and, on an Old 3DS, takes a lighter profile:
+A larger level area (the default level: Seyda Neen and Balmora and the land between them):
 
-- **Memory**: the 64 MB mode, split with more for the game and less for graphics; fewer far-away objects kept in memory.
-- **Frame rate**: a steady 20 outdoors and 30 indoors, 20 where a room is too heavy (both even shares of the screen's
-  60 Hz, so no judder).
-- **View**: a shorter view outdoors, the fog closing in further whenever frames come slower than 20 a second; distant
-  land still reaches the horizon. People are drawn less far and animated less often in the distance.
-- **3D** follows the 3D slider, as on a New 3DS (there is no Options setting). It costs a second picture each frame:
-  keep the slider down for the best frame rate.
+```sh
+MW3DS_PROFILE=psp MW3DS_OUT=out/psp-data python3 tools/convert/level.py
+```
 
-### Controls
+The converter always includes the character-creation ship and the census office. Use `--max-tex 128` (the default);
+raising it costs memory and the cell's textures may then be deferred. The 3DS profile is unchanged: without
+`MW3DS_PROFILE=psp` the same converter writes the inherited 3DS data.
 
-An Old 3DS has no C-stick and no ZL / ZR (without the Circle Pad Pro), so its default layout is **GoldenEye**: one stick
-that walks and turns, on the Skyrim layout's buttons, and a button that stops you to aim. The D-pad strafes.
+### 4. Build the EBOOT
 
-| Button | GoldenEye (Old 3DS default) |
+```sh
+make -f Makefile.psp PSP=1
+```
+
+Outputs:
+
+| File | What it is |
 |---|---|
-| Circle Pad | Walk forward / back, turn left / right |
-| A (hold), ZL / ZR (hold) | Aim: stand still, the Circle Pad aims (up and down too) |
-| A (tap) | Activate: talk, open, take |
-| X | Ready / put away the weapon |
-| R (hold, release) | Wind up, strike (the Circle Pad keeps walking) |
+| `build/psp/EBOOT.PBP` | the PSP application (from the stripped ELF) |
+| `build/psp/mwpsp-bootstrap.elf` / `.map` | unstripped ELF and link map for analysis |
+
+The default build starts the **Imperial Prison Ship** (new game) and expects the data at
+`ms0:/PSP/GAME/MWPSP/data`. Useful overrides:
+
+```sh
+# run from a PPSSPP host0: folder instead of the memory stick
+make -f Makefile.psp PSP=1 MWPSP_DATA_ROOT=host0:/data
+
+# start directly in a cell (verification builds; see docs/psp/BUILD.md)
+make -f Makefile.psp PSP=1 MWPSP_START_CELL=seyda_neen__census_and_excise_office MWPSP_CHARGEN_DONE=1
+
+# diagnostic build: per-second timing profile and a 512 KiB log
+make -f Makefile.psp PSP=1 MWPSP_PROFILE=1 MWPSP_LOG_KB=512
+```
+
+Verification-only flags (`MWPSP_AUTOINPUT`, `MWPSP_CHARGEN_DONE`, `MWPSP_CAPTURE_FRAME`, `MWPSP_PROFILE`) and the
+`host0:/mwpsp-force-*.txt` hooks are compiled out of a normal build. Do not ship a build made with them.
+
+### 5. Install on a PSP
+
+1. Copy `build/psp/EBOOT.PBP` to `ms0:/PSP/GAME/MWPSP/EBOOT.PBP`.
+2. Copy the converted package so the manifest sits at `ms0:/PSP/GAME/MWPSP/data/manifest.json` (the folder holds
+   `game.json`, `cells/`, `tex/`, `ui/`, `art/`, `music/`, `snd/`).
+3. Launch MWPSP from the Game menu. The boot log is `ms0:/PSP/GAME/MWPSP/logs/boot.log`.
+
+### 6. Run in PPSSPP
+
+PPSSPP exposes a memory stick, so the default build works if the package is at
+`<PPSSPP>/memstick/PSP/GAME/MWPSP/data`. For iteration, build with `MWPSP_DATA_ROOT=host0:/data`, put `EBOOT.PBP`
+and a `data` folder (or link) beside each other, and boot the EBOOT. Windowed mode is enough; camera paths, window
+activation and capture commands used for the verified runs are in [`docs/psp/BUILD.md`](docs/psp/BUILD.md).
+
+## Controls (provisional)
+
+| Input | Action |
+|---|---|
+| Analog nub | Walk / turn |
+| Hold Cross + nub | Aim: stand still, look with the nub |
+| Cross tap (< 0.25 s) | Activate: talk, open, take |
+| D-pad left / right | Strafe |
+| D-pad up / down | Look |
+| R (hold) | Attack |
 | L | Cast the selected spell |
-| Y | Jump |
-| B | Sneak on / off |
-| SELECT | Tap: first / third person. Hold: turn the camera round you, the Circle Pad up / down zooms |
-| D-Pad | Left / right: strafe; up / down: look |
-| START | Menu: save, rest, options |
-| Touch screen | Inventory, magic, map, stats, quick keys |
+| L + D-pad | Use a quick key |
+| Square | Ready / put away the weapon |
+| Triangle | Jump |
+| Select | First / third person, hold to turn the camera |
+| Circle tap | Sneak on / off |
+| Circle hold (0.5 s) | Game menu |
+| START | Game menu |
+| In menus | D-pad focus, Cross select, Circle back, L/R page |
 
-**Gyro aim** (Options > Controls): turning the 3DS turns your view, for fine aiming; off, 0.5x, 1x or 2x, kept between
-sessions. Choosing a speed calibrates it: lay the 3DS down for 2 seconds (it also tries once as the game starts). The
-same tab sets one look speed for the sticks, the D-pad and GoldenEye aiming, the GoldenEye turn while walking, and the
-sticks' dead zone (raise it if a stick keeps walking or turning after you let go). Layout shows the buttons and switches
-between Skyrim, classic, GoldenEye and stylus (Y).
+The bindings are documented as provisional and checked against the original/OpenMW behaviour before being finalised;
+see `docs/psp/BUILD.md` for the evidence runs.
 
-**Classic** (Options > Controls > Layout) is Morrowind's own layout on the Xbox. It needs no setting for the console:
-on an Old 3DS without a Circle Pad Pro it uses GoldenEye's Circle Pad and D-pad under the same buttons, and it changes to
-the full layout the moment a Circle Pad Pro's stick, ZL or ZR is used.
+## Testing and verification
 
-| Button | Classic | Classic on an Old 3DS |
-|---|---|---|
-| Circle Pad | Move: the further you push, the faster | Walk forward / back, turn left / right |
-| C-Stick | Look | - |
-| A | Activate: talk, open, take | Tap: activate. Hold: stand still, the Circle Pad aims |
-| R (hold, release) | Wind up, strike. With magic raised: cast | the same |
-| X | Ready / put away the weapon | the same |
-| Y | Raise / lower magic | the same |
-| X + L / R | Previous / next weapon | the same |
-| Y + L / R | Previous / next spell | the same |
-| L | Jump | Jump |
-| B | Menus | Sneak on / off |
-| ZL (hold) | Sneak | - |
-| ZR | Tap: first / third person. Hold: turn the camera round you, zoom | - |
-| SELECT | Rest | First / third person, as ZR |
-| D-Pad | Quick keys | Left / right: strafe; up / down: look |
-| START | Menu: save, options | the same |
-| Touch screen | Inventory, magic, map, stats | The same, and Rest and the quick keys |
-
-X and Y act as you let them go, since held they pick the weapon or the spell with L and R.
-
-**Stylus** (Options > Controls > Layout): GoldenEye's buttons, but you hold the stylus in your right hand and slide it on
-the bottom screen to look;
-the view turns as far as the stylus moves (Stylus speed on the same tab: at 1.00x a slide across the screen turns a
-little over half way round). A slide can start anywhere on the bottom screen, on a button too. Above the HUD's buttons the screen only
-looks: setting the stylus down there taps nothing (use the Map button for the map); a line marks where that area ends.
-Over the minimap sit glass buttons laid out as on the console: round A, B, X and Y at its right, L and R in its top
-corners, doing what the console's do (but the glass B sneaks on / off). They, the quick slots and the menu buttons take
-taps. **Buttons** on the
-Layout screen (X there) hides them. Nothing needs ZL or ZR.
-
-| Button (or the glass one on the map) | Stylus |
-|---|---|
-| Circle Pad | Move (pushed far: run) |
-| Stylus (slide) | Look |
-| A | Activate: talk, open, take |
-| R (hold, release) | Wind up, strike |
-| L | Cast the selected spell |
-| X | Ready / put away the weapon |
-| Y | Jump (held: swim up) |
-| B (hold) | Sneak |
-| D-Pad | Left / right: strafe; up / down: look |
-| SELECT | Tap: first / third person. Hold: turn the camera round you, the Circle Pad up / down zooms |
-| START | Menu: save, rest, options |
-
-## Testing and reporting
-
-What helps most from a play test on an Old 3DS:
-
-- **Smoothness**: where it drops below a steady 30 (towns? the wild?), and whether 20 fps places feel playable. The
-  bottom screen shows the frame rate.
-- **Memory**: missing textures (grey or untextured objects), people or places that don't appear, a load that stops,
-  "out of memory" messages.
-- **Controls**: whether the GoldenEye layout and gyro aim feel right (does turning the console turn the view the
-  right way?).
-- **Crashes and freezes**: where you were and what you did just before.
-
-Report them as [GitHub issues](../../issues) and say it was an Old 3DS. Attach `sdmc:/3ds/mw3ds/log.txt` (and
-`crash.txt` / `watchdog.txt` there if they exist). See [`CONTRIBUTING.md`](CONTRIBUTING.md); never attach game files or
-builds.
-
-## The optimization mods
-
-The builds above lay two community mods over your game files: the
-[Morrowind Optimization Patch](https://github.com/mop-org/morrowind-optimization-patch) and
-[Project Atlas](https://github.com/MelchiorDahrk/Project-Atlas) (fewer, bigger meshes: fewer draws per frame). They are
-**git submodules** in `mods\`, each pinned to a commit; `git submodule update --init` downloads them (about 550 MB),
-and the build runs it for you. Your Morrowind install is not modified. A submodule is only a link to the other
-repository, so nothing from the mods is part of this one; they keep their own licenses (Atlas: Unlicense; the patch
-repository has no license file).
-
-Without the mods: `python tools/build/build_cia.py` (or `--old3ds`). It writes the same folders, so switching means
-converting again.
-
-## Plugins and other languages
-
-**Plugins.** Put the `.esp` files in `Data Files` as usual (with their meshes and textures) and list them in `.env`,
-in load order: `MW3DS_PLUGINS=Siege at Firemoth.esp;master_index.esp`. The converter merges them with
-`Morrowind.esm` the way OpenMW does. A plugin that needs Tribunal or Bloodmoon needs that add-on in the build
-(`--tribunal`, `--bloodmoon`); MWSE, MGE XE and OpenMW Lua are not supported. At the end of a conversion each plugin gets a line listing any script functions the engine does not run
-yet, so you can see why a mod only half works.
-
-**Translated Morrowind.** A German, French, Polish, Russian ... `Morrowind.esm` converts like the English one: set
-`MW3DS_ENCODING` for its alphabet and convert. See [LANGUAGES.md](LANGUAGES.md) for the steps and what changes
-language.
-
-## Running the tests
-
-The tests play the game automatically and check the results. Each test is a text file in `tools\test\cases\` listing
-inputs and checks (go to a place, talk about a topic, expect a journal entry, ...).
+A converted package, the boot logs and screenshots are checked by a data-driven audit that needs no game content of
+its own:
 
 ```sh
-python tools/test/run_test.py mq-ch1 --start "Seyda Neen"                                    # in Azahar
-python tools/test/run_test.py perf-balmora --old3ds --data out/o3ds --start "Seyda Neen"      # Azahar as an Old 3DS
-python tools/test/run_test.py soak-o3ds --old3ds --data out/o3ds --start "Seyda Neen" --wait 1500
+python3 tools/test/psp_render_audit.py --data out/psp-test \
+  --log <run>/logs/boot.log --screenshot <capture>.png
 ```
 
-`--old3ds` runs Azahar as an Old 3DS (the engine then keeps to the 64 MB mode's memory, as the console would). It checks
-memory and behaviour; frame times at the Old 3DS's 268 MHz need the console itself. `tools\test\perf.py <log>` sums up a
-run's per-second performance lines. The game's log is at `<Azahar folder>\user\sdmc\3ds\mw3ds\log.txt`.
-
-## Troubleshooting
-
-- **"... is not set"**: a path is missing from `.env`. Fill it in and run again.
-- **Something else missing**: run `python tools/build/setup.py --check` to see what.
-- **"git submodule update failed"**: no network, or git can't reach GitHub. Try again, or build without the mods.
-- **"missing sounds" during the build**: a few sound files the game refers to were not found. The build carries on
-  without them; those sounds are silent.
-- **Need to start the data over**: delete `out\o3ds` (or `out\data`) and build again.
-
-## How it works
-
-```
-Your Morrowind install ──▶ tools\convert (converters, mods laid over) ──▶ out\o3ds ──▶ packed into the CIA ──▶ MW3DS on the 3DS
-```
-
-| Folder | What is in it |
-|---|---|
-| `source\`, `include\` | The engine: world and rendering, combat, magic, dialogue, the MWScript interpreter, UI, saves, and the test harness |
-| `tools\convert\` | The converters (Python): Morrowind's files to the engine's data; `level.py` runs them all |
-| `tools\build\` | Setup, build and packaging scripts (Python), the CIA's banner and RSF |
-| `tools\test\` | The test runners, quest sweeps, spec test generators and data checks |
-| `tools\test\cases\` | The automated tests |
-| `mods\` | The optimization mods (git submodules) |
-| `spec\` | The game's formulas (spell cost, damage, persuasion, alchemy, ...) as documented by OpenMW |
-
-## Status
-
-Under development. Builds are played on a real New 3DS and a real Old 2DS and fixed from what is seen there. The main quest's 15 chapters pass their automated tests. The
-engine follows OpenMW's rules where they are known.
+It verifies every cell texture and batch index, every UI atlas/font/icon file, the runtime's missing-texture/out-of-
+memory lines and the screenshots. The evidence runs for the current state (including `--expect-*` flags for each
+feature) are listed in [`docs/psp/BUILD.md`](docs/psp/BUILD.md). Physical-hardware results are kept separately and are
+currently **NOT RUN**.
 
 ## Contributing
 
-Bug reports and suggestions are welcome as [GitHub issues](../../issues). **Pull requests are not accepted** and will
-be closed. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for what to include. Never attach Morrowind files, converted data or
-builds.
+Issues and pull requests are welcome.
+
+- Read [`AGENTS.md`](AGENTS.md): it is the project contract (preserve MW3DS behaviour, keep gameplay platform-neutral,
+  no invented features, no fake success paths, no game data in the repository).
+- One issue per branch, small reversible changes, tests and documentation with the change. Branch names like
+  `psp/004-gu-init`.
+- Keep the inherited **3DS build** working where practical; it is the regression reference.
+- Update `docs/psp/STATUS.md` (short handoff) and `docs/psp/BACKLOG.md` (work list) when behaviour or requirements
+  change.
+- Report what you changed, the exact commands you ran, and what you could not verify. `PASS` / `FAIL` / `NOT RUN` /
+  `BLOCKED` are the only accepted verification states; an emulator result is not a hardware result.
+- Never commit or upload Morrowind files, converted packages, saves, screenshots containing large amounts of game
+  content, or your `.env`.
+
+## The 3DS engine
+
+This repository is a fork of MW3DS and keeps the inherited 3DS target: `make` (the root Makefile) builds the 3DS
+engine, and the 3DS conversion is the default profile. The original 3DS instructions (converter, CIA, Old 3DS profile,
+testing) are preserved in [`docs/3ds/README-3DS.md`](docs/3ds/README-3DS.md); upstream is
+<https://github.com/3ds-conspiracy/mw3ds>. PSP work must not break it.
+
+## Layout
+
+| Folder | What is in it |
+|---|---|
+| `source/psp/`, `source/platform/` | PSP runtime, renderer, input, audio, saves, logging |
+| `source/mwbase/`, `source/mwworld/`, `source/mwscript/`, `source/mwmechanics/`, `source/mwgui/` | shared gameplay and UI (3DS and PSP) |
+| `tools/convert/` | Python asset pipeline; `level.py` orchestrates a conversion |
+| `tools/test/` | test runners and the PSP render audit |
+| `docs/psp/` | PSP architecture, status, backlog, memory, build and research notes |
+| `mods/` | inherited optimization-mod submodules (3DS builds) |
+| `spec/` | Morrowind formulas as documented by OpenMW |
 
 ## License
 
-The code is licensed under the GNU General Public License v3.0 or later ([`LICENSE`](LICENSE)). `source/extern/cjson/cJSON.c` and
-`source/extern/cjson/cJSON.h` are [cJSON](https://github.com/DaveGamble/cJSON), MIT licensed. The specs in `spec/` describe
-mechanics as documented by the [OpenMW](https://openmw.org/) project and the community.
+The code is licensed under the GNU General Public License v3.0 or later ([`LICENSE`](LICENSE)).
+`source/extern/cjson/cJSON.c` and `source/extern/cjson/cJSON.h` are [cJSON](https://github.com/DaveGamble/cJSON), MIT
+licensed. The specs in `spec/` describe mechanics as documented by the [OpenMW](https://openmw.org/) project and the
+community.
 
 The license covers this repository's code only. It grants no rights to Morrowind or any other Bethesda content.
