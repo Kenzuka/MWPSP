@@ -5,6 +5,12 @@ Derived from the current code and L3 evidence, not the stale PORTING_MATRIX. One
 
 ## P0 — correctness and visible defects
 
+### P0-0 Real PSP-3000 report: low FPS with audio, white rendering — fixes in, hardware re-test pending
+Clock 333/333/166, audio mixer soft-float `double`/23-voice scan/priority fixes, per-frame D-cache writeback and
+always-on texture residency diagnostics are in (2026-12-15 handoff in STATUS.md). **Acceptance:** the staged EBOOT runs
+on a PSP-3000 at 333 MHz with audio no longer dominating the frame; the boot log's `cell textures X/Y bound` /
+`deferred` / `missing` lines explain any remaining white rendering.
+
 ### P0-1 Music never opened by the reader thread — DONE (2026-12-14)
 `source/mwsound/soundmanager_psp.cpp`. A fresh PSP thread has no working directory; PPSSPP refuses every path there
 (`SCE_KERNEL_ERROR_NOCWD`), so `fopen`/`sceIoOpen` failed for all tracks (`audio: missing music`). The game thread now

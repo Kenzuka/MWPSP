@@ -242,10 +242,20 @@ int main(void)
 	const int log_ready = pspLogInit();
 	pspLogf("MWPSP bootstrap start; build %s %s", __DATE__, __TIME__);
 	const int firmware = sceKernelDevkitVersion();
-	const int cpu_clock = scePowerGetCpuClockFrequencyInt();
-	const int bus_clock = scePowerGetBusClockFrequencyInt();
+	int cpu_clock = scePowerGetCpuClockFrequencyInt();
+	int bus_clock = scePowerGetBusClockFrequencyInt();
 	pspLogf("firmware 0x%08lx, CPU %d MHz, bus %d MHz",
 		(unsigned long)firmware, cpu_clock, bus_clock);
+	// The firmware starts user applications at 222/111 MHz. PPSSPP runs at host speed and never showed this; on a
+	// real PSP the audio mixer and the renderer share 222 MHz and the frame rate collapses. Ask for 333/333/166 and
+	// log what we actually got (CFW allows it; the setting is recorded in the boot log).
+	{
+		const int clock_result = scePowerSetClockFrequency(333, 333, 166);
+		cpu_clock = scePowerGetCpuClockFrequencyInt();
+		bus_clock = scePowerGetBusClockFrequencyInt();
+		pspLogf("clock request 333/333/166 returned %d; running CPU %d MHz, bus %d MHz",
+			clock_result, cpu_clock, bus_clock);
+	}
 	pspLogf("kernel free memory total %lu KiB, largest %lu KiB",
 		(unsigned long)(sceKernelTotalFreeMemSize() / 1024),
 		(unsigned long)(sceKernelMaxFreeMemSize() / 1024));
@@ -373,6 +383,11 @@ int main(void)
 		// splash frame has been presented, so the picture stays up while the world is read.
 		const int load_pending = cell_ready && pspCellRuntimeLoadingPending();
 		const uint32_t draw_start = sceKernelGetSystemTimeLow();
+		// The GE reads geometry, indices and textures from main memory through its own path, not the CPU D-cache.
+		// Cell and actor index buffers are written by the CPU (zlib inflate/fread) and the sprite buffers every frame;
+		// the per-draw vertex flush stays, and this one writeback per frame covers every CPU-written GE input.
+		// PPSSPP has no D-cache and never showed the difference.
+		sceKernelDcacheWritebackAll();
 		sceGuStart(GU_DIRECT, gu_list);
 		sceGuClearColor(0xFF17120C);
 		sceGuClearDepth(0);

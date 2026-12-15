@@ -782,10 +782,10 @@ bool cellLoadTextures(Cell& cell, const char* dataDir, const char* cellFile, Tex
 		if (afford < budget)
 			budget = afford;
 		cell.textureBudget = static_cast<u32>(budget);
-		if (budget < g_profile.cellTextureBudget)
-			logf("cell: %s: texture budget %lu KB of %lu KB (the heap can give %lu KB after geometry and actors: largest %lu KB, free %lu KB)",
-				cellFile, (unsigned long)(budget / 1024), (unsigned long)(g_profile.cellTextureBudget / 1024),
-				(unsigned long)(available / 1024), (unsigned long)(largest / 1024), (unsigned long)(aggregate / 1024));
+		// (always logged: on hardware this is where a white, untextured cell is explained)
+		logf("cell: %s: texture budget %lu KB of %lu KB (the heap can give %lu KB after geometry and actors: largest %lu KB, free %lu KB)",
+			cellFile, (unsigned long)(budget / 1024), (unsigned long)(g_profile.cellTextureBudget / 1024),
+			(unsigned long)(available / 1024), (unsigned long)(largest / 1024), (unsigned long)(aggregate / 1024));
 	}
 #if defined(PSP)
 	// Each texture's exact payload bytes (the importer accepts only header + payload, so the file length less the

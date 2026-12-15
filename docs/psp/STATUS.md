@@ -1,5 +1,38 @@
 # PSP port status
 
+## Handoff 2026-12-15 (real PSP-3000 report: clock, audio mixer, cache writebacks, diagnostics)
+
+Branch `main` at the previous commit, worktree changes for this pass. The user ran the 2026-12-14 build on a real
+PSP-3000: **audio dragged the frame rate down badly and the rendering was all white**. **L2 PASS; L3 re-checked in
+PPSSPP; L4 needs the user's next hardware run; L5 NOT RUN.**
+
+**Root causes found by inspection (all invisible in PPSSPP).**
+1. **CPU/bus clock left at the boot default 222/111 MHz.** `main.c` only logged the clock; it never called
+   `scePowerSetClockFrequency`. PPSSPP runs at host speed. Now requests `333/333/166` and logs the result
+   (`clock request 333/333/166 returned 0; running CPU 333 MHz, bus 166 MHz`).
+2. **Audio mixer used software-emulated `double`.** The Allegrex FPU is single-precision only, so every `double` in the
+   per-sample mixer loop (`Voice::position`, `StreamRing::phase`, `std::fmod`) was a libgcc soft-float call: 44.1 kHz ×
+   each active voice × the 23-voice scan per output frame on a 222 MHz CPU, on a thread created at priority `0x20`
+   (equal to the main thread). Rewritten in `source/platform/audio_psp.cpp` with an integer sample index + float
+   fraction, a precomputed float step, a bitmask of active voices (idle audio costs nothing), gains precomputed on
+   change, and the mixer thread lowered to `0x30` (music reader `0x34`).
+3. **Missing D-cache writeback for CPU-written GE inputs.** Cell/actor index buffers are written by the CPU (zlib
+   inflate / decode) and sprite buffers every frame; only expanded vertices and textures were written back. PPSSPP has
+   no D-cache. `main.c` now calls `sceKernelDcacheWritebackAll()` once per frame before the GE list.
+4. **Diagnostics for the white screen (cause not yet proven on hardware).** The cell's textures can be drawn untextured
+   in near-white vertex colours when they are missing/deferred (as the earlier 256-texel package showed). Always-on
+   lines now: `cell: … texture budget … KB of 4096 KB (heap …)` (was only logged when clamped),
+   `psp renderer: cell textures X/Y bound, … KB resident, … KB budget` (one per cell), plus the existing
+   `cell: … (N missing, M deferred)`. The user's existing `ms0:/PSP/GAME/MWPSP/logs/boot.log` already has the last one;
+   the two new lines separate "textures not resident" from "bound but sampled wrong".
+
+**Verified in PPSSPP (L3, host0 twin of the release):** title menu boots at the requested 333/333/166; the census
+office logs `texture budget 4096 KB of 4096 KB (… largest 10336 KB, free 189 KB)`, `textures 2954 KB (0 missing,
+0 deferred)`, `cell textures 186/186 bound`, `audio: music music_explore_mx_explore_2.snd 22050 Hz, 4100544 samples`
+and `underruns=0`. Strict build `build/psp/EBOOT.PBP` 2,539,312 bytes (no verification hooks); staged at
+`/tmp/mwpsp-psp-import/`. Hardware white/FPS outcome remains **NOT RUN** until the user retests with the staged EBOOT
+and returns the boot log.
+
 ## Handoff 2026-12-14 (dialogue window chrome; backlog progress)
 
 Branch `psp/render-texture-correctness`, worktree based on `929d050` with the uncommitted work. PPSSPP 1.20.4

@@ -21,15 +21,20 @@ static_assert((kStreamCapacity & kStreamMask) == 0, "the stream ring's size is a
 // waiting for a whole block's mix stalled it for milliseconds every frame.
 constexpr unsigned kMixChunk = 128;
 
+// The Allegrex FPU is single-precision only: every `double` on the PSP is a libgcc soft-float call. The mixer used to
+// keep the play position and stream phase in doubles, i.e. per output frame (44.1 kHz) for every active voice, which
+// on real hardware starved the frame (PPSSPP runs doubles natively and never showed it). Positions are now an integer
+// sample index plus a float fraction; the step is a precomputed float.
 struct Voice
 {
 	const std::int16_t* samples = nullptr;
 	std::uint32_t count = 0;
-	std::uint32_t rate = 0;
-	double position = 0.0;
+	std::uint32_t position = 0;
+	float fraction = 0.0f;
+	float step = 0.0f;
 	float volume = 0.0f;
 	float pan = 0.0f;
-	float pitch = 1.0f;
+	float leftGain = 1.0f, rightGain = 1.0f;
 	bool loop = false;
 	bool active = false;
 };
@@ -42,7 +47,7 @@ struct StreamRing
 	// (... and read by the mixer, under the voices' lock; the game thread only reads it to see how much room there is)
 	volatile std::uint32_t consumed = 0;
 	unsigned int index = 0;
-	double phase = 0.0;
+	float phase = 0.0f;
 };
 
 Voice s_voices[kVoiceCount];
@@ -56,6 +61,7 @@ __attribute__((aligned(64))) std::int16_t s_output[kOutputFrames * 2];
 volatile bool s_streamActive = false;
 bool s_streamEnd = false;
 std::uint32_t s_streamRate = 0;
+float s_streamStep = 0.0f;
 float s_streamVolume = 0.0f;
 std::uint32_t s_streamUnderruns = 0;
 
@@ -75,6 +81,17 @@ std::int16_t clampSample(float value)
 	return static_cast<std::int16_t>(value);
 }
 
+void updateVoiceGains(Voice& voice)
+{
+	voice.leftGain = voice.volume * (voice.pan > 0.0f ? 1.0f - voice.pan : 1.0f);
+	voice.rightGain = voice.volume * (voice.pan < 0.0f ? 1.0f + voice.pan : 1.0f);
+}
+
+float voiceStep(std::uint32_t rate, float pitch)
+{
+	return static_cast<float>(rate) / static_cast<float>(kOutputRate) * pitch;
+}
+
 int audioThread(SceSize, void*)
 {
 	while (s_running)
@@ -86,66 +103,83 @@ int audioThread(SceSize, void*)
 			if (!lockVoices())
 				continue;
 			const unsigned chunkEnd = std::min(kOutputFrames, chunk + kMixChunk);
-			for (unsigned frame = chunk; frame < chunkEnd; ++frame)
+			// (only the voices that are playing: the old loop scanned all 23 for every output frame, active or not)
+			std::uint32_t activeMask = 0;
+			for (int i = 0; i < kVoiceCount; ++i)
+				if (s_voices[i].active)
+					activeMask |= 1u << i;
+			if (activeMask || s_streamActive)
 			{
-				float left = 0.0f;
-				float right = 0.0f;
-				float music = 0.0f;
-				if (s_streamActive)
+				for (unsigned frame = chunk; frame < chunkEnd; ++frame)
 				{
-					const std::uint32_t written = s_stream.written;
-					if (s_stream.consumed < written)
+					float left = 0.0f;
+					float right = 0.0f;
+					if (s_streamActive)
 					{
-						const std::uint32_t i0 = s_stream.index;
-						const std::uint32_t i1 = s_stream.consumed + 1 < written ? (i0 + 1) & kStreamMask : i0;
-						const float s0 = s_stream.samples[i0];
-						const float s1 = s_stream.samples[i1];
-						music = (s0 + (s1 - s0) * static_cast<float>(s_stream.phase)) * s_streamVolume;
-						s_stream.phase += static_cast<double>(s_streamRate) / kOutputRate;
-						const unsigned int advance = static_cast<unsigned int>(s_stream.phase);
-						s_stream.phase -= advance;
-						s_stream.consumed += advance;
-						s_stream.index = (s_stream.index + advance) & kStreamMask;
-						// (the last sample's phase can overshoot an empty ring: settle on its end)
-						if (s_stream.consumed > written)
+						const std::uint32_t written = s_stream.written;
+						if (s_stream.consumed < written)
 						{
-							s_stream.consumed = written;
-							s_stream.index = written & kStreamMask;
-							s_stream.phase = 0.0;
+							const std::uint32_t i0 = s_stream.index;
+							const std::uint32_t i1 = s_stream.consumed + 1 < written ? (i0 + 1) & kStreamMask : i0;
+							const float s0 = s_stream.samples[i0];
+							const float s1 = s_stream.samples[i1];
+							const float music = (s0 + (s1 - s0) * s_stream.phase) * s_streamVolume;
+							left += music;
+							right += music;
+							s_stream.phase += s_streamStep;
+							const unsigned int advance = static_cast<unsigned int>(s_stream.phase);
+							s_stream.phase -= static_cast<float>(advance);
+							s_stream.consumed += advance;
+							s_stream.index = (s_stream.index + advance) & kStreamMask;
+							// (the last sample's phase can overshoot an empty ring: settle on its end)
+							if (s_stream.consumed > written)
+							{
+								s_stream.consumed = written;
+								s_stream.index = written & kStreamMask;
+								s_stream.phase = 0.0f;
+							}
 						}
-					}
-					else if (s_streamEnd)
-						s_streamActive = false;
-					else
-						streamStarved = true;
-				}
-				for (Voice& voice : s_voices)
-				{
-					if (!voice.active)
-						continue;
-					if (voice.position >= voice.count)
-					{
-						if (voice.loop)
-							voice.position = std::fmod(voice.position, static_cast<double>(voice.count));
+						else if (s_streamEnd)
+							s_streamActive = false;
 						else
-						{
-							voice.active = false;
+							streamStarved = true;
+					}
+					std::uint32_t mask = activeMask;
+					while (mask)
+					{
+						const int vi = __builtin_ctz(mask);
+						mask &= mask - 1;
+						Voice& voice = s_voices[vi];
+						if (!voice.active)
 							continue;
+						if (voice.position >= voice.count)
+						{
+							if (voice.loop)
+								voice.position %= voice.count;
+							else
+							{
+								voice.active = false;
+								activeMask &= ~(1u << vi);
+								continue;
+							}
+						}
+						const std::uint32_t i0 = voice.position;
+						const std::uint32_t i1 = i0 + 1 < voice.count ? i0 + 1 : (voice.loop ? 0 : i0);
+						const float sample = voice.samples[i0]
+							+ (voice.samples[i1] - voice.samples[i0]) * voice.fraction;
+						left += sample * voice.leftGain;
+						right += sample * voice.rightGain;
+						voice.fraction += voice.step;
+						if (voice.fraction >= 1.0f)
+						{
+							const std::uint32_t advance = static_cast<std::uint32_t>(voice.fraction);
+							voice.fraction -= static_cast<float>(advance);
+							voice.position += advance;
 						}
 					}
-					const std::uint32_t i0 = static_cast<std::uint32_t>(voice.position);
-					const std::uint32_t i1 = i0 + 1 < voice.count ? i0 + 1 : (voice.loop ? 0 : i0);
-					const float fraction = static_cast<float>(voice.position - i0);
-					const float sample = voice.samples[i0] + (voice.samples[i1] - voice.samples[i0]) * fraction;
-					const float gain = voice.volume;
-					left += sample * gain * (voice.pan > 0.0f ? 1.0f - voice.pan : 1.0f);
-					right += sample * gain * (voice.pan < 0.0f ? 1.0f + voice.pan : 1.0f);
-					voice.position += static_cast<double>(voice.rate) / kOutputRate * voice.pitch;
+					s_output[frame * 2] = clampSample(left);
+					s_output[frame * 2 + 1] = clampSample(right);
 				}
-				left += music;
-				right += music;
-				s_output[frame * 2] = clampSample(left);
-				s_output[frame * 2 + 1] = clampSample(right);
 			}
 			unlockVoices();
 		}
@@ -184,7 +218,7 @@ bool pspAudioDriverInit()
 		return false;
 	}
 	s_running = true;
-	s_thread = sceKernelCreateThread("MWPSP audio mixer", audioThread, 0x20, 0x4000, 0, nullptr);
+	s_thread = sceKernelCreateThread("MWPSP audio mixer", audioThread, 0x30, 0x4000, 0, nullptr);
 	if (s_thread < 0 || sceKernelStartThread(s_thread, 0, nullptr) < 0)
 	{
 		s_running = false;
@@ -226,7 +260,7 @@ void pspAudioDriverExit()
 		s_stream.written = 0;
 		s_stream.consumed = 0;
 		s_stream.index = 0;
-		s_stream.phase = 0.0;
+		s_stream.phase = 0.0f;
 		unlockVoices();
 	}
 	sceKernelDeleteLwMutex(&s_mutex);
@@ -245,11 +279,12 @@ int pspAudioVoiceStart(const std::int16_t* mono, std::uint32_t samples, std::uin
 		{
 			s_voices[i].samples = mono;
 			s_voices[i].count = samples;
-			s_voices[i].rate = rate;
-			s_voices[i].position = 0.0;
+			s_voices[i].position = 0;
+			s_voices[i].fraction = 0.0f;
+			s_voices[i].step = voiceStep(rate, std::max(0.25f, std::min(4.0f, pitch)));
 			s_voices[i].volume = std::max(0.0f, volume);
 			s_voices[i].pan = std::max(-1.0f, std::min(1.0f, pan));
-			s_voices[i].pitch = std::max(0.25f, std::min(4.0f, pitch));
+			updateVoiceGains(s_voices[i]);
 			s_voices[i].loop = loop;
 			s_voices[i].active = true;
 			unlockVoices();
@@ -272,7 +307,7 @@ std::uint32_t pspAudioVoicePosition(int voice)
 {
 	if (!validVoice(voice) || !lockVoices())
 		return 0;
-	const std::uint32_t position = static_cast<std::uint32_t>(s_voices[voice].position);
+	const std::uint32_t position = s_voices[voice].position;
 	unlockVoices();
 	return position;
 }
@@ -291,6 +326,7 @@ void pspAudioVoiceSetMix(int voice, float volume, float pan)
 		return;
 	s_voices[voice].volume = std::max(0.0f, volume);
 	s_voices[voice].pan = std::max(-1.0f, std::min(1.0f, pan));
+	updateVoiceGains(s_voices[voice]);
 	unlockVoices();
 }
 
@@ -301,8 +337,9 @@ bool pspAudioStreamBegin(std::uint32_t rate, float volume)
 	s_stream.written = 0;
 	s_stream.consumed = 0;
 	s_stream.index = 0;
-	s_stream.phase = 0.0;
+	s_stream.phase = 0.0f;
 	s_streamRate = rate;
+	s_streamStep = static_cast<float>(rate) / static_cast<float>(kOutputRate);
 	s_streamVolume = std::max(0.0f, volume);
 	s_streamEnd = false;
 	s_streamUnderruns = 0;
@@ -355,7 +392,7 @@ void pspAudioStreamStop()
 	s_stream.written = 0;
 	s_stream.consumed = 0;
 	s_stream.index = 0;
-	s_stream.phase = 0.0;
+	s_stream.phase = 0.0f;
 	unlockVoices();
 }
 

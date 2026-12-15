@@ -1421,6 +1421,22 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 		return -1;
 #endif
 	setupFog(cell, world, camera, farPlane);
+	// One line per cell: how many of its textures are actually bound. A cell drawn white in vertex colours shows here
+	// as 0/N even when the cell record was loaded, which separates a texture-load/budget problem from a GE problem.
+	{
+		static const Cell* loggedCell = nullptr;
+		if (loggedCell != &cell)
+		{
+			loggedCell = &cell;
+			int bound = 0;
+			for (const PlatformTexture* t : cell.textures)
+				if (t && t->data)
+					++bound;
+			logf("psp renderer: cell textures %d/%d bound, %lu KB resident, %lu KB budget",
+				bound, (int)cell.textures.size(), (unsigned long)(cell.textureBytes / 1024),
+				(unsigned long)(cell.textureBudget / 1024));
+		}
+	}
 	profAdd(PSP_RP_SETUP, since);
 	const bool exterior = world && !(cell.flags & CELL_INTERIOR);
 	int draws = drawCellGeometry(cell, view, world, false);

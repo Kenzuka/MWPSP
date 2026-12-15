@@ -555,7 +555,7 @@ void audioUpdate()
 	if (s_musicThread >= 0)
 		return;
 	s_musicThreadRun = true;
-	s_musicThread = sceKernelCreateThread("MWPSP music", musicThread, 0x30, kMusicThreadStack, 0, nullptr);
+	s_musicThread = sceKernelCreateThread("MWPSP music", musicThread, 0x34, kMusicThreadStack, 0, nullptr);
 	if (s_musicThread < 0 || sceKernelStartThread(s_musicThread, 0, nullptr) < 0)
 	{
 		if (s_musicThread >= 0)
