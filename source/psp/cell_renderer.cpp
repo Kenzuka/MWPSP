@@ -155,7 +155,7 @@ void setTexture(const PlatformTexture* texture, const CellBatch& batch)
 	sceGuTexMapMode(GU_TEXTURE_COORDS, 0, 0);
 	sceGuTexScale(1.0f, 1.0f);
 	sceGuTexOffset(0.0f, 0.0f);
-	sceGuTexMode(texture->format, 0, 0, 0);
+	sceGuTexMode(texture->format, 0, 0, texture->swizzled ? GU_TRUE : GU_FALSE);
 	if (texture->format == GU_PSM_T8 && texture->palette)
 	{
 		// (an indexed texture's CLUT: 256 entries, RGBA8888, loaded before the draw that uses it)
@@ -383,8 +383,12 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 		&& static_cast<unsigned int>(cacheSlot) < kMaxCachedBatches)
 	{
 		const CachedBatch& entry = s_cachedBatches[cacheSlot];
+		// (the cache bakes the current s_landNow tint; drawCellGeometry passes s_landNow as the tint, so requiring
+		// !tint made every cached main-view batch miss and re-expand the whole cell every frame -- the 224 ms draw
+		// seen on the PSP-3000 log)
+		const bool sameTint = !tint || tint == s_landNow;
 		if (entry.verts == batch.verts && uvOffsetU == 0.0f && uvOffsetV == 0.0f
-			&& !transform && !colors && alpha >= 0.999f && !tint && !flipV)
+			&& !transform && !colors && alpha >= 0.999f && sameTint && !flipV)
 			cached = &entry;
 	}
 	const bool copyIndices = batch.indices == s_sortedSpriteIndices || batch.indices == s_spriteIndices;

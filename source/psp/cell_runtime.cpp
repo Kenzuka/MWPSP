@@ -687,7 +687,7 @@ void pspBindUiTexture(const PlatformTexture& texture)
 	sceGuTexMapMode(GU_TEXTURE_COORDS, 0, 0);
 	sceGuTexScale(1.0f, 1.0f);
 	sceGuTexOffset(0.0f, 0.0f);
-	sceGuTexMode(texture.format, 0, 0, 0);
+	sceGuTexMode(texture.format, 0, 0, texture.swizzled ? GU_TRUE : GU_FALSE);
 	if (texture.format == GU_PSM_T8 && texture.palette)
 	{
 		sceGuClutMode(GU_PSM_8888, 0, 0xFF, 0);
@@ -1999,7 +1999,7 @@ void drawMapTextureRect(float x0, float y0, float x1, float y1, float u0, float 
 
 void bindMapTexture(const PlatformTexture& texture)
 {
-	sceGuTexMode(texture.format, 0, 0, GU_FALSE);
+	sceGuTexMode(texture.format, 0, 0, texture.swizzled ? GU_TRUE : GU_FALSE);
 	sceGuTexImage(0, texture.width, texture.height, texture.stride, texture.data);
 	sceGuTexFunc(GU_TFX_REPLACE, GU_TCC_RGB);
 	sceGuTexFilter(GU_LINEAR, GU_LINEAR);

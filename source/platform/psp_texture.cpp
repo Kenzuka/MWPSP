@@ -12,9 +12,49 @@
 
 namespace
 {
+// The GE samples a swizzled texture as 16-byte chunks in 8-row blocks. A linear texture in main RAM is valid but
+// very slow on hardware (the 512x256 title logo took 18.4 ms for one full-screen quad on a PSP-3000; PSPSDK: "Textures
+// may reside in main RAM, but it has a huge speed-penalty. Swizzle textures to get maximum speed"). The layout is the
+// PSPSDK blit sample's swizzle_fast: 16-byte blocks, 8 rows per block, blocks row-major. In place needs a scratch copy.
+bool swizzlePixels(void* data, unsigned int widthBytes, unsigned int height)
+{
+	if (!data || widthBytes < 16 || height < 8 || (widthBytes & 15u) || (height & 7u))
+		return false;
+	const unsigned int imageBytes = widthBytes * height;
+	unsigned char* temp = static_cast<unsigned char*>(std::malloc(imageBytes));
+	if (!temp)
+		return false;
+	const unsigned int widthBlocks = widthBytes / 16;
+	const unsigned int heightBlocks = height / 8;
+	const unsigned char* srcData = static_cast<const unsigned char*>(data);
+	unsigned char* dst = temp;
+	for (unsigned int by = 0; by < heightBlocks; ++by)
+	{
+		const unsigned char* ysrc = srcData + by * widthBytes * 8;
+		for (unsigned int bx = 0; bx < widthBlocks; ++bx)
+		{
+			const unsigned char* src = ysrc + bx * 16;
+			for (unsigned int row = 0; row < 8; ++row)
+			{
+				std::memcpy(dst, src, 16);
+				dst += 16;
+				src += widthBytes;
+			}
+		}
+	}
+	std::memcpy(data, temp, imageBytes);
+	std::free(temp);
+	return true;
+}
+
 void setTexture(PlatformTexture* texture, unsigned int format, unsigned int width, unsigned int height,
 	unsigned int stride, unsigned int payload, void* data)
 {
+	bool swizzled = false;
+	if (format == ptx1::kIndexed8)
+		swizzled = swizzlePixels(data, stride, height);              // 1 byte per texel
+	else
+		swizzled = swizzlePixels(data, stride * 2, height);          // 2 bytes per texel
 	sceKernelDcacheWritebackRange(data, payload);
 	*texture = {};
 	texture->data = data;
@@ -30,6 +70,7 @@ void setTexture(PlatformTexture* texture, unsigned int format, unsigned int widt
 	else
 		texture->format = static_cast<std::uint8_t>(format == ptx1::kRgb565 ? GU_PSM_5650 : GU_PSM_4444);
 	texture->ownsData = true;
+	texture->swizzled = swizzled;
 }
 
 bool allocateTexture(PlatformTexture* texture, unsigned int format, unsigned int width, unsigned int height,

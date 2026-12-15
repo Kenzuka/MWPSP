@@ -75,6 +75,13 @@ animate on enchanted armour/clothing as on the 3DS, or an explicit, documented o
 
 ## P2 — memory, streaming, converter
 
+- **Minimap caching**: `drawPspHud` re-renders the whole cell into the 84x84 minimap every frame (a second full GE pass
+  plus a mid-frame `pspFlushDrawList` sync). Render it into a small VRAM target when the player/cell/doors change and
+  draw that texture each frame.
+- **Actor/viewmodel vertex expansion**: 5.2 ms in PPSSPP (scalar float `makeVertex`); profile on hardware first.
+- **Sound cache limit**: `sound_fx_envrn_boat_waves.snd` (625 KB) refused (`audio: cache limit prevents loading`).
+- **Object budget**: `world: 262 objects in memory over the budget of 196` on the ship.
+
 - **Far texture deferral** (>400 units): decide the budget policy or stream earlier (measured memory first).
 - **Terrain texture-layer edges**: converter representation; soften on the conversion side, not in the renderer.
 - **Exterior neighbour inflate failure**: `zfile: inflate failed (-4)` (`Z_MEM_ERROR`) when a door/arrival streams a

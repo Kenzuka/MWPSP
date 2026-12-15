@@ -12,6 +12,7 @@ struct PlatformTexture
 	std::uint16_t width = 0, height = 0, stride = 0;
 	std::uint8_t format = 0, mipLevels = 0;
 	bool ownsData = false;
+	bool swizzled = false;       // GE swizzled layout (16-byte x 8-row blocks): linear main-RAM textures are far slower
 };
 
 struct C3D_Mtx;

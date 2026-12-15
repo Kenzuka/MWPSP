@@ -1,5 +1,48 @@
 # PSP port status
 
+## Handoff 2026-12-15 (PSP-3000 boot log analysed: static-cache miss + linear textures fixed)
+
+The user ran the 2026-12-14 build on a real PSP-3000 and provided the boot log (791 lines). **L2 PASS; L3 PPSSPP
+re-check; L4/L5 need the next hardware run.**
+
+**What the log showed.**
+- CPU already 333 MHz on that device; firmware 6.0; `imperial_prison_ship.cel: 117 batches, 82894 tris, 3 actors,
+  textures 2115 KB (0 missing, 0 deferred)` — **the white screen is NOT missing/deferred textures**.
+- Title menu: `GE 18.36 ms` per frame for **one full-screen textured quad** (481x272 title logo, linear main-RAM
+  texture). In the cell: `update 5–12 ms, draw 224–258 ms, GE 46–65 ms, vblank 10–23 ms` → 3–4 fps.
+- `psp renderer: cached 90 of 117 static batches (1535 KB); 512 KB a frame left` — yet **the main view never hit the
+  cache**: `drawCellGeometry` passes `tint = s_landNow`, and `drawBatch`'s hit test required `!tint`. So every frame
+  re-expanded all 117 batches (~74k vertices, 1735 KB) on the CPU, overflowing the 512 KB window after the cached
+  region into ~4 mid-frame `pspFlushDrawList()` GE syncs. This is the 224–258 ms `draw`.
+- `audio: music music_explore_mx_explore_5.snd 22050 Hz, 4219200 samples`, underruns 1 then flat; the mixer still used
+  software `double` per sample at the game thread's priority, which inflated wall-clock times further.
+- `audio: cache limit prevents loading sound_fx_envrn_boat_waves.snd (625664 bytes)`; `world: 262 objects in memory over
+  the budget of 196` (separate issues).
+
+**Fixes in this pass.**
+1. **Static cache hit accepts the tint it was baked with** (`drawBatch`: `sameTint = !tint || tint == s_landNow`).
+   PPSSPP `profile draw per frame` after the fix: `cell 0.50 ms`, `expand 5.21 ms` (was ~29 ms in PPSSPP before the
+   cache existed).
+2. **Textures swizzled at import** (`source/platform/psp_texture.cpp` swizzle 16-byte x 8-row blocks like PSPSDK's
+   `swizzle_fast`; `PlatformTexture::swizzled`; `sceGuTexMode(..., GU_TRUE)` in the renderer and UI bind). Linear
+   main-RAM textures are the PSP's documented worst case; swizzling does not change the package format. PPSSPP capture
+   with swizzling is identical (`/tmp/mwpsp-swizzle-check.png`).
+3. **Audio mixer** (`platform/audio_psp.cpp`): no `double` (integer index + float fraction, precomputed float step,
+   active-voice bitmask, precomputed gains), mixer thread priority `0x30` (was `0x20`), music reader `0x34`.
+4. **CPU clock request** `333/333/166` logged (a boot-default 222 MHz device now gets 333).
+5. **Per-frame `sceKernelDcacheWritebackAll()`** before the GE list (CPU-written indices/sprite buffers).
+6. **Diagnostics**: `psp renderer: cell textures X/Y bound, … KB resident, … KB budget` (per cell) and the texture
+   budget line now always logged.
+
+**Builds staged at `/tmp/mwpsp-psp-import/`:** `EBOOT.PBP` (release, 2,540,000 B, sha256 `29e269f7…f70948`),
+`EBOOT-profile.PBP` (PROFILE=1, 512 KiB log, 2,550,496 B, `39b084f7…a4118e`), `install-to-psp.sh`, `README-PSP.txt`.
+No verification hooks in either (the profile build only adds timing lines).
+
+**Still to do on hardware evidence:** minimap re-renders the whole cell every frame (second scene pass + sync; cache
+it in a small VRAM target), actors/viewmodel CPU expansion (5 ms in PPSSPP; the PROFILE build will show it on
+hardware), boat-waves ambience refused by the sound cache limit, object budget 196 vs 262, and the white-screen
+question if it survives these fixes (the `cell textures X/Y bound` line decides).
+
 ## Handoff 2026-12-15 (real PSP-3000 report: clock, audio mixer, cache writebacks, diagnostics)
 
 Branch `main` at the previous commit, worktree changes for this pass. The user ran the 2026-12-14 build on a real
