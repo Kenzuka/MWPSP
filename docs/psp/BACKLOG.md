@@ -20,13 +20,11 @@ bonuses, measured word wrap), class-create keyboard keys, review overlap, journa
 panels, quiz wrap, hint "SELECT"->"CHOOSE". Evidence in STATUS.md (screens + PPSSPP logs). Remaining: runtime check
 of barter/persuade/travel/spells/training/repair/container/save-load screens (previously cross-build only).
 
-### P0-0b Seyda Neen border: neighbouring cell cannot load under linear/heap pressure — OPEN
-Crossing the Seyda Neen border logs `world: loading ext_m2_m10`, then `cell: out of linear memory at batch 123 (0 KB
-free)` and `world: failed to load ext_m2_m10`; the player is held in Seyda Neen (no crash). Town steady draw is
-3.6 ms PPSSPP (`expand 2.2`), walking frames up to 15-30 ms because 130 of 336 static batches (598 KB) are over the
-1.5 MB static-cache limit and re-expand per frame. **Acceptance:** the neighbour city cell loads (or fails with a
-clear, bounded budget), and the town's over-limit batch expansion is reduced (static-limit/arena tradeoff, or a
-per-cell cache sized to the cell).
+### P0-0b Seyda Neen border: neighbouring cell cannot load under linear/heap pressure — DONE for loading (2026-12-16), performance follow-up P2-0
+With 8-bit palettized textures (converter default, `palettize.py` for old packages) and PSP skeleton key
+simplification, `ext_m2_m10` loads beside `ext_m2_m9` with 0 missing / 0 deferred and ~1 MB heap free: `cell:
+ext_m2_m10.cel: 177 batches … textures 1210 KB (0 missing, 0 deferred)`, `cellmem: Seyda Neen entered, 1008-1072 KB
+linear free`. Verified in PPSSPP; physical PSP remains untested.
 
 ### P0-1 Music never opened by the reader thread — DONE (2026-12-14)
 `source/mwsound/soundmanager_psp.cpp`. A fresh PSP thread has no working directory; PPSSPP refuses every path there
@@ -91,6 +89,15 @@ animate on enchanted armour/clothing as on the 3DS, or an explicit, documented o
 | Title/credits movies | `Session::playMovie` | Bink frames + sound converted for PSP, or explicitly unavailable |
 
 ## P2 — memory, streaming, converter
+
+### P2-0 Walking in a 2-cell exterior re-expands too much geometry every frame — OPEN
+`ext_m2_m9` (336 batches) needs 2,139 KB of 24-byte `GuVertex` expanded, more than the 2 MB frame arena: 130 batches
+(598 KB) are over the 1.5 MB static-cache limit and re-expand per frame, and a loaded neighbour cell's batches are
+never cached (`s_cachedCell` is one cell). PPSSPP walking frames: `expand` 25-28 ms in `ext_m2_m9`, 70-90 ms with
+`ext_m2_m9` as the neighbour in `ext_m2_m10` (10-20 fps while walking; 60 fps standing). Options: pack cached
+vertices to s16/12-16 bytes with a per-batch scale matrix (the town would fit the cache), or index the static cache
+by (cell, batch) and let the neighbour use the unused part, or a smaller per-cell budget. **Acceptance:** walking in
+Seyda Neen stays above 20 FPS PPSSPP with `expand` < 5 ms and no static-cache wipe; measure on PSP-3000 (L4/L5).
 
 - **Minimap caching**: `drawPspHud` re-renders the whole cell into the 84x84 minimap every frame (a second full GE pass
   plus a mid-frame `pspFlushDrawList` sync). Render it into a small VRAM target when the player/cell/doors change and

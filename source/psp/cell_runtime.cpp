@@ -16,6 +16,7 @@
 #include "mwworld/player.hpp"
 #include "mwworld/worldimp.hpp"
 #include "mwbase/session.hpp"
+#include "mwsound/soundmanagerimp.hpp"
 #include "mwbase/sessionhelpers.hpp"
 #include "mwmechanics/npcstats.hpp"
 #include "mwmechanics/enchantinghelpers.hpp"
@@ -23,7 +24,6 @@
 #include "mwdialogue/dialoguemanagerimp.hpp"
 #include "mwgui/savegamedialog.hpp"
 #include "mwgui/windowmanagerimp.hpp"
-#include "mwsound/soundmanagerimp.hpp"
 #include "components/debug/log.hpp"
 #include "components/debug/profile.hpp"
 #include "psp/input_game.h"
@@ -1264,8 +1264,12 @@ void pspMenuButton(const char* piece, const char* label, float x, float y, bool 
 }
 
 enum PspMenuAction { PSP_MENU_RETURN, PSP_MENU_NEW, PSP_MENU_SAVE, PSP_MENU_LOAD, PSP_MENU_OPTIONS, PSP_MENU_CREDITS,
-	PSP_MENU_EXIT };
+	PSP_MENU_EXIT, PSP_MENU_ITEMS, PSP_MENU_MAGIC, PSP_MENU_JOURNAL, PSP_MENU_MAP, PSP_MENU_STATS, PSP_MENU_REST };
 struct PspMenuItem { const char* piece; const char* label; int action; bool enabled; };
+
+// True when the screens opened from the in-game menu come back to that menu when closed (the menu is their hub);
+// a screen opened straight from play (Circle held for the inventory) closes back into play.
+bool s_hubBack;
 
 int pspMenuItems(bool inGame, PspMenuItem* out)
 {
@@ -1274,28 +1278,85 @@ int pspMenuItems(bool inGame, PspMenuItem* out)
 		out[n++] = { piece, label, action, enabled };
 	};
 	if (inGame)
+	{
+		// Left column: the screens the 3DS's touch HUD buttons open (mwgui/hud.cpp), with the same enabling rules.
+		// The PSP has no touch screen, so the paused game menu is where they are reached.
+		const World& w = s_session.w;
+		add("menu_items", "Items", PSP_MENU_ITEMS, (w.menusEnabled & MENU_INVENTORY) != 0);
+		add("menu_magic", "Magic", PSP_MENU_MAGIC, (w.menusEnabled & MENU_MAGIC) != 0 || !w.game.chargen);
+		add("menu_journal", "Journal", PSP_MENU_JOURNAL, !w.journal.empty());
+		add("menu_map", "Map", PSP_MENU_MAP, !w.game.map.file.empty()
+			&& ((w.menusEnabled & MENU_MAP) != 0 || !w.game.chargen));
+		add("menu_stats", "Stats", PSP_MENU_STATS, (w.menusEnabled & MENU_STATS) != 0);
+		add("menu_rest", "Rest", PSP_MENU_REST, s_session.restEnabled());
+		// Right column: the paused game menu itself
 		add("menu_return", "Return", PSP_MENU_RETURN);
-	add("menu_newgame", "New", PSP_MENU_NEW);
-	if (inGame)
 		add("menu_savegame", "Save", PSP_MENU_SAVE, pspSavingAllowed());
+		add("menu_loadgame", "Load", PSP_MENU_LOAD, !s_saveChoices.empty());
+		add("menu_options", "Options", PSP_MENU_OPTIONS);
+		add("menu_newgame", "New", PSP_MENU_NEW);
+		add("menu_exitgame", "Quit", PSP_MENU_EXIT);
+		return n;
+	}
+	add("menu_newgame", "New", PSP_MENU_NEW);
 	add("menu_loadgame", "Load", PSP_MENU_LOAD, !s_saveChoices.empty());
 	add("menu_options", "Options", PSP_MENU_OPTIONS);
-	if (!inGame)
-		add("menu_credits", "Credits", PSP_MENU_CREDITS);
-	add("menu_exitgame", inGame ? "Quit" : "Exit", PSP_MENU_EXIT);
+	add("menu_credits", "Credits", PSP_MENU_CREDITS);
+	add("menu_exitgame", "Exit", PSP_MENU_EXIT);
 	return n;
 }
 
+// A plain button for the in-game menu's screen entries (there is no original menu art for these: on the 3DS they
+// are the bottom screen's text buttons). Dark panel, gold bevel, bright while focused.
+void pspTextButton(const char* label, float x, float y, float w, float h, bool focused, bool enabled)
+{
+	uiRect(x, y, w, h, focused ? GU_RGBA(77, 59, 34, 245) : GU_RGBA(30, 24, 18, 235));
+	const unsigned int border = focused ? GU_RGBA(239, 211, 157, 255) : GU_RGBA(120, 100, 68, 255);
+	uiRect(x, y, w, 1.0f, border);
+	uiRect(x, y + h - 1.0f, w, 1.0f, border);
+	uiRect(x, y, 1.0f, h, border);
+	uiRect(x + w - 1.0f, y, 1.0f, h, border);
+	const float tw = pspUiTextWidth(label);
+	uiText(label, x + (w - tw) * 0.5f, y + (h - 14.0f) * 0.5f,
+		enabled ? (focused ? GU_RGBA(255, 242, 211, 255) : GU_RGBA(223, 201, 159, 255))
+			: GU_RGBA(120, 110, 95, 255));
+}
+
+// In-game: two columns of six (screens on the left, the menu's own entries on the right). Titles: one column.
+// Item order is column-major: 0..5 the left column, 6..11 the right.
 void pspDrawMenuButtons(bool inGame)
 {
-	PspMenuItem items[8];
+	PspMenuItem items[16];
 	const int n = pspMenuItems(inGame, items);
 	if (!n)
 		return;
+	if (inGame)
+	{
+		const int rows = 6;
+		const float top = 18.0f, pitch = 37.0f;
+		const float leftX = 99.0f, leftW = 170.0f, leftH = 34.0f;
+		const float rightX = 285.0f, rightH = 36.0f;
+		if (s_titleFocus < 0 || s_titleFocus >= n)
+			s_titleFocus = 0;
+		for (int i = 0; i < n; ++i)
+		{
+			const int col = i / rows, row = i % rows;
+			const float centerY = top + row * pitch + 18.0f;
+			if (col == 0)
+				pspTextButton(items[i].label, leftX, centerY - leftH * 0.5f, leftW, leftH, i == s_titleFocus,
+					items[i].enabled);
+			else
+				pspMenuButton(items[i].piece, items[i].label, rightX, centerY - rightH * 0.5f, i == s_titleFocus,
+					items[i].enabled);
+		}
+		uiText("CROSS SELECT", 130.0f, 248.0f, GU_RGBA(205, 184, 145, 255));
+		uiText("CIRCLE RETURN", 290.0f, 248.0f, GU_RGBA(205, 184, 145, 255));
+		return;
+	}
 	const float w = 96.0f, h = 36.0f, gap = 2.0f;
 	const float total = n * h + (n - 1) * gap;
-	// OpenMW: the title menu sits 24 px above the bottom (scaled), the in-game menu is centred.
-	const float top = inGame ? (272.0f - total) * 0.5f : 272.0f - 18.0f - total;
+	// OpenMW: the title menu sits 24 px above the bottom (scaled)
+	const float top = 272.0f - 18.0f - total;
 	const float x = (480.0f - w) * 0.5f;
 	if (s_titleFocus < 0 || s_titleFocus >= n)
 		s_titleFocus = 0;
@@ -2716,29 +2777,46 @@ void drawPspRace(Session& session)
 	sceGuDisable(GU_CULL_FACE);
 	sceGuEnable(GU_BLEND);
 	sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
-	uiRect(0.0f, 0.0f, 480.0f, 272.0f, GU_RGBA(10, 8, 6, 70));
+	// The 3D face preview (the body behind the panels, at the screen's centre) shows through a framed window between
+	// the two panels: the world around the window is dimmed, the window itself is left clear (no panel over it).
+	const float listW = 150.0f, previewX = 165.0f, previewW = 150.0f, previewY = 6.0f, previewH = 216.0f;
+	const float detailX = 319.0f, detailW = 157.0f;
+	uiRect(0.0f, 0.0f, previewX, 272.0f, GU_RGBA(10, 8, 6, 90));
+	uiRect(previewX + previewW, 0.0f, 480.0f - previewX - previewW, 272.0f, GU_RGBA(10, 8, 6, 90));
+	uiRect(previewX, 0.0f, previewW, previewY, GU_RGBA(10, 8, 6, 90));
+	uiRect(previewX, previewY + previewH, previewW, 272.0f - previewY - previewH, GU_RGBA(10, 8, 6, 90));
+	// the preview window's gold frame (the 3D behind it stays undimmed)
+	{
+		const unsigned int gold = GU_RGBA(185, 143, 78, 255);
+		uiRect(previewX, previewY, previewW, 2.0f, gold);
+		uiRect(previewX, previewY + previewH - 2.0f, previewW, 2.0f, gold);
+		uiRect(previewX, previewY, 2.0f, previewH, gold);
+		uiRect(previewX + previewW - 2.0f, previewY, 2.0f, previewH, gold);
+	}
 	// left: the race list
-	uiRect(14.0f, 24.0f, 194.0f, 224.0f, GU_RGBA(37, 30, 22, 238));
-	uiRect(14.0f, 24.0f, 194.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
-	uiText("CHOOSE RACE", 24.0f, 36.0f, titleColor);
-	const int visibleRows = 7;
+	uiRect(4.0f, 6.0f, listW, 260.0f, GU_RGBA(37, 30, 22, 238));
+	uiRect(4.0f, 6.0f, listW, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiText("CHOOSE RACE", 12.0f, 14.0f, titleColor);
+	const int visibleRows = 8;
 	const int first = std::max(0, std::min(s_chargenFocus - visibleRows / 2, std::max(0, count - visibleRows)));
 	sceGuEnable(GU_SCISSOR_TEST);
-	sceGuScissor(16, 54, 190, 154);
+	sceGuScissor(6, 34, static_cast<int>(listW) - 4, 178);
 	for (int i = first; i < count && i < first + visibleRows; ++i)
 	{
-		const float y = 60.0f + (i - first) * 21.0f;
+		const float y = 42.0f + (i - first) * 22.0f;
 		if (i == s_chargenFocus)
-			uiRect(22.0f, y - 3.0f, 178.0f, 19.0f, GU_RGBA(77, 59, 34, 255));
-		uiText(rows[i].c_str(), 30.0f, y, i == s_chargenFocus ? selectedColor : labelColor);
+			uiRect(10.0f, y - 3.0f, listW - 12.0f, 19.0f, GU_RGBA(77, 59, 34, 255));
+		uiText(rows[i].c_str(), 14.0f, y, i == s_chargenFocus ? selectedColor : labelColor);
 	}
 	sceGuScissor(0, 0, 480, 272);
 	sceGuDisable(GU_SCISSOR_TEST);
-	uiText("UP/DOWN RACE", 24.0f, 210.0f, labelColor);
-	uiText("CROSS OK", 24.0f, 228.0f, labelColor);
+	uiText("UP/DOWN RACE", 9.0f, 224.0f, labelColor);
+	uiText("CROSS OK", 12.0f, 244.0f, labelColor);
+	// under the preview: how to turn the face
+	uiTextScaled("NUB TURN FACE", previewX + 6.0f, previewY + previewH + 12.0f, 0.72f, labelColor);
 	// right: the selected race's details and the appearance rows
-	uiRect(214.0f, 24.0f, 252.0f, 224.0f, GU_RGBA(37, 30, 22, 238));
-	uiRect(214.0f, 24.0f, 252.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(detailX, 6.0f, detailW, 260.0f, GU_RGBA(37, 30, 22, 238));
+	uiRect(detailX, 6.0f, detailW, 2.0f, GU_RGBA(185, 143, 78, 255));
 	const RaceDef* chosen = nullptr;
 	for (const RaceDef& race : session.w.game.races)
 		if (race.playable && count > 0 && race.name == rows[s_chargenFocus])
@@ -2747,26 +2825,23 @@ void drawPspRace(Session& session)
 			break;
 		}
 	const bool female = session.w.stats.female;
+	const float dx = detailX + 5.0f, dw = detailW - 10.0f;
 	if (chosen)
 	{
-		// Details fit the right panel (224..460 x 28..169) with room for the appearance rows below: name, up to four
-		// description lines (an ellipsis marks a cut), the race's skill bonuses (two columns of up to five; Morrowind
-		// gives a race up to eight, all shown) and the eight attributes in four rows. The scissor guards long text.
+		// Details fit the narrow right panel (dx..dx+dw): name, up to five description lines (an ellipsis marks a cut),
+		// the race's skill bonuses (two columns of up to five) and the eight attributes in four rows. The Magic Cards
+		// font's glyph box is 15 px at scale 1, so a line needs 16 x scale.
 		sceGuEnable(GU_SCISSOR_TEST);
-		sceGuScissor(216, 26, 248, 144);
-		uiTextScaled(chosen->name.c_str(), 224.0f, 29.0f, 0.85f, titleColor);
-		float y = 40.0f;
-		std::vector<std::string> descLines = pspWrapWidth(chosen->desc, 234.0f, 0.66f, 4);
+		sceGuScissor(static_cast<int>(detailX) + 1, 8, static_cast<int>(detailW) - 2, 160);
+		uiTextScaled(chosen->name.c_str(), dx, 10.0f, 0.8f, titleColor);
+		float y = 24.0f;
+		std::vector<std::string> descLines = pspWrapWidth(chosen->desc, dw, 0.54f, 5);
 		for (const std::string& line : descLines)
 		{
-			uiTextScaled(line.c_str(), 224.0f, y, 0.66f, GU_RGBA(220, 207, 183, 255));
+			uiTextScaled(line.c_str(), dx, y, 0.54f, GU_RGBA(220, 207, 183, 255));
 			y += 8.0f;
 		}
-		y += 1.0f;
-		uiTextScaled("SKILL BONUSES", 224.0f, y, 0.7f, titleColor);
-		y += 9.0f;
-		// Two columns: a race can have eight skill bonuses (Redguard: eight +5 skills); two columns of four rows hold
-		// them all without running into the attribute block below.
+		uiTextScaled("SKILL BONUSES", dx, 67.0f, 0.62f, titleColor);
 		const int bonusColumns = 2, maxBonusRows = 5;
 		const int bonusCount = static_cast<int>(chosen->skillBonus.size());
 		const int maxShown = bonusColumns * maxBonusRows;
@@ -2779,23 +2854,18 @@ void drawPspRace(Session& session)
 			else
 				line = skillName(session.w, chosen->skillBonus[i].first) + " +"
 					+ std::to_string(chosen->skillBonus[i].second);
-			uiTextScaled(line.c_str(), 230.0f + col * 116.0f, y + row * 8.2f, 0.68f, labelColor);
+			uiTextScaled(line.c_str(), dx + col * (dw * 0.5f), 77.0f + row * 8.0f, 0.52f, labelColor);
 		}
-		// (column-major: rows used is the height of the first column, min(count, 5), not count/2)
-		const int bonusRows = static_cast<int>(std::min(std::min(bonusCount, maxShown), maxBonusRows));
-		y += bonusRows * 8.2f + 1.5f;
-		uiTextScaled("ATTRIBUTES", 224.0f, y, 0.7f, titleColor);
-		y += 9.0f;
+		uiTextScaled("ATTRIBUTES", dx, 120.0f, 0.62f, titleColor);
 		for (int row = 0; row < 4; ++row)
 		{
 			std::string line;
 			for (int i = row * 2; i < row * 2 + 2; ++i)
 			{
-				if (!line.empty()) line += "   ";
+				if (!line.empty()) line += "  ";
 				line += attrName(session.w, i) + " " + std::to_string(chosen->attributes[i][female ? 1 : 0]);
 			}
-			uiTextScaled(line.c_str(), 230.0f, y, 0.68f, labelColor);
-			y += 7.8f;
+			uiTextScaled(line.c_str(), dx, 130.0f + row * 8.0f, 0.54f, labelColor);
 		}
 		sceGuScissor(0, 0, 480, 272);
 		sceGuDisable(GU_SCISSOR_TEST);
@@ -2825,13 +2895,14 @@ void drawPspRace(Session& session)
 			}
 	}
 	char faceHair[64];
-	std::snprintf(faceHair, sizeof(faceHair), "FACE %d / %d    HAIR %d / %d",
+	std::snprintf(faceHair, sizeof(faceHair), "FACE %d / %d   HAIR %d / %d",
 		headCount ? headIndex + 1 : 0, headCount, hairCount ? hairIndex + 1 : 0, hairCount);
-	uiTextScaled(faceHair, 224.0f, 170.0f, 0.85f, selectedColor);
-	uiTextScaled(female ? "SEX  FEMALE" : "SEX  MALE", 224.0f, 182.0f, 0.85f, selectedColor);
-	uiText("LEFT/RIGHT FACE  L/R HAIR", 224.0f, 194.0f, labelColor);
-	uiText("SQUARE MALE  TRIANGLE FEMALE", 224.0f, 212.0f, labelColor);
-	uiText("CROSS OK", 224.0f, 230.0f, labelColor);
+	uiTextScaled(faceHair, dx, 170.0f, 0.68f, selectedColor);
+	uiTextScaled(female ? "SEX  FEMALE" : "SEX  MALE", dx, 184.0f, 0.68f, selectedColor);
+	uiTextScaled("LEFT/RIGHT FACE", dx, 202.0f, 0.62f, labelColor);
+	uiTextScaled("L/R HAIR", dx, 213.5f, 0.62f, labelColor);
+	uiTextScaled("SQUARE/TRIANGLE SEX", dx, 225.0f, 0.62f, labelColor);
+	uiTextScaled("CROSS OK", dx, 236.5f, 0.62f, labelColor);
 	sceGuDisable(GU_BLEND);
 	sceGuEnable(GU_DEPTH_TEST);
 }
@@ -6601,6 +6672,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			s_menuMode = 0;
 			s_menuNotice = false;
 			s_confirmAction = -1;
+			s_hubBack = false;
 			pspMenuShareSaves();
 			pspLoadMenuTexture();
 			logf("menu: game menu opened (%d saves, %s buttons)", (int)s_saveChoices.size(),
@@ -7585,7 +7657,16 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			if (!quickAssigned && !rows.empty() && (pad->pressed & PSP_CTRL_DOWN))
 				s_inventoryFocus = (s_inventoryFocus + 1) % static_cast<int>(rows.size());
 			if (!quickAssigned && (pad->released & PSP_CTRL_CIRCLE))
+			{
+				const bool back = s_hubBack;
+				s_hubBack = false;
 				s_session.closeScreen();
+				if (back)
+				{
+					s_session.openScreen(SCR_GAMEMENU);
+					pspLoadMenuTexture();
+				}
+			}
 			else if (!quickAssigned && (pad->released & PSP_CTRL_CROSS) && !rows.empty())
 				acceptPspInventoryChoice(s_session, false);
 			else if (!quickAssigned && (pad->released & PSP_CTRL_TRIANGLE) && !rows.empty())
@@ -7815,7 +7896,16 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 				s_journalCurrent = -100;
 			}
 			else
+			{
+				const bool back = s_hubBack;
+				s_hubBack = false;
 				s_session.closeScreen();
+				if (back)
+				{
+					s_session.openScreen(SCR_GAMEMENU);
+					pspLoadMenuTexture();
+				}
+			}
 		}
 		if (pad->pressed & PSP_CTRL_SELECT)
 		{
@@ -7962,6 +8052,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 				s_chargenFocus = (s_chargenFocus + 1) % raceCount;
 				applyRace();
 			}
+			s_session.previewSpin += pad->stick_x * 2.6f * step;
 			if (pad->pressed & PSP_CTRL_LEFT) stepAppearance(false, -1);
 			if (pad->pressed & PSP_CTRL_RIGHT) stepAppearance(false, +1);
 			if (pad->pressed & PSP_CTRL_LTRIGGER) stepAppearance(true, -1);
@@ -8047,7 +8138,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		}
 		else
 		{
-			PspMenuItem items[8];
+			PspMenuItem items[16];
 			const int n = pspMenuItems(true, items);
 			if (n <= 0)
 				s_titleFocus = 0;
@@ -8055,15 +8146,22 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			{
 				if (s_titleFocus >= n)
 					s_titleFocus = 0;
+				const int rows = 6;
+				const int col = s_titleFocus / rows, row = s_titleFocus % rows;
 				if (pad->pressed & PSP_CTRL_UP)
-					s_titleFocus = (s_titleFocus + n - 1) % n;
+					s_titleFocus = col * rows + (row + rows - 1) % rows;
 				if (pad->pressed & PSP_CTRL_DOWN)
-					s_titleFocus = (s_titleFocus + 1) % n;
+					s_titleFocus = col * rows + (row + 1) % rows;
+				if (pad->pressed & PSP_CTRL_LEFT)
+					s_titleFocus = row;
+				if (pad->pressed & PSP_CTRL_RIGHT)
+					s_titleFocus = rows + row;
 			}
 			if (pad->released & PSP_CTRL_CIRCLE)
 			{
 				s_menuMode = 0;
 				s_confirmAction = -1;
+				s_hubBack = false;
 				pspFreeMenuTexture();
 				s_session.toggleGameMenu();
 			}
@@ -8076,6 +8174,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 				{
 				case PSP_MENU_RETURN:
 					s_menuMode = 0;
+					s_hubBack = false;
 					pspFreeMenuTexture();
 					s_session.toggleGameMenu();
 					break;
@@ -8108,6 +8207,41 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 				case PSP_MENU_EXIT:
 					s_confirmAction = PSP_MENU_EXIT;
 					s_confirmFocus = 0;
+					break;
+				case PSP_MENU_ITEMS:
+				case PSP_MENU_MAGIC:
+				case PSP_MENU_JOURNAL:
+				case PSP_MENU_MAP:
+				case PSP_MENU_STATS:
+				{
+					const int action = items[s_titleFocus].action;
+					const Screen next = action == PSP_MENU_ITEMS ? SCR_INVENTORY
+						: action == PSP_MENU_MAGIC ? SCR_MAGIC
+						: action == PSP_MENU_JOURNAL ? SCR_JOURNAL
+						: action == PSP_MENU_MAP ? SCR_MAP : SCR_STATS;
+					s_menuMode = 0;
+					s_confirmAction = -1;
+					pspFreeMenuTexture();
+					s_session.openScreen(next);
+					s_hubBack = true;
+					if (next == SCR_JOURNAL)
+					{
+						s_journalFocus = s_journalScroll = s_journalListScroll = 0;
+						s_journalTopicOpen = false;
+						s_journalCurrent = -100;
+					}
+					logf("menu: opened screen %d from the game menu", static_cast<int>(next));
+					break;
+				}
+				case PSP_MENU_REST:
+					// `openRest` opens the rest screen or says why it can't (not on solid ground, enemies near):
+					// close the menu first so that notice shows on the HUD.
+					s_menuMode = 0;
+					s_confirmAction = -1;
+					s_hubBack = false;
+					pspFreeMenuTexture();
+					s_session.closeScreen();
+					s_session.openRest(false);
 					break;
 				default:
 					break;
@@ -8161,8 +8295,14 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			s_statsPage = (s_statsPage + 1) % 4;
 		else if (pad->released & PSP_CTRL_CIRCLE)
 		{
+			const bool back = s_hubBack;
+			s_hubBack = false;
 			s_session.closeScreen();
-			s_session.openScreen(SCR_GAMEMENU);
+			if (back)
+			{
+				s_session.openScreen(SCR_GAMEMENU);
+				pspLoadMenuTexture();
+			}
 		}
 		actions = PlayerInput{};
 	}
@@ -8207,13 +8347,25 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			const std::string name = object ? object->name.str()
 				: spell != s_session.w.game.spells.end() ? spell->second.name : key;
 			s_session.notify(name + " is ready");
+			const bool back = s_hubBack;
+			s_hubBack = false;
 			s_session.closeScreen();
-			s_session.openScreen(SCR_GAMEMENU);
+			if (back)
+			{
+				s_session.openScreen(SCR_GAMEMENU);
+				pspLoadMenuTexture();
+			}
 		}
 		else if (pad->released & PSP_CTRL_CIRCLE)
 		{
+			const bool back = s_hubBack;
+			s_hubBack = false;
 			s_session.closeScreen();
-			s_session.openScreen(SCR_GAMEMENU);
+			if (back)
+			{
+				s_session.openScreen(SCR_GAMEMENU);
+				pspLoadMenuTexture();
+			}
 		}
 		actions = PlayerInput{};
 	}
@@ -8291,8 +8443,14 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		}
 		if (pad->released & PSP_CTRL_CIRCLE)
 		{
+			const bool back = s_hubBack;
+			s_hubBack = false;
 			s_session.closeScreen();
-			s_session.openScreen(SCR_GAMEMENU);
+			if (back)
+			{
+				s_session.openScreen(SCR_GAMEMENU);
+				pspLoadMenuTexture();
+			}
 		}
 		actions = PlayerInput{};
 	}

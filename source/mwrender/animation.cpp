@@ -82,6 +82,76 @@ std::vector<Skeleton> g_sharedSkeletons;
 static void sampleVec(const std::vector<VecKey>& keys, float t, float* v);
 
 // The file's keys (f32 time, w, x, y, z) into RotKey's 16-bit parts
+#if defined(PSP)
+// PSP: the skeletons are most of what a pair of exterior cells costs beside the game's own tables. A humanoid one is
+// ~1 MB of keys (64k rotation, 18k translation) and the first-person one 602 KB; two humanoids plus the view model
+// left no room for the second cell in the 18 MB user heap. Drop keys that lie within a chord tolerance of the keys
+// kept around them: 1.2 degrees of rotation or 0.35 units of translation is under a pixel on the 480x272 screen and
+// keeps about 39 % of the rotation keys and 42 % of the translation keys (a key is kept at least every 1.5 s).
+static void simplifyRotKeys(std::vector<RotKey>& keys)
+{
+	const size_t n = keys.size();
+	if (n <= 2)
+		return;
+	std::vector<RotKey> out;
+	out.reserve(n / 2 + 4);
+	out.push_back(keys[0]);
+	size_t last = 0;
+	for (size_t i = 1; i + 1 < n; ++i)
+	{
+		const RotKey& a = keys[last];
+		const RotKey& b = keys[i + 1];
+		const RotKey& m = keys[i];
+		const float dt = b.t - a.t;
+		const float alpha = dt > 0.0f ? (m.t - a.t) / dt : 0.0f;
+		const float qw = a.w + (b.w - a.w) * alpha;
+		const float qx = a.x + (b.x - a.x) * alpha;
+		const float qy = a.y + (b.y - a.y) * alpha;
+		const float qz = a.z + (b.z - a.z) * alpha;
+		const float ql = std::sqrt(qw * qw + qx * qx + qy * qy + qz * qz);
+		float dot = ql > 0.0f ? (m.w * qw + m.x * qx + m.y * qy + m.z * qz) / (ql * 32767.0f) : 1.0f;
+		dot = fmaxf(-1.0f, fminf(1.0f, dot));
+		const float angle = 2.0f * std::acos(std::fabs(dot));     // (q and -q are the same rotation)
+		if (angle > 0.021f || dt > 1.5f)
+		{
+			out.push_back(m);
+			last = i;
+		}
+	}
+	out.push_back(keys[n - 1]);
+	keys.swap(out);
+}
+
+static void simplifyVecKeys(std::vector<VecKey>& keys)
+{
+	const size_t n = keys.size();
+	if (n <= 2)
+		return;
+	std::vector<VecKey> out;
+	out.reserve(n / 2 + 4);
+	out.push_back(keys[0]);
+	size_t last = 0;
+	for (size_t i = 1; i + 1 < n; ++i)
+	{
+		const VecKey& a = keys[last];
+		const VecKey& b = keys[i + 1];
+		const VecKey& m = keys[i];
+		const float dt = b.t - a.t;
+		const float alpha = dt > 0.0f ? (m.t - a.t) / dt : 0.0f;
+		const float dx = m.x - (a.x + (b.x - a.x) * alpha);
+		const float dy = m.y - (a.y + (b.y - a.y) * alpha);
+		const float dz = m.z - (a.z + (b.z - a.z) * alpha);
+		if (dx * dx + dy * dy + dz * dz > 0.35f * 0.35f || dt > 1.5f)
+		{
+			out.push_back(m);
+			last = i;
+		}
+	}
+	out.push_back(keys[n - 1]);
+	keys.swap(out);
+}
+#endif
+
 static void readRotKeys(FILE* f, std::vector<RotKey>& out, u32 count)
 {
 	out.resize(count);
@@ -91,6 +161,9 @@ static void readRotKeys(FILE* f, std::vector<RotKey>& out, u32 count)
 		auto part = [](float v) { return (s16)lroundf(fmaxf(-1.0f, fminf(1.0f, v)) * 32767.0f); };
 		out[i] = { k[0], part(k[1]), part(k[2]), part(k[3]), part(k[4]) };
 	}
+#if defined(PSP)
+	simplifyRotKeys(out);
+#endif
 }
 
 // sounds: each skeleton's sound keys follow its groups (an 'MWS2' file: actors.py write_skeletons)
@@ -119,6 +192,9 @@ static void readSkeletons(FILE* f, std::vector<Skeleton>& out, u32 count, bool s
 			rd(f, k);
 			readRotKeys(f, t.rot, k);
 			rd(f, k); t.trans.resize(k); fread(t.trans.data(), sizeof(VecKey), k, f);
+#if defined(PSP)
+			simplifyVecKeys(t.trans);
+#endif
 			rd(f, k); t.scale.resize(k); fread(t.scale.data(), sizeof(ScaleKey), k, f);
 			if (t.bone >= 0 && t.bone < (int)sk.bones.size())
 				sk.trackOfBone[t.bone] = i;

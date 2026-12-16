@@ -61,7 +61,10 @@ def extension():
 
 
 def encoded_bytes(size, alpha):
-    return int(size[0] * size[1] * 2) if PROFILE == "psp" else etc_bytes(size, alpha)
+    if PROFILE == "psp":
+        # PTX1 indexed: 8-bit indices, 16-byte aligned, then a 256-entry RGBA8888 palette and the 20-byte header
+        return 20 + ((size[0] * size[1] + 15) & ~15) + 1024
+    return etc_bytes(size, alpha)
 
 
 def encode_profile(tex3ds, img, out, limit, want_alpha, sheet=False, mips=True, padded=False):
@@ -84,8 +87,13 @@ def encode_profile(tex3ds, img, out, limit, want_alpha, sheet=False, mips=True, 
             px[clear, :3] = np.asarray(img.convert("RGB").resize((tw, th), Image.LANCZOS))[clear]
             small = Image.fromarray(px, "RGBA")
         img = small
-    from psptexture import encode as encode_psp
-    result = encode_psp(img, out, alpha=want_alpha)
+    # PSP textures are 8-bit paletted (PTX1 format 3, the GE's T8 + CLUT): half the memory of 16-bit at the same
+    # size, so a town's whole texture set fits beside its geometry. A texture whose alpha is to be ignored is made
+    # opaque first (the source alpha may be zero by design; psptexture.encode's opaque override).
+    from psptexture import encode_indexed
+    if not want_alpha:
+        img = img.convert("RGB").convert("RGBA")
+    result = encode_indexed(img, out)
     return {"size": [tw, th], "source_pot": [pot(w), pot(h)], "alpha": result["alpha"],
             "mips": False, "clear_kept": True, "format": result["format"], "bytes": result["bytes"]}
 

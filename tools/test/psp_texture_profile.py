@@ -58,5 +58,37 @@ class PspTextureProfileTest(unittest.TestCase):
             self.assertFalse(path.exists())
 
 
+    def test_indexed_encoding_is_the_psp_profile_default_half_size(self):
+        # The PSP conversion profile encodes world textures as PTX1 format 3 (8-bit indices + 256-entry RGBA8888
+        # palette): half the bytes of RGB565 at the same size, so a town cell's whole texture set fits.
+        image = Image.new("RGBA", (64, 64))
+        image.putdata([((i * 37) & 255, (i * 11) & 255, (i * 5) & 255, 255) for i in range(64 * 64)])
+        with tempfile.TemporaryDirectory(prefix="mwpsp-ptx1-") as temporary:
+            path = Path(temporary) / "indexed.ptx"
+            result = psptexture.encode_indexed(image, path)
+            data = path.read_bytes()
+            header = psptexture.HEADER.unpack_from(data)
+            raw = psptexture.encode(image, Path(temporary) / "direct.ptx")
+        self.assertEqual(header[0:4], (b"PTX1", 3, psptexture.FORMAT_INDEXED8, 0))
+        self.assertEqual(header[8], len(data) - psptexture.HEADER.size)
+        self.assertEqual(result["bytes"], len(data))
+        self.assertLess(result["bytes"], raw["bytes"])
+        self.assertTrue((header[4], header[5], header[6]) == (64, 64, 64))
+
+    def test_indexed_transparency(self):
+        image = Image.new("RGBA", (4, 1))
+        image.putdata([(10, 20, 30, 255), (40, 50, 60, 255), (0, 0, 0, 0), (70, 80, 90, 255)])
+        with tempfile.TemporaryDirectory(prefix="mwpsp-ptx1-") as temporary:
+            path = Path(temporary) / "alpha.ptx"
+            result = psptexture.encode_indexed(image, path)
+            data = path.read_bytes()
+            indices = data[psptexture.HEADER.size:psptexture.HEADER.size + 4]
+            palette_at = psptexture.HEADER.size + psptexture.palette_offset(4, 1)
+            palette = data[palette_at:palette_at + psptexture.PALETTE_BYTES]
+        self.assertTrue(result["alpha"])
+        self.assertEqual(indices[2], 255)
+        self.assertEqual(palette[255 * 4:255 * 4 + 4], b"\x00\x00\x00\x00")
+
+
 if __name__ == "__main__":
     unittest.main()

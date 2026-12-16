@@ -75,8 +75,10 @@ MW3DS_PROFILE=psp MW3DS_OUT=out/psp-data python3 tools/convert/level.py
 ```
 
 The converter always includes the character-creation ship and the census office. Use `--max-tex 128` (the default);
-raising it costs memory and the cell's textures may then be deferred. The 3DS profile is unchanged: without
-`MW3DS_PROFILE=psp` the same converter writes the inherited 3DS data.
+raising it costs memory and the cell's textures may then be deferred. PSP world textures are written as 8-bit paletted
+PTX1 (the GE's T8 + CLUT), half the bytes of the 16-bit formats, so a town cell's full texture set fits; a package
+converted before that change can be re-encoded in place with `python3 tools/convert/palettize.py <data folder>`. The
+3DS profile is unchanged: without `MW3DS_PROFILE=psp` the same converter writes the inherited 3DS data.
 
 ### 4. Build the EBOOT
 

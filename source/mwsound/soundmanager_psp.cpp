@@ -75,7 +75,7 @@ std::uint32_t s_musicOpenRate = 0, s_musicOpenSamples = 0;
 std::uint32_t s_musicPending = 0;
 std::uint32_t s_musicPendingAt = 0;
 // (a Memory Stick read costs more than the bytes: read several blocks at a time, and hand them to the mixer block by block)
-constexpr std::uint32_t kMusicReadSamples = PSP_AUDIO_STREAM_BLOCK_SAMPLES * 8;
+constexpr std::uint32_t kMusicReadSamples = PSP_AUDIO_STREAM_BLOCK_SAMPLES * 4;
 std::int16_t s_musicScratch[kMusicReadSamples];
 
 // The request the game thread posts (a few strings and a counter: never the file, never a read)

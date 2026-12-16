@@ -1,5 +1,74 @@
 # PSP port status
 
+## Handoff 2026-12-16 (third PPSSPP pass: in-game menus reachable, palettized textures, interior lighting, race preview, 2 cells fit)
+
+User feedback from another PPSSPP play session: (1) the stats menu cannot be opened in play, and all menus should be
+reachable; (2) textures still pop/disappear while walking; (3) the strange black triangle "shadow" on walls is still
+there; (4) the character is not visible during customization. **L2 PASS; L3 PPSSPP re-checked; L4/L5 NOT RUN.**
+
+Root causes and fixes
+- **All in-game menus reachable** (`source/psp/cell_runtime.cpp`): the 3DS opens Items / Magic / Journal / Map / Stats /
+  Rest from the touch HUD (`mwgui/hud.cpp`), which the PSP has no screen for; the PSP game menu only offered
+  Return/New/Save/Load/Options/Quit, and Stats/Journal/Map/Magic had no way in at all (only force-screen). The in-game
+  game menu is now two columns of six: left = Items, Magic, Journal, Map, Stats, Rest with the 3DS's enabling rules
+  (`w.menusEnabled` bits, `!journal.empty()`, `restEnabled()`); right = Return, Save, Load, Options, New, Quit. Up/down
+  moves in a column, left/right changes column, CROSS SELECT / CIRCLE RETURN hints at the foot. Screens opened from the menu return
+  to it (`s_hubBack`), the rest screen closes the menu first so `openRest`'s refusal notice shows on the HUD. Verified
+  with scripted PPSSPP runs: Items (inventory), Magic, Map, Stats and Rest opened from the menu (`menu: opened screen
+  4/19/20/6/..`), screenshots `/tmp/ui-items-menu.png`, `/tmp/ui-map-menu.png`, `/tmp/ui-stats-menu2.png`,
+  `/tmp/ui-magic-menu.png`, `/tmp/ui-rest-menu2.png`.
+- **Texel formats halve the town's texture bytes** (`tools/convert/textures.py`, `tools/convert/texencode.py`): the PSP
+  profile now encodes world textures as PTX1 format 3 (8-bit indices + 256-entry RGBA8888 palette, the GE's T8+CLUT)
+  instead of 16-bit RGB565/RGBA4444; `PSP_ENCODE_VERSION` is 4 so an old cache re-encodes. `palettize.py` still
+  converts existing packages in place. Seyda Neen `ext_m2_m9`: **4,844 KB -> 2,655 KB**, 0 missing / 0 deferred
+  (was 67 deferred, 1,377 KB short); the ship 2,115 -> 1,165 KB; the neighbour `ext_m2_m10` 1,210 KB. No texture is
+  deferred or dropped in the town now, so nothing is evicted/re-read as the player walks (the popping). The host test
+  `tools/test/psp_texture_profile.py` gained indexed-format tests (L1 PASS, 6 tests).
+- **Interior lighting** (`source/psp/cell_renderer.cpp`): the converter bakes the cell ambient+sun into gamma-space
+  bytes multiplied by the NIF's own dark vertex colours; OpenMW renders lighting in linear RGB and encodes to sRGB,
+  and the 3DS shader applies Auto gamma (lift 2.0 in a lit room), so the PSP's raw baked bytes left the office/ship
+  walls far darker than either, the dark facets reading as black wedges. Interior cells (not Mournhold's sky cells)
+  now pass vertex colours through a 256-entry `c^(1/2)` LUT (`kInteriorLightGamma = 2.0f`, same as the 3DS lift 2.0,
+  close to OpenMW's linear->sRGB). Outdoors is unchanged (day already exposed, night stays dark). Verified: office
+  interior `/tmp/ui-office.png` (plaster walls readable, no black facets), ship hold `/tmp/ui-ship-gamma.png`.
+- **Character preview on the race screen**: the PSP `drawPspRace` panels covered x 14..466 (only a 6 px gap), so the
+  3D face preview behind them was invisible. New layout: race list left (4..154), a framed preview window at the
+  screen centre (165..315 x 6..222, left un-dimmed) showing the body built by `PlayerBody` for the race/sex/face/hair,
+  details + appearance rows right (319..476), hints under the preview. The nub now turns the preview
+  (`previewSpin += stick_x * 2.6 * dt`, as the 3DS C-stick). `previewFace` is set by the shared character update
+  (`previewFace = screen == SCR_RACE`), which already ran in the PSP loop. Verified with `mwpsp-force-screen.txt: race`
+  and a nub step (turned side view): `/tmp/ui-race-final2.png`; `playerbody: redguard male, 27 meshes` in the log.
+- **Two cells fit in the 18.2 MB user heap** (`source/mwrender/animation.cpp`, `source/psp/cell_renderer.cpp`,
+  `source/mwsound/soundmanager_psp.cpp`): with palettized textures the neighbour `ext_m2_m10` now loads
+  (`cell: ext_m2_m10.cel: 177 batches ... 0 missing, 0 deferred`), but the steady state was 18,121 KB used of 18,176
+  available. The missing ~2.7 MB was the **animation skeletons**: each shared humanoid skeleton is ~1 MB of keyframes
+  (64k rotation + 18k translation keys; `skel_0`, `skel_1`) and the first-person skeleton 602 KB; they stay resident
+  while any loaded actor uses them. A PSP-only load-time key simplification (greedy chord test: keep a key only if
+  the interpolation error exceeds 1.2 degrees of rotation / 0.35 units of translation, or 1.5 s without a key; the
+  parser's existing quantised RotKey / VecKey data) cuts `skel_0` 1,042 -> 418 KB, `skel_1` 1,037 -> 418 KB and the
+  view-model skeleton 602 -> 236 KB (~1.6 MB saved, sampled result identical within the tolerances). Also: the
+  transparent queue 1,024 -> 512 entries (`kMaxTransparentDraws`, -112 KB static BSS; no overflow logged in town), the
+  music read buffer 8 -> 4 blocks (-32 KB static). Result in the 2-cell town (both cells, 866-925 KB sounds, HUD, two
+  icon pages): `Seyda Neen entered, 1008-1072 KB linear free`, no `no block of ...` failures, no failed icon pages,
+  holding 60 fps in PPSSPP standing (was: heap full, 244-285 KB sound loads and UI icon pages failing).
+
+Verified in PPSSPP on the 57-cell 128-texel package `/tmp/mwpsp-psp128` (palettized in place with `palettize.py`
+before the run; the converter now produces the same on a fresh conversion). The office build ran 60 fps standing.
+Not re-run: full 20 s ship-hold + door travel flow with the final build (earlier pass verified travel 0 missing /
+0 deferred); real PSP L4/L5 remains pending.
+
+Known remaining: walking the town still re-expands the 130 of 336 town static batches (598 KB) over the 1.5 MB
+static-cache limit each frame, and a loaded neighbour cell's batches are never cached (expanded every frame: PPSSPP
+`expand` 25-28 ms in `ext_m2_m9`, 70-90 ms while `ext_m2_m9` is the neighbour of `ext_m2_m10`, 10-20 fps while
+walking in the 2-cell state); that is the next performance item (per-cell cache or multi-cell cache indexing, or
+compacting the cached vertex to 16 bits). The new EBOOTs are staged at `/tmp/mwpsp-psp-import/`: `EBOOT.PBP` release
+2,552,528 B sha256 `a7ecbcbd4788896ec24002cf1a947713357e469ede8b4f495b319688dced8d4f` (0 verification-hook strings),
+`EBOOT-profile.PBP` 2,564,560 B sha256 `e422d8b185abac9de2c36f875b74fdc0906d31e9299faf991c83d74fc0ae5074` (PROFILE=1,
+512 KiB log). Host checks: `tools/test/psp_texture_profile.py` 6 tests OK, `tools/test/psp_asset_manifest.py` OK,
+`psp_asset_manifest` validator PASS on the palettized package. The Memory Stick was not mounted this session, so the
+user's on-stick package still needs `palettize.py` on its `data/` (or a fresh conversion with `MW3DS_PROFILE=psp`)
+to get the 0-deferred town.
+
 ## Handoff 2026-12-16 (second PPSSPP pass: white town textures on travel, interior black wedges, hint badges, music)
 
 User feedback from a manual PPSSPP play session: buttons and their boxes still mismatched; a polygon-shadow artifact in

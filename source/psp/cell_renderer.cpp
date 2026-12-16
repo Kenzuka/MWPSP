@@ -85,7 +85,7 @@ inline void profAdd(int part, std::uint32_t& since)
 }
 constexpr size_t kFrameGeometryBytes = 2 * 1024 * 1024;
 constexpr size_t kStaticGeometryLimit = 3 * kFrameGeometryBytes / 4;
-constexpr unsigned int kMaxTransparentDraws = 1024;
+constexpr unsigned int kMaxTransparentDraws = 512;
 constexpr unsigned int kMaxParticleSprites = 400;
 
 struct GuVertex
@@ -181,6 +181,25 @@ void setTexture(const PlatformTexture* texture, const CellBatch& batch)
 // the cell's dim ambient; clamping the per-vertex colour keeps the shading gradient but removes the black wedges.
 constexpr int kInteriorMinVertexLight = 24;
 int s_interiorFloor;
+// Interiors: the baked vertex light is lifted by a gamma curve (c^(1/2), the 3DS shader's Auto gamma at its lit-room
+// lift of 2.0, and close to OpenMW's lighting in linear RGB encoded to sRGB). The converter bakes the cell ambient and
+// sun into gamma-space bytes; multiplying the dim interior ambient by the NIF's own dark vertex colours left the
+// ship and the census office far darker than the original, dark facets reading as black wedges. Outdoors the day is
+// already exposed and the night must stay dark, so the lift is for interiors only (not the Mournhold sky cells).
+constexpr float kInteriorLightGamma = 2.0f;
+unsigned char s_lightLut[256];
+bool s_lightLutReady;
+bool s_interiorLift;
+
+void buildLightLut()
+{
+	for (int i = 0; i < 256; ++i)
+	{
+		const float v = powf(i / 255.0f, 1.0f / kInteriorLightGamma);
+		s_lightLut[i] = static_cast<unsigned char>(std::min(255.0f, v * 255.0f + 0.5f));
+	}
+	s_lightLutReady = true;
+}
 
 float s_sideNow[4] = { 0.0f, 0.0f, 0.0f, 0.0f };   // rgb on a wall facing the sun, w +1 east / -1 west
 float s_landNow[3] = { 1.0f, 1.0f, 1.0f };          // daylight land tint (1: no lamps needed)
@@ -267,6 +286,14 @@ void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const flo
 		for (int c = 0; c < 3; ++c)
 			if (rgba[c] < s_interiorFloor)
 				rgba[c] = static_cast<unsigned char>(s_interiorFloor);
+	}
+	if (s_interiorLift)
+	{
+		if (!s_lightLutReady)
+			buildLightLut();
+		unsigned char* rgba = reinterpret_cast<unsigned char*>(&out.color);
+		for (int c = 0; c < 3; ++c)
+			rgba[c] = s_lightLut[rgba[c]];
 	}
 }
 
@@ -1413,7 +1440,9 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	s_sideNow[0] = s_sideNow[1] = s_sideNow[2] = s_sideNow[3] = 0.0f;
 	s_landNow[0] = s_landNow[1] = s_landNow[2] = 1.0f;
 	// (interior cells only: the sky cells are lit like outdoors and keep their night darkness)
-	s_interiorFloor = (cell.flags & CELL_INTERIOR) ? kInteriorMinVertexLight : 0;
+	const bool skyCell = (cell.flags & CELL_INTERIOR) && (cell.flags & CELL_SKY);
+	s_interiorFloor = (cell.flags & CELL_INTERIOR) && !skyCell ? kInteriorMinVertexLight : 0;
+	s_interiorLift = (cell.flags & CELL_INTERIOR) && !skyCell;
 	if (world && cell.underSky() && world->game.hasWeather)
 	{
 		world->sunSide(s_sideNow);

@@ -16,7 +16,7 @@ import mwfiles
 ENCODE_VERSION = 1
 # PTX1 type 2 payloads are PSP GE ABGR4444; bump this independently so PSP's
 # converted texture cache is refreshed without invalidating the 3DS cache.
-PSP_ENCODE_VERSION = 3
+PSP_ENCODE_VERSION = 4
 # A texture under this many texels on a side keeps one level. A strip (a step's edge, a moulding, a column: 128 x 32,
 # 32 x 256) had three, each unlike the next, and the console showed a step's face split between two of them, its
 # ETC1 blocks shifted along the triangle's edge (the Redoran steps, Fort Frostmoth's gate). At 2 to 4 KB it sits in the
