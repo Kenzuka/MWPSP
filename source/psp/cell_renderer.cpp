@@ -176,6 +176,12 @@ void setTexture(const PlatformTexture* texture, const CellBatch& batch)
 //    colour; it is added in the share the hour's land tint no longer covers.
 // The PSP GE has no programmable vertex shader, so bake both into the expanded/cached vertex colours here. A cached
 // cell is rebuilt when the sun's side light or the land tint changes materially (see pspRenderCellBatches).
+// Interiors: the lowest baked vertex light the GE is given. The NIF vertex colours of some big static surfaces (the
+// ship hold's hull, painted to black at its rim) left whole triangles pure black once multiplied by the texture and
+// the cell's dim ambient; clamping the per-vertex colour keeps the shading gradient but removes the black wedges.
+constexpr int kInteriorMinVertexLight = 24;
+int s_interiorFloor;
+
 float s_sideNow[4] = { 0.0f, 0.0f, 0.0f, 0.0f };   // rgb on a wall facing the sun, w +1 east / -1 west
 float s_landNow[3] = { 1.0f, 1.0f, 1.0f };          // daylight land tint (1: no lamps needed)
 float s_cachedSide[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -255,6 +261,13 @@ void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const flo
 				rgba[c] = static_cast<unsigned char>(std::min(255.0f, rgba[c] + lit));
 		}
 	}
+	if (s_interiorFloor > 0)
+	{
+		unsigned char* rgba = reinterpret_cast<unsigned char*>(&out.color);
+		for (int c = 0; c < 3; ++c)
+			if (rgba[c] < s_interiorFloor)
+				rgba[c] = static_cast<unsigned char>(s_interiorFloor);
+	}
 }
 
 // (the sky dome is drawn with the depth test off, around the camera: it must not write depth either, or it fills the
@@ -291,6 +304,7 @@ inline size_t alignGeometry(size_t value, size_t alignment)
 // skipped instead of flushing the GE list mid-pass: splitting the list while that target is bound loses the map
 // pass's output from VRAM (seen on the emulator; the target read back zeroed). The next pass gets the space back.
 bool s_mapNoFlush;
+
 
 // The batches whose vertices (and UVs) never change: not a flipbook sheet, not scrolling water or lava.
 bool staticBatch(const CellBatch& batch)
@@ -1398,6 +1412,8 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	// The hour's side light and land tint (World::sunSide/daylight), as the 3DS shader gets them every frame.
 	s_sideNow[0] = s_sideNow[1] = s_sideNow[2] = s_sideNow[3] = 0.0f;
 	s_landNow[0] = s_landNow[1] = s_landNow[2] = 1.0f;
+	// (interior cells only: the sky cells are lit like outdoors and keep their night darkness)
+	s_interiorFloor = (cell.flags & CELL_INTERIOR) ? kInteriorMinVertexLight : 0;
 	if (world && cell.underSky() && world->game.hasWeather)
 	{
 		world->sunSide(s_sideNow);
@@ -1589,7 +1605,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_FOG);
 	sceGuDepthMask(GU_FALSE);
-	sceGuDisable(GU_CLIP_PLANES);
+	sceGuEnable(GU_CLIP_PLANES);
 	profAdd(PSP_RP_TAIL, since);
 	return draws;
 }

@@ -9,6 +9,7 @@ bool audioInit(const char* dataDir);
 void audioExit();
 unsigned audioCacheBytes();                       // sounds held (linear memory)
 void audioCacheClear();                           // sounds freed (a session ending)
+void audioCacheTrim();                            // sounds no voice is playing let go (a cell change: the room for the next)
 bool audioEnabled();
 
 int audioStartedCount(const std::string& file);   // sounds of this file started so far

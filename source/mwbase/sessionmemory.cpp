@@ -11,9 +11,7 @@
 #include "components/debug/profile.hpp"
 #include "mwbase/session.hpp"
 #include "mwbase/sessionhelpers.hpp"
-#if !defined(PSP)
 #include "mwsound/soundmanagerimp.hpp"
-#endif
 #include "platform/cellarena.hpp"
 #include "platform/memstat.hpp"
 #include "mwworld/worldimp.hpp"
@@ -90,10 +88,13 @@ void Session::cleanForLoad()
 	#if !defined(PSP)
 	freeMapTiles();
 	#endif
-#if !defined(PSP)
+#if defined(PSP)
+	audioCacheTrim();      // (the sounds of the place left: their PCM held most of the cache; music is untouched)
+#else
 	audioCacheClear();
+	trimSkeletons();       // (PSP: skeletons are ~15 KB and shared by all humanoids; trimming before the load made
+	                       // the next cell's actors re-read them, 1.3 s on the Seyda Neen travel; trimmed after instead)
 #endif
-	trimSkeletons();
 	Atom::prefill();
 	logf("memory: cleaned for the load: heap used %d KB (was %d KB), biggest free block %u KB", mallinfo().uordblks / 1024, before,
 		(unsigned)(heapLargestBlock() / 1024));

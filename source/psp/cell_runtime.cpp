@@ -425,7 +425,9 @@ int uiButtonToken(const char* token, int length)
 
 void uiButtonBadge(int button, float x, float y)
 {
-	const float w = 12.0f, h = 12.0f;
+	// (the Magic Cards glyphs are 12-15 px tall at scale 1.0 with bearY 2: a hint line's letters sit at y+2..y+17.
+	// The old 12x12 box with its letter at x+3.5, y+2 stuck out to the right and below the box it belonged to.)
+	const float w = 16.0f, h = 16.0f;
 	unsigned bg = GU_RGBA(70, 62, 52, 235);
 	switch (button)
 	{
@@ -438,38 +440,44 @@ void uiButtonBadge(int button, float x, float y)
 	}
 	uiRect(x, y + 1.0f, w, h, bg);
 	const unsigned fg = GU_RGBA(255, 248, 232, 255);
+	const float cx = x + w * 0.5f, cy = y + 1.0f + h * 0.5f;
+	auto letter = [&](const char* text)
+	{
+		const float tw = pspUiTextWidthScaled(text, 1.0f);
+		uiTextRaw(text, x + (w - tw) * 0.5f, y, fg);     // same baseline as the neighbouring hint words
+	};
 	switch (button)
 	{
-	case UI_CROSS: uiTextRaw("X", x + 3.5f, y + 2.0f, fg); break;
-	case UI_CIRCLE: uiTextRaw("O", x + 3.5f, y + 2.0f, fg); break;
+	case UI_CROSS: letter("X"); break;
+	case UI_CIRCLE: letter("O"); break;
+	case UI_L: letter("L"); break;
+	case UI_R: letter("R"); break;
+	case UI_START: letter("S"); break;
+	case UI_SELECT: letter("s"); break;
 	case UI_SQUARE:
-		uiRect(x + 3.5f, y + 4.0f, 7.0f, 1.0f, fg);
-		uiRect(x + 3.5f, y + 9.0f, 7.0f, 1.0f, fg);
-		uiRect(x + 3.5f, y + 4.0f, 1.0f, 6.0f, fg);
-		uiRect(x + 9.5f, y + 4.0f, 1.0f, 6.0f, fg);
+		uiRect(cx - 5.0f, cy - 5.0f, 10.0f, 1.0f, fg);
+		uiRect(cx - 5.0f, cy + 4.0f, 10.0f, 1.0f, fg);
+		uiRect(cx - 5.0f, cy - 5.0f, 1.0f, 10.0f, fg);
+		uiRect(cx + 4.0f, cy - 5.0f, 1.0f, 10.0f, fg);
 		break;
 	case UI_TRIANGLE:
-		uiTriangle(x + 3.0f, y + 9.0f, x + 9.0f, y + 9.0f, x + 6.0f, y + 3.0f, fg);
+		uiTriangle(cx - 5.0f, cy + 4.0f, cx + 5.0f, cy + 4.0f, cx, cy - 5.0f, fg);
 		break;
-	case UI_L: uiTextRaw("L", x + 3.5f, y + 2.0f, fg); break;
-	case UI_R: uiTextRaw("R", x + 3.5f, y + 2.0f, fg); break;
-	case UI_START: uiTextRaw("S", x + 3.5f, y + 2.0f, fg); break;
-	case UI_SELECT: uiTextRaw("s", x + 3.5f, y + 2.0f, fg); break;
 	case UI_DPAD:
-		uiRect(x + 2.5f, y + 5.0f, 7.0f, 3.0f, fg);
-		uiRect(x + 4.5f, y + 3.0f, 3.0f, 7.0f, fg);
+		uiRect(cx - 5.0f, cy - 1.5f, 10.0f, 3.0f, fg);
+		uiRect(cx - 1.5f, cy - 5.0f, 3.0f, 10.0f, fg);
 		break;
 	case UI_LEFT:
-		uiTriangle(x + 9.0f, y + 3.0f, x + 9.0f, y + 9.0f, x + 3.0f, y + 6.0f, fg);
+		uiTriangle(cx + 5.0f, cy - 5.0f, cx + 5.0f, cy + 5.0f, cx - 4.0f, cy, fg);
 		break;
 	case UI_RIGHT:
-		uiTriangle(x + 3.0f, y + 3.0f, x + 3.0f, y + 9.0f, x + 9.0f, y + 6.0f, fg);
+		uiTriangle(cx - 5.0f, cy - 5.0f, cx - 5.0f, cy + 5.0f, cx + 4.0f, cy, fg);
 		break;
 	case UI_UP:
-		uiTriangle(x + 3.0f, y + 9.0f, x + 9.0f, y + 9.0f, x + 6.0f, y + 3.0f, fg);
+		uiTriangle(cx - 5.0f, cy + 4.0f, cx + 5.0f, cy + 4.0f, cx, cy - 5.0f, fg);
 		break;
 	case UI_DOWN:
-		uiTriangle(x + 3.0f, y + 3.0f, x + 9.0f, y + 3.0f, x + 6.0f, y + 9.0f, fg);
+		uiTriangle(cx - 5.0f, cy - 4.0f, cx + 5.0f, cy - 4.0f, cx, cy + 5.0f, fg);
 		break;
 	default: break;
 	}
@@ -514,8 +522,8 @@ bool uiTextWithButtons(const char* text, float x, float y, unsigned color)
 			const int button = uiButtonToken(start, static_cast<int>(p - start));
 			if (button >= 0)
 			{
-				uiButtonBadge(button, at, y + 1.0f);
-				at += 16.0f;
+				uiButtonBadge(button, at, y);
+				at += 18.0f;
 			}
 			else
 			{
@@ -2151,7 +2159,7 @@ void drawPspMap()
 		uiRect(0.0f, 0.0f, 480.0f, 42.0f, GU_RGBA(20, 16, 12, 225));
 		uiRect(0.0f, 232.0f, 480.0f, 40.0f, GU_RGBA(20, 16, 12, 225));
 		uiText("WORLD MAP", 34.0f, 15.0f, GU_RGBA(239, 211, 157, 255));
-		uiText("DPAD PAN L/R ZOOM TRI CENTER", 34.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
+		uiText("DPAD PAN L/R ZOOM TRI CENTER", 34.0f, 236.0f, GU_RGBA(205, 184, 145, 255));
 		uiText("SQUARE LOCAL MAP", 34.0f, 254.0f, GU_RGBA(205, 184, 145, 255));
 		uiText("O BACK", 400.0f, 254.0f, GU_RGBA(205, 184, 145, 255));
 		sceGuEnable(GU_DEPTH_TEST);
@@ -2230,7 +2238,7 @@ void drawPspMap()
 	uiRect(0.0f, 232.0f, 480.0f, 40.0f, GU_RGBA(20, 16, 12, 225));
 	uiText(interior ? "LOCAL INTERIOR MAP" : "LOCAL EXTERIOR MAP", 34.0f, 15.0f,
 		GU_RGBA(239, 211, 157, 255));
-	uiText("DPAD PAN L/R ZOOM TRI CENTER", 34.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("DPAD PAN L/R ZOOM TRI CENTER", 34.0f, 236.0f, GU_RGBA(205, 184, 145, 255));
 	uiText(world.game.map.file.empty() ? "O BACK" : "SQUARE WORLD MAP", 34.0f, 254.0f,
 		GU_RGBA(205, 184, 145, 255));
 	if (!world.game.map.file.empty())
@@ -2352,34 +2360,36 @@ void drawPspNameEntry()
 	uiRect(52.0f, 14.0f, 376.0f, 250.0f, GU_RGBA(37, 30, 22, 255));
 	uiRect(52.0f, 14.0f, 376.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	const char* prompt = s_session.wantText == Session::TEXT_SEARCH ? "JOURNAL SEARCH" : "WHAT IS YOUR NAME";
-	uiText(prompt, 78.0f, 32.0f, GU_RGBA(239, 211, 157, 255));
-	uiRect(78.0f, 54.0f, 324.0f, 22.0f, GU_RGBA(12, 10, 8, 255));
+	uiText(prompt, 78.0f, 28.0f, GU_RGBA(239, 211, 157, 255));
+	uiRect(78.0f, 50.0f, 324.0f, 22.0f, GU_RGBA(12, 10, 8, 255));
 	const std::string shownName = s_nameBuffer.empty() ? "_" : s_nameBuffer;
-	uiText(shownName.c_str(), 86.0f, 58.0f, GU_RGBA(255, 242, 211, 255));
+	uiText(shownName.c_str(), 86.0f, 54.0f, GU_RGBA(255, 242, 211, 255));
 	const unsigned int labelColor = GU_RGBA(205, 184, 145, 255);
 	const unsigned int selectedColor = GU_RGBA(255, 242, 211, 255);
-	// (the twenty-six letters in six columns; space, delete and done as their own wide buttons beneath them)
+	// (the twenty-six letters in six columns; space, delete and done as their own wide buttons beneath them, with the
+	// hint row of 16 px badges kept inside the panel's bottom edge)
 	for (int i = 0; i < 29; ++i)
 	{
 		if (i < 26)
 		{
 			const int row = i / 6, column = i % 6;
 			const float x = 78.0f + column * 53.0f;
-			const float y = 86.0f + row * 27.0f;
-			uiRect(x, y, 49.0f, 23.0f, i == s_nameCursor ? GU_RGBA(77, 59, 34, 255) : GU_RGBA(26, 22, 17, 255));
+			const float y = 82.0f + row * 26.0f;
+			uiRect(x, y, 49.0f, 22.0f, i == s_nameCursor ? GU_RGBA(77, 59, 34, 255) : GU_RGBA(26, 22, 17, 255));
 			const char label[2] = { static_cast<char>('A' + i), 0 };
 			// (raw: the badge parser turns the letters L and R into controller badges)
-			uiTextRaw(label, x + 19.0f, y + 4.0f, i == s_nameCursor ? selectedColor : labelColor);
+			uiTextRaw(label, x + 19.0f, y + 3.0f, i == s_nameCursor ? selectedColor : labelColor);
 			continue;
 		}
 		const float x = 78.0f + (i - 26) * 110.0f;
-		const float y = 221.0f;
-		uiRect(x, y, 104.0f, 23.0f, i == s_nameCursor ? GU_RGBA(77, 59, 34, 255) : GU_RGBA(26, 22, 17, 255));
+		const float y = 214.0f;
+		uiRect(x, y, 104.0f, 22.0f, i == s_nameCursor ? GU_RGBA(77, 59, 34, 255) : GU_RGBA(26, 22, 17, 255));
 		const char* label = i == 26 ? "SPACE" : i == 27 ? "DELETE" : "DONE";
-		uiTextRaw(label, x + 52.0f - static_cast<float>(std::strlen(label)) * 6.0f, y + 4.0f,
+		const float lw = pspUiTextWidth(label);
+		uiTextRaw(label, x + (104.0f - lw) * 0.5f, y + 3.0f,
 			i == s_nameCursor ? selectedColor : labelColor);
 	}
-	uiText("CROSS CHOOSE   START DONE", 78.0f, 250.0f, labelColor);
+	uiText("CROSS CHOOSE   START DONE", 78.0f, 240.0f, labelColor);
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -2724,8 +2734,8 @@ void drawPspRace(Session& session)
 	}
 	sceGuScissor(0, 0, 480, 272);
 	sceGuDisable(GU_SCISSOR_TEST);
-	uiText("UP/DOWN RACE", 24.0f, 216.0f, labelColor);
-	uiText("CROSS OK", 24.0f, 232.0f, labelColor);
+	uiText("UP/DOWN RACE", 24.0f, 210.0f, labelColor);
+	uiText("CROSS OK", 24.0f, 228.0f, labelColor);
 	// right: the selected race's details and the appearance rows
 	uiRect(214.0f, 24.0f, 252.0f, 224.0f, GU_RGBA(37, 30, 22, 238));
 	uiRect(214.0f, 24.0f, 252.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
@@ -2818,10 +2828,10 @@ void drawPspRace(Session& session)
 	std::snprintf(faceHair, sizeof(faceHair), "FACE %d / %d    HAIR %d / %d",
 		headCount ? headIndex + 1 : 0, headCount, hairCount ? hairIndex + 1 : 0, hairCount);
 	uiTextScaled(faceHair, 224.0f, 170.0f, 0.85f, selectedColor);
-	uiTextScaled(female ? "SEX  FEMALE" : "SEX  MALE", 224.0f, 183.0f, 0.85f, selectedColor);
-	uiText("LEFT/RIGHT FACE  L/R HAIR", 224.0f, 198.0f, labelColor);
-	uiText("SQUARE MALE  TRIANGLE FEMALE", 224.0f, 211.0f, labelColor);
-	uiText("CROSS OK", 224.0f, 224.0f, labelColor);
+	uiTextScaled(female ? "SEX  FEMALE" : "SEX  MALE", 224.0f, 182.0f, 0.85f, selectedColor);
+	uiText("LEFT/RIGHT FACE  L/R HAIR", 224.0f, 194.0f, labelColor);
+	uiText("SQUARE MALE  TRIANGLE FEMALE", 224.0f, 212.0f, labelColor);
+	uiText("CROSS OK", 224.0f, 230.0f, labelColor);
 	sceGuDisable(GU_BLEND);
 	sceGuEnable(GU_DEPTH_TEST);
 }
@@ -3463,8 +3473,8 @@ void drawPspBarter(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 20.0f, 424.0f, 232.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 20.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
+	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	uiText(merchant.c_str(), 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	uiText(session.barterSell ? "SELL  (L/R BUY)" : "BUY  (L/R SELL)", 46.0f, 52.0f,
 		GU_RGBA(255, 242, 211, 255));
@@ -3507,8 +3517,8 @@ void drawPspBarter(Session& session)
 	}
 	else
 	{
-		uiText("CROSS ADD/EDIT  LEFT/RIGHT HAGGLE", 46.0f, 226.0f, GU_RGBA(205, 184, 145, 255));
-		uiText("TRIANGLE OFFER  SQUARE CLEAR  CIRCLE DONE", 46.0f, 240.0f,
+		uiText("CROSS ADD/EDIT  LEFT/RIGHT HAGGLE", 46.0f, 224.0f, GU_RGBA(205, 184, 145, 255));
+		uiText("TRIANGLE OFFER  SQUARE CLEAR  CIRCLE DONE", 46.0f, 242.0f,
 			GU_RGBA(205, 184, 145, 255));
 	}
 	sceGuEnable(GU_DEPTH_TEST);
@@ -3706,8 +3716,8 @@ void drawPspPersuade(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 20.0f, 424.0f, 232.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 20.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
+	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	uiText("PERSUASION", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	const std::string disposition = "DISPOSITION " + std::to_string(session.w.disposition(session.dlg.ref));
 	uiText(disposition.c_str(), 280.0f, 35.0f, GU_RGBA(205, 184, 145, 255));
@@ -3738,8 +3748,8 @@ void drawPspSpellShop(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 20.0f, 424.0f, 232.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 20.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
+	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	uiText("SPELLS", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	char gold[32];
 	snprintf(gold, sizeof(gold), "GOLD %d", session.w.itemCount("gold_001"));
@@ -3765,7 +3775,7 @@ void drawPspSpellShop(Session& session)
 		uiText(priceText.c_str(), 394.0f, y, GU_RGBA(205, 184, 145, 255));
 	}
 	uiText("CROSS LEARN SELECTED SPELL", 46.0f, 224.0f, GU_RGBA(205, 184, 145, 255));
-	uiText("UP/DOWN CHOOSE  CIRCLE DONE", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("UP/DOWN CHOOSE  CIRCLE DONE", 46.0f, 242.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -3781,8 +3791,8 @@ void drawPspTraining(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 20.0f, 424.0f, 232.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 20.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
+	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	uiText("TRAINING", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	char gold[32];
 	snprintf(gold, sizeof(gold), "GOLD %d", session.w.itemCount("gold_001"));
@@ -3807,7 +3817,7 @@ void drawPspTraining(Session& session)
 		uiText(price.c_str(), 385.0f, y, GU_RGBA(205, 184, 145, 255));
 	}
 	uiText("CROSS TRAIN ONE POINT", 46.0f, 224.0f, GU_RGBA(205, 184, 145, 255));
-	uiText("UP/DOWN CHOOSE  CIRCLE DONE", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("UP/DOWN CHOOSE  CIRCLE DONE", 46.0f, 242.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -3826,8 +3836,8 @@ void drawPspRepair(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 20.0f, 424.0f, 232.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 20.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
+	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	if (session.repairRef >= 0)
 		uiText("SMITH REPAIR", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	else
@@ -3992,8 +4002,8 @@ void drawPspEnchant(Session& session)
 	row(5, 189, "NAME", name);
 	row(6, 205, session.enchanterRef >= 0 ? "BUY" : "ENCHANT", session.enchanterRef >= 0
 		? std::to_string(calc.price) + "G" : "Attempt creation");
-	uiText("UP/DOWN FOCUS  L/R EFFECT  LEFT/RIGHT EDIT", 28.0f, 222.0f, GU_RGBA(175, 159, 134, 255));
-	uiText("SQUARE FIELD  CROSS CHOOSE  TRIANGLE REMOVE  CIRCLE BACK", 28.0f, 236.0f,
+	uiText("UP/DOWN FOCUS  L/R EFFECT  LEFT/RIGHT EDIT", 28.0f, 219.0f, GU_RGBA(175, 159, 134, 255));
+	uiText("SQUARE FIELD  CROSS CHOOSE  TRIANGLE REMOVE  CIRCLE BACK", 28.0f, 237.0f,
 		GU_RGBA(175, 159, 134, 255));
 	if (session.makePick)
 	{
@@ -4080,8 +4090,8 @@ void drawPspSpellmake(Session& session)
 	uiText((std::string("EDIT ") + editFields[s_enchantEditField]).c_str(),
 		300.0f, 204.0f, GU_RGBA(158, 143, 119, 255));
 	uiText("CROSS ADD / RENAME / BUY  UP/DOWN FOCUS  L/R EFFECT  SQUARE FIELD",
-		28.0f, 224.0f, GU_RGBA(175, 159, 134, 255));
-	uiText("LEFT/RIGHT EDIT  TRIANGLE REMOVE  CIRCLE BACK", 28.0f, 238.0f, GU_RGBA(175, 159, 134, 255));
+		28.0f, 221.0f, GU_RGBA(175, 159, 134, 255));
+	uiText("LEFT/RIGHT EDIT  TRIANGLE REMOVE  CIRCLE BACK", 28.0f, 239.0f, GU_RGBA(175, 159, 134, 255));
 	if (session.makePick)
 	{
 		const int count = session.makePick == 1 ? 27 : 8;
@@ -4147,8 +4157,8 @@ void drawPspContainer(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 20.0f, 424.0f, 232.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 20.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
+	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	uiText(title.c_str(), 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	if (canPut)
 	{
@@ -4200,7 +4210,7 @@ void drawPspContainer(Session& session)
 		46.0f, 224.0f, GU_RGBA(205, 184, 145, 255));
 	uiText(corpse ? "SQUARE TAKE ALL  TRIANGLE DISPOSE  CIRCLE CLOSE" :
 		(putting ? "CIRCLE CLOSE" : "SQUARE TAKE ALL  CIRCLE CLOSE"),
-		46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
+		46.0f, 242.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -4212,8 +4222,8 @@ void drawPspInventory(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 20.0f, 424.0f, 232.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 20.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
+	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	uiText("INVENTORY", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	static const char* const tabKeys[5] = { "salltab", "sweapontab", "sappareltab", "smagictab", "smisctab" };
 	static const char* const tabNames[5] = { "All", "Weapon", "Apparel", "Magic", "Misc" };
@@ -4254,8 +4264,8 @@ void drawPspInventory(Session& session)
 			uiText(details, 48.0f, 203.0f, GU_RGBA(205, 184, 145, 255));
 		}
 	}
-	uiText("CROSS USE  SQUARE DROP  TRI ENCHANT", 46.0f, 219.0f, GU_RGBA(205,184,145,255));
-	uiText("L+DPAD QUICKKEY  L+TRI CHARGE  CIRCLE BACK", 46.0f, 234.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("CROSS USE  SQUARE DROP  TRI ENCHANT", 46.0f, 218.0f, GU_RGBA(205,184,145,255));
+	uiText("L+DPAD QUICKKEY  L+TRI CHARGE  CIRCLE BACK", 46.0f, 236.0f, GU_RGBA(205, 184, 145, 255));
 	if (session.dropCounting)
 	{
 		const bool hasSelection = !rows.empty() && s_inventoryFocus >= 0 && s_inventoryFocus < static_cast<int>(rows.size());
@@ -4302,8 +4312,8 @@ void drawPspAlchemy(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 20.0f, 424.0f, 232.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 20.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
+	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	uiText("ALCHEMY", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	uiText("INGREDIENTS", 46.0f, 54.0f, s_alchemyPane == 0 ? GU_RGBA(255,242,211,255) : GU_RGBA(205,184,145,255));
 	uiText("MORTAR / PESTLE", 269.0f, 54.0f, quality[0] > 0.0f ? GU_RGBA(205,184,145,255) : GU_RGBA(190,100,84,255));
@@ -4350,7 +4360,7 @@ void drawPspAlchemy(Session& session)
 		if (effect.size() > 26) effect.resize(26);
 		uiText(effect.c_str(), 260.0f, 207.0f, GU_RGBA(205,184,145,255));
 	}
-	uiText("LEFT/RIGHT PANE  CROSS ADD/REMOVE", 46.0f, 230.0f, GU_RGBA(205,184,145,255));
+	uiText("LEFT/RIGHT PANE  CROSS ADD/REMOVE", 46.0f, 224.0f, GU_RGBA(205,184,145,255));
 	uiText("TRI BREW   CIRCLE BACK", 46.0f, 242.0f, GU_RGBA(205,184,145,255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
@@ -4385,8 +4395,8 @@ void drawPspRecharge(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 20.0f, 424.0f, 232.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 20.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
+	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	uiText("RECHARGE ENCHANTED ITEM", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	const Object* gemObject = session.w.game.object(session.w.inventory[gem].id);
 	const std::string gemLabel = (gemObject ? gemObject->name.str() : session.w.inventory[gem].id)
@@ -4817,8 +4827,8 @@ void drawPspJournal(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 20.0f, 424.0f, 232.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 20.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
+	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	if (topics)
 		uiText("JOURNAL TOPICS", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	else
@@ -4874,7 +4884,7 @@ void drawPspJournal(Session& session)
 		uiText(entryNo, 322.0f, 35.0f, GU_RGBA(205, 184, 145, 255));
 	}
 	uiText(topics && !s_journalTopicOpen ? "UP DOWN BROWSE CROSS OPEN" : topics ? "L R SCROLL TEXT" : "LEFT RIGHT QUESTLINE UP DOWN ENTRY", 46.0f, 224.0f, GU_RGBA(205, 184, 145, 255));
-	uiText(topics && s_journalTopicOpen ? "CIRCLE BACK TRIANGLE TAB" : !topics && !entryLinks.empty() ? "SQUARE LINK CROSS OPEN" : "SELECT SEARCH  TRIANGLE TAB  CIRCLE BACK", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
+	uiText(topics && s_journalTopicOpen ? "CIRCLE BACK TRIANGLE TAB" : !topics && !entryLinks.empty() ? "SQUARE LINK CROSS OPEN" : "SELECT SEARCH  TRIANGLE TAB  CIRCLE BACK", 46.0f, 242.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 

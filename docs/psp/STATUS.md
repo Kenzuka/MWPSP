@@ -1,5 +1,63 @@
 # PSP port status
 
+## Handoff 2026-12-16 (second PPSSPP pass: white town textures on travel, interior black wedges, hint badges, music)
+
+User feedback from a manual PPSSPP play session: buttons and their boxes still mismatched; a polygon-shadow artifact in
+the ship hold; the whole town white after leaving the ship through the chargen door; popping/disappearing textures
+while walking; outside slow to load. **L2 PASS; L3 PPSSPP re-checked; L4/L5 NOT RUN.**
+
+Root causes and fixes
+- **White town after a door/travel** (`world: entering ext_m2_m9` from the ship): `cellLoadTextures` clamped the town's
+  texture budget to `largestBlock - 2 MiB` while the ship cell and its references were still in memory (1808 KB instead
+  of 4844 KB), deferred 135 of 243 textures, and stored that clamped value as `cell.textureBudget`, so the streaming
+  pass was capped at it for good (white buildings, textures reappearing as the player approached). Fixes:
+  - `Session::finishTravel` on PSP frees the place left before the new cell is read (`elsewhere = true`: `freeAll` +
+    `cleanForLoad` + `linearReclaim`); `cleanForLoad` also trims the sound cache (`audioCacheTrim`, unused sounds only,
+    music untouched) and no longer trims the ~15 KB shared skeletons before a PSP load (that made the arriving actors
+    re-read them: 1.3 s).
+  - `cellLoadTextures` budgets from the heap's **total** free bytes (plus the largest-block probe as a fallback),
+    reserve 384 KB, not 2 MiB; and stores the profile budget in `cell.textureBudget` so an initial clamp can fill up
+    later.
+  - Result (`ext_m2_m9` via the ship door): `texture budget 4912 KB of 6144 KB`, `243/243` textures, **0 missing,
+    0 deferred**, `travel: Seyda Neen in 4493 ms`; the town renders fully textured (no white buildings) and no textures
+    are evicted/re-read while walking.
+- **Black wedges / "polygon shadow" in the ship hold**: the converted hull shape (`tx_wood_hull01`,
+  `In_DE_ship_upperlevel` in `i\in_prison_ship.nif`) has vertex colours painted to (0,0,0) at its rim; OpenMW's formula
+  (verified in its `objects.vert`: `diffuseColor * pointDiffuse + ambientColor * (pointAmbient + sunAmbient)`) matches
+  the converter, so `vcol = 0` gives pure black on large triangles. The PSP renderer now clamps the baked vertex light
+  for **interior cells** to 24/255 (`kInteriorMinVertexLight` in `cell_renderer.cpp`, off for sky/exterior cells):
+  the shading gradient stays, the pure-black triangles are gone (ship turn repro: black pixels 24 % -> 6 %, 17 % -> 2 %,
+  and the ceiling shows continuous wood). Reversible, no package change needed.
+- **Hint badges / boxes** (`uiButtonBadge`): the boxes were 12x12 with the letter drawn at (x+3.5, y+2) using the
+  procedural-font assumption, while Magic Cards glyphs are 12-15 px wide and tall (bearY 2): badge letters stuck out of
+  their squares and hint lines overlapped the panel edges. The badge is now a 16x16 box (y+1..y+17) with the glyph
+  centred on its real advance; all hint lines re-spaced to 18 px for multi-line rows; the service panels (`28,18,
+  424,242`, bottom 260) and the name-entry keyboard (rows moved up, hint at y=240), race screen hints (left
+  210/228, right 194/212/230), map, enchanting, spellmaking, inventory, alchemy, container, barter, spell-shop and
+  training hint rows moved up so every badge sits inside its panel. Verified: name entry, race, inventory, stats, map
+  captures.
+- **Audio**: the music reader gave up opening a track after 2 s; a loading screen (4.5 s) made it drop/advance the
+  playlist (`audio: music open timed out`). The wait is now 15 s (the game thread services the request on its first
+  update after the load).
+- Frame-depth diagnostics kept: `sceGuDepthMask(GU_TRUE)` before the frame clear (the minimap pass leaves it off), and
+  the PROFILE `cellmem: unloaded ...` / `after reclaim` / `stage` logs used to trace the travel memory.
+
+Verified in PPSSPP with the 57-cell 128-texel package (`/tmp/mwpsp-psp128`, ship cell restored to the converter's
+output): travel ship->Seyda Neen 0 missing / 0 deferred, town fully textured; ship hold turn repro black pixels
+0.5-6 % (was 13-24 %); name-entry/race/inventory screenshots with the new badge boxes inside their panels. Not
+re-verified after the last edits: exterior minimap after travel, dialogue/service screens with the new badges (code
+reviewed, positions computed from the 16 px box). Host checks unchanged.
+
+Known remaining (backlog): Seyda Neen's neighbouring city cell still cannot load when walking to the border
+(`ext_m2_m10` ~3 MB geometry/actors beside the town's 4.8 MB textures in 18.2 MB heap: `out of linear memory`), the
+player is held at the border; the town's 130 over-limit static batches still expand per frame while walking (draw
+~30 ms PPSSPP); no physical PSP run of this pass. The Memory Stick was not mounted; the new EBOOTs are staged at `/tmp/mwpsp-psp-import/`:
+`EBOOT.PBP` release 2,546,784 B sha256 `bf7b49647199b7405055614a527d3baeb34a325d3214a90322ae61e53cfa7e66` (no
+verification hooks), `EBOOT-profile.PBP` 2,558,352 B sha256
+`5918f4c5286e34c61db507f23596237ec2cae542c2a0ee79011676b7fb0651e7` (PROFILE=1, 512 KiB log). The previous staged
+builds are superseded.
+
+
 ## Handoff 2026-12-16 (PPSSPP user-reported UI/render/audio fixes, minimap cache, release staged; hardware re-test pending)
 
 User played the 2026-12-15 build in PPSSPP (57-cell 128-texel package) and reported: title menu black boxes behind the

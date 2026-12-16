@@ -844,6 +844,10 @@ static void unloadLevelCell(World& w, int index)
 	lc.live = nullptr;
 	lc.freedAt = w.time;
 	w.rebuildLoadedLists();
+#if defined(MWPSP_PROFILE)
+	logf("cellmem: unloaded %s, heap used %d KB, biggest block %u KB", lc.file.c_str(),
+		mallinfo().uordblks / 1024, (unsigned)(heapLargestBlock() / 1024));
+#endif
 }
 
 void World::waitForStream()
@@ -940,6 +944,10 @@ bool World::enterCell(int index)
 	// read (a busy town left for a shop had the shop's first textures fail, drawn plain until it was entered again)
 	if (freed)
 		linearReclaim();
+#if defined(MWPSP_PROFILE)
+	logf("cellmem: enterCell interior %s after reclaim: heap used %d KB, biggest block %u KB",
+		cells[index].file.c_str(), mallinfo().uordblks / 1024, (unsigned)(heapLargestBlock() / 1024));
+#endif
 	bool ok = loadLevelCell(*this, index);
 	logf("world: entered %s (%d refs), textures %lu KB, linear free %lu KB", cells[index].name.c_str(),
 		cells[index].refCount, (unsigned long)(textures.bytes / 1024), (unsigned long)(linearSpaceFree() / 1024));
@@ -1051,6 +1059,10 @@ void World::streamExterior(bool all)
 		finishStreamJob(*this, true);
 		if (freed && !cells[own].live)
 			linearReclaim();              // (the cells freed above: their memory, before this one is read)
+#if defined(MWPSP_PROFILE)
+		logf("cellmem: enterCell exterior %s after reclaim: heap used %d KB, biggest block %u KB (freed %d)",
+			cells[own].file.c_str(), mallinfo().uordblks / 1024, (unsigned)(heapLargestBlock() / 1024), freed ? 1 : 0);
+#endif
 		for (int tries = 0; !cells[own].live && !loadLevelCell(*this, own); tries++)
 		{
 			// No free block of heap for it: memory given back (far cells, skeletons, a neighbour's geometry), then again
@@ -1431,14 +1443,16 @@ void World::retryMissingTextures(float dt)
 		static u64 roomProbedAt = 0;
 		const u64 nowMs = platformMonotonicMilliseconds();
 		static bool haveRoom = true;
-		if (nowMs - roomProbedAt >= 10000)
+		if (nowMs - roomProbedAt >= 2000)
 		{
 			roomProbedAt = nowMs;
 			const size_t largest = linearSpaceFree();
-			haveRoom = largest > reserve;
+			const struct mallinfo mi = mallinfo();
+			const size_t totalFree = mi.arena > mi.uordblks ? static_cast<size_t>(mi.arena - mi.uordblks) : 0;
+			haveRoom = largest > reserve || totalFree > reserve;
 			if (!haveRoom)
-				logf("tex: no room to read textures: largest block %lu KB, free %lu KB", (unsigned long)(largest / 1024),
-					(unsigned long)(pspHeapFreeBytes() / 1024));
+				logf("tex: no room to read textures: largest block %lu KB, total free %lu KB", (unsigned long)(largest / 1024),
+					(unsigned long)(totalFree / 1024));
 		}
 		if (!far && haveRoom)
 		{

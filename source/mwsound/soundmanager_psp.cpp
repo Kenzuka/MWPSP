@@ -106,7 +106,9 @@ bool requestMusicOpen(const std::string& name)
 	s_musicOpenName = name;
 	s_musicOpenState = kMusicOpenRequested;
 	s_musicOpenLock.unlock();
-	for (int i = 0; i < 2000; ++i)
+	// (long enough to outlast a loading screen's synchronous cell read: 15 s; the game thread services the request on
+	// its first update after the load)
+	for (int i = 0; i < 15000; ++i)
 	{
 		s_musicOpenLock.lock();
 		const int state = s_musicOpenState;
@@ -430,6 +432,21 @@ void audioCacheClear()
 	}
 	s_cache.clear();
 	s_cacheBytes = 0;
+}
+
+void audioCacheTrim()
+{
+	// (the music stream does not use the cache; a voice still playing keeps its sound)
+	for (auto it = s_cache.begin(); it != s_cache.end();)
+	{
+		if (voiceUses(it->first))
+		{
+			++it;
+			continue;
+		}
+		s_cacheBytes -= static_cast<std::uint32_t>(it->second.pcm.size() * sizeof(std::int16_t));
+		it = s_cache.erase(it);
+	}
 }
 
 void audioExit()

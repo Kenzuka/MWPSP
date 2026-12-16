@@ -182,6 +182,14 @@ unsigned audioCacheBytes()
 	return s_cacheBytes;
 }
 
+// A cell change: the decoded sounds no channel is playing are let go, for the room the next place needs
+void audioCacheTrim()
+{
+	if (!s_enabled)
+		return;
+	evict(1, 0);      // (nothing incoming, no limit below: every entry not in use goes)
+}
+
 // A session ending (loading a save): the decoded sounds go, so the next session doesn't load its own on top
 void audioCacheClear()
 {

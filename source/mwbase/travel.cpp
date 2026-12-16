@@ -67,6 +67,11 @@ void Session::finishTravel()
 					elsewhere = false;
 			}
 	}
+#if defined(PSP)
+	// (the heap cannot hold the place left and its refs beside the place arriving: every trip gives everything back
+	// first - the new cell's textures load whole instead of being capped to what the old cell left over)
+	elsewhere = true;
+#endif
 	if (g_profile.cleanAtDoors && !elsewhere)
 		cleanForLoad();
 	w.player.inertia[0] = w.player.inertia[1] = 0.0f;     // (a jump's take-off doesn't come along: doors, travel)

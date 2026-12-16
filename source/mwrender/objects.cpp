@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <malloc.h>
 
 #include "platform/console.hpp"
 #include "platform/linear.hpp"
@@ -768,10 +769,16 @@ bool cellLoadTextures(Cell& cell, const char* dataDir, const char* cellFile, Tex
 		// can be much larger than one contiguous block (a fragmented heap), while the largest block alone can be small;
 		// max() is the conservative amount a cell's many small textures can have. Adding the two counts the same space
 		// twice. Less 2 MiB of headroom for the rest of the load (the save's objects, the view model, the frame's work)
+		// Textures are many small allocations (16-64 KB), so the room is the heap's total free bytes, not one
+		// contiguous block: a fragmented heap with 5 MB free in 100 KB holes had a 1.5 MB largest block and capped a
+		// town to 1.5 MB of its 4.8 MB textures (white buildings). The probe stays as a fallback for a heap that can
+		// still grow, and only 384 KB is held back for the load's tail (save objects, view model, the frame's work).
 		const size_t largest = heapLargestBlock();
 		const size_t aggregate = pspHeapFreeBytes();
-		const size_t available = std::max(largest, aggregate);
-		const size_t reserve = 2u << 20;
+		const struct mallinfo mi = mallinfo();
+		const size_t totalFree = mi.arena > mi.uordblks ? static_cast<size_t>(mi.arena - mi.uordblks) : 0;
+		const size_t available = std::max(std::max(largest, aggregate), totalFree);
+		const size_t reserve = 384u << 10;
 		if (available < reserve)
 		{
 			logf("cell: %s: waits for room after its geometry and actors", cellFile);
@@ -781,11 +788,13 @@ bool cellLoadTextures(Cell& cell, const char* dataDir, const char* cellFile, Tex
 		const size_t afford = available - reserve;
 		if (afford < budget)
 			budget = afford;
-		cell.textureBudget = static_cast<u32>(budget);
+		// (the cap kept for the streaming pass is the profile's, not this instant's clamped value: a cell that went in
+		// with a tight heap can take the rest of its textures as the place left lets go, instead of staying white)
+		cell.textureBudget = g_profile.cellTextureBudget;
 		// (always logged: on hardware this is where a white, untextured cell is explained)
-		logf("cell: %s: texture budget %lu KB of %lu KB (the heap can give %lu KB after geometry and actors: largest %lu KB, free %lu KB)",
+		logf("cell: %s: texture budget %lu KB of %lu KB (the heap can give %lu KB after geometry and actors: largest %lu KB, total free %lu KB)",
 			cellFile, (unsigned long)(budget / 1024), (unsigned long)(g_profile.cellTextureBudget / 1024),
-			(unsigned long)(available / 1024), (unsigned long)(largest / 1024), (unsigned long)(aggregate / 1024));
+			(unsigned long)(available / 1024), (unsigned long)(largest / 1024), (unsigned long)(totalFree / 1024));
 	}
 #if defined(PSP)
 	// Each texture's exact payload bytes (the importer accepts only header + payload, so the file length less the
