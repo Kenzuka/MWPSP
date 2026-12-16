@@ -14,6 +14,14 @@ game thread. **Acceptance:** the staged EBOOT runs on a PSP-3000 at 333 MHz with
 the boot log's `cell textures X/Y bound` / `deferred` / `missing` lines explain any remaining white rendering; the
 profile build's per-second `draw` / `expand` split guides the next optimization.
 
+### P0-0c Exterior shadowed triangles / facets popping while walking; upside-down race preview face — DONE (2026-12-16, fourth pass)
+The "shadowed triangle" was the baked vertex light: raw gamma-space bytes on the NIF's dark corners (0.1..0.9 vcol ×
+ambient/sun) left near-black facets on the large low-poly wall/terrain triangles that slid/flickered as the camera
+moved; the lift is now applied to all cells before the day/night tint (interiors unchanged, nights still darkened).
+The race preview face (and all converted geometry) was V-mirrored: the converter flips V for PICA, the GE samples
+V=0 at the top; all converted geometry is now flipped back at expansion, runtime sprites/sea untouched. Evidence in
+STATUS.md (fourth pass). Physical PSP L4/L5 pending.
+
 ### P0-0a PPSSPP UI pass (2026-12-16) — DONE
 Title plates, full-screen splash, name-entry panel/letters, single-screen race (Face/Hair counts, 2-column skill
 bonuses, measured word wrap), class-create keyboard keys, review overlap, journal hint, enchanting/spellmaking
@@ -91,6 +99,8 @@ animate on enchanted armour/clothing as on the 3DS, or an explicit, documented o
 ## P2 — memory, streaming, converter
 
 ### P2-0 Walking in a 2-cell exterior re-expands too much geometry every frame — OPEN
+(Also: the HUD local-map cache renders only the current cell, so the neighbour's half of the minimap is dark near a
+border; draw loaded cells in `pspRenderLocalMapRect`.)
 `ext_m2_m9` (336 batches) needs 2,139 KB of 24-byte `GuVertex` expanded, more than the 2 MB frame arena: 130 batches
 (598 KB) are over the 1.5 MB static-cache limit and re-expand per frame, and a loaded neighbour cell's batches are
 never cached (`s_cachedCell` is one cell). PPSSPP walking frames: `expand` 25-28 ms in `ext_m2_m9`, 70-90 ms with

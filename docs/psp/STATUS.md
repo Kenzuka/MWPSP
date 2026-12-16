@@ -1,5 +1,54 @@
 # PSP port status
 
+## Handoff 2026-12-16 (fourth PPSSPP pass: upright world/face UVs, exterior light lift; shadowed-triangle and popping report)
+
+User feedback on the previous pass: the shadowed triangle is still there (screenshot of the Seyda Neen dock and the
+stone retaining wall); "graphics still pop up when I walk, not a solid rendering" (video of walking along those
+walls: big dark/light triangular facets sliding over walls and ground as the camera moves); and the character's face
+during character creation is upside down (mouth up, eyes down). **L2 PASS; L3 PPSSPP re-checked; L4/L5 NOT RUN.**
+
+Root causes and fixes (`source/psp/cell_renderer.cpp`)
+- **Upside-down textures everywhere; the race preview face** (V convention): the converters flip every NIF UV from
+  DirectX's V (0 = top) to the 3DS PICA's (0 = bottom): `convert_cell.py` (cells, terrain, water, sky, doors, shared
+  models), `actors.py` (NPC/creature libraries) and `firstperson.py` (first-person and third-person race/body pieces).
+  The PSP GE samples V=0 at the top row of the stored picture, as the UI's quads do (`pspDrawUiPiece`). The previous
+  R8 fix flipped only actor head meshes that had talk/blink morphs (`flipHeadUvV`), so Jiub's face was upright while
+  every other converted surface was sampled V-mirrored — invisible on symmetric stone/wood/terrain, obvious on
+  faces. The third-person race/head pieces come from the first-person format, which has no talk/blink ranges, so the
+  workaround skipped them: the preview face was upside down. Now `drawBatch` flips V for **all converted geometry**
+  (cells, terrain, sky, water, doors, shared models, actor and view-model pieces; `buildStaticCache` bakes the flip)
+  and leaves runtime-made quads (particle/effect sprites in `s_spriteVertices`/`s_sortedSpriteVertices`, the sea
+  tiles in `s_seaVertices`) in the GE's convention; `flipHeadUvV` is removed. Scroll/flipbook offsets are added before
+  the flip, so they stay consistent with the 3DS mapping. Runtime-only: no package reconversion needed.
+  Verified: race screen Redguard male and Dark Elf female (`/tmp/ui-race-flip2.png`, `/tmp/ui-race-female.png`: eyes
+  above nose/mouth, hair/clothes right way up), first-person hand + iron dagger (`/tmp/ui-weapon-ready.png`), office
+  interior scroll/tapestries, exterior stone wall.
+- **Exterior "shadowed triangles" / facets popping while walking** (baked light contrast): the NIFs paint strong
+  vertex-colour shading (e.g. `Ex_common_balcony_01` 0.11 at the foot of a wall to 0.83 at the top) and the converter
+  bakes `vcol * (ambient + sun * n.l)` in gamma space; raw, the dark corners of large low-poly triangles collapse to
+  near black (16/255) against 255, so as the camera moves the facets slide and flicker (video frames: the wall at
+  `(-11000,-72300)` flips between bright and a huge dark triangle between frames; same on the terrain slopes). The
+  previous pass applied the c^(1/2) light lift to interior cells only. Now every cell's baked vertex light goes
+  through the LUT (interior floor clamp first, then lift) **before** the hour's tint, the side light and the lamps:
+  daylight contrast compresses as OpenMW's linear->sRGB output does (16 -> 64, 255 stays 255; with the 0.66 land
+  tint: 42..168 instead of 11..168), the sky dome's white base is unchanged (weather tint applied after), and the
+  night's land tint still darkens afterwards. Verified: the office-exit retaining wall that was dark-faceted in the
+  video is evenly lit (`/tmp/ui-office-exit.png`), the town view is solid (`/tmp/ui-town-look.png`,
+  `/tmp/ui-ext-flip.png`), interiors unchanged in brightness (office mean 33.3 vs 32.8).
+
+Verified in PPSSPP on the 57-cell 128-texel palettized package (`/tmp/mwpsp-psp128`): 2-cell town still ~1 MB heap
+free, 0 missing / 0 deferred, no `no block` / failed icon pages; race screens, office interior, exterior spawn, office
+door exit, weapon-ready view. Not re-run: ship hold + chargen travel with this build, full 30-minute soak, physical
+PSP L4/L5.
+
+Known remaining: walking in the 2-cell town still re-expands the town's 130 over-limit batches and all of the
+neighbour cell's batches each frame (PPSSPP `expand` 25-98 ms, 10-20 fps while walking; P2-0 in BACKLOG); the local
+minimap cache renders only the current cell, so near the border the part of the map over the neighbour is black until
+crossing; no physical PSP run of this pass. Staged at `/tmp/mwpsp-psp-import/`: `EBOOT.PBP` release 2,552,736 B sha256
+`d4feada856923aa0a743c760876b15edd93e0d6afc91770b2e8c3058d66de7a7`, `EBOOT-profile.PBP` 2,564,832 B sha256
+`8944b0e5d41f60c699057d1796bf5c3a778a6d888bdc3d3cacdcd36ee12e9d03` (0 verification-hook strings in either). The
+Memory Stick was not mounted.
+
 ## Handoff 2026-12-16 (third PPSSPP pass: in-game menus reachable, palettized textures, interior lighting, race preview, 2 cells fit)
 
 User feedback from another PPSSPP play session: (1) the stats menu cannot be opened in play, and all menus should be

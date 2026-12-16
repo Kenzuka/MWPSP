@@ -87,6 +87,7 @@ constexpr size_t kFrameGeometryBytes = 2 * 1024 * 1024;
 constexpr size_t kStaticGeometryLimit = 3 * kFrameGeometryBytes / 4;
 constexpr unsigned int kMaxTransparentDraws = 512;
 constexpr unsigned int kMaxParticleSprites = 400;
+constexpr unsigned int kSeaTilesPerSide = 8;
 
 struct GuVertex
 {
@@ -120,6 +121,28 @@ alignas(64) unsigned short s_spriteIndices[kMaxParticleSprites * 6];
 alignas(64) SpriteSource s_sortedSpriteVertices[100 * 4];
 alignas(64) unsigned short s_sortedSpriteIndices[100 * 6];
 unsigned int s_spriteCount;
+// The exterior sea tiles (drawExteriorFallback): runtime-made quads, like the sprites, with the GE's own UVs.
+alignas(64) SpriteSource s_seaVertices[kSeaTilesPerSide * kSeaTilesPerSide * 4];
+
+// Runtime-made quads (particle/effect sprites, the sea) carry UVs in the GE's own convention (V=0 at the top row of
+// the stored picture, as the UI's quads do). Geometry read from the converted files carries the 3DS PICA's V instead
+// (V=0 at the bottom: every converter flips the NIF's DirectX V), and the GE samples V=0 at the top, so those
+// vertices are flipped back when expanded (makeVertex) -- without it world textures, faces and clothing render upside
+// down (the previous head-only workaround flipped just actor heads with morph tracks).
+bool isSpriteVertices(const void* verts)
+{
+	const unsigned char* p = static_cast<const unsigned char*>(verts);
+	const unsigned char* sprites = reinterpret_cast<const unsigned char*>(s_spriteVertices);
+	const unsigned char* sorted = reinterpret_cast<const unsigned char*>(s_sortedSpriteVertices);
+	const unsigned char* sea = reinterpret_cast<const unsigned char*>(s_seaVertices);
+	if (p >= sprites && p < sprites + sizeof(s_spriteVertices))
+		return true;
+	if (p >= sorted && p < sorted + sizeof(s_sortedSpriteVertices))
+		return true;
+	if (p >= sea && p < sea + sizeof(s_seaVertices))
+		return true;
+	return false;
+}
 
 struct TransparentDraw
 {
@@ -181,21 +204,22 @@ void setTexture(const PlatformTexture* texture, const CellBatch& batch)
 // the cell's dim ambient; clamping the per-vertex colour keeps the shading gradient but removes the black wedges.
 constexpr int kInteriorMinVertexLight = 24;
 int s_interiorFloor;
-// Interiors: the baked vertex light is lifted by a gamma curve (c^(1/2), the 3DS shader's Auto gamma at its lit-room
-// lift of 2.0, and close to OpenMW's lighting in linear RGB encoded to sRGB). The converter bakes the cell ambient and
-// sun into gamma-space bytes; multiplying the dim interior ambient by the NIF's own dark vertex colours left the
-// ship and the census office far darker than the original, dark facets reading as black wedges. Outdoors the day is
-// already exposed and the night must stay dark, so the lift is for interiors only (not the Mournhold sky cells).
-constexpr float kInteriorLightGamma = 2.0f;
+// The baked vertex light is lifted by a gamma curve c^(1/2) (the 3DS shader's Auto gamma at its lit-room lift of 2.0,
+// close to OpenMW rendering the light in linear RGB and encoding it to sRGB). The converter bakes the cell ambient and
+// sun as gamma-space bytes multiplied by the NIF's own dark vertex colours (e.g. 0.1 at the foot of a wall, 0.9 at the
+// top): in the original light those dark facets show soft shading; raw they are black wedges in interiors and huge
+// sliding dark triangles on the exterior buildings as the camera passes. The lift goes on before the hour's tint,
+// the side light and the lamps so the day compresses the contrast (as OpenMW's sRGB output does), a white base (the
+// sky dome) is unchanged, and the night's land tint still darkens afterwards.
+constexpr float kLightGamma = 2.0f;
 unsigned char s_lightLut[256];
 bool s_lightLutReady;
-bool s_interiorLift;
 
 void buildLightLut()
 {
 	for (int i = 0; i < 256; ++i)
 	{
-		const float v = powf(i / 255.0f, 1.0f / kInteriorLightGamma);
+		const float v = powf(i / 255.0f, 1.0f / kLightGamma);
 		s_lightLut[i] = static_cast<unsigned char>(std::min(255.0f, v * 255.0f + 0.5f));
 	}
 	s_lightLutReady = true;
@@ -249,18 +273,20 @@ void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const flo
 		out.y = transform[4] * x + transform[5] * y + transform[6] * z + transform[7];
 		out.z = transform[8] * x + transform[9] * y + transform[10] * z + transform[11];
 	}
+	unsigned char* rgba = reinterpret_cast<unsigned char*>(&out.color);
 	if (alpha < 0.999f)
-	{
-		unsigned char* rgba = reinterpret_cast<unsigned char*>(&out.color);
 		rgba[3] = static_cast<unsigned char>(rgba[3] * alpha);
-	}
+	if (s_interiorFloor > 0)
+		for (int c = 0; c < 3; ++c)
+			if (rgba[c] < s_interiorFloor)
+				rgba[c] = static_cast<unsigned char>(s_interiorFloor);
+	if (!s_lightLutReady)
+		buildLightLut();
+	for (int c = 0; c < 3; ++c)
+		rgba[c] = s_lightLut[rgba[c]];
 	if (tint)
-	{
-		unsigned char* rgba = reinterpret_cast<unsigned char*>(&out.color);
 		for (int c = 0; c < 3; ++c)
 			rgba[c] = static_cast<unsigned char>(std::min(255.0f, rgba[c] * tint[c]));
-	}
-	unsigned char* rgba = reinterpret_cast<unsigned char*>(&out.color);
 	const unsigned char facing = rgba[3];
 	if (batch.side && s_sideNow[3] != 0.0f)
 	{
@@ -279,21 +305,6 @@ void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const flo
 			if (lit > 0.0f)
 				rgba[c] = static_cast<unsigned char>(std::min(255.0f, rgba[c] + lit));
 		}
-	}
-	if (s_interiorFloor > 0)
-	{
-		unsigned char* rgba = reinterpret_cast<unsigned char*>(&out.color);
-		for (int c = 0; c < 3; ++c)
-			if (rgba[c] < s_interiorFloor)
-				rgba[c] = static_cast<unsigned char>(s_interiorFloor);
-	}
-	if (s_interiorLift)
-	{
-		if (!s_lightLutReady)
-			buildLightLut();
-		unsigned char* rgba = reinterpret_cast<unsigned char*>(&out.color);
-		for (int c = 0; c < 3; ++c)
-			rgba[c] = s_lightLut[rgba[c]];
 	}
 }
 
@@ -371,7 +382,7 @@ void buildStaticCache(const Cell& cell)
 			continue;
 		GuVertex* vertices = reinterpret_cast<GuVertex*>(s_frameGeometry + vertexOffset);
 		for (unsigned int v = 0; v < batch.numVerts; ++v)
-			makeVertex(batch, v, vertices[v], nullptr, nullptr, 0.0f, 0.0f, 1.0f, s_landNow);
+			makeVertex(batch, v, vertices[v], nullptr, nullptr, 0.0f, 0.0f, 1.0f, s_landNow, true);
 		s_cachedBatches[i] = { batch.verts, vertexOffset };
 		used = vertexOffset + vertexBytes;
 		++cachedBatches;
@@ -457,6 +468,7 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 			&& !transform && !colors && alpha >= 0.999f && sameTint && !flipV)
 			cached = &entry;
 	}
+	const bool flipVNow = flipV || !isSpriteVertices(batch.verts);
 	const bool copyIndices = batch.indices == s_sortedSpriteIndices || batch.indices == s_spriteIndices;
 	const unsigned short* indices = batch.indices;
 	size_t vertexOffset = cached ? cached->vertexOffset : alignGeometry(s_frameGeometryUsed, 64);
@@ -480,7 +492,7 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 		}
 		GuVertex* vertices = reinterpret_cast<GuVertex*>(s_frameGeometry + vertexOffset);
 		for (unsigned int i = 0; i < batch.numVerts; ++i)
-			makeVertex(batch, i, vertices[i], transform, colors, uvOffsetU, uvOffsetV, alpha, tint, flipV);
+			makeVertex(batch, i, vertices[i], transform, colors, uvOffsetU, uvOffsetV, alpha, tint, flipVNow);
 		platformWritebackDataCache(vertices, vertexBytes);
 		if (copyIndices)
 		{
@@ -764,7 +776,6 @@ int drawCellGeometry(const Cell& cell, const WorldView& view, const World* world
 }
 
 constexpr float kExteriorCellUnits = 8192.0f, kSeaTileUnits = 1024.0f;
-constexpr unsigned int kSeaTilesPerSide = 8;
 
 int drawExteriorFallback(const Cell& here, const World& world, const WorldView& view, bool water)
 {
@@ -799,7 +810,7 @@ int drawExteriorFallback(const Cell& here, const World& world, const WorldView& 
 		}
 	}
 	// The sea uses one repeat per tile, as in the converted exterior. Reuse CPU scratch after each batch expansion.
-	static SpriteSource vertices[kSeaTilesPerSide * kSeaTilesPerSide * 4];
+	SpriteSource* vertices = s_seaVertices;
 	alignas(64) static unsigned short indices[kSeaTilesPerSide * kSeaTilesPerSide * 6];
 	static bool indicesReady;
 	if (water && !indicesReady)
@@ -975,9 +986,6 @@ bool drawActors(World& world, const RenderCamera& camera, const WorldView& view,
 #endif
 	constexpr float actorDistance = 4000.0f;
 	const float actorDistance2 = actorDistance * actorDistance;
-	auto flipHeadUvV = [](const ActorMesh& mesh) {
-		return mesh.hasMorph && (mesh.talk[1] > mesh.talk[0] || mesh.blink[1] > mesh.blink[0]);
-	};
 	for (LoadedCell* loaded : world.loaded)
 	{
 		if (!loaded)
@@ -1026,7 +1034,7 @@ bool drawActors(World& world, const RenderCamera& camera, const WorldView& view,
 					batch.flags |= BATCH_BLEND;
 				const float center[3] = { transform[3], transform[7], transform[11] };
 				if (!drawOrDefer(loaded->cell, batch, camera, center, transform, nullptr, alpha,
-					nullptr, nullptr, false, 0.0f, 0.0f, false, flipHeadUvV(mesh), -1, mesh.zwrite && alpha >= 0.999f))
+					nullptr, nullptr, false, 0.0f, 0.0f, false, false, -1, mesh.zwrite && alpha >= 0.999f))
 					return false;
 			}
 		}
@@ -1062,7 +1070,7 @@ bool drawActors(World& world, const RenderCamera& camera, const WorldView& view,
 			const PlatformTexture* texture = mesh.tex >= 0 && static_cast<size_t>(mesh.tex) < playerBody->textures.size()
 				? playerBody->textures[mesh.tex] : nullptr;
 			if (!drawOrDefer(textureCell, batch, camera, center, transform, nullptr, alpha, nullptr,
-				texture, true, 0.0f, 0.0f, false, flipHeadUvV(mesh), -1, mesh.zwrite && alpha >= 0.999f))
+				texture, true, 0.0f, 0.0f, false, false, -1, mesh.zwrite && alpha >= 0.999f))
 				return false;
 		}
 	}
@@ -1442,7 +1450,6 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	// (interior cells only: the sky cells are lit like outdoors and keep their night darkness)
 	const bool skyCell = (cell.flags & CELL_INTERIOR) && (cell.flags & CELL_SKY);
 	s_interiorFloor = (cell.flags & CELL_INTERIOR) && !skyCell ? kInteriorMinVertexLight : 0;
-	s_interiorLift = (cell.flags & CELL_INTERIOR) && !skyCell;
 	if (world && cell.underSky() && world->game.hasWeather)
 	{
 		world->sunSide(s_sideNow);
