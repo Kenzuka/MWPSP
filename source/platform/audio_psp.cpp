@@ -218,7 +218,9 @@ bool pspAudioDriverInit()
 		return false;
 	}
 	s_running = true;
-	s_thread = sceKernelCreateThread("MWPSP audio mixer", audioThread, 0x30, 0x4000, 0, nullptr);
+	// (priority 0x14, above the game thread's 0x20: when a frame takes a long time on hardware the mixer must still
+	// fill the audio channel's buffers, or the output underruns and crackles -- "audio cranking" on the PSP-3000)
+	s_thread = sceKernelCreateThread("MWPSP audio mixer", audioThread, 0x14, 0x4000, 0, nullptr);
 	if (s_thread < 0 || sceKernelStartThread(s_thread, 0, nullptr) < 0)
 	{
 		s_running = false;

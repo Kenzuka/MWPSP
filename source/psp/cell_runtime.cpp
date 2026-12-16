@@ -1210,12 +1210,9 @@ void pspMenuButton(const char* piece, const char* label, float x, float y, bool 
 	// (OpenMW trims the 16 px transparent band from the bottom of each 128x64 image: 96x36 here, the 0.75 scale of
 	// the original 128x48, so the buttons stack as they do on the 640x480 screen)
 	const float w = 96.0f, h = 36.0f;
-	// The full title art is bright behind the menu: a translucent plate per button keeps its labels readable without
-	// hiding the logo behind a single panel.
-	sceGuEnable(GU_BLEND);
-	sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
-	uiRect(x, y, w, h, GU_RGBA(8, 6, 4, 155));
-	sceGuDisable(GU_BLEND);
+	// No panel behind the labels (they showed as black boxes over the logo): the original is gold text straight over
+	// the picture. A black shadow copy under the text (tint 0x90000000 = black with 56% alpha; the old 0x00000090 was
+	// transparent) keeps it readable on the bright logo.
 	const UiPiece* art = pspMenuPiece(piece);
 	const bool over = focused && enabled && pspLoadMenuOver(piece);
 	if (over)
@@ -1226,7 +1223,7 @@ void pspMenuButton(const char* piece, const char* label, float x, float y, bool 
 			full.h = 48;
 		sceGuEnable(GU_BLEND);
 		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
-		pspDrawUiPiece(s_menuOverTexture, full, x + 2.0f, y + 2.0f, w, h, 0x00000090u);   // drop shadow
+		pspDrawUiPiece(s_menuOverTexture, full, x + 2.0f, y + 2.0f, w, h, 0x90000000u);   // drop shadow
 		pspDrawUiPiece(s_menuOverTexture, full, x, y, w, h, 0xFFFFFFFFu);
 		sceGuDisable(GU_BLEND);
 	}
@@ -1237,7 +1234,7 @@ void pspMenuButton(const char* piece, const char* label, float x, float y, bool 
 			trimmed.h = 36;
 		sceGuEnable(GU_BLEND);
 		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
-		pspMenuTextureQuad(trimmed, x + 2.0f, y + 2.0f, w, h, 0x00000090u);   // drop shadow
+		pspMenuTextureQuad(trimmed, x + 2.0f, y + 2.0f, w, h, 0x90000000u);   // drop shadow
 		pspMenuTextureQuad(trimmed, x, y, w, h, enabled ? 0xFFFFFFFFu : 0xFF707070u);
 		sceGuDisable(GU_BLEND);
 	}
@@ -1687,7 +1684,7 @@ void drawPspDeath()
 	for (int i = 0; i < count; ++i)
 	{
 		const int choice = !s_session.deathSave.empty() ? i : (s_session.deathAnySave ? 1 : 2);
-		const char* label = choice == 0 ? "LOAD LAST SAVE" : choice == 1 ? "CHOOSE A SAVE" : "START A NEW GAME";
+		const char* label = choice == 0 ? "LOAD LAST SAVE" : choice == 1 ? "CHOOSE A SAVE" : "NEW GAME";
 		const float y = 139.0f + i * 26.0f;
 		if (i == s_deathFocus)
 			uiRect(64.0f, y - 3.0f, 352.0f, 20.0f, GU_RGBA(77, 59, 34, 255));
@@ -2295,7 +2292,7 @@ void drawPspRest()
 			uiText(s_restFocus == 1 ? "> CANCEL" : "  CANCEL", 260.0f, 195.0f,
 				s_restFocus == 1 ? GU_RGBA(255,242,211,255) : GU_RGBA(205,184,145,255));
 		}
-		uiText("LEFT/RIGHT HOURS   CROSS SELECT   CIRCLE BACK", 68.0f, 231.0f, GU_RGBA(205,184,145,255));
+		uiText("LEFT/RIGHT HOURS   CROSS CHOOSE   CIRCLE BACK", 68.0f, 231.0f, GU_RGBA(205,184,145,255));
 	}
 	sceGuEnable(GU_DEPTH_TEST);
 }
@@ -2351,8 +2348,9 @@ void drawPspNameEntry()
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
 	uiRect(0.0f, 0.0f, 480.0f, 272.0f, GU_RGBA(18, 15, 12, 255));
-	uiRect(52.0f, 16.0f, 376.0f, 238.0f, GU_RGBA(37, 30, 22, 255));
-	uiRect(52.0f, 16.0f, 376.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	// (the panel holds the hint line too: it used to sit 2 px below the panel's bottom edge, outside the frame)
+	uiRect(52.0f, 14.0f, 376.0f, 250.0f, GU_RGBA(37, 30, 22, 255));
+	uiRect(52.0f, 14.0f, 376.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	const char* prompt = s_session.wantText == Session::TEXT_SEARCH ? "JOURNAL SEARCH" : "WHAT IS YOUR NAME";
 	uiText(prompt, 78.0f, 32.0f, GU_RGBA(239, 211, 157, 255));
 	uiRect(78.0f, 54.0f, 324.0f, 22.0f, GU_RGBA(12, 10, 8, 255));
@@ -2370,17 +2368,18 @@ void drawPspNameEntry()
 			const float y = 86.0f + row * 27.0f;
 			uiRect(x, y, 49.0f, 23.0f, i == s_nameCursor ? GU_RGBA(77, 59, 34, 255) : GU_RGBA(26, 22, 17, 255));
 			const char label[2] = { static_cast<char>('A' + i), 0 };
-			uiText(label, x + 19.0f, y + 4.0f, i == s_nameCursor ? selectedColor : labelColor);
+			// (raw: the badge parser turns the letters L and R into controller badges)
+			uiTextRaw(label, x + 19.0f, y + 4.0f, i == s_nameCursor ? selectedColor : labelColor);
 			continue;
 		}
 		const float x = 78.0f + (i - 26) * 110.0f;
 		const float y = 221.0f;
 		uiRect(x, y, 104.0f, 23.0f, i == s_nameCursor ? GU_RGBA(77, 59, 34, 255) : GU_RGBA(26, 22, 17, 255));
 		const char* label = i == 26 ? "SPACE" : i == 27 ? "DELETE" : "DONE";
-		uiText(label, x + 52.0f - static_cast<float>(std::strlen(label)) * 6.0f, y + 4.0f,
+		uiTextRaw(label, x + 52.0f - static_cast<float>(std::strlen(label)) * 6.0f, y + 4.0f,
 			i == s_nameCursor ? selectedColor : labelColor);
 	}
-	uiText("CROSS SELECT   START DONE", 78.0f, 256.0f, labelColor);
+	uiText("CROSS CHOOSE   START DONE", 78.0f, 250.0f, labelColor);
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -2466,52 +2465,15 @@ void drawPspUnsupportedScreen(Screen screen)
 	uiText("CIRCLE RETURN TO GAME MENU", 76.0f, 183.0f, GU_RGBA(205, 184, 145, 255));
 }
 
-std::vector<std::string> pspUiLines(const std::string& value)
-{
-	std::vector<std::string> lines(1);
-	for (size_t i = 0; i < value.size(); ++i)
-	{
-		const char c = value[i];
-		if (c == '\n')
-		{
-			if (lines.size() < 2)
-				lines.emplace_back();
-			continue;
-		}
-		if (lines.back().size() == 28)
-		{
-			if (lines.size() == 2)
-				break;
-			lines.emplace_back();
-		}
-		lines.back().push_back(c);
-	}
-	return lines;
-}
-
 std::vector<std::string> pspChargenRows(const Session& session)
 {
 	std::vector<std::string> rows;
 	switch (session.screen)
 	{
 	case SCR_RACE:
-		if (s_raceMode == 0)
-		{
-			for (const RaceDef& race : session.w.game.races)
-				if (race.playable)
-					rows.push_back(race.name);
-		}
-		else if (s_raceMode == 1 || s_raceMode == 2)
-		{
-			const auto* choices = playerHeadChoices(session.w, s_raceMode == 2);
-			if (choices)
-				for (const auto& choice : *choices)
-					rows.push_back(choice.first.str());
-			if (rows.empty())
-				rows.push_back("NO OPTIONS AVAILABLE");
-		}
-		else
-			rows.push_back("CONTINUE CHARACTER CREATION");
+		for (const RaceDef& race : session.w.game.races)
+			if (race.playable)
+				rows.push_back(race.name);
 		break;
 	case SCR_CLASS_METHOD:
 		rows.push_back("ANSWER HIS QUESTIONS");
@@ -2549,9 +2511,7 @@ const char* pspChargenTitle(const Session& session)
 {
 	switch (session.screen)
 	{
-	case SCR_RACE:
-		return s_raceMode == 0 ? "CHOOSE RACE" : s_raceMode == 1 ? "CHOOSE FACE"
-			: s_raceMode == 2 ? "CHOOSE HAIR" : "RACE APPEARANCE SET";
+	case SCR_RACE: return "CHOOSE RACE";
 	case SCR_CLASS_METHOD: return "CHOOSE CLASS METHOD";
 	case SCR_CLASS_LIST: return "CHOOSE CLASS";
 	case SCR_CLASS_QUIZ: return "CLASS QUESTION";
@@ -2580,6 +2540,15 @@ void resetChargenFocus(Session& session)
 					s_chargenFocus = static_cast<int>(at);
 				++at;
 			}
+		// (a fresh character has no head/hair chosen: the preview and the Face/Hair counts show the first of each, as
+		// PlayerBody::rebuild picks them)
+		for (int hair = 0; hair < 2; ++hair)
+		{
+			const auto* choices = playerHeadChoices(session.w, hair != 0);
+			std::string& chosen = hair ? session.w.stats.hair : session.w.stats.head;
+			if (choices && !choices->empty() && chosen.empty())
+				chosen = (*choices)[0].first.str();
+		}
 	}
 	else if (session.screen == SCR_CLASS_LIST)
 	{
@@ -2661,8 +2630,210 @@ void pspDrawClassArt(const Session& session, const std::string& classId, float x
 	sceGuDisable(GU_BLEND);
 }
 
+// Word-wrap plain text to a column width (words, not mid-word cuts) at a character budget per line.
+// Word wrap measured against the font's real advances at `scale` (the Magic Cards glyphs are proportional: an uppercase
+// letter is about 11 px at 1.0, a lowercase one about 7.7, so a fixed character count ran lines past their panels).
+// Words longer than one line are split. A truncated block ends with "..." on its last line.
+std::vector<std::string> pspWrapWidth(const std::string& text, float maxWidth, float scale, int maxLines)
+{
+	std::vector<std::string> lines;
+	std::string line;
+	bool truncated = false;
+	for (size_t i = 0; i < text.size();)
+	{
+		while (i < text.size() && (text[i] == ' ' || text[i] == '\n')) ++i;
+		if (i >= text.size()) break;
+		size_t end = i;
+		while (end < text.size() && text[end] != ' ' && text[end] != '\n') ++end;
+		std::string word = text.substr(i, end - i);
+		i = end;
+		if (!line.empty() && pspUiTextWidthScaled((line + " " + word).c_str(), scale) > maxWidth)
+		{
+			if (static_cast<int>(lines.size()) + 1 >= maxLines) { truncated = true; break; }
+			lines.push_back(line);
+			line.clear();
+		}
+		if (line.empty() && pspUiTextWidthScaled(word.c_str(), scale) > maxWidth)
+		{
+			// a single over-long word: hard split at the width
+			std::string rest = word;
+			while (pspUiTextWidthScaled(rest.c_str(), scale) > maxWidth && rest.size() > 1)
+			{
+				size_t cut = rest.size() - 1;
+				while (cut > 1 && pspUiTextWidthScaled(rest.substr(0, cut).c_str(), scale) > maxWidth) --cut;
+				if (static_cast<int>(lines.size()) + 1 >= maxLines) { truncated = true; break; }
+				lines.push_back(rest.substr(0, cut));
+				rest.erase(0, cut);
+			}
+			line = rest;
+			continue;
+		}
+		if (!line.empty()) line.push_back(' ');
+		line += word;
+	}
+	if (!line.empty())
+	{
+		if (static_cast<int>(lines.size()) + 1 > maxLines) truncated = true;
+		else lines.push_back(line);
+	}
+	else if (!lines.empty() && lines.size() >= static_cast<size_t>(maxLines) && !truncated)
+		truncated = true;
+	if (truncated && !lines.empty())
+	{
+		std::string& last = lines.back();
+		while (!last.empty() && pspUiTextWidthScaled((last + "...").c_str(), scale) > maxWidth) last.pop_back();
+		if (last.empty()) last = "...";
+		else last += "...";
+	}
+	return lines;
+}
+
+// The race screen, as the 3DS's (mwrender/race.cpp): the race list on the left, the race's description, skill bonuses
+// and attributes on the right, with Face / Hair / Sex chosen live (the face preview is the body behind the panels).
+// The old multi-screen wizard listed the head and hair ids (b_n_redguard_m_head_01 ...) and its CONTINUE row ran out
+// of the list panel.
+void drawPspRace(Session& session)
+{
+	const std::vector<std::string> rows = pspChargenRows(session);
+	const int count = static_cast<int>(rows.size());
+	if (s_chargenFocus >= count)
+		s_chargenFocus = count > 0 ? count - 1 : 0;
+	const unsigned int titleColor = GU_RGBA(239, 211, 157, 255);
+	const unsigned int labelColor = GU_RGBA(205, 184, 145, 255);
+	const unsigned int selectedColor = GU_RGBA(255, 242, 211, 255);
+	sceGuDisable(GU_TEXTURE_2D);
+	sceGuDisable(GU_DEPTH_TEST);
+	sceGuDisable(GU_CULL_FACE);
+	sceGuEnable(GU_BLEND);
+	sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+	uiRect(0.0f, 0.0f, 480.0f, 272.0f, GU_RGBA(10, 8, 6, 70));
+	// left: the race list
+	uiRect(14.0f, 24.0f, 194.0f, 224.0f, GU_RGBA(37, 30, 22, 238));
+	uiRect(14.0f, 24.0f, 194.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiText("CHOOSE RACE", 24.0f, 36.0f, titleColor);
+	const int visibleRows = 7;
+	const int first = std::max(0, std::min(s_chargenFocus - visibleRows / 2, std::max(0, count - visibleRows)));
+	sceGuEnable(GU_SCISSOR_TEST);
+	sceGuScissor(16, 54, 190, 154);
+	for (int i = first; i < count && i < first + visibleRows; ++i)
+	{
+		const float y = 60.0f + (i - first) * 21.0f;
+		if (i == s_chargenFocus)
+			uiRect(22.0f, y - 3.0f, 178.0f, 19.0f, GU_RGBA(77, 59, 34, 255));
+		uiText(rows[i].c_str(), 30.0f, y, i == s_chargenFocus ? selectedColor : labelColor);
+	}
+	sceGuScissor(0, 0, 480, 272);
+	sceGuDisable(GU_SCISSOR_TEST);
+	uiText("UP/DOWN RACE", 24.0f, 216.0f, labelColor);
+	uiText("CROSS OK", 24.0f, 232.0f, labelColor);
+	// right: the selected race's details and the appearance rows
+	uiRect(214.0f, 24.0f, 252.0f, 224.0f, GU_RGBA(37, 30, 22, 238));
+	uiRect(214.0f, 24.0f, 252.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	const RaceDef* chosen = nullptr;
+	for (const RaceDef& race : session.w.game.races)
+		if (race.playable && count > 0 && race.name == rows[s_chargenFocus])
+		{
+			chosen = &race;
+			break;
+		}
+	const bool female = session.w.stats.female;
+	if (chosen)
+	{
+		// Details fit the right panel (224..460 x 28..169) with room for the appearance rows below: name, up to four
+		// description lines (an ellipsis marks a cut), the race's skill bonuses (two columns of up to five; Morrowind
+		// gives a race up to eight, all shown) and the eight attributes in four rows. The scissor guards long text.
+		sceGuEnable(GU_SCISSOR_TEST);
+		sceGuScissor(216, 26, 248, 144);
+		uiTextScaled(chosen->name.c_str(), 224.0f, 29.0f, 0.85f, titleColor);
+		float y = 40.0f;
+		std::vector<std::string> descLines = pspWrapWidth(chosen->desc, 234.0f, 0.66f, 4);
+		for (const std::string& line : descLines)
+		{
+			uiTextScaled(line.c_str(), 224.0f, y, 0.66f, GU_RGBA(220, 207, 183, 255));
+			y += 8.0f;
+		}
+		y += 1.0f;
+		uiTextScaled("SKILL BONUSES", 224.0f, y, 0.7f, titleColor);
+		y += 9.0f;
+		// Two columns: a race can have eight skill bonuses (Redguard: eight +5 skills); two columns of four rows hold
+		// them all without running into the attribute block below.
+		const int bonusColumns = 2, maxBonusRows = 5;
+		const int bonusCount = static_cast<int>(chosen->skillBonus.size());
+		const int maxShown = bonusColumns * maxBonusRows;
+		for (int i = 0; i < bonusCount && i < maxShown; ++i)
+		{
+			const int col = i / maxBonusRows, row = i % maxBonusRows;
+			std::string line;
+			if (i == maxShown - 1 && bonusCount > maxShown)
+				line = "+" + std::to_string(bonusCount - (maxShown - 1)) + " more";
+			else
+				line = skillName(session.w, chosen->skillBonus[i].first) + " +"
+					+ std::to_string(chosen->skillBonus[i].second);
+			uiTextScaled(line.c_str(), 230.0f + col * 116.0f, y + row * 8.2f, 0.68f, labelColor);
+		}
+		// (column-major: rows used is the height of the first column, min(count, 5), not count/2)
+		const int bonusRows = static_cast<int>(std::min(std::min(bonusCount, maxShown), maxBonusRows));
+		y += bonusRows * 8.2f + 1.5f;
+		uiTextScaled("ATTRIBUTES", 224.0f, y, 0.7f, titleColor);
+		y += 9.0f;
+		for (int row = 0; row < 4; ++row)
+		{
+			std::string line;
+			for (int i = row * 2; i < row * 2 + 2; ++i)
+			{
+				if (!line.empty()) line += "   ";
+				line += attrName(session.w, i) + " " + std::to_string(chosen->attributes[i][female ? 1 : 0]);
+			}
+			uiTextScaled(line.c_str(), 230.0f, y, 0.68f, labelColor);
+			y += 7.8f;
+		}
+		sceGuScissor(0, 0, 480, 272);
+		sceGuDisable(GU_SCISSOR_TEST);
+	}
+	// appearance: Face and Hair are counts (like the 3DS's "Face i / n"), not the head ids
+	const std::string headNow = session.w.stats.head;
+	const std::string hairNow = session.w.stats.hair;
+	int headCount = 0, headIndex = 0, hairCount = 0, hairIndex = 0;
+	if (const auto* choices = playerHeadChoices(session.w, false))
+	{
+		headCount = static_cast<int>(choices->size());
+		for (int k = 0; k < headCount; ++k)
+			if ((*choices)[k].first.str() == headNow)
+			{
+				headIndex = k;
+				break;
+			}
+	}
+	if (const auto* choices = playerHeadChoices(session.w, true))
+	{
+		hairCount = static_cast<int>(choices->size());
+		for (int k = 0; k < hairCount; ++k)
+			if ((*choices)[k].first.str() == hairNow)
+			{
+				hairIndex = k;
+				break;
+			}
+	}
+	char faceHair[64];
+	std::snprintf(faceHair, sizeof(faceHair), "FACE %d / %d    HAIR %d / %d",
+		headCount ? headIndex + 1 : 0, headCount, hairCount ? hairIndex + 1 : 0, hairCount);
+	uiTextScaled(faceHair, 224.0f, 170.0f, 0.85f, selectedColor);
+	uiTextScaled(female ? "SEX  FEMALE" : "SEX  MALE", 224.0f, 183.0f, 0.85f, selectedColor);
+	uiText("LEFT/RIGHT FACE  L/R HAIR", 224.0f, 198.0f, labelColor);
+	uiText("SQUARE MALE  TRIANGLE FEMALE", 224.0f, 211.0f, labelColor);
+	uiText("CROSS OK", 224.0f, 224.0f, labelColor);
+	sceGuDisable(GU_BLEND);
+	sceGuEnable(GU_DEPTH_TEST);
+}
+
 void drawPspChargen(Session& session)
 {
+	if (session.screen == SCR_RACE)
+	{
+		resetChargenFocus(session);
+		drawPspRace(session);
+		return;
+	}
 	resetChargenFocus(session);
 	const std::vector<std::string> rows = pspChargenRows(session);
 	const bool racePreview = session.screen == SCR_RACE;
@@ -2705,19 +2876,19 @@ void drawPspChargen(Session& session)
 	for (int i = first; i < last; ++i)
 	{
 		const bool quiz = session.screen == SCR_CLASS_QUIZ;
-		const float y = (quiz ? 108.0f : racePreview ? 76.0f : twoColumn ? 68.0f : 78.0f)
-			+ (i - first) * (quiz ? 42.0f : twoColumn ? 18.0f : 25.0f);
+		const float y = (quiz ? 114.0f : racePreview ? 76.0f : twoColumn ? 68.0f : 78.0f)
+			+ (i - first) * (quiz ? 40.0f : twoColumn ? 18.0f : 25.0f);
 		if (i == s_chargenFocus)
 			uiRect(racePreview ? 24.0f : twoColumn ? 32.0f : 66.0f, y - 3.0f,
-				racePreview ? 174.0f : twoColumn ? 182.0f : 348.0f, quiz ? 38.0f : 22.0f,
+				racePreview ? 174.0f : twoColumn ? 182.0f : 348.0f, quiz ? 27.0f : 22.0f,
 				GU_RGBA(77, 59, 34, 255));
 		const unsigned int rowColor = i == s_chargenFocus
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255);
 		if (quiz)
 		{
-			const std::vector<std::string> lines = pspUiLines(rows[i]);
+			const std::vector<std::string> lines = pspWrapWidth(rows[i], 350.0f, 1.0f, 2);
 			for (size_t line = 0; line < lines.size(); ++line)
-				uiText(lines[line].c_str(), racePreview ? 32.0f : 78.0f, y + line * 12.0f, rowColor);
+				uiText(lines[line].c_str(), 78.0f, y + line * 12.0f, rowColor);
 		}
 		else
 			uiText(rows[i].c_str(), racePreview ? 32.0f : twoColumn ? 40.0f : 78.0f, y, rowColor);
@@ -2735,24 +2906,7 @@ void drawPspChargen(Session& session)
 		for (char c : sign.desc)
 			desc.push_back(c == '\n' ? ' ' : c);
 		// Wrap at word ends (the description is one long line in the data), three lines of the panel.
-		std::vector<std::string> descLines;
-		std::string descLine;
-		for (size_t i = 0; i < desc.size();)
-		{
-			while (i < desc.size() && desc[i] == ' ') ++i;
-			size_t end = desc.find(' ', i);
-			if (end == std::string::npos) end = desc.size();
-			std::string word = desc.substr(i, end - i);
-			if (!descLine.empty() && descLine.size() + 1 + word.size() > 27)
-			{
-				descLines.push_back(descLine);
-				descLine.clear();
-			}
-			if (!descLine.empty()) descLine.push_back(' ');
-			descLine += word;
-			i = end;
-		}
-		if (!descLine.empty()) descLines.push_back(descLine);
+		std::vector<std::string> descLines = pspWrapWidth(desc, 216.0f, 1.0f, 3);
 		for (size_t line = 0; line < descLines.size() && line < 3; ++line)
 			uiText(descLines[line].c_str(), panelX + 6.0f, 61.0f + artH + 4.0f + line * 12.0f,
 				GU_RGBA(205, 184, 145, 255));
@@ -2792,24 +2946,7 @@ void drawPspChargen(Session& session)
 			uiRect(panelX, 58.0f, 228.0f, 190.0f, GU_RGBA(26, 22, 17, 255));
 			pspFrame("menu_thin_border", panelX, 58.0f, 228.0f, 190.0f);
 			pspDrawClassArt(session, chosen->id, panelX + 3.0f, 61.0f, artW, artH);
-			std::vector<std::string> descLines;
-			std::string descLine;
-			for (size_t i = 0; i < chosen->desc.size();)
-			{
-				while (i < chosen->desc.size() && chosen->desc[i] == ' ') ++i;
-				size_t end = chosen->desc.find(' ', i);
-				if (end == std::string::npos) end = chosen->desc.size();
-				std::string word = chosen->desc.substr(i, end - i);
-				if (!descLine.empty() && descLine.size() + 1 + word.size() > 27)
-				{
-					descLines.push_back(descLine);
-					descLine.clear();
-				}
-				if (!descLine.empty()) descLine.push_back(' ');
-				descLine += word;
-				i = end;
-			}
-			if (!descLine.empty()) descLines.push_back(descLine);
+			std::vector<std::string> descLines = pspWrapWidth(chosen->desc, 216.0f, 1.0f, 4);
 			for (size_t line = 0; line < descLines.size() && line < 4; ++line)
 				uiText(descLines[line].c_str(), panelX + 6.0f, 61.0f + artH + 4.0f + line * 12.0f,
 					GU_RGBA(205, 184, 145, 255));
@@ -2820,10 +2957,11 @@ void drawPspChargen(Session& session)
 	{
 		char questionNumber[24];
 		snprintf(questionNumber, sizeof(questionNumber), "QUESTION %d", session.quizIndex + 1);
-		uiText(questionNumber, 70.0f, 59.0f, GU_RGBA(205, 184, 145, 255));
-		const std::vector<std::string> lines = pspUiLines(session.w.game.quiz[session.quizIndex].question);
+		uiText(questionNumber, 70.0f, 58.0f, GU_RGBA(205, 184, 145, 255));
+		const std::vector<std::string> lines = pspWrapWidth(session.w.game.quiz[session.quizIndex].question,
+			356.0f, 1.0f, 3);
 		for (size_t line = 0; line < lines.size(); ++line)
-			uiText(lines[line].c_str(), 70.0f, 78.0f + line * 12.0f, GU_RGBA(239, 211, 157, 255));
+			uiText(lines[line].c_str(), 70.0f, 74.0f + line * 12.0f, GU_RGBA(239, 211, 157, 255));
 	}
 	if (session.screen == SCR_CLASS_RESULT)
 	{
@@ -2832,17 +2970,11 @@ void drawPspChargen(Session& session)
 	}
 	if (session.screen == SCR_REVIEW)
 	{
-		uiText(session.w.stats.name.c_str(), 78.0f, 92.0f, GU_RGBA(239, 211, 157, 255));
-		uiText("CHECK YOUR NAME THEN CONFIRM", 78.0f, 122.0f, GU_RGBA(205, 184, 145, 255));
+		// (below the Confirm row: it used to sit at y 92, inside the row's highlight, and read as a second row)
+		uiText(session.w.stats.name.c_str(), 78.0f, 108.0f, GU_RGBA(239, 211, 157, 255));
+		uiText("CHECK YOUR NAME THEN CONFIRM", 78.0f, 128.0f, GU_RGBA(205, 184, 145, 255));
 	}
-	if (session.screen == SCR_RACE)
-	{
-		uiText("CROSS SELECT", 25.0f, 207.0f, GU_RGBA(205, 184, 145, 255));
-		uiText("LEFT/RIGHT TURN", 25.0f, 221.0f, GU_RGBA(205, 184, 145, 255));
-		uiText("S BACK  L/R SEX", 25.0f, 235.0f, GU_RGBA(205, 184, 145, 255));
-	}
-	else
-		uiText("CROSS SELECT", twoColumn ? 40.0f : 78.0f, 229.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("CROSS CHOOSE", twoColumn ? 40.0f : 78.0f, 229.0f, GU_RGBA(205, 184, 145, 255));
 	if (racePreview)
 		sceGuDisable(GU_BLEND);
 	sceGuEnable(GU_DEPTH_TEST);
@@ -2956,30 +3088,50 @@ void drawPspClassCreate(Session& session)
 		if (shown.size() > 32) shown = shown.substr(shown.size() - 32);
 		if (shown.empty()) shown = "_";
 		uiText(shown.c_str(), 50.0f, 78.0f, GU_RGBA(255,242,211,255));
+		// 26 letters in 6 columns of 60 px cells; the last row's SPACE / DELETE / DONE keys are wider than a letter
+		// cell (6 uppercase letters are ~66 px in this font, which ran DELETE into the DONE key), so they span the
+		// remaining columns with room for their labels.
 		for (int i = 0; i < 29; ++i)
 		{
-			const int row = i / 6, column = i % 6;
-			const float x = 44.0f + column * 65.0f, y = 105.0f + row * 23.0f;
-			uiRect(x, y, 60.0f, 20.0f, i == s_classKeyboardCursor ? GU_RGBA(77,59,34,255) : GU_RGBA(26,22,17,255));
+			float x = 44.0f, y = 105.0f, w = 60.0f;
+			if (i < 24)
+			{
+				x = 44.0f + (i % 6) * 65.0f;
+				y = 105.0f + (i / 6) * 23.0f;
+			}
+			else if (i < 26)
+			{
+				x = 44.0f + (i % 6) * 65.0f;
+				y = 105.0f + 4 * 23.0f;
+			}
+			else
+			{
+				y = 105.0f + 4 * 23.0f;
+				if (i == 26) { x = 179.0f; w = 78.0f; }
+				else if (i == 27) { x = 262.0f; w = 90.0f; }
+				else { x = 357.0f; w = 72.0f; }
+			}
+			uiRect(x, y, w, 20.0f, i == s_classKeyboardCursor ? GU_RGBA(77,59,34,255) : GU_RGBA(26,22,17,255));
 			char label[8] = {};
 			if (i < 26) label[0] = static_cast<char>('A' + i);
 			else if (i == 26) std::strcpy(label, "SPACE");
 			else if (i == 27) std::strcpy(label, "DELETE");
 			else std::strcpy(label, "DONE");
-			uiText(label, x + 5.0f, y + 4.0f, GU_RGBA(255,242,211,255));
+			const float labelW = pspUiTextWidth(label);
+			uiText(label, x + std::max(4.0f, (w - labelW) * 0.5f), y + 4.0f, GU_RGBA(255,242,211,255));
 		}
 		uiText("CROSS TYPE   CIRCLE DELETE   SQUARE CANCEL   START DONE", 44.0f, 225.0f, GU_RGBA(205,184,145,255));
 	}
 	else if (s_classPicking >= 0)
 	{
 		const int count = pspClassChoiceCount(s_classPicking);
-		const int first = std::max(0, std::min(s_classOption - 4, count - 7));
+		const int first = std::max(0, std::min(s_classOption - 4, count - 8));
 		uiText("CHOOSE", 40.0f, 56.0f, GU_RGBA(239,211,157,255));
 		for (int i = first; i < std::min(count, first + 8); ++i)
 		{
-			const float y = 82.0f + (i - first) * 19.0f;
+			const float y = 76.0f + (i - first) * 18.5f;
 			if (i == s_classOption)
-				uiRect(40.0f, y - 2.0f, 400.0f, 18.0f, GU_RGBA(77,59,34,255));
+				uiRect(40.0f, y - 2.0f, 400.0f, 17.0f, GU_RGBA(77,59,34,255));
 			const bool attribute = s_classPicking == PSP_CF_ATTR0 || s_classPicking == PSP_CF_ATTR1;
 			const bool skill = s_classPicking >= PSP_CF_MAJOR0 && s_classPicking < PSP_CF_DESC;
 			if (attribute)
@@ -2991,7 +3143,7 @@ void drawPspClassCreate(Session& session)
 			uiTextScaled(label.c_str(), attribute || skill ? 68.0f : 48.0f, y, 0.66f,
 				GU_RGBA(255,242,211,255));
 		}
-		uiTextScaled("CROSS CHOOSE   CIRCLE BACK", 40.0f, 226.0f, 0.55f, GU_RGBA(205,184,145,255));
+		uiTextScaled("CROSS CHOOSE   CIRCLE BACK", 40.0f, 228.0f, 0.55f, GU_RGBA(205,184,145,255));
 	}
 	else
 	{
@@ -3011,9 +3163,9 @@ void drawPspClassCreate(Session& session)
 			else if (field == PSP_CF_DESC)
 				y = 215.0f;
 			else if (field == PSP_CF_BACK)
-				x = 275.0f, y = 215.0f;
+				x = 276.0f, y = 215.0f;
 			else if (field == PSP_CF_OK)
-				x = 366.0f, y = 215.0f;
+				x = 372.0f, y = 215.0f;
 			const bool attributeField = field == PSP_CF_ATTR0 || field == PSP_CF_ATTR1;
 			const bool skillField = field >= PSP_CF_MAJOR0 && field < PSP_CF_DESC;
 			if (attributeField)
@@ -3027,7 +3179,7 @@ void drawPspClassCreate(Session& session)
 				pspDrawStatIcon(8 + skill, pspSkillIconKey(skill), x - 16.0f, y - 1.0f, 14.0f);
 			}
 			if (field == s_classField)
-				uiRect(x - 5.0f, y - 2.0f, field == PSP_CF_DESC ? 210.0f : field >= PSP_CF_BACK ? 95.0f : 202.0f, 14.0f, GU_RGBA(77,59,34,255));
+				uiRect(x - 5.0f, y - 2.0f, field == PSP_CF_DESC ? 210.0f : field >= PSP_CF_BACK ? 86.0f : 202.0f, 14.0f, GU_RGBA(77,59,34,255));
 			std::string value;
 			if (field == PSP_CF_NAME) value = c.name;
 			else if (field == PSP_CF_SPEC) value = specName(session.w, c.specialization);
@@ -3613,7 +3765,7 @@ void drawPspSpellShop(Session& session)
 		uiText(priceText.c_str(), 394.0f, y, GU_RGBA(205, 184, 145, 255));
 	}
 	uiText("CROSS LEARN SELECTED SPELL", 46.0f, 224.0f, GU_RGBA(205, 184, 145, 255));
-	uiText("UP/DOWN SELECT  CIRCLE DONE", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("UP/DOWN CHOOSE  CIRCLE DONE", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -3655,7 +3807,7 @@ void drawPspTraining(Session& session)
 		uiText(price.c_str(), 385.0f, y, GU_RGBA(205, 184, 145, 255));
 	}
 	uiText("CROSS TRAIN ONE POINT", 46.0f, 224.0f, GU_RGBA(205, 184, 145, 255));
-	uiText("UP/DOWN SELECT  CIRCLE DONE", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("UP/DOWN CHOOSE  CIRCLE DONE", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -3725,7 +3877,7 @@ void drawPspRepair(Session& session)
 				? GU_RGBA(205,184,145,255) : GU_RGBA(150,100,84,255));
 		}
 	}
-	uiText(session.repairRef >= 0 ? "CROSS REPAIR   UP/DOWN SELECT   CIRCLE BACK"
+	uiText(session.repairRef >= 0 ? "CROSS REPAIR   UP/DOWN CHOOSE   CIRCLE BACK"
 		: "CROSS TRY REPAIR   UP/DOWN SELECT   CIRCLE INVENTORY", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
@@ -3773,6 +3925,8 @@ void drawPspEnchant(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
+	// (the last row and the single 97-character hint line used to overlap at the bottom, and the hint ran off the
+	// screen's right edge: the rows are 15 px apart and the controls are two short lines inside the panel)
 	uiRect(20.0f, 14.0f, 440.0f, 244.0f, GU_RGBA(26, 22, 18, 245));
 	uiRect(20.0f, 14.0f, 440.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	uiText("ENCHANTING", 36.0f, 27.0f, GU_RGBA(239, 211, 157, 255));
@@ -3781,22 +3935,22 @@ void drawPspEnchant(Session& session)
 	uiText(gold, 366.0f, 27.0f, GU_RGBA(205, 184, 145, 255));
 	auto row = [&](int focus, int y, const std::string& label, const std::string& value) {
 		if (s_enchantFocus == focus)
-			uiRect(31.0f, static_cast<float>(y - 2), 410.0f, 17.0f, GU_RGBA(77, 59, 34, 255));
+			uiRect(31.0f, static_cast<float>(y - 2), 410.0f, 15.0f, GU_RGBA(77, 59, 34, 255));
 		uiText(label.c_str(), 38.0f, static_cast<float>(y), GU_RGBA(158, 143, 119, 255));
 		uiText(value.c_str(), 132.0f, static_cast<float>(y), s_enchantFocus == focus
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 	};
 	const Object* gem = session.enchantGem >= 0 ? session.w.game.object(session.w.inventory[session.enchantGem].id) : nullptr;
-	row(0, 46, "ITEM", item ? item->name : "None available");
-	row(1, 64, "SOUL GEM", gem ? gem->name + " / " + std::to_string(soul) : "None available");
-	row(2, 82, "CAST TYPE", session.enchantType >= 0 ? kCastNames[session.enchantType] : "Unavailable");
-	uiText("KNOWN EFFECTS", 38.0f, 105.0f, GU_RGBA(239, 211, 157, 255));
+	row(0, 42, "ITEM", item ? item->name : "None available");
+	row(1, 57, "SOUL GEM", gem ? gem->name + " / " + std::to_string(soul) : "None available");
+	row(2, 72, "CAST TYPE", session.enchantType >= 0 ? kCastNames[session.enchantType] : "Unavailable");
+	uiText("KNOWN EFFECTS", 38.0f, 88.0f, GU_RGBA(239, 211, 157, 255));
 	if (known.empty())
-		uiText("Learn spells to discover effects", 42.0f, 122.0f, GU_RGBA(150, 135, 112, 255));
+		uiText("Learn spells to discover effects", 42.0f, 100.0f, GU_RGBA(150, 135, 112, 255));
 	for (int i = 0; i < 4 && s_enchantCatalogFocus + i < static_cast<int>(known.size()); ++i)
 	{
 		const int index = s_enchantCatalogFocus + i;
-		const int y = 120 + i * 15;
+		const int y = 100 + i * 13;
 		if (s_enchantFocus == 3 && i == 0)
 			uiRect(34.0f, static_cast<float>(y - 2), 188.0f, 14.0f, GU_RGBA(77, 59, 34, 255));
 		std::string label = session.effectLabel(known[index].effect, -1, -1);
@@ -3804,12 +3958,12 @@ void drawPspEnchant(Session& session)
 		uiText(label.c_str(), 40.0f, static_cast<float>(y), s_enchantFocus == 3 && i == 0
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 	}
-	uiText("EFFECTS", 250.0f, 105.0f, GU_RGBA(239, 211, 157, 255));
+	uiText("EFFECTS", 250.0f, 88.0f, GU_RGBA(239, 211, 157, 255));
 	for (int i = 0; i < 4 && i < static_cast<int>(session.makeEffects.size()); ++i)
 	{
 		const SpellEffect& effect = session.makeEffects[i];
 		static const char* const ranges[] = { "Self", "Touch", "Target" };
-		const int y = 120 + i * 15;
+		const int y = 100 + i * 13;
 		if (s_enchantFocus == 4 && i == s_enchantEffectFocus)
 			uiRect(244.0f, static_cast<float>(y - 2), 198.0f, 14.0f, GU_RGBA(77, 59, 34, 255));
 		std::string label = session.effectLabel(effect.effect, effect.skill, effect.attribute);
@@ -3825,21 +3979,22 @@ void drawPspEnchant(Session& session)
 	}
 	char metrics[80];
 	snprintf(metrics, sizeof(metrics), "POINTS %.0f / %.0f   SOUL %d", calc.points, calc.capacity, soul);
-	uiText(metrics, 38.0f, 187.0f, calc.points <= calc.capacity ? GU_RGBA(205, 184, 145, 255) : GU_RGBA(220, 100, 84, 255));
+	uiText(metrics, 38.0f, 158.0f, calc.points <= calc.capacity ? GU_RGBA(205, 184, 145, 255) : GU_RGBA(220, 100, 84, 255));
 	if (session.enchanterRef >= 0)
 		snprintf(metrics, sizeof(metrics), "PRICE %dG", calc.price);
 	else
 		snprintf(metrics, sizeof(metrics), "CHANCE %d%%", std::max(0, static_cast<int>(calc.chance)));
-	uiText(metrics, 38.0f, 204.0f, GU_RGBA(205, 184, 145, 255));
+	uiText(metrics, 38.0f, 172.0f, GU_RGBA(205, 184, 145, 255));
 	static const char* const editFields[5] = { "RANGE", "MINIMUM", "MAXIMUM", "DURATION", "AREA" };
-	uiText((std::string("EDIT ") + editFields[s_enchantEditField]).c_str(), 250.0f, 204.0f,
+	uiText((std::string("EDIT ") + editFields[s_enchantEditField]).c_str(), 250.0f, 172.0f,
 		GU_RGBA(158, 143, 119, 255));
 	const std::string name = session.makeName.empty() ? "(unnamed)" : session.makeName;
-	row(5, 221, "NAME", name);
-	row(6, 239, session.enchanterRef >= 0 ? "BUY" : "ENCHANT", session.enchanterRef >= 0
+	row(5, 189, "NAME", name);
+	row(6, 205, session.enchanterRef >= 0 ? "BUY" : "ENCHANT", session.enchanterRef >= 0
 		? std::to_string(calc.price) + "G" : "Attempt creation");
-	uiText("UP/DOWN FOCUS  L/R EFFECT  LEFT/RIGHT EDIT  SQUARE FIELD  CROSS SELECT  TRIANGLE REMOVE  CIRCLE BACK",
-		28.0f, 251.0f, GU_RGBA(175, 159, 134, 255));
+	uiText("UP/DOWN FOCUS  L/R EFFECT  LEFT/RIGHT EDIT", 28.0f, 222.0f, GU_RGBA(175, 159, 134, 255));
+	uiText("SQUARE FIELD  CROSS CHOOSE  TRIANGLE REMOVE  CIRCLE BACK", 28.0f, 236.0f,
+		GU_RGBA(175, 159, 134, 255));
 	if (session.makePick)
 	{
 		const int count = session.makePick == 1 ? 27 : 8;
@@ -3884,14 +4039,14 @@ void drawPspSpellmake(Session& session)
 	char gold[32];
 	snprintf(gold, sizeof(gold), "GOLD %d", session.w.itemCount("gold_001"));
 	uiText(gold, 366.0f, 27.0f, GU_RGBA(205, 184, 145, 255));
-	uiText("KNOWN EFFECTS", 38.0f, 49.0f, GU_RGBA(239, 211, 157, 255));
-	uiText("SPELL EFFECTS", 250.0f, 49.0f, GU_RGBA(239, 211, 157, 255));
+	uiText("KNOWN EFFECTS", 38.0f, 48.0f, GU_RGBA(239, 211, 157, 255));
+	uiText("SPELL EFFECTS", 250.0f, 48.0f, GU_RGBA(239, 211, 157, 255));
 	if (known.empty())
-		uiText("Learn spells to discover effects", 42.0f, 69.0f, GU_RGBA(150, 135, 112, 255));
+		uiText("Learn spells to discover effects", 42.0f, 66.0f, GU_RGBA(150, 135, 112, 255));
 	for (int i = 0; i < 8 && s_enchantCatalogFocus + i < static_cast<int>(known.size()); ++i)
 	{
 		const int index = s_enchantCatalogFocus + i;
-		const int y = 66 + i * 15;
+		const int y = 64 + i * 14;
 		if (s_enchantFocus == 0 && i == 0)
 			uiRect(34.0f, static_cast<float>(y - 2), 188.0f, 14.0f, GU_RGBA(77, 59, 34, 255));
 		std::string label = session.effectLabel(known[index].effect, -1, -1);
@@ -3902,7 +4057,7 @@ void drawPspSpellmake(Session& session)
 	for (int i = 0; i < 8 && i < static_cast<int>(session.makeEffects.size()); ++i)
 	{
 		const SpellEffect& effect = session.makeEffects[i];
-		const int y = 66 + i * 15;
+		const int y = 64 + i * 14;
 		if (s_enchantFocus == 1 && i == s_enchantEffectFocus)
 			uiRect(244.0f, static_cast<float>(y - 2), 198.0f, 14.0f, GU_RGBA(77, 59, 34, 255));
 		std::string label = session.effectLabel(effect.effect, effect.skill, effect.attribute);
@@ -3919,14 +4074,14 @@ void drawPspSpellmake(Session& session)
 	char info[80];
 	snprintf(info, sizeof(info), "MAGICKA COST %.0f   BUY %dG   CAST CHANCE %d%%", cost, price,
 		std::max(0, session.makeEffects.empty() ? 0 : session.castChance(made)));
-	uiText(info, 38.0f, 194.0f, GU_RGBA(205, 184, 145, 255));
+	uiText(info, 38.0f, 187.0f, GU_RGBA(205, 184, 145, 255));
 	uiText((std::string("NAME: ") + (session.makeName.empty() ? "(unnamed)" : session.makeName)).c_str(),
-		38.0f, 214.0f, s_enchantFocus == 2 ? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
+		38.0f, 204.0f, s_enchantFocus == 2 ? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 	uiText((std::string("EDIT ") + editFields[s_enchantEditField]).c_str(),
-		300.0f, 214.0f, GU_RGBA(158, 143, 119, 255));
+		300.0f, 204.0f, GU_RGBA(158, 143, 119, 255));
 	uiText("CROSS ADD / RENAME / BUY  UP/DOWN FOCUS  L/R EFFECT  SQUARE FIELD",
-		28.0f, 235.0f, GU_RGBA(175, 159, 134, 255));
-	uiText("LEFT/RIGHT EDIT  TRIANGLE REMOVE  CIRCLE BACK", 28.0f, 251.0f, GU_RGBA(175, 159, 134, 255));
+		28.0f, 224.0f, GU_RGBA(175, 159, 134, 255));
+	uiText("LEFT/RIGHT EDIT  TRIANGLE REMOVE  CIRCLE BACK", 28.0f, 238.0f, GU_RGBA(175, 159, 134, 255));
 	if (session.makePick)
 	{
 		const int count = session.makePick == 1 ? 27 : 8;
@@ -4041,7 +4196,7 @@ void drawPspContainer(Session& session)
 		uiText("CROSS LET THEM LEAVE  CIRCLE RETURN", 60.0f, 133.0f, GU_RGBA(239, 232, 215, 255));
 	}
 	const bool corpse = (container.recType == REC_NPC_ || container.recType == REC_CREA) && container.dead;
-	uiText(canPut ? "UP/DOWN SELECT  CROSS TRANSFER  L/R PAGE" : "UP/DOWN SELECT  CROSS TAKE",
+	uiText(canPut ? "UP/DOWN CHOOSE  CROSS TRANSFER  L/R PAGE" : "UP/DOWN CHOOSE  CROSS TAKE",
 		46.0f, 224.0f, GU_RGBA(205, 184, 145, 255));
 	uiText(corpse ? "SQUARE TAKE ALL  TRIANGLE DISPOSE  CIRCLE CLOSE" :
 		(putting ? "CIRCLE CLOSE" : "SQUARE TAKE ALL  CIRCLE CLOSE"),
@@ -4172,7 +4327,7 @@ void drawPspAlchemy(Session& session)
 	}
 	uiText("CHOSEN", 260.0f, 72.0f, GU_RGBA(239,211,157,255));
 	if (session.alchemySlots.empty())
-		uiText("SELECT TWO OR MORE", 260.0f, 92.0f, GU_RGBA(150,140,120,255));
+		uiText("CHOOSE TWO OR MORE", 260.0f, 92.0f, GU_RGBA(150,140,120,255));
 	for (size_t i = 0; i < session.alchemySlots.size() && i < 4; ++i)
 	{
 		const Object* object = session.w.game.object(session.alchemySlots[i]);
@@ -4258,7 +4413,7 @@ void drawPspRecharge(Session& session)
 		const std::string chargeLabel = std::to_string(charge) + "/" + std::to_string(maxCharge);
 		uiText(chargeLabel.c_str(), 390.0f, static_cast<float>(y), GU_RGBA(205, 184, 145, 255));
 	}
-	uiText("UP/DOWN SELECT  CROSS RECHARGE  CIRCLE BACK", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("UP/DOWN CHOOSE  CROSS RECHARGE  CIRCLE BACK", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -4719,7 +4874,7 @@ void drawPspJournal(Session& session)
 		uiText(entryNo, 322.0f, 35.0f, GU_RGBA(205, 184, 145, 255));
 	}
 	uiText(topics && !s_journalTopicOpen ? "UP DOWN BROWSE CROSS OPEN" : topics ? "L R SCROLL TEXT" : "LEFT RIGHT QUESTLINE UP DOWN ENTRY", 46.0f, 224.0f, GU_RGBA(205, 184, 145, 255));
-	uiText(topics && s_journalTopicOpen ? "CIRCLE BACK TRIANGLE TAB" : !topics && !entryLinks.empty() ? "SQUARE LINK CROSS OPEN" : "SELECT SEARCH TRIANGLE TAB CIRCLE", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
+	uiText(topics && s_journalTopicOpen ? "CIRCLE BACK TRIANGLE TAB" : !topics && !entryLinks.empty() ? "SQUARE LINK CROSS OPEN" : "SELECT SEARCH  TRIANGLE TAB  CIRCLE BACK", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -4823,42 +4978,6 @@ void acceptChargenChoice(Session& session)
 		return;
 	switch (session.screen)
 	{
-	case SCR_RACE:
-		if (s_raceMode == 0)
-		{
-			for (const RaceDef& race : session.w.game.races)
-				if (race.playable && race.name == rows[s_chargenFocus])
-				{
-					if (lower(session.w.stats.race) != lower(race.id))
-					{
-						session.w.stats.head.clear();
-						session.w.stats.hair.clear();
-					}
-					session.w.stats.race = race.id;
-					session.w.recomputeStats();
-					pspLogf("chargen: race %s %s", race.id.c_str(), session.w.stats.female ? "female" : "male");
-					s_raceMode = 1;
-					s_chargenFocus = 0;
-					return;
-				}
-		}
-		else if (s_raceMode == 1 || s_raceMode == 2)
-		{
-			const bool hair = s_raceMode == 2;
-			const auto* choices = playerHeadChoices(session.w, hair);
-			if (choices && s_chargenFocus < static_cast<int>(choices->size()))
-			{
-				if (hair)
-					session.w.stats.hair = (*choices)[s_chargenFocus].first.str();
-				else
-					session.w.stats.head = (*choices)[s_chargenFocus].first.str();
-			}
-			++s_raceMode;
-			s_chargenFocus = 0;
-		}
-		else
-			session.closeScreen();
-		return;
 	case SCR_CLASS_METHOD:
 		if (s_chargenFocus == 0)
 		{
@@ -5002,6 +5121,102 @@ void pspDrawUiPieceRotated(const PlatformTexture& texture, const UiPiece& piece,
 	sceGuDisable(GU_TEXTURE_2D);
 }
 #endif
+
+// The HUD minimap cache: see pspRenderLocalMapCache in cell_renderer.cpp. The anchor covers 1536 world units (the
+// HUD box shows 1024 around the player, so the player may wander 256 units from the anchor before re-centring; the
+// threshold keeps a margin for the box's aspect correction).
+constexpr float s_minimapCacheExtent = 1536.0f;
+constexpr float s_minimapCacheSlack = 224.0f;
+PlatformTexture s_minimapCacheTexture{};
+alignas(16) std::uint16_t s_minimapCachePixels[kPspMinimapCacheSize * kPspMinimapCacheSize];
+const Cell* s_minimapAnchorCell;
+std::uint32_t s_minimapAnchorSerial;
+bool s_minimapAnchorValid;
+float s_minimapAnchorX = 0.0f, s_minimapAnchorY = 0.0f;
+bool s_minimapCacheValid = false;
+// The GE render to the VRAM target happens in one frame; its read-back into the main-RAM texture waits for the next
+// frame (after the frame's swap, when the emulator's framebuffer download has reached VRAM; on hardware the GE has
+// already written EDRAM and the same one-frame delay is harmless).
+bool s_minimapCachePending = false;
+float s_minimapPendingX = 0.0f, s_minimapPendingY = 0.0f;
+unsigned int s_minimapRenderUs = 0;
+unsigned int s_minimapCacheRenders = 0;
+
+void pspResetMinimapCache()
+{
+	s_minimapAnchorCell = nullptr;
+	s_minimapAnchorValid = false;
+	s_minimapCacheValid = false;
+	s_minimapCachePending = false;
+}
+
+void pspRefreshMinimapCache(World& world)
+{
+	// Finish the previous frame's render: the framebuffer target has been swapped out and its pixels are in VRAM.
+	if (s_minimapCachePending)
+	{
+		const volatile std::uint32_t* vram =
+			(const volatile std::uint32_t*)(0x04000000u + kPspMinimapCacheVramOffset);
+		std::uint32_t* pixels = reinterpret_cast<std::uint32_t*>(s_minimapCachePixels);
+		const int words = kPspMinimapCacheSize * kPspMinimapCacheSize / 2;
+		for (int i = 0; i < words; ++i)
+			pixels[i] = vram[i];
+		sceKernelDcacheWritebackRange(s_minimapCachePixels, sizeof(s_minimapCachePixels));
+#if defined(MWPSP_PROFILE)
+#endif
+		s_minimapCacheTexture = PlatformTexture{};
+		s_minimapCacheTexture.data = s_minimapCachePixels;
+		s_minimapCacheTexture.width = kPspMinimapCacheSize;
+		s_minimapCacheTexture.height = kPspMinimapCacheSize;
+		s_minimapCacheTexture.stride = kPspMinimapCacheSize;
+		s_minimapCacheTexture.format = GU_PSM_4444;
+		s_minimapCacheTexture.ownsData = false;
+		s_minimapCacheTexture.swizzled = false;
+		s_minimapAnchorX = s_minimapPendingX;
+		s_minimapAnchorY = s_minimapPendingY;
+		s_minimapAnchorCell = &world.here();
+		s_minimapAnchorSerial = static_cast<std::uint32_t>(world.here().renderSerial);
+		s_minimapAnchorValid = world.current >= 0;
+		s_minimapCacheValid = true;
+		s_minimapCachePending = false;
+#if defined(MWPSP_PROFILE)
+		static int loggedCacheRenders;
+		if (loggedCacheRenders < 4)
+		{
+			logf("hud: minimap cache render %dx%d: %.2f ms, render %u", kPspMinimapCacheSize,
+				kPspMinimapCacheSize, s_minimapRenderUs / 1000.0f, s_minimapCacheRenders);
+			++loggedCacheRenders;
+		}
+#endif
+	}
+	if (world.current < 0)
+	{
+		s_minimapCacheValid = false;
+		return;
+	}
+	const Cell& cell = world.here();
+	const float px = world.player.feet[0], py = world.player.feet[1];
+	const bool valid = s_minimapCacheValid && s_minimapAnchorValid && s_minimapAnchorCell == &cell
+		&& s_minimapAnchorSerial == static_cast<std::uint32_t>(cell.renderSerial)
+		&& std::fabs(px - s_minimapAnchorX) <= s_minimapCacheSlack
+		&& std::fabs(py - s_minimapAnchorY) <= s_minimapCacheSlack;
+	if (valid)
+		return;
+	// Snap the anchor to a slack-sized grid: crossing the threshold re-centres once, not on every step.
+	s_minimapPendingX = std::floor(px / s_minimapCacheSlack) * s_minimapCacheSlack;
+	s_minimapPendingY = std::floor(py / s_minimapCacheSlack) * s_minimapCacheSlack;
+	// The cache render reuses the frame geometry arena's dynamic part and draws into a different GE render target:
+	// finish the scene/earlier HUD list first, then sync after it before the arena is reused.
+	pspFlushDrawList();
+	const uint32_t renderStart = sceKernelGetSystemTimeLow();
+	const int draws = pspRenderLocalMapCache(world, s_minimapPendingX, s_minimapPendingY, s_minimapCacheExtent,
+		world.player.feet[2] + 600.0f, 3000.0f, pspCurrentDrawBuffer(), GU_RGBA(12, 10, 8, 255));
+	pspFlushDrawList();
+	s_minimapRenderUs = (unsigned int)(sceKernelGetSystemTimeLow() - renderStart);
+	++s_minimapCacheRenders;
+	if (draws >= 0)
+		s_minimapCachePending = true;
+}
 
 void drawPspHud(World& world)
 {
@@ -5264,22 +5479,34 @@ void drawPspHud(World& world)
 #endif
 	}
 #if !MWPSP_NO_MINIMAP
-	// The minimap: the original's 65x65 HUD box at the bottom-right, the rotating compass in its bottom-left corner.
+	// The minimap: the original's 65x65 HUD box, the rotating compass in its bottom-left corner.
 	const float mmW = designSize(65.0f), mmH = designSize(65.0f);
 	const float mmX = 480.0f - designSize(12.0f) - mmW, mmY = designY(124.0f);
 	uiRect(mmX, mmY, mmW, mmH, GU_RGBA(12, 10, 8, 245));
-	// The scene and this frame's HUD so far must reach the GE with the full-screen viewport before the minimap changes it.
-	pspFlushDrawList();
 	const float mmExtent = 1024.0f, mmInX = mmX + designSize(2.0f), mmInY = mmY + designSize(2.0f);
 	const float mmInW = mmW - designSize(4.0f), mmInH = mmH - designSize(4.0f);
-	const int mapDraws = pspRenderLocalMapRect(world, world.player.feet[0], world.player.feet[1], mmExtent,
-		world.player.feet[2] + 600.0f, 3000.0f, static_cast<int>(mmInX), static_cast<int>(mmInY),
-		static_cast<int>(mmInW), static_cast<int>(mmInH));
-	// The minimap's fog of war (a saved 32x32 level grid over an interior's local map) and its door markers, as
-	// OpenMW's LocalMapBase draws them. Unseen squares stay dark; explored ones clear as the player walks.
+	// The map picture is a 128x128 VRAM texture of the current cell rendered top-down around an anchor point. It is
+	// only re-rendered when the cell changes or the player walks out of the anchor's slack; every frame just samples
+	// the texture as one 2D quad (drawn in the HUD's own list, so no GE sync and no viewport switch per frame).
+	pspRefreshMinimapCache(world);
 	const float mapCX = mmX + mmW * 0.5f, mapCY = mmY + mmH * 0.5f;
 	auto mapScreenX = [&](float wx) { return mapCX + (wx - world.player.feet[0]) / mmExtent * mmInW; };
 	auto mapScreenY = [&](float wy) { return mapCY - (wy - world.player.feet[1]) / mmExtent * mmInH; };
+	if (s_minimapCacheValid && s_minimapCacheTexture.data)
+	{
+		const float half = s_minimapCacheExtent * 0.5f;
+		const float qx0 = mapScreenX(s_minimapAnchorX - half), qx1 = mapScreenX(s_minimapAnchorX + half);
+		const float qy0 = mapScreenY(s_minimapAnchorY + half), qy1 = mapScreenY(s_minimapAnchorY - half);
+		const UiPiece fullCache = { 0, 0, static_cast<unsigned short>(kPspMinimapCacheSize),
+			static_cast<unsigned short>(kPspMinimapCacheSize) };
+		sceGuEnable(GU_SCISSOR_TEST);
+		sceGuScissor(static_cast<int>(mmInX), static_cast<int>(mmInY), static_cast<int>(mmInW),
+			static_cast<int>(mmInH));
+		pspDrawUiPiece(s_minimapCacheTexture, fullCache, qx0, qy0, qx1 - qx0, qy1 - qy0, 0xFFFFFFFFu);
+		sceGuScissor(0, 0, 480, 272);
+	}
+	// The minimap's fog of war (a saved 32x32 level grid over an interior's local map) and its door markers, as
+	// OpenMW's LocalMapBase draws them. Unseen squares stay dark; explored ones clear as the player walks.
 	if (world.current >= 0 && world.cells[world.current].interior)
 	{
 		float minXY[2], fogSize = 0.0f;
@@ -5371,12 +5598,10 @@ void drawPspHud(World& world)
 	static bool loggedMinimap;
 	if (!loggedMinimap)
 	{
-		logf("hud: minimap %dx%d local map draws %d, player %.1f %.1f", (int)mmW, (int)mmH, mapDraws,
-			(double)world.player.feet[0], (double)world.player.feet[1]);
+		logf("hud: minimap %dx%d cached map %d px (%.0f u), player %.1f %.1f", (int)mmW, (int)mmH,
+			kPspMinimapCacheSize, s_minimapCacheExtent, (double)world.player.feet[0], (double)world.player.feet[1]);
 		loggedMinimap = true;
 	}
-#else
-	(void)mapDraws;
 #endif
 #endif
 	// Aimed target: its name under the crosshair (Morrowind shows the name of what it looks at there; the health bar
@@ -5777,12 +6002,13 @@ extern "C" int pspCellRuntimeDrawLoadingSplash(void)
 	if (s_splashTexture.data)
 	{
 		// New conversions are 256x154 in a 256x256 indexed page; an old package carries 400x240 in a 512x256 page.
+		// (drawn across the whole 480x272 screen: the bordered 400x240 picture left a black frame around it)
 		const bool old = s_splashTexture.width >= 512;
 		UiPiece full = { 0, 0, static_cast<unsigned short>(old ? 400 : 256),
 			static_cast<unsigned short>(old ? 240 : 154) };
 		sceGuEnable(GU_BLEND);
 		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
-		pspDrawUiPiece(s_splashTexture, full, 40.0f, 16.0f, 400.0f, 240.0f, 0xFFFFFFFFu);
+		pspDrawUiPiece(s_splashTexture, full, 0.0f, 0.0f, 480.0f, 272.0f, 0xFFFFFFFFu);
 		sceGuDisable(GU_BLEND);
 	}
 	else
@@ -6099,12 +6325,25 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			if (fgets(name, sizeof(name), f))
 			{
 				for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-				if (std::strstr(name, "stats")) forceScreen = SCR_STATS;
+				if (std::strstr(name, "race")) forceScreen = SCR_RACE;
+				else if (std::strstr(name, "stats")) forceScreen = SCR_STATS;
 				else if (std::strstr(name, "birth")) forceScreen = SCR_BIRTH;
 				else if (std::strstr(name, "class create") || std::strstr(name, "classcreate"))
 					forceScreen = SCR_CLASS_CREATE;
 				else if (std::strstr(name, "class list") || std::strstr(name, "classlist"))
 					forceScreen = SCR_CLASS_LIST;
+				else if (std::strstr(name, "method"))
+					forceScreen = SCR_CLASS_METHOD;
+				else if (std::strstr(name, "quiz"))
+					forceScreen = SCR_CLASS_QUIZ;
+				else if (std::strstr(name, "class result") || std::strstr(name, "classresult"))
+					forceScreen = SCR_CLASS_RESULT;
+				else if (std::strstr(name, "review"))
+					forceScreen = SCR_REVIEW;
+				else if (std::strstr(name, "enchant"))
+					forceScreen = SCR_ENCHANT;
+				else if (std::strstr(name, "spellmake"))
+					forceScreen = SCR_SPELLMAKE;
 				else if (std::strstr(name, "magic")) forceScreen = SCR_MAGIC;
 				else if (std::strstr(name, "map")) forceScreen = SCR_MAP;
 				else if (std::strstr(name, "dialog")) forceDialogue = true;
@@ -6168,6 +6407,12 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	}
 	if (forceScreen >= 0 && s_session.screen == SCR_NONE && s_session.messages.empty() && !s_session.dlg.open)
 	{
+		// (a pending name panel would cover the forced screen)
+		if (s_session.wantName)
+		{
+			s_session.setName("Test");
+			s_session.wantName = false;
+		}
 		s_session.openScreen(static_cast<Screen>(forceScreen));
 		forceScreen = -2;
 	}
@@ -7659,29 +7904,97 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		const int count = static_cast<int>(pspChargenRows(s_session).size());
 		if (s_session.screen == SCR_RACE)
 		{
-			if (pad->pressed & PSP_CTRL_LEFT) s_session.previewSpin -= 0.22f;
-			if (pad->pressed & PSP_CTRL_RIGHT) s_session.previewSpin += 0.22f;
+			// (the 3DS race screen: list + face/hair/sex; the C-stick turned the face there, the nub does here)
+			s_session.previewSpin += pad->stick_x * 2.6f * step;
+			auto applyRace = [&]() {
+				const std::vector<std::string> rows = pspChargenRows(s_session);
+				if (s_chargenFocus < 0 || s_chargenFocus >= static_cast<int>(rows.size()))
+					return;
+				for (const RaceDef& race : s_session.w.game.races)
+					if (race.playable && race.name == rows[s_chargenFocus])
+					{
+						if (lower(s_session.w.stats.race) != lower(race.id))
+						{
+							s_session.w.stats.head.clear();
+							s_session.w.stats.hair.clear();
+						}
+						s_session.w.stats.race = race.id;
+						s_session.w.recomputeStats();
+						return;
+					}
+			};
+			auto stepAppearance = [&](bool hair, int delta) {
+				const auto* choices = playerHeadChoices(s_session.w, hair);
+				if (!choices || choices->empty())
+					return;
+				const int n = static_cast<int>(choices->size());
+				std::string& chosen = hair ? s_session.w.stats.hair : s_session.w.stats.head;
+				int cur = -1;
+				for (int k = 0; k < n; ++k)
+					if ((*choices)[k].first.str() == chosen)
+					{
+						cur = k;
+						break;
+					}
+				cur = cur < 0 ? (delta > 0 ? 0 : n - 1) : (cur + delta + n) % n;
+				chosen = (*choices)[cur].first.str();
+				s_session.w.recomputeStats();
+				s_session.playSound(-1, "Menu Click");
+			};
+			const int raceCount = static_cast<int>(pspChargenRows(s_session).size());
+			if (raceCount > 0 && (pad->pressed & PSP_CTRL_UP))
+			{
+				s_chargenFocus = (s_chargenFocus + raceCount - 1) % raceCount;
+				applyRace();
+			}
+			if (raceCount > 0 && (pad->pressed & PSP_CTRL_DOWN))
+			{
+				s_chargenFocus = (s_chargenFocus + 1) % raceCount;
+				applyRace();
+			}
+			if (pad->pressed & PSP_CTRL_LEFT) stepAppearance(false, -1);
+			if (pad->pressed & PSP_CTRL_RIGHT) stepAppearance(false, +1);
+			if (pad->pressed & PSP_CTRL_LTRIGGER) stepAppearance(true, -1);
+			if (pad->pressed & PSP_CTRL_RTRIGGER) stepAppearance(true, +1);
+			if (pad->pressed & PSP_CTRL_SQUARE)
+			{
+				if (s_session.w.stats.female)
+				{
+					s_session.w.stats.female = false;
+					s_session.w.stats.head.clear();
+					s_session.w.stats.hair.clear();
+					s_session.w.recomputeStats();
+				}
+			}
+			if (pad->pressed & PSP_CTRL_TRIANGLE)
+			{
+				if (!s_session.w.stats.female)
+				{
+					s_session.w.stats.female = true;
+					s_session.w.stats.head.clear();
+					s_session.w.stats.hair.clear();
+					s_session.w.recomputeStats();
+				}
+			}
+			if (pad->released & (PSP_CTRL_CROSS | PSP_CTRL_CIRCLE))
+			{
+				applyRace();
+				pspLogf("chargen: race %s %s", s_session.w.stats.race.c_str(),
+					s_session.w.stats.female ? "female" : "male");
+				s_session.closeScreen();
+			}
+			actions = PlayerInput{};
 		}
-		if (count > 0 && (pad->pressed & PSP_CTRL_UP))
-			s_chargenFocus = (s_chargenFocus + count - 1) % count;
-		if (count > 0 && (pad->pressed & PSP_CTRL_DOWN))
-			s_chargenFocus = (s_chargenFocus + 1) % count;
-		if (s_session.screen == SCR_RACE && (pad->pressed & PSP_CTRL_SQUARE))
+		else
 		{
-			s_raceMode = (s_raceMode + 3) % 4;
-			s_chargenFocus = 0;
+			if (count > 0 && (pad->pressed & PSP_CTRL_UP))
+				s_chargenFocus = (s_chargenFocus + count - 1) % count;
+			if (count > 0 && (pad->pressed & PSP_CTRL_DOWN))
+				s_chargenFocus = (s_chargenFocus + 1) % count;
+			if ((pad->released & PSP_CTRL_CROSS) && count > 0)
+				acceptChargenChoice(s_session);
+			actions = PlayerInput{};
 		}
-		if (s_session.screen == SCR_RACE && (pad->pressed & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)))
-		{
-			s_session.w.stats.female = (pad->pressed & PSP_CTRL_RTRIGGER) != 0;
-			s_session.w.stats.head.clear();
-			s_session.w.stats.hair.clear();
-			s_session.w.recomputeStats();
-			s_chargenFocus = 0;
-		}
-		if ((pad->released & PSP_CTRL_CROSS) && count > 0)
-			acceptChargenChoice(s_session);
-		actions = PlayerInput{};
 	}
 	else if (s_session.screen == SCR_GAMEMENU)
 	{
@@ -7992,6 +8305,36 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			logf("force-door: no reference %s", s_forceDoorId.c_str());
 	}
 #endif
+#if defined(MWPSP_AUTOINPUT)
+	// Verification route: skip the character-creation panels and let the pad drive a cell directly (verification
+	// builds only). Used to reproduce renderer issues on the ship without playing the whole opening.
+	{
+		static bool skipChargen = false, skipChargenTried = false;
+		if (!skipChargenTried)
+		{
+			skipChargenTried = true;
+			if (FILE* f = fopen("host0:/mwpsp-force-skipchargen.txt", "r"))
+			{
+				fclose(f);
+				skipChargen = true;
+				logf("psp runtime: force-skipchargen");
+			}
+		}
+		if (skipChargen)
+		{
+			if (s_session.wantName)
+			{
+				s_session.setName("Test");
+				s_session.wantName = false;
+			}
+			s_session.pendingMenus.clear();
+			if (pspChargenScreen(s_session.screen) || s_session.screen == SCR_DIALOGUE)
+				s_session.closeScreen();
+			s_session.w.controlsEnabled = true;
+			s_session.w.controlsOff = 0;
+		}
+	}
+#endif
 	s_session.update(actions, s_session.worldPaused() ? 0.0f : step);
 	// Hit indicators rise and fade like the world: their clock moves here once a frame (the HUD has no time of its own,
 	// and the 3DS ticks them while drawing its two eyes).
@@ -8287,6 +8630,7 @@ extern "C" int pspCellRuntimeDraw(void)
 
 extern "C" void pspCellRuntimeShutdown(void)
 {
+	pspResetMinimapCache();
 	pspFreeMenuTexture();
 	pspFreeMenuOver();
 	pspFreeTitleLogo();

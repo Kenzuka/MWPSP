@@ -287,6 +287,11 @@ inline size_t alignGeometry(size_t value, size_t alignment)
 	return (value + alignment - 1) & ~(alignment - 1);
 }
 
+// While the HUD minimap renders into its off-screen VRAM target, a batch that does not fit the frame arena is
+// skipped instead of flushing the GE list mid-pass: splitting the list while that target is bound loses the map
+// pass's output from VRAM (seen on the emulator; the target read back zeroed). The next pass gets the space back.
+bool s_mapNoFlush;
+
 // The batches whose vertices (and UVs) never change: not a flipbook sheet, not scrolling water or lava.
 bool staticBatch(const CellBatch& batch)
 {
@@ -332,6 +337,26 @@ void buildStaticCache(const Cell& cell)
 	}
 	s_staticGeometryEnd = alignGeometry(used, 64);
 	platformWritebackDataCache(s_frameGeometry, s_staticGeometryEnd);
+#if defined(MWPSP_PROFILE)
+	{
+		unsigned nonstatic = 0, overlimit = 0, cachedBytes = 0, skippedBytes = 0;
+		for (unsigned int i = 0; i < s_cachedBatchCount; ++i)
+		{
+			const CellBatch& b = cell.batches[i];
+			const size_t vb = static_cast<size_t>(b.numVerts) * sizeof(GuVertex);
+			if (!s_cachedBatches[i].verts && b.verts)
+			{
+				if (!staticBatch(b)) ++nonstatic;
+				else ++overlimit;
+				skippedBytes += (unsigned)vb;
+			}
+			else if (s_cachedBatches[i].verts)
+				cachedBytes += (unsigned)vb;
+		}
+		logf("psp renderer: static cache: %u non-static, %u over limit, %u KB cached, %u KB skipped",
+			nonstatic, overlimit, cachedBytes / 1024, skippedBytes / 1024);
+	}
+#endif
 	for (int c = 0; c < 4; ++c)
 		s_cachedSide[c] = s_sideNow[c];
 	for (int c = 0; c < 3; ++c)
@@ -402,6 +427,8 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 			return false;
 		if (vertexOffset + bytes > kFrameGeometryBytes)
 		{
+			if (s_mapNoFlush)
+				return true;
 			pspFlushDrawList();
 			if (s_staticGeometryEnd + bytes > kFrameGeometryBytes)
 			{
@@ -887,6 +914,24 @@ bool drawTransparentQueue()
 
 bool drawActors(World& world, const RenderCamera& camera, const WorldView& view, PlayerBody* playerBody)
 {
+#if defined(MWPSP_PROFILE)
+	static bool loggedActorVerts;
+	if (!loggedActorVerts)
+	{
+		loggedActorVerts = true;
+		int meshes = 0, verts = 0, indices = 0;
+		for (LoadedCell* loaded : world.loaded)
+			if (loaded)
+				for (const Actor& actor : loaded->actors.actors)
+					for (const ActorMesh& mesh : actor.meshes)
+					{
+						++meshes;
+						verts += mesh.numVerts;
+						indices += mesh.numIndices;
+					}
+		logf("actor mesh budget: %d meshes, %d verts, %d indices", meshes, verts, indices);
+	}
+#endif
 	constexpr float actorDistance = 4000.0f;
 	const float actorDistance2 = actorDistance * actorDistance;
 	auto flipHeadUvV = [](const ActorMesh& mesh) {
@@ -1756,6 +1801,8 @@ int pspRenderLocalMapRect(World& world, float centerX, float centerY, float exte
 		return -1;
 	s_worldTime = pspUV::sanitizeWorldTime(world.time);
 	const float mapHeight = extent * (static_cast<float>(vh) / static_cast<float>(vw));
+	struct MapPassGuard { MapPassGuard() { s_mapNoFlush = true; } ~MapPassGuard() { s_mapNoFlush = false; } };
+	MapPassGuard mapPass;
 	ScePspFVector3 eye = { centerX, centerY, topZ };
 	ScePspFVector3 target = { centerX, centerY, topZ - 1.0f };
 	ScePspFVector3 up = { 0.0f, 1.0f, 0.0f };
@@ -1855,6 +1902,25 @@ int pspRenderLocalMapRect(World& world, float centerX, float centerY, float exte
 	sceGuDisable(GU_BLEND);
 	sceGuDisable(GU_ALPHA_TEST);
 	sceGuDisable(GU_TEXTURE_2D);
+	return draws;
+}
+
+int pspRenderLocalMapCache(World& world, float centerX, float centerY, float extent, float topZ, float depth,
+	void* restoreDrawBuffer, unsigned int clearColor)
+{
+	if (world.current < 0)
+		return -1;
+	// The GE addresses VRAM with pointers relative to the start of VRAM (the framebuffers use the same convention).
+	sceGuDrawBufferList(GU_PSM_4444, (void*)kPspMinimapCacheVramOffset, kPspMinimapCacheSize);
+	sceGuEnable(GU_SCISSOR_TEST);
+	sceGuScissor(0, 0, kPspMinimapCacheSize, kPspMinimapCacheSize);
+	sceGuClearColor(clearColor);
+	sceGuClearDepth(0);
+	sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
+	// The local map renderer clears the depth buffer again and restores the 480x272 viewport, scissor and matrices.
+	const int draws = pspRenderLocalMapRect(world, centerX, centerY, extent, topZ, depth, 0, 0,
+		kPspMinimapCacheSize, kPspMinimapCacheSize);
+	sceGuDrawBufferList(GU_PSM_8888, restoreDrawBuffer, 512);
 	return draws;
 }
 

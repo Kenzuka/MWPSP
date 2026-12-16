@@ -555,7 +555,7 @@ void audioUpdate()
 	if (s_musicThread >= 0)
 		return;
 	s_musicThreadRun = true;
-	s_musicThread = sceKernelCreateThread("MWPSP music", musicThread, 0x34, kMusicThreadStack, 0, nullptr);
+	s_musicThread = sceKernelCreateThread("MWPSP music", musicThread, 0x18, kMusicThreadStack, 0, nullptr);
 	if (s_musicThread < 0 || sceKernelStartThread(s_musicThread, 0, nullptr) < 0)
 	{
 		if (s_musicThread >= 0)
@@ -834,8 +834,8 @@ void Session::say(int ref, const std::string& file, const std::string& text)
 		w.refs[ref].helloTimer = std::max(w.refs[ref].helloTimer, duration + 20.0f);
 	}
 	// (a spoken line starts here: the voice file and how long the scripts must wait for it)
-	logf("say: ref %d vo %d %s (%.2f s, time %.1f until %.1f)", ref, voiced ? 1 : 0,
-		voiceFile.empty() ? "-" : voiceFile.c_str(), duration, w.time, w.time + duration);
+	logf("say: ref %d vo %d %s (%.2f s, channel %d, time %.1f until %.1f)", ref, voiced ? 1 : 0,
+		voiceFile.empty() ? "-" : voiceFile.c_str(), duration, channel, w.time, w.time + duration);
 	if (!text.empty() && (g_subtitles || !voiced))
 	{
 		subtitle = text;

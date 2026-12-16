@@ -98,6 +98,7 @@ void Session::openPendingMenu()
 		return;
 	const ScriptMenu menu = pendingMenus.front();
 	pendingMenus.erase(pendingMenus.begin());
+	logf("menu: open pending %d", (int)menu);
 	switch (menu)
 	{
 	case SMENU_NAME: wantName = true; break;

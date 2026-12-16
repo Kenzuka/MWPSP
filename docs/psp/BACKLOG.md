@@ -7,9 +7,26 @@ Derived from the current code and L3 evidence, not the stale PORTING_MATRIX. One
 
 ### P0-0 Real PSP-3000 report: low FPS with audio, white rendering — fixes in, hardware re-test pending
 Clock 333/333/166, audio mixer soft-float `double`/23-voice scan/priority fixes, per-frame D-cache writeback and
-always-on texture residency diagnostics are in (2026-12-15 handoff in STATUS.md). **Acceptance:** the staged EBOOT runs
-on a PSP-3000 at 333 MHz with audio no longer dominating the frame; the boot log's `cell textures X/Y bound` /
-`deferred` / `missing` lines explain any remaining white rendering.
+always-on texture residency diagnostics are in (2026-12-15 handoff in STATUS.md). 2026-12-16: static-cache hit,
+swizzled textures, minimap VRAM cache (one frame delay + no mid-map list split), texture budget 6144 KB (Seyda Neen
+243/243 bound), sound cache 1024 KiB (voices + boat waves load), mixer/music thread priorities 0x14/0x18 above the
+game thread. **Acceptance:** the staged EBOOT runs on a PSP-3000 at 333 MHz with audio no longer dominating the frame;
+the boot log's `cell textures X/Y bound` / `deferred` / `missing` lines explain any remaining white rendering; the
+profile build's per-second `draw` / `expand` split guides the next optimization.
+
+### P0-0a PPSSPP UI pass (2026-12-16) — DONE
+Title plates, full-screen splash, name-entry panel/letters, single-screen race (Face/Hair counts, 2-column skill
+bonuses, measured word wrap), class-create keyboard keys, review overlap, journal hint, enchanting/spellmaking
+panels, quiz wrap, hint "SELECT"->"CHOOSE". Evidence in STATUS.md (screens + PPSSPP logs). Remaining: runtime check
+of barter/persuade/travel/spells/training/repair/container/save-load screens (previously cross-build only).
+
+### P0-0b Seyda Neen border: neighbouring cell cannot load under linear/heap pressure — OPEN
+Crossing the Seyda Neen border logs `world: loading ext_m2_m10`, then `cell: out of linear memory at batch 123 (0 KB
+free)` and `world: failed to load ext_m2_m10`; the player is held in Seyda Neen (no crash). Town steady draw is
+3.6 ms PPSSPP (`expand 2.2`), walking frames up to 15-30 ms because 130 of 336 static batches (598 KB) are over the
+1.5 MB static-cache limit and re-expand per frame. **Acceptance:** the neighbour city cell loads (or fails with a
+clear, bounded budget), and the town's over-limit batch expansion is reduced (static-limit/arena tradeoff, or a
+per-cell cache sized to the cell).
 
 ### P0-1 Music never opened by the reader thread — DONE (2026-12-14)
 `source/mwsound/soundmanager_psp.cpp`. A fresh PSP thread has no working directory; PPSSPP refuses every path there

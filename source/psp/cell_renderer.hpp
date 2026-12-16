@@ -28,4 +28,12 @@ int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& c
 int pspRenderLocalMap(World& world, float centerX, float centerY, float extent, float topZ, float depth);
 int pspRenderLocalMapRect(World& world, float centerX, float centerY, float extent, float topZ, float depth,
 	int x, int y, int width, int height);
+// The HUD minimap's cached local map: a 128x128 RGBA4444 render target in the free VRAM after the depth buffer (2 MB
+// VRAM holds the two 512x272 framebuffers and the 512x272 depth buffer up to 0x154000; the cache uses 32 KB more).
+// The cell is rendered top-down into it once per anchor/cell instead of every frame; the caller reads the pixels back
+// into a main-RAM texture the HUD samples.
+constexpr uintptr_t kPspMinimapCacheVramOffset = 0x00154000u;
+constexpr int kPspMinimapCacheSize = 128;
+int pspRenderLocalMapCache(World& world, float centerX, float centerY, float extent, float topZ, float depth,
+	void* restoreDrawBuffer, unsigned int clearColor);
 #endif

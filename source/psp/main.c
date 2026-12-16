@@ -55,8 +55,10 @@ static volatile int exit_requested;
 static void *gu_framebuffer;
 static void *gu_displaybuffer;
 static void *gu_depthbuffer;
-#if defined(MWPSP_CAPTURE_FRAME)
+// The buffer the GE draws the next frame into (sceGuSwapBuffers returns the new draw buffer after each swap). The
+// minimap cache render switches the draw target and needs to restore this one.
 static void *active_draw_buffer;
+#if defined(MWPSP_CAPTURE_FRAME)
 // A capture build draws a scripted route first: capture the framebuffer after a fixed time, not a frame count, because
 // the emulator's frame rate and the view model's load both vary. 12 s is past the office load, the hands and the menus.
 #ifndef MWPSP_CAPTURE_MS
@@ -69,6 +71,11 @@ void pspFlushDrawList(void)
 	sceGuFinish();
 	sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
 	sceGuStart(GU_DIRECT, gu_list);
+}
+
+void *pspCurrentDrawBuffer(void)
+{
+	return active_draw_buffer;
 }
 
 void pspReserveDrawList(size_t bytes)
@@ -204,6 +211,7 @@ static int initialize_graphics(void)
 
 	sceGuStart(GU_DIRECT, gu_list);
 	sceGuDrawBuffer(GU_PSM_8888, gu_framebuffer, PSP_BUFFER_STRIDE);
+	active_draw_buffer = gu_framebuffer;
 	sceGuDispBuffer(PSP_SCREEN_WIDTH, PSP_SCREEN_HEIGHT, gu_displaybuffer, PSP_BUFFER_STRIDE);
 	sceGuDepthBuffer(gu_depthbuffer, PSP_BUFFER_STRIDE);
 	sceGuOffset(2048 - (PSP_SCREEN_WIDTH / 2), 2048 - (PSP_SCREEN_HEIGHT / 2));
@@ -211,7 +219,7 @@ static int initialize_graphics(void)
 	sceGuScissor(0, 0, PSP_SCREEN_WIDTH, PSP_SCREEN_HEIGHT);
 	sceGuEnable(GU_SCISSOR_TEST);
 	sceGuAmbientColor(0xFFFFFFFF);
-	sceGuClearColor(0xFF17120C);
+	sceGuClearColor(0xFF000000);
 	sceGuClearDepth(0);
 	sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
 	sceGuFinish();
@@ -389,7 +397,7 @@ int main(void)
 		// PPSSPP has no D-cache and never showed the difference.
 		sceKernelDcacheWritebackAll();
 		sceGuStart(GU_DIRECT, gu_list);
-		sceGuClearColor(0xFF17120C);
+		sceGuClearColor(0xFF000000);
 		sceGuClearDepth(0);
 		sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
 
@@ -422,12 +430,8 @@ int main(void)
 #if !defined(MWPSP_NO_VBLANK_WAIT)
 		sceDisplayWaitVblankStart();
 #endif
-#if defined(MWPSP_CAPTURE_FRAME)
 		void *next_draw_buffer = sceGuSwapBuffers();
 		active_draw_buffer = next_draw_buffer;
-#else
-		sceGuSwapBuffers();
-#endif
 		const uint32_t vblank_us = (uint32_t)(sceKernelGetSystemTimeLow() - vblank_start);
 		vblank_total_us += vblank_us;
 		if (load_pending)

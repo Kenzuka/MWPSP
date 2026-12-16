@@ -64,7 +64,9 @@ void consoleProfileInit(bool new3ds, size_t heapBytes)
 	// were arriving with tens of KB free: 384 KB still holds a score of sounds and gives the water frames their room)
 	p.soundCacheBytes = p.smallHeap ? 1u << 20 : 3u << 20;
 #if defined(PSP)
-	p.soundCacheBytes = 256u << 10;   // (and the sea's 245 KB ambience, the biggest of the looping ones)
+	// (the 4 MiB texture cap deferred 28 of Seyda Neen's 233 textures: white buildings until the player came near.
+	// The 128-texel town cell needs 4,844 KB; the heap could give 7,568 KB after geometry and actors)
+	p.soundCacheBytes = 1024u << 10;  // (sea ambience 611 KB + a voice line 200-250 KB: 256 KB refused both)
 #endif
 	p.cleanAtDoors = p.smallHeap;
 	p.streamWaitsForBlock = p.smallHeap;
@@ -79,7 +81,7 @@ void consoleProfileInit(bool new3ds, size_t heapBytes)
 	p.streamMinFree = 8u << 20;
 	// Seyda Neen's town cell is 233 textures, 5,895 KB, beside 5.7 MB of game tables: it cannot hold them all with room
 	// to play. The nearest 3.5 MB stay, the rest give way to the town ahead and come back behind the player
-	p.cellTextureBudget = 4096u << 10;
+	p.cellTextureBudget = 6144u << 10;
 	p.cellTextureStreaming = true;
 #endif
 	p.spriteBudget = p.slowCpu ? 200 : 400;

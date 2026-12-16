@@ -1,5 +1,88 @@
 # PSP port status
 
+## Handoff 2026-12-16 (PPSSPP user-reported UI/render/audio fixes, minimap cache, release staged; hardware re-test pending)
+
+User played the 2026-12-15 build in PPSSPP (57-cell 128-texel package) and reported: title menu black boxes behind the
+labels; loading splash not full-screen; name-entry panel too small; race/face screens showing raw head/hair ids
+("just words"), a string running off screen, buttons not contained; a blue wedge where hull geometry is missing while
+walking; textures white until approached; the first guard's voice silent; audio "cranking" and low frame rate on the
+real PSP-3000. **L1 PASS, L2 PASS, L3 PASS in PPSSPP; L4/L5 NOT RUN (no PSP attached; user re-test).**
+
+Fixes in this pass
+- Title menu: removed the dark plate behind each label (the original draws gold text straight over the logo); the
+  shadow tint is now opaque black at 56 % (was `0x00000090`, transparent).
+- Loading splash drawn across the full 480x272 (`0, 0, 480, 272`), no black frame.
+- Name entry: panel 52,14,376,250; letter keys and SPACE/DELETE/DONE use raw text (the badge parser turned the
+  letters L/R into controller badges); footer "CROSS CHOOSE  START DONE".
+- Single-screen CHOOSE RACE: race list (7 visible), name/wrapped description (measured-width wrap, ellipsis when
+  cut), SKILL BONUSES in two columns of up to five (Redguard has 8: all shown), ATTRIBUTES in four rows, FACE i / n,
+  HAIR i / n, SEX, hints and CROSS OK, all inside the panels. Face/Hair are counts, never body-part ids. Input:
+  UP/DOWN race, LEFT/RIGHT face, L/R hair, SQUARE/TRIANGLE sex, nub turns the preview, CROSS accepts (`chargen:
+  race ...`). Head/hair default to the first choice when empty.
+- Measured word wrap (`pspWrapWidth`, using `pspUiTextWidthScaled`: the Magic Cards glyphs are proportional, about
+  11 px uppercase vs 7.7 px lowercase at 1.0). Applied to race/class/birthsign descriptions and the class quiz
+  question and answers: no mid-word cuts, no horizontal overflow, ellipsis on truncation.
+- Class creation: name/description keyboard rows measured; SPACE/DELETE/DONE keys span widened cells (DELETE used to
+  collide with DONE); class form BACK/OK focus rects no longer overlap; description wraps with ellipsis.
+- Review screen: character name moved below the Confirm row (was drawn inside its highlight).
+- Journal: second hint restored "SELECT SEARCH  TRIANGLE TAB  CIRCLE BACK" (was missing BACK).
+- Enchanting: rows re-spaced; the single 97-character hint line that ran off-screen and overlapped the last row is
+  now two short lines inside the panel. Spellmaking: rows compressed and both hints moved inside the panel bottom.
+- Hint wording: verb "SELECT" replaced with "CHOOSE" where the badge parser would draw a Select-button badge.
+- Rendering: clear colour is black (`0xFF000000`, was dark blue-grey `0xFF17120C`) so a hull gap reads as a void
+  instead of a blue wedge; the hull gaps themselves are converted-cell data, not a culling bug.
+- Texture budget 6144 KB (was 4096): Seyda Neen loads 243/243 textures (4844 KB, 0 missing, 0 deferred) instead of
+  deferring 28 (untextured/white far batches - issue 5).
+- Sound cache 1024 KiB (was 256 KiB): voice lines (chargenname1-4, chargenwalk1) and
+  `sound_fx_envrn_boat_waves.snd` (611 KiB) now load; `say:` logs the channel. Mixer thread priority 0x14 and music
+  reader 0x18 (above the game thread's 0x20): when a frame ran long on hardware the mixer could not fill the audio
+  channel and the output underran/crackled ("audio cranking"). Still needs a real hardware listen.
+- Performance:
+  - Static cache: `buildStaticCache` caches 90 of 117 ship batches (1535 KB of 1871 KB); the 26 over the 1.5 MB limit
+    are expanded per frame. A 2.5 MB arena was tried and reverted (the exterior's newlib heap shrank and
+    `ext_m2_m10` failed); the 2 MB arena stays.
+  - HUD minimap cached: the current cell is rendered top-down into a 128x128 RGBA4444 VRAM target at 0x154000 (after
+    fb0/fb1/depth), read back on the next frame into a 32 KiB main-RAM texture and sampled as one 2D quad.
+    Re-rendered only when the cell changes or the player moves > 224 units from the anchor. Removes the per-frame
+    second 3D scene pass, GE sync and viewport switch: `hud: minimap cache render 128x128: 0.7-1.7 ms` once per
+    anchor/cell. During the map pass `s_mapNoFlush` makes over-budget batches skip instead of flushing the GE list
+    mid-pass (a split list while the off-screen target was bound lost the map in VRAM on PPSSPP). PPSSPP's CPU
+    readback of a just-rendered VRAM framebuffer is zero until after the swap, hence the one-frame delay.
+  - PPSSPP profile (ship, steady): draw 7.8-8.4 ms -> 3.2-4.2 ms; cell 1.5-3.5 -> 0.3-0.5 ms; expand 6.4 -> 2.1-2.8
+    ms; state 0.55 -> 0.3-0.45 ms; actors ~2 ms; 60 fps in PPSSPP. Seyda Neen steady 3.6 ms draw (`cell 0.4,
+    shared 1.0, doors 0.8, transparent 0.9, expand 2.2`), up to 15-30 ms while walking (130 over-limit city batches
+    expanded per frame): the main remaining CPU draw cost.
+- **Hardware speed answer**: the old PSP-3000 log (3-4 fps, draw 164 ms) predates the static-cache hit, swizzle,
+  minimap cache and audio-priority fixes. The same work in PPSSPP is now ~half, but PSP hardware is not measured with
+  this build; the remaining costs scale from PPSSPP as actor + uncached-batch vertex expansion (expand) and GE fill
+  from main-RAM textures. Expect a clear improvement, not 20 fps yet; the staged profile build will show the real
+  split. L4/L5 **NOT RUN**.
+
+Evidence (PPSSPP, 57-cell 128-texel package regenerated at `/tmp/mwpsp-psp128` with the documented converter command)
+- Title `/tmp/ui-title.png`; splash `/tmp/newgame1.png`; name entry `/tmp/ng3.png`.
+- Race `/tmp/ui-race2.png` (Redguard), `/tmp/ui-race-input2.png` (Dark Elf, 8 bonuses), `/tmp/ui-race-input3.png`
+  (FACE 3/6, HAIR 7/7 after input).
+- Chargen `/tmp/ui-sheet.png` (race, method, class list, birth, review, class create, stats), `/tmp/ui-sheet3.png`
+  (race, class list, birth, quiz, keyboard, review).
+- Screens `/tmp/ui-sheet4.png` (map, magic, journal, inventory, options), `/tmp/ui-sheet5.png` (enchant, spellmake,
+  journal, levelup), `/tmp/ui-dialog.png` (Jiub dialogue).
+- Ship minimap `/tmp/minimap-final.png`; exterior `/tmp/extn4.png`, `/tmp/extfinal1.png` (243/243 textures bound,
+  0 missing, 0 deferred).
+- Host checks: `python3 tools/test/psp_texture_profile.py` OK; `python3 tools/test/psp_asset_manifest.py` OK.
+- Known remaining exterior issue (pre-existing): crossing the Seyda Neen border logs `world: loading ext_m2_m10` then
+  `cell: out of linear memory at batch 123 (0 KB free)` / `world: failed to load ext_m2_m10`; the player is held at
+  the border (no crash, but the neighbouring city cell cannot load under current linear/heap pressure). Not fixed.
+
+Builds staged at `/tmp/mwpsp-psp-import/`: `EBOOT.PBP` (release, 2,546,688 B, sha256
+`155773d0d202b025ac8ca14b38acda50b7dc1c275c6f8e1e2f78804ba4e39c1c`, no verification hooks), `EBOOT-profile.PBP`
+(PROFILE=1, 512 KiB log, 2,557,872 B, sha256 `20d0f3de425223e2744a0fbefa0c345d336ce72f758a40971eee135fa2059691`),
+`install-to-psp.sh`, `README-PSP.txt`. The Memory Stick was not mounted at handoff (`/run/media/kenzuka/disk` absent),
+so nothing was copied to the PSP; run `./install-to-psp.sh /run/media/<user>/<stick>/PSP/GAME/MWPSP` after re-plugging.
+
+Next: user hardware run with the profile EBOOT and the returned log (cost split); listen for audio crackle; the
+Seyda Neen neighbour-cell memory pressure; static-limit / arena tradeoff for the 130 uncached city batches; actor
+vertex expansion (VFPU or pose caching).
+
 ## Handoff 2026-12-15 (PSP-3000 boot log analysed: static-cache miss + linear textures fixed)
 
 The user ran the 2026-12-14 build on a real PSP-3000 and provided the boot log (791 lines). **L2 PASS; L3 PPSSPP
