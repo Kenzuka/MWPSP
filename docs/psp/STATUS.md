@@ -1,5 +1,43 @@
 # PSP port status
 
+## Handoff 2026-12-17 (texture popping while walking; water depth bias)
+
+User report after the renderer scan: textures constantly change/pop and seem to vanish while walking or turning near
+the village pond; pond water can appear half-visible or missing. **L1 PASS, L2 PASS, L3 PPSSPP verified; L4/L5 PSP
+re-test pending with the new EBOOT.**
+
+Root causes fixed
+- **Runtime texture streaming was enabled on PSP** (`source/platform/console.cpp`: `p.cellTextureStreaming = true`).
+  Every 0.5 s `World::retryMissingTextures` planned a new nearest-texture set, let go textures of cells past
+  `kExteriorFogStart` and of slots beyond the per-cell budget, drew those batches in vertex colours in the meantime,
+  and read up to 320 KB per pass back during play. That is exactly the "textures change/pop/disappear as I walk"
+  symptom: whole surfaces dropped to flat colour and came back in chunks, and the code's own warning notes that
+  reading textures while the GE has palettes bound corrupts palettes in PPSSPP. Runtime streaming is now disabled on
+  PSP (`cellTextureStreaming = false`). Cells still load with the 6144 KB budget and choose their nearest textures at
+  load time (Seyda Neen cells: ext_m2_m9 243/243, ext_m2_m10 97/97, 0 missing/0 deferred); leaving a cell frees its
+  textures and `streamExterior`'s explicit `releaseCellTextures` fallback remains for memory pressure. PPSSPP
+  ship→town/pond runs now log zero `tex: N let go` passes, textures stay bound and the 2-cell town holds 60 fps.
+- **Water depth bias for the 16-bit GE depth buffer**: loaded-cell water and the exterior sea fallback are drawn with
+  `sceGuDepthOffset(4)` (reset to 0 after each water draw). On a 16-bit depth buffer the far half of a shallow pond is
+  within a few depth steps of the lake bed and z-fights with it as the camera turns, making the lake look half
+  visible; the small bias keeps the water surface in front of the bed without letting it climb banks/rocks. Also
+  `drawBatch`'s expanded path now calls `setModelIdentity()` before drawing, matching the compact path and keeping
+  stale model matrices out of non-cached draws.
+- Removed all temporary investigation hooks/build flags (teleport, water debug, depth test, sequence capture); strict
+  release + profile builds pass and release contains 0 verification hook strings.
+
+Verified
+- `python3 tools/test/psp_texture_profile.py` 6 OK; `python3 tools/test/psp_asset_manifest.py` 3 OK; strict PSP
+  release/profile builds pass.
+- PPSSPP 1.20.4, 57-cell 128-texel palette package (`CPUSpeed=333`): ship→town walk and 25 s turn hold 59–60 fps;
+  `profile draw per frame`: cell ~0.55–0.72 ms, shared ~0.9 ms, actors ~1.1 ms, doors 0.04 ms, transparent ~0.6 ms,
+  expand ~0.5 ms, state ~1.2–1.4 ms, GE list flushes 0.0; no `tex: let go/read` passes in the log.
+- New EBOOTs staged in `/tmp/mwpsp-psp-import/` and installed on the Memory Stick (hashes reported in handoff).
+
+**Still hardware-blocked**: L4/L5 on the PSP-3000 needs the user to run the new EBOOT and return `logs/boot.log`
+(texture streaming no longer runs, water depth bias, `GU_FALSE` depth clear). Known limits unchanged: alpha-blended
+batch sorting by centre, no mipmaps, shared models still expanded per placement.
+
 ## Handoff 2026-12-17 (renderer bug/optimization scan; PSP see-through / water half-visible / popping root cause)
 
 User report on the PSP-3000: seeing through walls/textures when close, lake water half visible then fully visible when

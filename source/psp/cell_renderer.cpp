@@ -1095,6 +1095,16 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 	pspReserveDrawList(512);
 	setTexture(texture, batch);
 	setDrawState(batch, writeBlendDepth);
+	setModelIdentity();
+	// The 16-bit GE depth buffer cannot separate a water plane from terrain a few dozen units below it in the
+	// distance (the far half of a pond z-fights with the lake bed and vanishes as the camera turns). Bias water toward
+	// the eye by a few depth steps as terrain decals are: enough to stay in front of the bed, small enough not to
+	// climb banks or rocks above the surface.
+	const bool water = !useOverride && transform == nullptr && (batch.flags & BATCH_SCROLL) && batch.tex >= 0
+		&& static_cast<size_t>(batch.tex) < cell.textureNames.size()
+		&& cell.textureNames[batch.tex].compare(0, 6, "water_") == 0;
+	if (water)
+		sceGuDepthOffset(4);
 	// GE PRIM has a 16-bit count. Split only between triangles.
 	for (unsigned int first = 0; first < batch.numIndices;)
 	{
@@ -1105,6 +1115,8 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 			count, indices + first, vertices);
 		first += count;
 	}
+	if (water)
+		sceGuDepthOffset(0);
 	profAdd(PSP_RP_STATE, stateSince);
 	return true;
 }
@@ -1556,6 +1568,7 @@ int drawExteriorFallback(const Cell& here, const World& world, const WorldView& 
 					setTexTransform(1.0f, 1.0f, pspUV::scrollOffset(s_worldTime, 0.04f), 0.0f);
 				setDrawState(batch, false);
 				setModelMatrix(transform);
+				sceGuDepthOffset(4);
 				const PlatformTexture* texture = waterTexture;
 #if MWPSP_DEBUG_BATCH_COLORS
 				texture = nullptr;
@@ -1564,6 +1577,7 @@ int drawExteriorFallback(const Cell& here, const World& world, const WorldView& 
 				sceGuDrawArray(GU_TRIANGLES,
 					GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_INDEX_16BIT | GU_TRANSFORM_3D,
 					batch.numIndices, batch.indices, s_seaPatch);
+				sceGuDepthOffset(0);
 				setModelIdentity();
 				profAdd(PSP_RP_STATE, since);
 				++draws;

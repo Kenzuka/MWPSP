@@ -19,6 +19,15 @@ game thread. **Acceptance:** the staged EBOOT runs on a PSP-3000 at 333 MHz with
 the boot log's `cell textures X/Y bound` / `deferred` / `missing` lines explain any remaining white rendering; the
 profile build's per-second `draw` / `expand` split guides the next optimization.
 
+### P0-0e Texture popping while walking / half-visible pond water — FIXED (2026-12-17), hardware re-test pending
+`cellTextureStreaming` was true on PSP; every 0.5 s it released far-cell textures (drawing them in vertex colours)
+and re-read up to 320 KB during play, and reading while GE palettes are bound corrupts PPSSPP palettes. Disabled
+runtime streaming on PSP; textures now stay resident per cell load budget (Seyda Neen 243/243 + 97/97, 0 deferred)
+and are freed on cell unload; PPSSPP walk/turn holds 60 fps with zero `tex: let go` passes. Water (loaded cells and
+sea fallback) gets `sceGuDepthOffset(4)` to stop 16-bit depth z-fighting hiding the far half of shallow ponds; the
+expanded `drawBatch` path restores the identity model matrix. Temporary debug hooks removed. L1/L2 PASS, L3 PASS,
+L4/L5 pending on the installed EBOOT.
+
 ### P0-0d PSP-3000 see-through walls / half-visible water / texture popping — ROOT CAUSE FIXED (2026-12-17), hardware re-test pending
 The frame depth clear used `sceGuDepthMask(GU_TRUE)` which disables Z writes (PSPSDK: `GU_TRUE` masks writes off,
 `GU_FALSE` enables). PPSSPP's clear ignores the mask; real PSP GE respects it, so the depth buffer kept stale depths
