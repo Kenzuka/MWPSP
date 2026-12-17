@@ -6,6 +6,11 @@ Derived from the current code and L3 evidence, not the stale PORTING_MATRIX. One
 ## P0 — correctness and visible defects
 
 ### P0-0 Real PSP-3000 report: low FPS with audio, white rendering — fixes in, hardware re-test pending
+2026-12-17: PSP-3000 log from the previous EBOOT showed 5–9 fps in Seyda Neen (130–185 ms/frame; draw 105–165 ms CPU;
+title 60 fps; all town textures bound, 0 missing/deferred). P2-0 compact cache/direct-actor build is now installed on
+the stick; additionally GE state/CLUT/texture caching (0 GE list flushes/frame), clamp-texture UV fix, decal
+`sceGuDepthOffset(2)`, and world near plane 5→20 were added to reduce CPU/depth-popping. User hardware re-test
+pending; the profile EBOOT logs `GE list flushes` now.
 Clock 333/333/166, audio mixer soft-float `double`/23-voice scan/priority fixes, per-frame D-cache writeback and
 always-on texture residency diagnostics are in (2026-12-15 handoff in STATUS.md). 2026-12-16: static-cache hit,
 swizzled textures, minimap VRAM cache (one frame delay + no mid-map list split), texture budget 6144 KB (Seyda Neen

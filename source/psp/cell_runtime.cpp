@@ -29,6 +29,8 @@
 #include "psp/input_game.h"
 #include "psp/gu_list.h"
 #include "psp/log.h"
+extern "C" { extern unsigned long long g_pspDrawListFlushes; }
+
 #include "psp/render_profile.hpp"
 #include "platform/linear.hpp"
 #include "platform/cellarena.hpp"
@@ -8563,10 +8565,13 @@ extern "C" void pspCellRuntimeLogProfile(unsigned int frames)
 		pp[PROF_O_SCREENS] / n, pp[PROF_O_CONTROLS] / n, pp[PROF_O_SCENE] / n, pp[PROF_O_AIM] / n,
 		pp[PROF_O_VIEWMODEL] / n, pp[PROF_O_GRAVITY] / n, pp[PROF_O_EFFECTS] / n);
 	logf("profile draw per frame: setup %.2f cell %.2f shared %.2f actors %.2f doors %.2f effects %.2f "
-		"transparent %.2f tail %.2f viewmodel %.2f ms; of the draws expand %.2f state %.2f, deform %.2f",
+		"transparent %.2f tail %.2f viewmodel %.2f ms; of the draws expand %.2f state %.2f, deform %.2f; "
+		"GE list flushes %.1f",
 		rp[PSP_RP_SETUP] / n, rp[PSP_RP_CELL] / n, rp[PSP_RP_SHARED] / n, rp[PSP_RP_ACTORS] / n,
 		rp[PSP_RP_DOORS] / n, rp[PSP_RP_EFFECTS] / n, rp[PSP_RP_TRANSPARENT] / n, rp[PSP_RP_TAIL] / n,
-		rp[PSP_RP_VIEWMODEL] / n, rp[PSP_RP_EXPAND] / n, rp[PSP_RP_STATE] / n, rp[PSP_RP_DEFORM] / n);
+		rp[PSP_RP_VIEWMODEL] / n, rp[PSP_RP_EXPAND] / n, rp[PSP_RP_STATE] / n, rp[PSP_RP_DEFORM] / n,
+		(double)g_pspDrawListFlushes / n);
+	g_pspDrawListFlushes = 0;
 	// (how hard the physics asked the collision grid: floors, rays and the triangles both of them looked at)
 	logf("profile collision per frame: triangles %lu floors %d rays %d steps %d",
 		static_cast<unsigned long>(g_collisionTrisVisited / frames),
@@ -8700,9 +8705,10 @@ extern "C" int pspCellRuntimeDraw(void)
 	int draws = 0;
 	if (!s_session.wantName)
 	{
-		// Keep the near plane close enough for doors and walls beside the player.
-		// The GE depth buffer has 16 bits even with the 32-bit color buffer.
-		draws = pspRenderCellBatches(world.here(), s_camera, 60.0f, 5.0f, 7168.0f, &world, preview, &s_session);
+		// The GE depth buffer has 16 bits even with the 32-bit color buffer: a 20-unit near plane (the player's
+		// collision radius is 28) keeps 4x the depth precision of the inherited 5-unit plane and keeps walls/doors
+		// beside the player from clipping, reducing far z-fighting/popping.
+		draws = pspRenderCellBatches(world.here(), s_camera, 60.0f, 20.0f, 7168.0f, &world, preview, &s_session);
 		if (draws >= 0 && !s_session.thirdPerson && !s_session.previewFace)
 		{
 #if MWPSP_NO_VIEWMODEL

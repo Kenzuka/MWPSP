@@ -66,8 +66,11 @@ static void *active_draw_buffer;
 #endif
 #endif
 
+unsigned long long g_pspDrawListFlushes;
+
 void pspFlushDrawList(void)
 {
+	++g_pspDrawListFlushes;
 	sceGuFinish();
 	sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
 	sceGuStart(GU_DIRECT, gu_list);

@@ -199,29 +199,128 @@ bool s_transparentOverflowLogged;
 float s_cameraForward[3];
 float s_worldTime;
 
-void setTexture(const PlatformTexture* texture, const CellBatch& batch)
+// The PSP GE command list is only 64 KiB and every state command costs CPU and GE bandwidth. drawOrder walks batches by
+// texture, so consecutive batches often share a texture and most state; cache the GE state and only emit changes.
+// Invalidate at every entry point that issues state commands directly (frame setup/tail, view model, local map, ...).
+struct GuTexCache
+{
+	bool valid = false;
+	bool enabled = false;
+	const PlatformTexture* texture = nullptr;
+	const void* palette = nullptr;
+	unsigned char format = 0xFF;
+	unsigned char swizzled = 0xFF;
+	unsigned char clamp = 0xFF;
+	bool clutMode = false;
+	bool transformValid = false;
+	float scaleU = 1.0f, scaleV = 1.0f, offU = 0.0f, offV = 0.0f;
+};
+struct GuDrawCache
+{
+	bool valid = false;
+	unsigned char flags = 0;
+	unsigned char alphaRef = 0;
+	bool writeBlendDepth = false, noDepthWrite = false;
+};
+GuTexCache s_texCache;
+GuDrawCache s_drawCache;
+
+void invalidateGuState()
+{
+	s_texCache.valid = false;
+	s_drawCache.valid = false;
+}
+
+void setTexTransform(float scaleU, float scaleV, float offU, float offV)
+{
+	if (s_texCache.transformValid && s_texCache.scaleU == scaleU && s_texCache.scaleV == scaleV
+		&& s_texCache.offU == offU && s_texCache.offV == offV)
+		return;
+	sceGuTexScale(scaleU, scaleV);
+	sceGuTexOffset(offU, offV);
+	s_texCache.transformValid = true;
+	s_texCache.scaleU = scaleU;
+	s_texCache.scaleV = scaleV;
+	s_texCache.offU = offU;
+	s_texCache.offV = offV;
+}
+
+void setTextureState(const PlatformTexture* texture, const CellBatch& batch)
 {
 	if (!texture || !texture->data)
 	{
-		sceGuDisable(GU_TEXTURE_2D);
+		if (!s_texCache.valid || s_texCache.enabled)
+		{
+			sceGuDisable(GU_TEXTURE_2D);
+			s_texCache.valid = true;
+			s_texCache.enabled = false;
+			// (the untextured draw may change GE state behind the cache's back: force a full reload next time)
+			s_texCache.texture = nullptr;
+			s_texCache.palette = nullptr;
+			s_texCache.format = 0xFF;
+			s_texCache.swizzled = 0xFF;
+			s_texCache.clamp = 0xFF;
+			s_texCache.clutMode = false;
+			s_texCache.transformValid = false;
+		}
 		return;
 	}
-	sceGuEnable(GU_TEXTURE_2D);
-	sceGuTexMapMode(GU_TEXTURE_COORDS, 0, 0);
-	sceGuTexScale(1.0f, 1.0f);
-	sceGuTexOffset(0.0f, 0.0f);
-	sceGuTexMode(texture->format, 0, 0, texture->swizzled ? GU_TRUE : GU_FALSE);
-	if (texture->format == GU_PSM_T8 && texture->palette)
+	if (!s_texCache.valid)
+	{
+		sceGuEnable(GU_TEXTURE_2D);
+		sceGuTexMapMode(GU_TEXTURE_COORDS, 0, 0);
+		sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
+		sceGuTexFilter(GU_LINEAR, GU_LINEAR);
+		s_texCache.valid = true;
+		s_texCache.enabled = true;
+		s_texCache.texture = nullptr;
+		s_texCache.palette = nullptr;
+		s_texCache.format = 0xFF;
+		s_texCache.swizzled = 0xFF;
+		s_texCache.clamp = 0xFF;
+		s_texCache.clutMode = false;
+		s_texCache.transformValid = false;
+	}
+	else if (!s_texCache.enabled)
+	{
+		sceGuEnable(GU_TEXTURE_2D);
+		s_texCache.enabled = true;
+	}
+	const unsigned char swizzled = texture->swizzled ? 1 : 0;
+	if (s_texCache.format != texture->format || s_texCache.swizzled != swizzled)
+	{
+		sceGuTexMode(texture->format, 0, 0, swizzled ? GU_TRUE : GU_FALSE);
+		s_texCache.format = texture->format;
+		s_texCache.swizzled = swizzled;
+	}
+	const unsigned char clamp = (batch.flags & BATCH_CLAMP) ? 1 : 0;
+	if (s_texCache.clamp != clamp)
+	{
+		sceGuTexWrap(clamp ? GU_CLAMP : GU_REPEAT, clamp ? GU_CLAMP : GU_REPEAT);
+		s_texCache.clamp = clamp;
+	}
+	if (texture->format == GU_PSM_T8 && texture->palette && s_texCache.palette != texture->palette)
 	{
 		// (an indexed texture's CLUT: 256 entries, RGBA8888, loaded before the draw that uses it)
-		sceGuClutMode(GU_PSM_8888, 0, 0xFF, 0);
+		if (!s_texCache.clutMode)
+		{
+			sceGuClutMode(GU_PSM_8888, 0, 0xFF, 0);
+			s_texCache.clutMode = true;
+		}
 		sceGuClutLoad(32, texture->palette);
+		s_texCache.palette = texture->palette;
 	}
-	sceGuTexImage(0, texture->width, texture->height, texture->stride, texture->data);
-	sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
-	sceGuTexFilter(GU_LINEAR, GU_LINEAR);
-	sceGuTexWrap((batch.flags & BATCH_CLAMP) ? GU_CLAMP : GU_REPEAT,
-		(batch.flags & BATCH_CLAMP) ? GU_CLAMP : GU_REPEAT);
+	if (s_texCache.texture != texture)
+	{
+		sceGuTexImage(0, texture->width, texture->height, texture->stride, texture->data);
+		s_texCache.texture = texture;
+	}
+}
+
+void setTexture(const PlatformTexture* texture, const CellBatch& batch)
+{
+	setTextureState(texture, batch);
+	setTexTransform(1.0f, 1.0f, 0.0f, 0.0f);
 }
 
 // The 3DS vertex shader (source/shaders/cell.v.pica) adds two runtime light terms to the baked vertex colour:
@@ -354,26 +453,6 @@ void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const flo
 // never seen)
 bool s_noDepthWrite;
 
-#if !MWPSP_DEBUG_BATCH_COLORS
-void setBlend(const CellBatch& batch, bool writeBlendDepth)
-{
-	const bool blended = batch.flags & BATCH_BLEND;
-	if (blended)
-	{
-		sceGuEnable(GU_BLEND);
-		if (batch.flags & BATCH_ADDITIVE)
-			sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_FIX, 0, 0x00FFFFFF);
-		else
-			sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
-	}
-	else
-		sceGuDisable(GU_BLEND);
-	const bool writes = !s_noDepthWrite && !(batch.flags & BATCH_DECAL)
-		&& (!blended || (batch.flags & BATCH_TEST) || writeBlendDepth);
-	sceGuDepthMask(writes ? GU_FALSE : GU_TRUE);
-}
-#endif
-
 inline size_t alignGeometry(size_t value, size_t alignment)
 {
 	return (value + alignment - 1) & ~(alignment - 1);
@@ -424,28 +503,72 @@ void setDrawState(const CellBatch& batch, bool writeBlendDepth)
 	sceGuDisable(GU_BLEND);
 	sceGuDisable(GU_ALPHA_TEST);
 	sceGuDepthMask(GU_FALSE);
+	s_drawCache.valid = false;
+	return;
 #else
-	setBlend(batch, writeBlendDepth);
+	const unsigned char flags = batch.flags;
+	const bool blend = (flags & BATCH_BLEND) != 0;
+	const bool additive = (flags & BATCH_ADDITIVE) != 0;
+	const bool test = (flags & BATCH_TEST) != 0;
+	const bool twoSided = (flags & BATCH_TWO_SIDED) != 0;
+	const bool decal = (flags & BATCH_DECAL) != 0;
+	const bool writes = !s_noDepthWrite && !decal && (!blend || test || writeBlendDepth);
+	if (!s_drawCache.valid || s_drawCache.flags != flags || s_drawCache.writeBlendDepth != writeBlendDepth
+		|| s_drawCache.noDepthWrite != s_noDepthWrite || (test && s_drawCache.alphaRef != batch.alphaRef))
+	{
+		const bool oldValid = s_drawCache.valid;
+		const unsigned char oldFlags = s_drawCache.flags;
+		const bool oldWrites = oldValid && !s_drawCache.noDepthWrite && !(oldFlags & BATCH_DECAL)
+			&& (!(oldFlags & BATCH_BLEND) || (oldFlags & BATCH_TEST) || s_drawCache.writeBlendDepth);
+		if (!oldValid || ((oldFlags & BATCH_BLEND) != 0) != blend
+			|| (blend && ((oldFlags & BATCH_ADDITIVE) != 0) != additive))
+		{
+			if (blend)
+			{
+				sceGuEnable(GU_BLEND);
+				if (additive)
+					sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_FIX, 0, 0x00FFFFFF);
+				else
+					sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+			}
+			else
+				sceGuDisable(GU_BLEND);
+		}
+		if (!oldValid || oldWrites != writes)
+			sceGuDepthMask(writes ? GU_FALSE : GU_TRUE);
+		if (!oldValid || ((oldFlags & BATCH_DECAL) != 0) != decal)
+			// Match the inherited renderer: ordinary geometry needs a strict depth test; only coplanar decals may
+			// pass at the depth already stored by their base mesh.
+			sceGuDepthFunc(decal ? GU_GEQUAL : GU_GREATER);
+		if (!oldValid || ((oldFlags & BATCH_TEST) != 0) != test
+			|| (test && s_drawCache.alphaRef != batch.alphaRef))
+		{
+			if (test)
+			{
+				sceGuEnable(GU_ALPHA_TEST);
+				sceGuAlphaFunc(GU_GREATER, batch.alphaRef, 0xFF);
+			}
+			else
+				sceGuDisable(GU_ALPHA_TEST);
+		}
+		if (!oldValid || ((oldFlags & BATCH_TWO_SIDED) != 0) != twoSided)
+		{
+			if (twoSided)
+				sceGuDisable(GU_CULL_FACE);
+			else
+			{
+				sceGuEnable(GU_CULL_FACE);
+				// Match the inherited renderer's GPU_CULL_BACK_CCW front-face convention.
+				sceGuFrontFace(GU_CCW);
+			}
+		}
+		s_drawCache.valid = true;
+		s_drawCache.flags = flags;
+		s_drawCache.alphaRef = batch.alphaRef;
+		s_drawCache.writeBlendDepth = writeBlendDepth;
+		s_drawCache.noDepthWrite = s_noDepthWrite;
+	}
 #endif
-	// Match the inherited renderer: ordinary geometry needs a strict depth test;
-	// only coplanar decals may pass at the depth already stored by their base mesh.
-	sceGuDepthFunc((batch.flags & BATCH_DECAL) ? GU_GEQUAL : GU_GREATER);
-	if (batch.flags & BATCH_TEST)
-	{
-		sceGuEnable(GU_ALPHA_TEST);
-		sceGuAlphaFunc(GU_GREATER, batch.alphaRef, 0xFF);
-	}
-	else
-		sceGuDisable(GU_ALPHA_TEST);
-	if (batch.flags & BATCH_TWO_SIDED)
-		sceGuDisable(GU_CULL_FACE);
-	else
-	{
-		sceGuEnable(GU_CULL_FACE);
-		// Match the inherited renderer's GPU_CULL_BACK_CCW front-face convention. (Tried GU_CW on the theory that the
-		// GE's y-down viewport flips the winding: it culls the dock and the ground instead, so CCW is right here.)
-		sceGuFrontFace(GU_CCW);
-	}
 }
 
 CellCache* findCellCache(const Cell& cell)
@@ -600,8 +723,11 @@ void buildStaticCache(const Cell* const* cells, unsigned int cellCount)
 				if (w < vMin) vMin = w;
 				if (w > vMax) vMax = w;
 			}
-			const float uShift = uMin < 0.0f ? std::ceil(-uMin) : 0.0f;
-			const float vShift = vMin < 0.0f ? std::ceil(-vMin) : 0.0f;
+			// (clamped textures must keep their exact range: shifting a clamped coordinate by a repeat would sample
+			// the opposite border; only REPEAT textures can take the invisible integer shift)
+			const bool repeat = (batch.flags & BATCH_CLAMP) == 0;
+			const float uShift = repeat && uMin < 0.0f ? std::ceil(-uMin) : 0.0f;
+			const float vShift = repeat && vMin < 0.0f ? std::ceil(-vMin) : 0.0f;
 			const float uSpan = uMax - uMin;
 			const float vSpan = vMax - vMin;
 			CachedBatch entry{};
@@ -701,11 +827,10 @@ void drawCompactBatch(const CellBatch& batch, const CachedBatch& entry, const Pl
 	bool writeBlendDepth)
 {
 	pspReserveDrawList(512);
-	setTexture(texture, batch);
+	setTextureState(texture, batch);
 	// 16-bit texture coordinates are normalised to [-1, 1]: the per-batch affine transform maps the nonnegative baked
 	// coordinates back to the batch's UV repeats.
-	sceGuTexScale(entry.uvScale[0], entry.uvScale[1]);
-	sceGuTexOffset(entry.uvOffset[0], entry.uvOffset[1]);
+	setTexTransform(entry.uvScale[0], entry.uvScale[1], entry.uvOffset[0], entry.uvOffset[1]);
 	setDrawState(batch, writeBlendDepth);
 	const unsigned char* vertices = s_frameGeometry + entry.vertexOffset;
 	const unsigned short* indices = batch.indices;
@@ -2083,6 +2208,8 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	// Push the projection/view/identity model matrices to the GE once; the draw paths below set GU_MODEL with
 	// sceGuSetMatrix (cell quantisation, actor meshes) and draw with sceGuDrawArray, so GUM must not overwrite them.
 	sceGumUpdateMatrix();
+	invalidateGuState();
+	sceGuDepthOffset(0);
 	sceGuDepthRange(65535, 0);
 	sceGuEnable(GU_DEPTH_TEST);
 	sceGuDepthFunc(GU_GEQUAL);
@@ -2169,7 +2296,13 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	if (session && !drawEffectMeshes(cell, *session, camera))
 		return -1;
 	profAdd(PSP_RP_EFFECTS, since);
-	// Draw terrain overlays in package order after opaque depth is complete.
+	// Draw terrain overlays in package order after opaque depth is complete. Terrain overlays are coplanar with the
+	// base layer's triangles; the GE's 16-bit depth interpolation can round them apart by a step on hardware (the
+	// PSP z-buffer is 16 bits), so bias decals 2 depth units toward the eye while they draw (the inherited renderer
+	// only needs GEQUAL; this keeps the same pixels passing as the camera moves).
+#if !MWPSP_NO_DECALS
+	sceGuDepthOffset(2);
+#endif
 #if MWPSP_NO_DECALS
 	const int decals = 0;
 #else
@@ -2192,6 +2325,9 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 				return -1;
 			draws += neighborDecals;
 		}
+#if !MWPSP_NO_DECALS
+	sceGuDepthOffset(0);
+#endif
 	const int seaDraws = exterior ? drawExteriorFallback(cell, *world, view, true) : 0;
 	if (seaDraws < 0)
 		return -1;
@@ -2217,6 +2353,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	sceGuDisable(GU_FOG);
 	sceGuDepthMask(GU_FALSE);
 	sceGuEnable(GU_CLIP_PLANES);
+	invalidateGuState();
 	profAdd(PSP_RP_TAIL, since);
 	return draws;
 }
@@ -2289,6 +2426,7 @@ int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& c
 	sceGumPerspective(75.0f, 480.0f / 272.0f, 1.0f, 7168.0f);
 	sceGumMatrixMode(GU_MODEL);
 	sceGumUpdateMatrix();
+	invalidateGuState();
 	int draws = 0;
 	const Cell& textureCell = world.here();
 	for (ActorMesh& mesh : actor.meshes)
@@ -2419,6 +2557,7 @@ int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& c
 	sceGuDisable(GU_ALPHA_TEST);
 	sceGuDisable(GU_BLEND);
 	sceGuDisable(GU_TEXTURE_2D);
+	invalidateGuState();
 	profAdd(PSP_RP_VIEWMODEL, since);
 	return draws;
 }
@@ -2458,6 +2597,7 @@ int pspRenderLocalMapRect(World& world, float centerX, float centerY, float exte
 	sceGumMatrixMode(GU_MODEL);
 	sceGumLoadIdentity();
 	sceGumUpdateMatrix();
+	invalidateGuState();
 	const bool cull = vw < 480;
 	const float x0 = centerX - extent * 0.5f, x1 = centerX + extent * 0.5f;
 	const float y0 = centerY - mapHeight * 0.5f, y1 = centerY + mapHeight * 0.5f;
@@ -2547,6 +2687,7 @@ int pspRenderLocalMapRect(World& world, float centerX, float centerY, float exte
 	sceGuDisable(GU_BLEND);
 	sceGuDisable(GU_ALPHA_TEST);
 	sceGuDisable(GU_TEXTURE_2D);
+	invalidateGuState();
 	return draws;
 }
 

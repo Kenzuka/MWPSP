@@ -1,5 +1,47 @@
 # PSP port status
 
+## Handoff 2026-12-17 (PSP-3000 log inspected; GE state caching, clamp UV fix, decal depth bias, near plane 20)
+
+**L1 PASS, L2 PASS, L3 PPSSPP verified; L4 hardware read from user's Memory Stick log (old EBOOT), L4/L5 re-test pending on the newly installed build.**
+
+- **User PSP-3000 log** (`/run/media/kenzuka/disk/PSP/GAME/MWPSP/logs/boot.log`, 49 KB, copied to `/tmp/psp-hw-logs2/`)
+  was from the **previous EBOOT** (sha256 `d4feada8…`, before P2-0; the 2-cell town cached only 203/336 batches
+  at the 1.5 MB float limit). That run: title **60 fps**; Seyda Neen **5–9 fps** while walking/rotating (16–17 fps
+  standing; frame 130–185 ms; draw 105–165 ms CPU, GE 0.05 ms, update 9–15 ms), `ext_m2_m9`/`ext_m2_m10` both
+  0 missing / 0 deferred, all 243/243 and 97/97 textures bound. The new P2-0 EBOOT (compact 12-byte 2-cell cache +
+  direct actors) is now installed on the stick: `EBOOT.PBP` sha256 `d0261d5c…`, `EBOOT-profile.PBP` sha256
+  `c5a289d6…` (sync done).
+- **GE state caching** (`source/psp/cell_renderer.cpp`): `setTextureState` skips repeated texture/CLUT/mode/wrap
+  loads (drawOrder runs by texture), `setTexTransform` caches `sceGuTexScale`/`sceGuTexOffset`, and `setDrawState`
+  caches blend/depth-mask/depth-func/alpha-test/cull state (`invalidateGuState()` at every entry/tail that issues
+  direct GE state). The 64 KiB GE command list stays within one list in the 2-cell town: profile shows **GE list
+  flushes 0.0/frame** (new `GE list flushes` field in the profile draw line; `g_pspDrawListFlushes` counted in
+  `pspFlushDrawList`), so there are no mid-frame GE syncs. Un-textured batches now reset the texture cache fully
+  (a first cut left stale state and produced black/rainbow textures; fixed and verified).
+- **Clamped-texture UV fix**: the P2-0 compact cache's per-batch integer repeat shift is now applied only to
+  `REPEAT` batches; `BATCH_CLAMP` foliage/flags keep their exact range (125 static clamp batches in the package;
+  shifting them sampled the opposite border).
+- **Decal depth bias**: terrain overlays (coplanar with base terrain) draw with `sceGuDepthOffset(2)` and reset to 0
+  after the decal passes (also reset at frame setup); this keeps overlays passing `GU_GEQUAL` despite the PSP's
+  16-bit depth interpolation rounding as the camera moves. Offset 1024 visibly overdraws terrain (tested via a
+  temporary host override, removed); 2/4 produce the same image as 0 in PPSSPP.
+- **Near plane 5 → 20** for the world pass (`cell_runtime.cpp`; player collision radius is 28; the view-model has its
+  own near plane). The GE depth buffer is 16 bits even with the 32-bit colour buffer, so 4× the depth precision
+  reduces far z-fighting/popping. Verified in PPSSPP town/office screenshots (no near clipping at the tested views).
+
+PPSSPP measurements (current 57-cell package): town walking **56–60 fps**, `profile draw per frame` total ≈5–7 ms
+(cell 0.15 ms, shared 1.6 ms, actors 1.1 ms, doors 0.85 ms, transparent 1.2 ms, expand 1.9 ms, state 1.6 ms),
+GE list flushes 0.0; office **60 fps** (~3.5 ms draw), expand 0.86 ms. Hardware-like PPSSPP config (480×272 native
+`InternalResolution=1`, `HighQualityDepth=0`, no anisotropy, `FastMemoryAccess=False`, `-i` interpreter, 333 MHz)
+itself still runs 57–60 fps because the host CPU is much faster than a 333 MHz PSP; it is not a PSP hardware timing
+substitute. Host tests PASS: `psp_texture_profile.py` (6 OK), `psp_asset_manifest.py` (3 OK); release/profile EBOOTs
+built strict; 0 verification-hook strings in release. PPSSPP left at the title screen with the new release build.
+
+Remaining: user to run the newly installed EBOOT on the PSP-3000 and return `logs/boot.log` (especially `frames/s`,
+`frame ms`, `profile` if profile EBOOT, `GE list flushes`); if texture popping persists, capture whether it is
+terrain overlays, blended foliage sorting, or distance shimmer (no mipmaps) on hardware. Physical L4/L5 validation
+and any further PSP-specific measurements remain pending; PPSSPP is not hardware evidence.
+
 ## Handoff 2026-12-17 (P2-0 compact multi-cell static cache + direct actor draw; minimap across cells)
 
 **L1 PASS, L2 PASS, L3 PPSSPP verified; physical PSP L4/L5 NOT RUN.** Files changed:
