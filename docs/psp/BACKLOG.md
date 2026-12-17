@@ -98,21 +98,37 @@ animate on enchanted armour/clothing as on the 3DS, or an explicit, documented o
 
 ## P2 — memory, streaming, converter
 
-### P2-0 Walking in a 2-cell exterior re-expands too much geometry every frame — OPEN
-(Also: the HUD local-map cache renders only the current cell, so the neighbour's half of the minimap is dark near a
-border; draw loaded cells in `pspRenderLocalMapRect`.)
-`ext_m2_m9` (336 batches) needs 2,139 KB of 24-byte `GuVertex` expanded, more than the 2 MB frame arena: 130 batches
-(598 KB) are over the 1.5 MB static-cache limit and re-expand per frame, and a loaded neighbour cell's batches are
-never cached (`s_cachedCell` is one cell). PPSSPP walking frames: `expand` 25-28 ms in `ext_m2_m9`, 70-90 ms with
-`ext_m2_m9` as the neighbour in `ext_m2_m10` (10-20 fps while walking; 60 fps standing). Options: pack cached
-vertices to s16/12-16 bytes with a per-batch scale matrix (the town would fit the cache), or index the static cache
-by (cell, batch) and let the neighbour use the unused part, or a smaller per-cell budget. **Acceptance:** walking in
-Seyda Neen stays above 20 FPS PPSSPP with `expand` < 5 ms and no static-cache wipe; measure on PSP-3000 (L4/L5).
+### P2-0 Walking in a 2-cell exterior re-expands too much geometry every frame — DONE in PPSSPP (2026-12-17); L4/L5 pending
+`ext_m2_m9` (336 batches) needed 2,139 KB of 24-byte `GuVertex`, more than the 2 MB frame arena, and only one cell was
+cached; every frame expanded 70-900k vertices (PPSSPP `expand` 25-98 ms, 9-20 fps walking, 60 fps standing).
+Now (`source/psp/cell_renderer.cpp`, `source/mwrender/animation.cpp`):
+- **Compact multi-cell static cache**: the current cell and up to 3 loaded exterior neighbours are cached as 12-byte
+  GE vertices: s16 positions quantised over a per-cell box (drawn with the box transform in `GU_MODEL`), RGBA4444
+  colour, and nonnegative 16-bit texture coordinates baked from each batch's UV range with an integer repeat shift
+  and a per-batch affine `sceGuTexScale`/`sceGuTexOffset` (12-byte GE stride verified: `GU_TEXTURE_16BIT |
+  GU_COLOR_4444 | GU_VERTEX_16BIT`). 501 of 501 static batches in the two Seyda Neen cells = **1,643 KB**, leaving
+  404 KB of the frame arena for transient draws (limit `kFrameGeometryBytes - 128 KB`). Blended cached batches draw
+  through the transparent queue using the cache matrix; `sceGuUpdateMatrix` is pushed once at frame start and all
+  draws use `sceGuDrawArray` with explicit `sceGuSetMatrix`.
+- **Direct actor libraries**: PSP actor-library meshes are converted once at load to the GE's 24-byte layout
+  (`u,v,colour,x,y,z`, V already flipped, interior floor + c^(1/2) lift + placement tint baked; `source/platform/
+  psp_light.hpp` shares the light LUT), and draw directly with a per-mesh `GU_MODEL` transform; skinned/morph CPU
+  deformation writes positions at the new offset. Blended/fading library meshes queue for sorting and expand through
+  a fallback; first/third-person `fp` pieces (race preview, view model, human PlayerBody) keep the inherited layout.
+- **Minimap across cell borders**: `pspRenderLocalMapRect` now draws every loaded exterior cell (neighbour first,
+  current cell last), so the cached HUD minimap is no longer dark on the neighbour's half near a border.
+**Measured in PPSSPP 1.20.4 (57-cell `/tmp/mwpsp-psp128`, 333 MHz profile):** Seyda Neen walk route `goto
+-11600 -69500`: **56-60 frames/s**, `profile draw per frame` cell 0.1-0.9 ms, shared 1.0-1.9 ms, actors 0.0-1.4 ms,
+`expand` **1.9-2.1 ms/frame**, **0 flushes**, 1 cache build on the cell transition; office interior 60 fps, expand
+0.87 ms. Static cache rebuild on a cell change builds 1,643 KB once; screenshots visually match the float-cache build
+(`/tmp/ui-remap.png`, `/tmp/ui-remap-walk.png`, `/tmp/ui-office-new.png`, `/tmp/ui-race-new.png`). Physical PSP-3000 L4/L5 remains NOT RUN; hardware timing/VRAM/cache behaviour is unverified.
 
 - **Minimap caching**: `drawPspHud` re-renders the whole cell into the 84x84 minimap every frame (a second full GE pass
   plus a mid-frame `pspFlushDrawList` sync). Render it into a small VRAM target when the player/cell/doors change and
   draw that texture each frame.
-- **Actor/viewmodel vertex expansion**: 5.2 ms in PPSSPP (scalar float `makeVertex`); profile on hardware first.
+- **Viewmodel/PlayerBody fp-piece vertex expansion**: library actors now draw directly (P2-0); first-person hands/
+  weapons and human PlayerBody pieces still expand through float `makeVertex` (~small when the view model is shown
+  only; measure weapon-ready/subsequent passes on hardware).
 - **Sound cache limit**: `sound_fx_envrn_boat_waves.snd` (625 KB) refused (`audio: cache limit prevents loading`).
 - **Object budget**: `world: 262 objects in memory over the budget of 196` on the ship.
 

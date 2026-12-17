@@ -72,6 +72,10 @@ struct ActorMesh
 	int tex;
 	u8 flags, alphaRef, kind, hasMorph;
 	bool zwrite = false;               // blended and still writing depth, as OpenMW leaves it (actors.py write_mesh's 64)
+#if defined(PSP)
+	bool geLayout = false;             // PSP: verts are in the GE's own 24-byte order (u,v,colour,x,y,z), UV V flipped,
+	                                   // baked light lifted/interior-clamped, drawn directly with a model matrix
+#endif
 	int bone;                          // rigid: skeleton bone (-1 = actor root)
 	u32 numVerts, numIndices;
 	void* verts;                       // linear memory, 24-byte cell vertex layout
@@ -207,7 +211,8 @@ struct ActorSet
 
 // A cell's .act: version 3 lists placements whose meshes are in library files (under dataDir), their
 // textures by name in the cell's list (texNames)
-bool actorsLoad(ActorSet& set, const char* path, const char* dataDir, const std::vector<std::string>& texNames);
+bool actorsLoad(ActorSet& set, const char* path, const char* dataDir, const std::vector<std::string>& texNames,
+	bool interior = false);
 struct Cell;
 struct TextureCache;
 // A creature / NPC placed while playing: its meshes from a library file (dataDir/lib); textures the cell

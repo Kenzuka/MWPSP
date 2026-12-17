@@ -600,7 +600,8 @@ static bool readLevelCell(const char* dataDir, const std::string& file, TextureC
 	// (linear or heap memory short: readMesh / tryResize said no) frees the partials and fails the
 	// cell cleanly — it waits and is streamed again when there is room. Partial actor sets used to be
 	// kept, and a failed cell's textures and meshes used to leak with the job
-	if (!actorsLoad(l->actors, cellPath(dataDir, file, ".act").c_str(), dataDir, l->cell.textureNames)
+	if (!actorsLoad(l->actors, cellPath(dataDir, file, ".act").c_str(), dataDir, l->cell.textureNames,
+			(l->cell.flags & CELL_INTERIOR) != 0)
 		&& !(l->actors.actors.empty() && l->actors.skeletons.empty()))
 	{
 		actorsFree(l->actors);

@@ -16,6 +16,9 @@
 #include "platform/threadid.hpp"
 #include "components/debug/log.hpp"
 #include "platform/memstat.hpp"
+#if defined(PSP)
+#include "platform/psp_light.hpp"
+#endif
 #include "components/files/zfile.hpp"
 
 // ---- 3x4 matrices: rows [r00 r01 r02 tx | r10 r11 r12 ty | r20 r21 r22 tz]
@@ -44,8 +47,11 @@ static inline void xform(const float* m, const float* v, float* out)
 
 template <typename T> static bool rd(FILE* f, T& v) { return fread(&v, sizeof(T), 1, f) == 1; }
 
-static bool readBatchBuffers(FILE* f, ActorMesh& m, ActorSet& set, const u8* tint)
+static bool readBatchBuffers(FILE* f, ActorMesh& m, ActorSet& set, const u8* tint, bool interior)
 {
+#if !defined(PSP)
+	(void)interior;
+#endif
 	u32 vbytes = m.numVerts * 24, ibytes = m.numIndices * 2;
 	m.verts = lockedLinearAlloc(vbytes);
 	m.indices = (u16*)lockedLinearAlloc(ibytes);
@@ -64,6 +70,36 @@ static bool readBatchBuffers(FILE* f, ActorMesh& m, ActorSet& set, const u8* tin
 				c[k] = v > 255 ? 255 : v;
 			}
 		}
+#if defined(PSP)
+	// The GE's own vertex order (texture floats, colour, position floats), UV V flipped from the converter's PICA
+	// convention, baked light interior-clamped and lifted by the same gamma curve makeVertex applies. Drawn straight
+	// from this buffer with a per-mesh model matrix: no per-frame vertex expansion.
+	{
+		struct GeVertex { float u, v; u32 color; float x, y, z; };
+		static_assert(sizeof(GeVertex) == 24, "PSP actor GE vertex layout");
+		u8* raw = (u8*)m.verts;
+		for (u32 i = 0; i < m.numVerts; i++)
+		{
+			GeVertex v;
+			float pos[3], uv[2];
+			memcpy(pos, raw + i * 24, 12);
+			memcpy(uv, raw + i * 24 + 12, 8);
+			memcpy(&v.color, raw + i * 24 + 20, 4);
+			u8* rgba = (u8*)&v.color;
+			if (interior)
+				for (int c = 0; c < 3; c++)
+					if (rgba[c] < kPspInteriorMinVertexLight)
+						rgba[c] = (u8)kPspInteriorMinVertexLight;
+			for (int c = 0; c < 3; c++)
+				rgba[c] = pspLiftLightByte(rgba[c]);
+			v.u = uv[0];
+			v.v = 1.0f - uv[1];
+			v.x = pos[0]; v.y = pos[1]; v.z = pos[2];
+			memcpy(raw + i * 24, &v, sizeof(v));
+		}
+		m.geLayout = true;
+	}
+#endif
 	// Out of the CPU's data cache before the GPU reads them (rigid meshes are never re-written)
 	platformWritebackDataCache(m.verts, vbytes);
 	platformWritebackDataCache(m.indices, ibytes);
@@ -73,8 +109,13 @@ static bool readBatchBuffers(FILE* f, ActorMesh& m, ActorSet& set, const u8* tin
 	// (tryResize on the heap-side arrays: a fragmented heap fails the mesh cleanly, the cell waits for room)
 	if (!tryResize(m.src, m.numVerts * 3))
 		return false;
+#if defined(PSP)
+	const u32 positionOffset = m.geLayout ? 12 : 0;
+#else
+	const u32 positionOffset = 0;
+#endif
 	for (u32 i = 0; i < m.numVerts; i++)
-		memcpy(&m.src[i * 3], (u8*)m.verts + i * 24, 12);
+		memcpy(&m.src[i * 3], (u8*)m.verts + i * 24 + positionOffset, 12);
 	return true;
 }
 
@@ -419,7 +460,7 @@ void actorSkinPalette(const Actor& a, const ActorMesh& m, float* out)
 }
 
 // One mesh after its texture: render state, buffers, skinning, morphs
-static bool readMesh(FILE* f, ActorMesh& m, ActorSet& set, const u8* tint)
+static bool readMesh(FILE* f, ActorMesh& m, ActorSet& set, const u8* tint, bool interior)
 {
 		u8 more = 0;           // 1 morphs, 2 visibility keys follow; 4 a torch, 8 a shield; 16 a glow follows; 32 fade keys
 		                       // follow; 64 blended and writing depth (actors.py write_mesh)
@@ -430,7 +471,7 @@ static bool readMesh(FILE* f, ActorMesh& m, ActorSet& set, const u8* tint)
 		rd(f, m.bone);
 		rd(f, m.numVerts);
 		rd(f, m.numIndices);
-		if (!readBatchBuffers(f, m, set, tint))
+		if (!readBatchBuffers(f, m, set, tint, interior))
 		{
 			logf("actors: out of linear memory");
 			return false;
@@ -568,7 +609,7 @@ bool sprayRises(const std::string& texName)
 }
 
 static bool readLibrary(ActorSet& set, Actor& a, const std::string& path, const std::vector<std::string>& texNames,
-	const u8* tint, Cell* addTo = nullptr, TextureCache* cache = nullptr, const char* dataDir = nullptr)
+	const u8* tint, bool interior, Cell* addTo = nullptr, TextureCache* cache = nullptr, const char* dataDir = nullptr)
 {
 	FILE* f = zopen(path.c_str());
 	if (!f)
@@ -611,7 +652,7 @@ static bool readLibrary(ActorSet& set, Actor& a, const std::string& path, const 
 			addTo->textureNames.push_back(name);
 			addTo->textures.push_back(cache->acquire(dataDir, name));
 		}
-		if (!readMesh(f, m, set, tint))
+		if (!readMesh(f, m, set, tint, interior))
 		{
 			zclose(f);
 			return false;
@@ -646,7 +687,8 @@ int actorsAddFromLibrary(ActorSet& set, Cell& cell, TextureCache& cache, const c
 		memset(a.lamp, 0, sizeof(a.lamp));
 		a.lampSplit = true;
 	}
-	if (!readLibrary(set, a, std::string(dataDir) + "/" + lib, cell.textureNames, light, &cell, &cache, dataDir)
+	if (!readLibrary(set, a, std::string(dataDir) + "/" + lib, cell.textureNames, light,
+			(cell.flags & CELL_INTERIOR) != 0, &cell, &cache, dataDir)
 		|| a.meshes.empty())
 	{
 		// a read that broke off midway (memory short): the meshes it did load give their buffers back
@@ -667,7 +709,7 @@ int actorsAddFromLibrary(ActorSet& set, Cell& cell, TextureCache& cache, const c
 	return set.actors.size() - 1;
 }
 
-bool actorsLoad(ActorSet& set, const char* path, const char* dataDir, const std::vector<std::string>& texNames)
+bool actorsLoad(ActorSet& set, const char* path, const char* dataDir, const std::vector<std::string>& texNames, bool interior)
 {
 	FILE* f = zopen(path);
 	if (!f)
@@ -721,7 +763,7 @@ bool actorsLoad(ActorSet& set, const char* path, const char* dataDir, const std:
 			std::string lib(len, '\0');
 			fread(&lib[0], 1, len, f);
 			memcpy(a.tint, tint, 3);
-			if (!readLibrary(set, a, std::string(dataDir) + "/" + lib, texNames, tint))
+			if (!readLibrary(set, a, std::string(dataDir) + "/" + lib, texNames, tint, interior))
 			{
 				zclose(f);
 				return false;
@@ -735,7 +777,7 @@ bool actorsLoad(ActorSet& set, const char* path, const char* dataDir, const std:
 			for (auto& m : a.meshes)
 			{
 				rd(f, m.tex);
-				if (!readMesh(f, m, set, nullptr))
+				if (!readMesh(f, m, set, nullptr, interior))
 				{
 					zclose(f);
 					return false;
@@ -1256,12 +1298,17 @@ void actorDeform(ActorSet& set, Actor& a)
 				mul34(boneWorld, &m.palMat[p * 12], &mats[p * 12]);
 			}
 			u8* out = (u8*)m.verts;
+#if defined(PSP)
+			const u32 positionOffset = m.geLayout ? 12 : 0;
+#else
+			const u32 positionOffset = 0;
+#endif
 			const float* s = m.src.data();
 			const u8* ix = m.infIndex.data();
 			const u8* wt = m.infWeight.data();
 			for (u32 v = 0; v < m.numVerts; v++, s += 3, ix += 4, wt += 4)
 			{
-				float* o = (float*)(out + v * 24);
+				float* o = (float*)(out + v * 24 + positionOffset);
 				int n = m.infCount[v];
 				if (n == 1)
 				{
@@ -1304,6 +1351,11 @@ void actorDeform(ActorSet& set, Actor& a)
 			size_t nm = m.morphs.size() < 8 ? m.morphs.size() : 8;
 			for (size_t k = 0; k < nm; k++)
 				w[k] = sampleWeight(m.morphs[k].keys, t);
+#if defined(PSP)
+			const u32 positionOffset = m.geLayout ? 12 : 0;
+#else
+			const u32 positionOffset = 0;
+#endif
 			for (u32 v = 0; v < m.numVerts; v++)
 			{
 				float p[3] = { m.src[v * 3], m.src[v * 3 + 1], m.src[v * 3 + 2] };
@@ -1313,7 +1365,7 @@ void actorDeform(ActorSet& set, Actor& a)
 						const float* d = &m.morphs[k].delta[v * 3];
 						p[0] += d[0] * w[k]; p[1] += d[1] * w[k]; p[2] += d[2] * w[k];
 					}
-				memcpy(out + v * 24, p, 12);
+				memcpy(out + v * 24 + positionOffset, p, 12);
 			}
 			platformWritebackDataCache(m.verts, m.numVerts * 24);
 		}

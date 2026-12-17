@@ -1,5 +1,43 @@
 # PSP port status
 
+## Handoff 2026-12-17 (P2-0 compact multi-cell static cache + direct actor draw; minimap across cells)
+
+**L1 PASS, L2 PASS, L3 PPSSPP verified; physical PSP L4/L5 NOT RUN.** Files changed:
+`source/psp/cell_renderer.cpp`, `source/mwrender/animation.cpp` / `.hpp`, `source/mwrender/npcanimation.cpp`,
+`source/mwworld/scene.cpp`, new `source/platform/psp_light.hpp`.
+
+- **Compact multi-cell static cache** (`CellCache`/`CachedBatch`): caches the current cell plus up to 3 loaded exterior
+  neighbours as 12-byte GE vertices (`u16` nonnegative UV, `u16` RGBA4444, `s16` position quantised over a per-cell
+  box). UVs are baked per batch to a nonnegative range with an integer repeat shift; a per-batch affine
+  `sceGuTexScale`/`sceGuTexOffset` reconstructs repeat coordinates (this avoids relying on signed/negative
+  coordinates in the 16-bit path). Per-cell box transform goes in `GU_MODEL`; GUM matrices are flushed once per frame
+  (`sceGumUpdateMatrix`) and draws use `sceGuDrawArray` with explicit `sceGuSetMatrix`; `drawBatch`/`drawCompactBatch`
+  restore identity. Blended cached batches still sort through the transparent queue and draw via the cached path
+  (tint comparison by value, not pointer). Cache invalidated cleanly if a single dynamic batch cannot fit.
+  `kStaticGeometryLimit = kFrameGeometryBytes - 128 KB`. Measured 501/501 batches in two Seyda Neen cells =
+  **1,643 KB**, 404 KB left for transient draws.
+- **Direct actor library draw**: `ActorMesh::geLayout` (PSP): `readBatchBuffers` converts library meshes to the GE's
+  24-byte order (UV, RGBA8888, float x/y/z), flips V once, applies interior floor + shared c^(1/2) lift + placement
+  tint (shared `pspLiftLightByte` / `kPspInteriorMinVertexLight` in `source/platform/psp_light.hpp`). `drawActors` and
+  `PlayerBody` draw these with a per-mesh `GU_MODEL` matrix; skinned/morph CPU updates write positions at offset 12
+  (`m.geLayout`). Blended/fading library meshes defer and expand through a fallback; fp pieces (race preview / view
+  model / human third-person) keep the inherited layout.
+- **Minimap across cells**: `pspRenderLocalMapRect` draws loaded exterior neighbours and the current cell (current
+  last), so the cached HUD minimap shows the neighbour half near cell borders.
+
+Measured in PPSSPP 1.20.4 on `/tmp/mwpsp-psp128` (57 cells, 128-texel palettized, 333 MHz profile): Seyda Neen walk
+`goto -11600 -69500`: **56-60 frames/s**, `cell 0.1-0.9 ms`, `shared 1.0-1.9 ms`, `actors 0.0-1.4 ms`, `expand
+1.9-2.1 ms`, **0 flushes**, 1 cache build on transition (was 9-20 fps, expand 25-98 ms). Office interior: 60 fps,
+expand 0.87 ms. Screenshots: `/tmp/ui-remap.png` (spawn), `/tmp/ui-remap-walk.png` (town), `/tmp/ui-office-new.png`
+(interior + direct NPC), `/tmp/ui-race-new.png` (race preview), minimap `/tmp/mm-fix.png`. Release title boots
+(`/tmp/ui-release-play.png`). Host tests `psp_texture_profile.py` (6 OK) and `psp_asset_manifest.py` (3 OK) PASS;
+release/profile EBOOTs build with `-Wall -Wextra -Werror`, 0 verification hook strings.
+
+Known limitations / follow-up: RGBA4444 is 4 bits a channel (subtle banding vs the float path; 12 bytes needed to
+fit both town cells in the 2 MB arena); compact cache caps at 4 loaded cells — further loaded neighbours fall back
+to the float path; actor blended/fading fallback expands through CPU; viewmodel/PlayerBody fp pieces still expand.
+Physical PSP-3000 validation (GE timing/VRAM/D-cache, L4/L5) remains BLOCKED (no hardware here).
+
 ## Handoff 2026-12-16 (fourth PPSSPP pass: upright world/face UVs, exterior light lift; shadowed-triangle and popping report)
 
 User feedback on the previous pass: the shadowed triangle is still there (screenshot of the Seyda Neen dock and the

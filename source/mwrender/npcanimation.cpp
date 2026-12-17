@@ -748,6 +748,10 @@ void npcGear(World& w, LoadedCell& l, Actor& a, const Ref& r)
 	if (!a.dressed)
 		for (ActorMesh& m : made)
 		{
+#if defined(PSP)
+			if (m.geLayout)
+				continue;
+#endif
 			for (u32 i = 0; i < m.numVerts; i++)
 			{
 				u8* c = (u8*)m.verts + i * 24 + 20;
