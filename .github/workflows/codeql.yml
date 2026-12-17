@@ -1,9 +1,9 @@
 name: CodeQL
 
 # GitHub's code scanning for the parts that need no build: the Python tools, the converter's launcher (C#) and the
-# workflow files themselves. Findings are in the repository's Security tab. The engine (C++, built with devkitARM) is not
-# scanned: CodeQL cannot build it by itself. A clean scan is a check for common mistakes, not a proof that the code is
-# safe.
+# workflow files themselves. Findings are in the repository's Security tab. The C++ engines (3DS with devkitARM, PSP
+# with PSPSDK) are not scanned: CodeQL cannot build them by itself. A clean scan is a check for common mistakes, not a
+# proof that the code is safe.
 
 on:
   pull_request:

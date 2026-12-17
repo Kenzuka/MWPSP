@@ -22,6 +22,8 @@ done** because no PSP hardware was available in the test environment.
 - Measured state, evidence and known limitations: [`docs/psp/STATUS.md`](docs/psp/STATUS.md)
 - Prioritised work list: [`docs/psp/BACKLOG.md`](docs/psp/BACKLOG.md)
 - Exact build/verification commands: [`docs/psp/BUILD.md`](docs/psp/BUILD.md)
+- How to contribute, report bugs or send PSP hardware results: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- Credits, upstream provenance and third-party licences: [`CREDITS.md`](CREDITS.md)
 - Project rules for contributors and agents: [`AGENTS.md`](AGENTS.md)
 
 ## What you need
@@ -164,19 +166,22 @@ currently **NOT RUN**.
 
 ## Contributing
 
-Issues and pull requests are welcome.
+Issues, hardware reports (especially from a real PSP-2000/3000) and pull requests are welcome. The full guide is in
+[`CONTRIBUTING.md`](CONTRIBUTING.md); the project contract is [`AGENTS.md`](AGENTS.md).
 
-- Read [`AGENTS.md`](AGENTS.md): it is the project contract (preserve MW3DS behaviour, keep gameplay platform-neutral,
-  no invented features, no fake success paths, no game data in the repository).
-- One issue per branch, small reversible changes, tests and documentation with the change. Branch names like
-  `psp/004-gu-init`.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): how to build, what checks exist, how to report a bug or a PSP run, and what a
+  pull request needs (one small branch per issue, a test with code changes, docs updated, honest `PASS` / `FAIL` /
+  `NOT RUN` / `BLOCKED` states).
+- [`docs/psp/BACKLOG.md`](docs/psp/BACKLOG.md): the ordered work list — correctness, GUI fidelity, memory/streaming and
+  verification. Good next items are the 2-cell town's per-frame geometry re-expansion (P2-0) and physical PSP testing
+  (L4/L5 in [`docs/psp/ROADMAP.md`](docs/psp/ROADMAP.md)).
 - Keep the inherited **3DS build** working where practical; it is the regression reference.
-- Update `docs/psp/STATUS.md` (short handoff) and `docs/psp/BACKLOG.md` (work list) when behaviour or requirements
-  change.
-- Report what you changed, the exact commands you ran, and what you could not verify. `PASS` / `FAIL` / `NOT RUN` /
-  `BLOCKED` are the only accepted verification states; an emulator result is not a hardware result.
 - Never commit or upload Morrowind files, converted packages, saves, screenshots containing large amounts of game
   content, or your `.env`.
+
+CI (`.github/workflows/ci.yml`) needs no game data: it compiles the tools, runs the host tests, builds the PSP EBOOT
+in the PSPDEV container and builds the inherited 3DS engine. A green CI run means it compiles — gameplay verification
+still needs a Morrowind install and, for hardware claims, a real PSP.
 
 ## The 3DS engine
 
@@ -197,11 +202,19 @@ testing) are preserved in [`docs/3ds/README-3DS.md`](docs/3ds/README-3DS.md); up
 | `mods/` | inherited optimization-mod submodules (3DS builds) |
 | `spec/` | Morrowind formulas as documented by OpenMW |
 
-## License
+## Resources, credits and license
 
-The code is licensed under the GNU General Public License v3.0 or later ([`LICENSE`](LICENSE)).
-`source/extern/cjson/cJSON.c` and `source/extern/cjson/cJSON.h` are [cJSON](https://github.com/DaveGamble/cJSON), MIT
-licensed. The specs in `spec/` describe mechanics as documented by the [OpenMW](https://openmw.org/) project and the
-community.
+- **[MW3DS](https://github.com/3ds-conspiracy/mw3ds)** (GNU GPL v3.0 or later) is the upstream project this repository
+  is forked from: the engine, converter and `spec/` notes, with its Git history kept. Fork baseline:
+  `73354ee2882c9d628471d826a953aec022e958d1` (tag `mw3ds-baseline-73354ee`).
+- **[OpenMW](https://openmw.org/)** (GNU GPL v3.0 or later) is the reference implementation of Morrowind's mechanics,
+  formats and UI layout; `spec/` documents formulas and behaviour as documented by OpenMW.
+- **[PSPDEV / PSPSDK](https://github.com/pspdev/pspdev)** is the PSP toolchain and SDK; the inherited 3DS build uses
+  **devkitPro** (libctru, Citro2D, Citro3D, tex3ds). **PPSSPP** is used for emulator testing.
+- Full attributions, third-party notices and provenance are in [`CREDITS.md`](CREDITS.md). The code is licensed under
+  the GNU General Public License v3.0 or later ([`LICENSE`](LICENSE)); `source/extern/cjson/` is cJSON (MIT), and the
+  Cinzel font used for the inherited 3DS banner is under the SIL Open Font License 1.1
+  (`tools/build/art/OFL.txt`).
 
-The license covers this repository's code only. It grants no rights to Morrowind or any other Bethesda content.
+The license covers this repository's code and documentation only. It grants no rights to Morrowind or any other
+Bethesda content, and no Morrowind game assets are included in this repository.

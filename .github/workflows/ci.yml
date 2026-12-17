@@ -1,6 +1,6 @@
 name: CI
 
-# What runs here needs no Morrowind data: it checks that the engine builds, the Python tools load, and that a pull
+# What runs here needs no Morrowind data: it checks that the PSP and 3DS engines build, the Python tools load, and that a pull
 # request follows the contribution rules. The real tests (the case suite and the quest runs) need a Morrowind install
 # and are run by the maintainer before a merge: a green check here does not mean the change is verified.
 
@@ -32,16 +32,16 @@ jobs:
       - name: No game data or builds
         run: |
           bad=$(git diff --no-renames --name-only --diff-filter=AM origin/${{ github.base_ref }}...HEAD \
-            | grep -Ei '(^|/)(out|out-vanilla|data|mods)/|\.(3dsx|cia|elf|esm|esp|bsa|nif|dds)$|(^|/)\.env$' || true)
+            | grep -Ei '(^|/)(out|out-vanilla|data|mods|saves?)/|\.(3dsx|cia|elf|esm|esp|bsa|nif|dds|ptx|cel|snd|t3x|sav|ess)$|(^|/)\.env$' || true)
           if [ -n "$bad" ]; then echo "Files that must not be committed:"; echo "$bad"; exit 1; fi
 
-      - name: Code changes need a new test case
+      - name: Code changes need a test
         run: |
           base=origin/${{ github.base_ref }}
           code=$(git diff --no-renames --name-only $base...HEAD -- source tools/convert | wc -l)
-          cases=$(git diff --no-renames --name-only --diff-filter=A $base...HEAD -- tools/test/cases | wc -l)
-          if [ "$code" -gt 0 ] && [ "$cases" -eq 0 ]; then
-            echo "This change touches source/ or tools/convert but adds no case in tools/test/cases/."; exit 1
+          tests=$(git diff --no-renames --name-only --diff-filter=AM $base...HEAD -- tools/test | wc -l)
+          if [ "$code" -gt 0 ] && [ "$tests" -eq 0 ]; then
+            echo "This change touches source/ or tools/convert but changes no test under tools/test/."; exit 1
           fi
 
       - name: New cases are valid
@@ -96,6 +96,27 @@ jobs:
                    tools/test/make_save.py; do
             python "$s" --help > /dev/null || { echo "$s does not start"; exit 1; }
           done
+      - name: PSP host tests
+        run: |
+          # no game data needed: PTX1 encoders and the PSP package manifest parser
+          python tools/test/psp_texture_profile.py
+          python tools/test/psp_asset_manifest.py
+
+  build-psp:
+    runs-on: ubuntu-latest
+    # PSPSDK / PSPDEV toolchain image (psp-gcc, SDK headers and libraries); no game data needed.
+    container: pspdev/pspdev:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the PSP EBOOT
+        run: make -j"$(nproc)" -f Makefile.psp PSP=1
+      - name: Release EBOOT carries no verification hooks
+        run: |
+          test -f build/psp/EBOOT.PBP
+          if grep -aEq 'mwpsp-force-|mwpsp-input|autoinput' build/psp/EBOOT.PBP; then
+            echo "verification hook string found in the release EBOOT"; exit 1
+          fi
+          ls -l build/psp/EBOOT.PBP
 
   build-3ds:
     runs-on: ubuntu-latest
