@@ -688,7 +688,7 @@ int actorsAddFromLibrary(ActorSet& set, Cell& cell, TextureCache& cache, const c
 		a.lampSplit = true;
 	}
 	if (!readLibrary(set, a, std::string(dataDir) + "/" + lib, cell.textureNames, light,
-			(cell.flags & CELL_INTERIOR) != 0, &cell, &cache, dataDir)
+			(cell.flags & CELL_INTERIOR) != 0 && (cell.flags & CELL_SKY) == 0, &cell, &cache, dataDir)
 		|| a.meshes.empty())
 	{
 		// a read that broke off midway (memory short): the meshes it did load give their buffers back

@@ -1,5 +1,63 @@
 # PSP port status
 
+## Handoff 2026-12-17 (renderer bug/optimization scan; PSP see-through / water half-visible / popping root cause)
+
+User report on the PSP-3000: seeing through walls/textures when close, lake water half visible then fully visible when
+turning, textures constantly changing/popping while walking. **L1 PASS, L2 PASS, L3 PPSSPP re-checked; L4/L5 hardware
+re-test pending on the newly built EBOOT.**
+
+Root causes and fixes
+- **Depth buffer was never cleared on real hardware**: `main.c` called `sceGuDepthMask(GU_TRUE)` before
+  `sceGuClear(GU_DEPTH_BUFFER_BIT)`. PSPSDK defines `GU_TRUE(1)` as **mask Z writes off** and `GU_FALSE(0)` as enable
+  (`pspgu.h`; samples use `GU_TRUE` to disable, `GU_FALSE` to restore). PPSSPP's clear ignores the mask, so it looked
+  fine there, while on the PSP the previous frame's depth stayed and blocked new geometry — exactly the see-through
+  walls, half-vanishing water and texture popping while moving/turning (the old `096d9e5` comment assumed the
+  opposite value). All depth clears now set `sceGuDepthMask(GU_FALSE)` first: frame loop and init (`main.c`), view
+  model clear, local map, and minimap cache (`cell_renderer.cpp`). `GU_FALSE` is also what `setDrawState` uses when it
+  wants depth writes on.
+- **Near plane had been raised 5 → 20** in the previous scan attempt; that clipped nearby walls/clutter and made
+  textures see-through close up. Reverted to the inherited 5-unit near plane (`cell_runtime.cpp`). The
+  `sceGuDepthOffset(2)` terrain-decal bias and the 16-bit depth note remain.
+- **Clamped-texture UV shift** (previous P2-0 code): integer repeat shift now only applies to REPEAT batches; 125 static
+  `BATCH_CLAMP` foliage/flags keep exact UVs.
+- **State cache correctness**: untextured batches reset the texture cache fully (previously left stale format/CLUT and
+  drew black/rainbow geometry); `invalidateGuState()` at direct-state boundaries; `s_drawCache` tracks blend/depth/
+  alpha/cull; profile logs `GE list flushes` (0.0/frame in the 2-cell town, so the 64 KiB list is not split).
+- **Other scan fixes**: actor interior floor uses the cell's non-sky interior flag; transparent queue overflow skips a
+  blended draw instead of aborting the frame; `effect_render.hpp` frame math uses float (no soft-float `double`);
+  `isSpriteVertices` compares `uintptr_t`; theme font drawing chunks at 128 glyph quads (never exceeds the GE list for
+  long strings); HUD effects reuse a static vector instead of allocating every frame.
+
+Performance work from the scan (all verified in PPSSPP 56-60 fps; profile draw total ~4–6 ms/frame)
+- **Sea fallback**: one persistent 8x8-tile GE vertex patch per visible unloaded cell, drawn with a translation model
+  matrix; only the 256 vertex colours update when the water colour changes (was rebuilding/expanding ~5,888 float
+  vertices and 23 batches every frame). Keeps the no-water-frame scroll path too. BSS `s_seaVertices` removed.
+- **Distant-land terrain**: compact 12-byte GE cache per (gx,gy) cell (s16 positions, RGBA4444, model matrix from the
+  batch's posOffset/posScale), invalidated on cell/light/camera-centre change; was ~1,700 float-expanded vertices per
+  frame. Aligned `alignas(64)`.
+- **Door meshes**: compact object-space caches with per-door box matrix composed with `doorTransform` each frame;
+  opaque/alpha-tested/decal batches cached, blended fallback. Profile `doors` **0.86 ms → 0.04 ms**.
+- **Local map/minimap**: cell loop uses direct compact cached batches with one cell matrix instead of per-batch matrix
+  uploads; minimap extent 1536→2048 world units and slack 224→480 (fewer re-renders, same ~16 units/texel); cache
+  render **1.68 ms → ~0.55 ms** in PPSSPP (the second sync is still required for VRAM readback; no-sync list reuse
+  was tried and reverted because `gu_list` is a single buffer that the GE may still read).
+- **Expand** dropped from ~1.9–2.1 ms to **~0.5 ms** per frame in the 2-cell town; remaining transient work is sky,
+  scrolling/non-static batches and view-model pieces.
+- **GE state/texture caching**: consecutive batches by texture skip image/CLUT/mode/wrap, UV affine changes are cached,
+  blend/depth/alpha/cull changes are cached. `gu_list` remains 64 KiB with 0 flushes/frame.
+
+Verified in PPSSPP 1.20.4 on `/tmp/mwpsp-psp128` (57 cells, 128-texel palettized, 333 MHz profile): Seyda Neen
+walk/rotation 56–60 fps; `profile draw per frame`: cell ~0.15 ms, shared ~1.0–1.5 ms, actors ~1.1 ms, doors ~0.04 ms,
+transparent ~0.4–0.7 ms, expand ~0.5 ms, state ~1.5 ms, GE list flushes 0.0; office 60 fps; screenshots
+`/tmp/ui-final-scan.png` and `/tmp/ui-txtdbg.png` (HUD text present), minimap/doors terrain verified.
+Host tests PASS (`psp_texture_profile.py` 6 OK, `psp_asset_manifest.py` 3 OK); strict release/profile builds with
+`-Wall -Wextra -Werror`; 0 verification-hook strings in release.
+
+Known remaining / not covered: alpha-blended foliage still sorted by batch centre (large batches can swap overlap
+order when the camera moves), no mipmaps (distance shimmer), shared models (Solstheim pines) still expand per
+placement, and physical PSP-3000 L4/L5 (depth-clear fix, GE timing/VRAM/cache) must be run by the user on the new
+EBOOT and boot log returned. Backlog entries updated.
+
 ## Handoff 2026-12-17 (PSP-3000 log inspected; GE state caching, clamp UV fix, decal depth bias, near plane 20)
 
 **L1 PASS, L2 PASS, L3 PPSSPP verified; L4 hardware read from user's Memory Stick log (old EBOOT), L4/L5 re-test pending on the newly installed build.**

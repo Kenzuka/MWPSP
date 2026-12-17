@@ -11,10 +11,10 @@ inline size_t frame(float time, float fps, size_t count, bool loop)
 {
 	if (count <= 1 || !std::isfinite(time) || !std::isfinite(fps) || time <= 0.0f || fps <= 0.0f)
 		return 0;
-	const double value = static_cast<double>(time) * fps;
+	const float value = time * fps;
 	if (loop)
-		return static_cast<size_t>(std::fmod(value, static_cast<double>(count)));
-	return value >= static_cast<double>(count - 1) ? count - 1 : static_cast<size_t>(value);
+		return static_cast<size_t>(std::fmod(value, static_cast<float>(count)));
+	return value >= static_cast<float>(count - 1) ? count - 1 : static_cast<size_t>(value);
 }
 
 inline void multiply34(const float a[12], const float b[12], float out[12])

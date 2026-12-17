@@ -224,6 +224,7 @@ static int initialize_graphics(void)
 	sceGuAmbientColor(0xFFFFFFFF);
 	sceGuClearColor(0xFF000000);
 	sceGuClearDepth(0);
+	sceGuDepthMask(GU_FALSE);
 	sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
 	sceGuFinish();
 	sceGuSync(0, 0);
@@ -402,10 +403,9 @@ int main(void)
 		sceGuStart(GU_DIRECT, gu_list);
 		sceGuClearColor(0xFF000000);
 		sceGuClearDepth(0);
-		// The HUD's minimap pass leaves the depth mask off; the GE's depth clear respects the write mask, so without
-		// re-enabling it here the previous frame's depth stayed in the buffer (black holes where the last frame's
-		// nearer geometry blocked the new one while turning).
-		sceGuDepthMask(GU_TRUE);
+		// The depth clear must have Z writes enabled (GU_FALSE; GU_TRUE masks writes off). Set it explicitly rather
+		// than inheriting the state a previous pass left.
+		sceGuDepthMask(GU_FALSE);
 		sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
 
 		const int draws = load_pending

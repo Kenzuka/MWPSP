@@ -19,6 +19,16 @@ game thread. **Acceptance:** the staged EBOOT runs on a PSP-3000 at 333 MHz with
 the boot log's `cell textures X/Y bound` / `deferred` / `missing` lines explain any remaining white rendering; the
 profile build's per-second `draw` / `expand` split guides the next optimization.
 
+### P0-0d PSP-3000 see-through walls / half-visible water / texture popping — ROOT CAUSE FIXED (2026-12-17), hardware re-test pending
+The frame depth clear used `sceGuDepthMask(GU_TRUE)` which disables Z writes (PSPSDK: `GU_TRUE` masks writes off,
+`GU_FALSE` enables). PPSSPP's clear ignores the mask; real PSP GE respects it, so the depth buffer kept stale depths
+across frames (see-through walls, water half vanishing, popping while moving). All clears now set `GU_FALSE` first
+(frame/init, view-model, local map, minimap cache). Also reverted the world near plane 20 → inherited 5 (it clipped
+nearby textures), fixed clamp UV shift, added state/texture caching, compacted sea/distant/door/local-map geometry and
+reduced minimap re-renders; PPSSPP town now 56–60 fps with `expand` ~0.5 ms, doors 0.04 ms, minimap cache 0.55 ms.
+**Remaining:** user PSP-3000 re-test with the newly staged EBOOT + boot log; alpha-sorted foliage still batch-centre
+sorted; no mipmaps; shared models not compacted; L4/L5 blocked without hardware.
+
 ### P0-0c Exterior shadowed triangles / facets popping while walking; upside-down race preview face — DONE (2026-12-16, fourth pass)
 The "shadowed triangle" was the baked vertex light: raw gamma-space bytes on the NIF's dark corners (0.1..0.9 vcol ×
 ambient/sun) left near-black facets on the large low-poly wall/terrain triangles that slid/flickered as the camera

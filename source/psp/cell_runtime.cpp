@@ -1091,11 +1091,45 @@ bool pspThemeTextFont(const PlatformTexture& font, const std::unordered_map<u32,
 	if (!text || !font.data || glyphs.empty() || scale <= 0.0f)
 		return false;
 	struct Pending { const UiGlyph* g; float x; };
-	static Pending pending[512];
+	static constexpr int kChunk = 128;       // 128 glyph quads fit a command list comfortably; longer strings split
+	Pending pending[kChunk];
+	bool bound = false;
+	auto flush = [&](int count) {
+		if (!count)
+			return;
+		if (!bound)
+		{
+			sceGuEnable(GU_BLEND);
+			sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+			pspBindUiTexture(font);
+			bound = true;
+		}
+		pspReserveDrawList(sizeof(UiTexVertex) * 6 * count + 64);
+		UiTexVertex* v = static_cast<UiTexVertex*>(sceGuGetMemory(sizeof(UiTexVertex) * 6 * count));
+		int at = 0;
+		for (int i = 0; i < count; ++i)
+		{
+			const UiGlyph& g = *pending[i].g;
+			const float gx = pending[i].x;
+			const float gy = y + g.bearY * scale;
+			const float gw = g.w * scale, gh = g.h * scale;
+			const float u0 = (float)g.x, v0 = (float)g.y;
+			const float u1 = (float)(g.x + g.w), v1 = (float)(g.y + g.h);
+			const UiTexVertex points[6] = {
+				{ u0, v0, color, gx, gy, 0.0f }, { u1, v0, color, gx + gw, gy, 0.0f },
+				{ u0, v1, color, gx, gy + gh, 0.0f }, { u1, v0, color, gx + gw, gy, 0.0f },
+				{ u1, v1, color, gx + gw, gy + gh, 0.0f }, { u0, v1, color, gx, gy + gh, 0.0f }
+			};
+			std::copy(points, points + 6, v + at);
+			at += 6;
+		}
+		sceGuDrawArray(GU_TRIANGLES,
+			GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, at, nullptr, v);
+	};
 	int n = 0;
 	float pen = x;
 	const unsigned char* p = (const unsigned char*)text;
-	while (*p && n < 512)
+	while (*p)
 	{
 		const int cp = pspUtf8Next(p);
 		auto found = glyphs.find(static_cast<u32>(cp));
@@ -1103,35 +1137,19 @@ bool pspThemeTextFont(const PlatformTexture& font, const std::unordered_map<u32,
 			continue;
 		const UiGlyph* g = &found->second;
 		if (g->w > 0 && g->h > 0)
+		{
 			pending[n++] = { g, pen + g->bearX * scale };
+			if (n == kChunk)
+			{
+				flush(n);
+				n = 0;
+			}
+		}
 		pen += (g->advance + g->bearX) * scale;
 	}
-	if (!n)
+	flush(n);
+	if (!bound)
 		return true;      // (spaces only: the original font handled the string)
-	sceGuEnable(GU_BLEND);
-	sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
-	pspBindUiTexture(font);
-	pspReserveDrawList(sizeof(UiTexVertex) * 6 * n + 64);
-	UiTexVertex* v = static_cast<UiTexVertex*>(sceGuGetMemory(sizeof(UiTexVertex) * 6 * n));
-	int at = 0;
-	for (int i = 0; i < n; ++i)
-	{
-		const UiGlyph& g = *pending[i].g;
-		const float gx = pending[i].x;
-		const float gy = y + g.bearY * scale;
-		const float gw = g.w * scale, gh = g.h * scale;
-		const float u0 = (float)g.x, v0 = (float)g.y;
-		const float u1 = (float)(g.x + g.w), v1 = (float)(g.y + g.h);
-		const UiTexVertex points[6] = {
-			{ u0, v0, color, gx, gy, 0.0f }, { u1, v0, color, gx + gw, gy, 0.0f },
-			{ u0, v1, color, gx, gy + gh, 0.0f }, { u1, v0, color, gx + gw, gy, 0.0f },
-			{ u1, v1, color, gx + gw, gy + gh, 0.0f }, { u0, v1, color, gx, gy + gh, 0.0f }
-		};
-		std::copy(points, points + 6, v + at);
-		at += 6;
-	}
-	sceGuDrawArray(GU_TRIANGLES,
-		GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, at, nullptr, v);
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_BLEND);
 	return true;
@@ -5149,9 +5167,9 @@ void acceptChargenChoice(Session& session)
 
 // Session::hudEffects lives in mwgui/hud.cpp (the 3DS GUI, not linked on PSP): the same merge of the cast effects and
 // the shown ability/worn-enchantment effects, for the HUD's icon row.
-static std::vector<ActiveEffect> pspHudEffects(const World& w)
+static void pspHudEffects(const World& w, std::vector<ActiveEffect>& shown)
 {
-	std::vector<ActiveEffect> shown;
+	shown.clear();
 	auto add = [&](const ActiveEffect& e, float remaining) {
 		for (ActiveEffect& sh : shown)
 			if (sh.effect == e.effect && sh.attribute == e.attribute && sh.skill == e.skill)
@@ -5168,7 +5186,6 @@ static std::vector<ActiveEffect> pspHudEffects(const World& w)
 		add(e, e.remaining);
 	for (const ActiveEffect& e : w.abilitiesShown)
 		add(e, 1e9f);
-	return shown;
 }
 
 #if !MWPSP_NO_MINIMAP
@@ -5205,11 +5222,11 @@ void pspDrawUiPieceRotated(const PlatformTexture& texture, const UiPiece& piece,
 }
 #endif
 
-// The HUD minimap cache: see pspRenderLocalMapCache in cell_renderer.cpp. The anchor covers 1536 world units (the
-// HUD box shows 1024 around the player, so the player may wander 256 units from the anchor before re-centring; the
-// threshold keeps a margin for the box's aspect correction).
-constexpr float s_minimapCacheExtent = 1536.0f;
-constexpr float s_minimapCacheSlack = 224.0f;
+// The HUD minimap cache: see pspRenderLocalMapCache in cell_renderer.cpp. The anchor covers 2048 world units (16
+// world units per texel, close to the 65 px box's 1024-unit view); the HUD box shows 1024 around the player, so the
+// player may wander 480 units from the anchor before re-centring (a 512-unit half-margin keeps the view covered).
+constexpr float s_minimapCacheExtent = 2048.0f;
+constexpr float s_minimapCacheSlack = 480.0f;
 PlatformTexture s_minimapCacheTexture{};
 alignas(16) std::uint16_t s_minimapCachePixels[kPspMinimapCacheSize * kPspMinimapCacheSize];
 const Cell* s_minimapAnchorCell;
@@ -5355,7 +5372,8 @@ void drawPspHud(World& world)
 			}
 		}
 	}
-	std::vector<ActiveEffect> hudEffects = pspHudEffects(world);
+	static std::vector<ActiveEffect> hudEffects;
+	pspHudEffects(world, hudEffects);
 	int effectIcons[6] = {};
 	int effectCount = 0;
 	for (const ActiveEffect& effect : hudEffects)
@@ -8705,10 +8723,9 @@ extern "C" int pspCellRuntimeDraw(void)
 	int draws = 0;
 	if (!s_session.wantName)
 	{
-		// The GE depth buffer has 16 bits even with the 32-bit color buffer: a 20-unit near plane (the player's
-		// collision radius is 28) keeps 4x the depth precision of the inherited 5-unit plane and keeps walls/doors
-		// beside the player from clipping, reducing far z-fighting/popping.
-		draws = pspRenderCellBatches(world.here(), s_camera, 60.0f, 20.0f, 7168.0f, &world, preview, &s_session);
+		// (the inherited 5-unit near plane: a larger one clipped walls/clutter the camera can approach and cut
+		// through nearby textures; the PSP depth buffer is 16 bits)
+		draws = pspRenderCellBatches(world.here(), s_camera, 60.0f, 5.0f, 7168.0f, &world, preview, &s_session);
 		if (draws >= 0 && !s_session.thirdPerson && !s_session.previewFace)
 		{
 #if MWPSP_NO_VIEWMODEL
