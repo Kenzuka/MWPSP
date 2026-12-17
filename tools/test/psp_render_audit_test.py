@@ -1,0 +1,37 @@
+"""Regression cases for software-renderer and physical PSP profile evidence."""
+import unittest
+
+import psp_render_audit as audit
+
+
+LOG = """cell: town.cel: 30 batches, 2 actors, textures 512 KB (0 missing, 0 deferred)
+psp renderer: cell textures 97/97 bound, 1210 KB resident, 6144 KB budget
+psp renderer diagnostic: current=7 draws=25
+profile draw per frame: actors 0.90 doors 0.01 state 1.15, deform 0.35
+profile guard triangles per frame: checked 100 clipped 4 culled 25
+"""
+
+
+class TestRenderAudit(unittest.TestCase):
+    def setUp(self):
+        audit.EXPECT.update(("guard", "animation"))
+        self.addCleanup(audit.EXPECT.clear)
+        self.addCleanup(audit.findings.clear)
+
+    def test_fixed_residency(self):
+        audit.audit_log_evidence(LOG)
+        self.assertEqual(audit.findings, [])
+
+    def test_missing_evidence(self):
+        for log in (LOG.replace("clipped 4", "clipped 0"), LOG.replace("culled 25", "culled 0"),
+                    LOG.replace("0.35", "0.00"), LOG + "world: town: 4 textures let go",
+                    LOG + "psp renderer: cell textures 23/24 bound",
+                    LOG + "psp renderer: transparent draw queue exceeded 512 entries"):
+            with self.subTest(log=log):
+                audit.findings.clear()
+                audit.audit_log_evidence(log)
+                self.assertTrue(audit.findings)
+
+
+if __name__ == "__main__":
+    unittest.main()

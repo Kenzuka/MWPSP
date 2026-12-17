@@ -5,9 +5,7 @@
 // "GE" line is its sync. PSP_RP_EXPAND and PSP_RP_STATE are parts of every drawBatch, so they are counted again inside
 // PSP_RP_CELL, PSP_RP_SHARED, PSP_RP_ACTORS, PSP_RP_DOORS, PSP_RP_EFFECTS and PSP_RP_TRANSPARENT.
 //
-// The counters are always collected (a handful of clock reads a frame); the per-second lines that report them, and the
-// run's state line with them, are only written when the build asks for them (MWPSP_PROFILE=1): they are a few kilobytes
-// a second, and the boot log holds 64.
+// Per-draw timers and triangle counters are compiled in only for MWPSP_PROFILE builds.
 enum {
 	PSP_RP_SETUP,        // matrices, sky, fog
 	PSP_RP_CELL,         // the cell's own batches
@@ -21,6 +19,9 @@ enum {
 	PSP_RP_TRANSPARENT,
 	PSP_RP_TAIL,         // render state put back
 	PSP_RP_VIEWMODEL,
+	PSP_RP_CHECKED,      // triangle counts, not timings
+	PSP_RP_CLIPPED,
+	PSP_RP_CULLED,
 	PSP_RP_COUNT
 };
 

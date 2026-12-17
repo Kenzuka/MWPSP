@@ -1,5 +1,16 @@
 # PSP port status
 
+## Handoff 2026-12-17 (guard-band clipping / eye-relative transforms; hardware try build)
+
+Renderer update imported from the second-pass work: triangles that leave the GE 0..4096 XY guard window are clipped in
+software to five planes before submission (`source/psp/guard_band.hpp`, model/UV/colour interpolation preserved;
+corner duplicates removed), world/model transforms subtract the eye before reaching the GE, profile timers are
+compiled out of release builds (triangle checked/clipped/culled counters only when `MWPSP_PROFILE=1`), and the render
+audit expects guard evidence. Host tests PASS: `psp_texture_profile.py` 6 OK, `psp_asset_manifest.py` 3 OK,
+`psp_render_audit_test.py` 2 OK, `tools/test/psp_guard_band` compiled with `-Wall -Wextra -Werror` prints
+`PSP guard band: PASS`; strict release/profile PSP builds PASS, 0 verification hooks in release. EBOOTs installed on
+the Memory Stick for the user's physical PSP-3000 test. L4/L5 hardware validation remains pending.
+
 ## Handoff 2026-12-17 (texture popping while walking; water depth bias)
 
 User report after the renderer scan: textures constantly change/pop and seem to vanish while walking or turning near

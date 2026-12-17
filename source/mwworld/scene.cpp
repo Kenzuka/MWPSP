@@ -1206,7 +1206,11 @@ void World::streamExterior(bool all)
 	// memory coming back as holes between what stays, and four went in a moment for one cell)
 	// Before giving up, or dropping a whole cell: a loaded cell that is past the fog and not the one the player stands
 	// in gives its textures back (its geometry stays, so turning round costs a re-read, not a re-load)
-	if (!room && probedNow && !streamJob && !freed && !streamPaused && nearestEdge < 3000.0f)
+	// A fixed resident set has no reload pass. Stripping its textures would
+	// leave the cell permanently flat on return. Use the whole-cell fallback
+	// below instead, so geometry and its textures load together next time.
+	const bool canReloadTextures = !g_profile.cellTextureBudget || g_profile.cellTextureStreaming;
+	if (canReloadTextures && !room && probedNow && !streamJob && !freed && !streamPaused && nearestEdge < 3000.0f)
 	{
 		int thin = -1;
 		float thinEdge = 0.0f;

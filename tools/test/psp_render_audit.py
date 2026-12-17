@@ -216,7 +216,8 @@ LOG_FAILURES = [
 LOG_REQUIRED = [
     (re.compile(r"cell: .*\(0 missing, \d+ deferred\)"), "a cell loaded with 0 missing textures"),
     (re.compile(r"cell: .* [1-9]\d* actors"), "actor instances loaded with the cell"),
-    (re.compile(r"tex: \d+ resident textures"), "resident textures reported"),
+    (re.compile(r"tex: [1-9]\d* resident textures|psp renderer: cell textures ([1-9]\d*)/\1 bound"),
+     "resident textures reported"),
     (re.compile(r"psp renderer diagnostic: .*draws=([1-9]\d*)"), "a rendered frame with draws"),
 ]
 
@@ -239,12 +240,22 @@ def audit_log_evidence(text):
     for pattern, label in LOG_REQUIRED:
         if not pattern.search(text):
             fail("no log evidence of %s" % label)
+    if "guard" in EXPECT:
+        if not re.search(r"profile guard triangles per frame: checked [1-9]\d* clipped [1-9]\d* culled [1-9]", text):
+            fail("no frame interval with guard clipping and culling")
+        if re.search(r"(?:[1-9]\d* textures let go|tex: [1-9]\d* let go|transparent draw queue exceeded)", text):
+            fail("texture loss or transparent queue overflow during guard run")
+        bound = re.findall(r"psp renderer: cell textures (\d+)/(\d+) bound", text)
+        if not bound or any(a != b for a, b in bound):
+            fail("expected all cell textures bound throughout guard run")
     if "inventory" in EXPECT and not re.search(r"profile state: .* screen 4 ", text):
         fail("no log evidence of an open inventory screen")
     if "viewmodel" in EXPECT and not re.search(r"viewmodel draw: [1-9]\d* mesh draws", text):
         fail("no log evidence of a drawn first-person view model")
-    if "animation" in EXPECT and not re.search(r"actors [0-9]+\.[0-9]+.*deform [1-9]", text):
-        fail("no log evidence of actor deformation")
+    if "animation" in EXPECT:
+        timings = re.findall(r"actors [0-9]+\.[0-9]+.*deform (\d+\.\d+)", text)
+        if not any(float(ms) > 0 for ms in timings):
+            fail("no log evidence of actor deformation")
     if "icons" in EXPECT:
         if not re.search(r"ui: item icon page .*", text):
             fail("no item icon page was loaded")
@@ -329,6 +340,7 @@ def main():
     parser.add_argument("--data", required=True, type=Path, help="converted package root")
     parser.add_argument("--log", action="append", default=[], type=Path, help="PPSSPP boot.log")
     parser.add_argument("--screenshot", action="append", default=[], type=Path, help="captured PNG")
+    parser.add_argument("--expect-guard", action="store_true", help="require guard clipping, culling and full binding")
     parser.add_argument("--expect-inventory", action="store_true", help="require an open inventory in a log")
     parser.add_argument("--expect-viewmodel", action="store_true", help="require first-person mesh draws in a log")
     parser.add_argument("--expect-animation", action="store_true", help="require actor deformation in a log")
@@ -360,7 +372,7 @@ def main():
     args = parser.parse_args()
     global ALLOW_LEGACY_NEAR
     ALLOW_LEGACY_NEAR = args.allow_legacy_near_deferral
-    for key in ("inventory", "viewmodel", "animation", "icons", "hud", "minimap", "chargen", "book", "splash",
+    for key in ("guard", "inventory", "viewmodel", "animation", "icons", "hud", "minimap", "chargen", "book", "splash",
                 "door", "fog", "markers", "music", "hudfx", "dialogue"):
         if getattr(args, "expect_" + key):
             EXPECT.add(key)
@@ -393,6 +405,8 @@ def main():
             fail("log does not exist: %s" % log)
         else:
             log_texts.append(audit_log(log))
+    if EXPECT and not log_texts:
+        fail("requested runtime evidence requires a boot log")
     if log_texts:
         audit_log_evidence("\n".join(log_texts))
     for shot in args.screenshot:

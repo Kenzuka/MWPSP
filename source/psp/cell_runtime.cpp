@@ -5314,6 +5314,10 @@ void pspRefreshMinimapCache(World& world)
 	pspFlushDrawList();
 	s_minimapRenderUs = (unsigned int)(sceKernelGetSystemTimeLow() - renderStart);
 	++s_minimapCacheRenders;
+#if defined(MWPSP_PROFILE)
+	if (s_minimapCacheRenders == 1)
+		logf("hud: minimap %dx%d local map draws %d (cache)", kPspMinimapCacheSize, kPspMinimapCacheSize, draws);
+#endif
 	if (draws >= 0)
 		s_minimapCachePending = true;
 }
@@ -8589,6 +8593,8 @@ extern "C" void pspCellRuntimeLogProfile(unsigned int frames)
 		rp[PSP_RP_DOORS] / n, rp[PSP_RP_EFFECTS] / n, rp[PSP_RP_TRANSPARENT] / n, rp[PSP_RP_TAIL] / n,
 		rp[PSP_RP_VIEWMODEL] / n, rp[PSP_RP_EXPAND] / n, rp[PSP_RP_STATE] / n, rp[PSP_RP_DEFORM] / n,
 		(double)g_pspDrawListFlushes / n);
+	logf("profile guard triangles per frame: checked %.0f clipped %.0f culled %.0f",
+		rp[PSP_RP_CHECKED] / n, rp[PSP_RP_CLIPPED] / n, rp[PSP_RP_CULLED] / n);
 	g_pspDrawListFlushes = 0;
 	// (how hard the physics asked the collision grid: floors, rays and the triangles both of them looked at)
 	logf("profile collision per frame: triangles %lu floors %d rays %d steps %d",
