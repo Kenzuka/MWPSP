@@ -11,9 +11,10 @@
 #define PSP_LOG_PREVIOUS_PATH "ms0:/PSP/GAME/MWPSP/logs/boot.previous.log"
 #define PSP_LOG_DIR "ms0:/PSP/GAME/MWPSP/logs"
 // (a verification build may raise this: the per-second profile report fills 64 KiB in about a minute, which cut off
-// the end of a long scripted route. The bytes are Memory Stick only, not heap: the EBOOT's memory is unchanged)
+// the end of a long scripted route. The bytes are Memory Stick only, not heap: the EBOOT's memory is unchanged.
+// Release default is 256 KiB so a hardware crash log still has the events before the fault.)
 #ifndef PSP_LOG_LIMIT_KB
-#define PSP_LOG_LIMIT_KB 64
+#define PSP_LOG_LIMIT_KB 256
 #endif
 #define PSP_LOG_LIMIT (PSP_LOG_LIMIT_KB * 1024)
 #define PSP_LOG_LINE 256
@@ -21,6 +22,7 @@
 static SceUID s_log_fd = -1;
 static unsigned int s_log_bytes;
 static int s_log_disabled;
+static int s_log_crash;
 
 int pspLogHealthy(void)
 {
@@ -53,6 +55,16 @@ int pspLogInit(void)
 	return 1;
 }
 
+// Crash path: allow a bounded set of lines past the normal cap (the file is closed right after).
+void pspLogEnableCrash(void)
+{
+	if (s_log_fd >= 0)
+	{
+		s_log_crash = 1;
+		s_log_disabled = 0;
+	}
+}
+
 void pspLogClose(void)
 {
 	if (s_log_fd >= 0)
@@ -81,8 +93,16 @@ void pspLogVf(const char *format, va_list args)
 
 	if (s_log_fd < 0 || s_log_disabled)
 		return;
-	if (length > PSP_LOG_LIMIT - s_log_bytes)
+	if (!s_log_crash && length > PSP_LOG_LIMIT - s_log_bytes)
 	{
+		// Leave a visible truncation marker when there is room for it (the next line is rejected, not overwritten).
+		static const char kTruncated[] = "log: limit reached; further lines are dropped\n";
+		const size_t marker = sizeof(kTruncated) - 1;
+		if (s_log_fd >= 0 && !s_log_disabled && PSP_LOG_LIMIT - s_log_bytes >= marker)
+		{
+			sceIoWrite(s_log_fd, kTruncated, marker);
+			s_log_bytes += marker;
+		}
 		s_log_disabled = 1;
 		return;
 	}

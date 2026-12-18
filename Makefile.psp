@@ -16,9 +16,9 @@ MWPSP_AUTOINPUT ?= 0
 MWPSP_CHARGEN_DONE ?= 0
 # Per-second update/draw breakdown in the boot log (a few kilobytes a second): for measurement runs only.
 MWPSP_PROFILE ?= 0
-# Boot-log file cap in KiB. The profile report fills 64 KiB in about a minute, so a long scripted route needs more;
-# the bytes are Memory Stick only, not heap. Released builds keep 64.
-MWPSP_LOG_KB ?= 64
+# Boot-log file cap in KiB. A hardware crash run must leave room for the crash/breadcrumbs; 256 KiB is a few minutes
+# of profile/status lines. Memory Stick bytes only (not heap).
+MWPSP_LOG_KB ?= 256
 # Show the original title main menu before starting a game. Verification builds that drive a start cell directly set
 # this to 0.
 MWPSP_BOOT_MENU ?= 1
@@ -40,7 +40,7 @@ MWPSP_NO_MINIMAP ?= 0
 # World::load accepts the indexed cell name or filename stem (without .cel).
 MWPSP_START_CELL ?= imperial_prison_ship
 
-OBJS = $(BUILD)/main.o $(BUILD)/input.o $(BUILD)/log.o $(BUILD)/threadid.o $(BUILD)/renderer_smoke.o $(BUILD)/cell_runtime.o
+OBJS = $(BUILD)/main.o $(BUILD)/input.o $(BUILD)/log.o $(BUILD)/threadid.o $(BUILD)/renderer_smoke.o $(BUILD)/cell_runtime.o $(BUILD)/exception_stub.o
 PSP_DATA_FLAGS = -DMWPSP_DATA_ROOT='"$(MWPSP_DATA_ROOT)"' -DMWPSP_START_CELL='"$(MWPSP_START_CELL)"'
 CFLAGS = -O2 -g -Wall -Wextra -Werror -G0 -ffunction-sections -fdata-sections -MMD -MP -DPSP $(PSP_DATA_FLAGS) -DPSP_LOG_LIMIT_KB=$(MWPSP_LOG_KB) -DMWPSP_BOOT_MENU=$(MWPSP_BOOT_MENU) -DMWPSP_NO_DECALS=$(MWPSP_NO_DECALS) -DMWPSP_NO_DISTANT=$(MWPSP_NO_DISTANT) -DMWPSP_DEBUG_BATCH_COLORS=$(MWPSP_DEBUG_BATCH_COLORS) -DMWPSP_NO_TRANSPARENT=$(MWPSP_NO_TRANSPARENT) -DMWPSP_NO_SKY=$(MWPSP_NO_SKY) -DMWPSP_NO_TERRAIN=$(MWPSP_NO_TERRAIN) -DMWPSP_NO_VIEWMODEL=$(MWPSP_NO_VIEWMODEL) -DMWPSP_NO_MINIMAP=$(MWPSP_NO_MINIMAP)
 ifeq ($(MWPSP_CAPTURE_FRAME),1)
@@ -146,6 +146,9 @@ $(BUILD)/main.o: source/psp/main.c source/psp/input.h source/psp/log.h FORCE | $
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/input.o: source/psp/input.c source/psp/input.h | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/exception_stub.o: source/psp/exception_stub.S | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/autoinput.o: source/psp/autoinput.c source/psp/autoinput.h source/psp/input.h source/psp/log.h | $(BUILD)

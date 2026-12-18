@@ -58,6 +58,19 @@ int main()
 	assert(View::needsClip(33, 2, 0));
 
 	Vertex poly[kMaxVertices];
+	const Vertex inside[] = { vertex({ 0, 0, 10 }), vertex({ 1, 0, 10 }), vertex({ 0, 1, 10 }) };
+	assert(clip(view, inside, poly) == 3);
+	checkPolygon(view, poly, 3);
+	const Vertex repeated[] = { inside[0], inside[1], inside[0] };
+	assert(clip(view, repeated, poly) == 0);
+	// A single side cut leaves the result in the alternate buffer.
+	for (const Point p : { Point{ -100, 0, 10 }, Point{ 100, 0, 10 }, Point{ 0, -100, 10 }, Point{ 0, 100, 10 } })
+	{
+		const Vertex side[] = { inside[1], inside[2], vertex(p) };
+		assert(clip(view, side, poly) == 4);
+		checkPolygon(view, poly, 4);
+		assert(poly[1].eye.x == 1 && poly[2].eye.y == 1);
+	}
 	const Vertex behind[] = { vertex({ 0, 0, -1 }), vertex({ 0, 4, 2 }), vertex({ 1, 2, 3 }) };
 	assert(clip(view, behind, poly) == 0);
 	const Vertex crossing[] = { vertex({ 0, 0, -20 }), vertex({ 10, 4, 20 }), vertex({ -2, 8, 20 }) };
@@ -98,5 +111,24 @@ int main()
 		checkPolygon(view, poly, n);
 		coversScreen(view, poly, n);
 	}
+	// Every ray in the view pyramid lies between the eye and the four far
+	// corners. Include steep pitches, diagonals and negative map coordinates.
+	constexpr float farZ = 7168;
+	for (int yaw = 0; yaw < 360; yaw += 5)
+		for (int pitch = -85; pitch <= 85; pitch += 5)
+		{
+			view.setup(yaw * 0.017453293f, pitch * 0.017453293f, std::tan(3.14159265f / 6), 5);
+			float lo[2], hi[2];
+			view.footprint(farZ, lo, hi);
+			for (float z : { 0.0f, farZ })
+				for (float x : { -view.slopeX, view.slopeX })
+					for (float y : { -view.slopeY, view.slopeY })
+					{
+						const float dx = z * (view.forward.x + x * view.right.x + y * view.up.x);
+						const float dy = z * (view.forward.y + x * view.right.y + y * view.up.y);
+						assert(lo[0] <= dx && dx <= hi[0] && lo[1] <= dy && dy <= hi[1]);
+					}
+			assert(hi[0] - lo[0] < 3 * 8192 && hi[1] - lo[1] < 3 * 8192);
+		}
 	std::puts("PSP guard band: PASS");
 }

@@ -12,6 +12,7 @@ int pspLogHealthy(void);
 // Push what has been written to the card (the main loop calls this once a second, not each line).
 int pspLogFlush(void);
 void pspLogClose(void);
+void pspLogEnableCrash(void);
 void pspLogVf(const char *format, va_list args);
 void pspLogf(const char *format, ...);
 

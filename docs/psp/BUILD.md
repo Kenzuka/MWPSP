@@ -18,7 +18,7 @@ Outputs: `build/psp/mwpsp-bootstrap.elf` (unstripped local ELF with debug info),
 
 Verified here: `make -f Makefile.psp PSP=1` returned 0; the bootstrap ELF and PBP were emitted, and the current gameplay archive members compiled with `-Wall -Wextra -Werror`. The linker uses function/data sections and `--gc-sections`; `source/psp/nid_keep.ld` retains PSPSDK import stub and NID sections together so `psp-fixup-imports` succeeds. The current EBOOT enters through `source/psp/main.c`, initializes PSP services, then calls the native GU cell runtime, which starts and updates shared `Session`; the clean converted-world build emitted a 2,385,040-byte EBOOT.PBP (historical build; current `build/psp/EBOOT.PBP` is 2,402,304 bytes and the 2026-12-12 host0 EBOOT.PBP is 2,402,304 bytes (stripped ELF 2,401,944 bytes)). If `manifest.json` is absent, the bootstrap reports that condition and runs only the synthetic renderer fixture. A present but invalid package or failed runtime initialization now reports an error and exits instead of silently showing the fixture. A 2026-12-12 PPSSPP 1.20.4 run of the current EBOOT loaded the converted package and Imperial Prison Ship, completed initial scripts and ran the shared update loop for over 20 seconds. The log reported about 11 emulator FPS and 117 submitted cell batches; visible output remains unverified. Controller input, UI workflows, save/load, rendering correctness, persistence and physical PSP behavior remain unverified. No physical PSP run has occurred.
 
-The bootstrap uses PSP GU clear, a generated 16×16 RGBA8888 checker and indexed triangle via libGU/libGUM, held/pressed/released controller sampling with a configurable radial dead zone, system time, and a bounded file logger at `ms0:/PSP/GAME/MWPSP/logs/boot.log` (64 KiB by default, `MWPSP_LOG_KB` for diagnostic runs). It reports `mallinfo()` arena/used/free values, probes direct user-partition allocation in descending blocks through 32 MiB, and binary-searches the largest currently allocatable `malloc` block. In the current converted-world PPSSPP run, post-session newlib reported a 12,290 KiB arena (12,131 KiB used, 158 KiB free) and a 7,904 KiB largest block; after ship-cell entry, `linearSpaceFree()` reported a 6,736 KiB largest successful allocation request. On PSP this probe can grow the C heap, so the value is not total free linear memory. These are PPSSPP-only values, not PSP hardware measurements. The PSPSDK `pspSdkTotalFreeUserMemSize` call stalled in PPSSPP. At startup it rotates the preceding run to `boot.previous.log`; writes are synchronized only when a diagnostic is emitted, not per frame. The retained normal-profile boot log records converted-world startup, ship-cell entry, view-model load, renderer diagnostics and repeated update-loop frames. No input was injected, and storage persistence remains unverified. Controller input and storage persistence remain unverified. Actual suspend/resume, storage persistence, CPU clock and loader memory behavior remain unverified.
+The bootstrap uses PSP GU clear, a generated 16×16 RGBA8888 checker and indexed triangle via libGU/libGUM, held/pressed/released controller sampling with a configurable radial dead zone, system time, and a bounded file logger at `ms0:/PSP/GAME/MWPSP/logs/boot.log` (256 KiB by default, `MWPSP_LOG_KB` for diagnostic runs). It reports `mallinfo()` arena/used/free values, probes direct user-partition allocation in descending blocks through 32 MiB, and binary-searches the largest currently allocatable `malloc` block. In the current converted-world PPSSPP run, post-session newlib reported a 12,290 KiB arena (12,131 KiB used, 158 KiB free) and a 7,904 KiB largest block; after ship-cell entry, `linearSpaceFree()` reported a 6,736 KiB largest successful allocation request. On PSP this probe can grow the C heap, so the value is not total free linear memory. These are PPSSPP-only values, not PSP hardware measurements. The PSPSDK `pspSdkTotalFreeUserMemSize` call stalled in PPSSPP. At startup it rotates the preceding run to `boot.previous.log`; writes are synchronized only when a diagnostic is emitted, not per frame. The retained normal-profile boot log records converted-world startup, ship-cell entry, view-model load, renderer diagnostics and repeated update-loop frames. No input was injected, and storage persistence remains unverified. Controller input and storage persistence remain unverified. Actual suspend/resume, storage persistence, CPU clock and loader memory behavior remain unverified.
 
 After a converted cell and Session start successfully, `source/psp/main.c` logs a second `mallinfo()` snapshot and calls `pspHeapLargestAllocatableBlock()` for a real allocation probe up to 128 MiB. This distinguishes allocator arena accounting from the largest currently successful `malloc` request. The probe may expand the C heap; collect and report the resulting log before treating it as a stable free-memory measurement. It has not yet been run after the latest change.
 
@@ -45,6 +45,40 @@ python3 tools/test/psp_render_audit.py --data /tmp/mwpsp-psp128 \
 ```
 
 It checks every cell texture file, batch texture index and triangle index, every UI atlas/font/icon/menu file, the runtime's missing-texture/OOM lines and the screenshots; the last run printed `RENDER AUDIT: NO ISSUES FOUND`.
+
+### Camera and clipping regression
+
+The host tests use synthetic vertices and effect tracks.
+
+```sh
+g++ -std=c++11 -Wall -Wextra -Werror -Isource -fsanitize=address,undefined tools/test/psp_guard_band.cpp -o /tmp/psp-guard
+ASAN_OPTIONS=detect_leaks=0 /tmp/psp-guard
+g++ -std=c++11 -Wall -Wextra -Werror -Isource -fsanitize=undefined,float-cast-overflow tools/test/psp_effect_render.cpp -o /tmp/psp_effect_render
+/tmp/psp_effect_render
+python3 tools/test/psp_render_audit_test.py
+```
+
+For a local movement check, use a separate verification build and the 128-texel PSP package.
+The following assumes the package is in `out/guard128` and `PPSSPPSDL` is on the path.
+
+```sh
+make -j10 -f Makefile.psp PSP=1 BUILD=build/psp-guard-test TARGET=build/psp-guard-test/mwpsp-bootstrap MWPSP_DATA_ROOT=host0:/data MWPSP_START_CELL=ext_m2_m9 MWPSP_CAPTURE_FRAME=1 MWPSP_BOOT_MENU=0 MWPSP_PROFILE=1 MWPSP_AUTOINPUT=1 MWPSP_CHARGEN_DONE=1
+run=$(mktemp -d)
+mkdir -p "$run/config/ppsspp/PSP/SYSTEM" "$run/share"
+ln -s "$PWD/out/guard128" "$run/data"
+cp build/psp-guard-test/EBOOT.PBP "$run/"
+printf '[CPU]\nCPUSpeed = 333\n[Graphics]\nSoftwareRenderer = True\nInternalResolution = 1\n' > "$run/config/ppsspp/PSP/SYSTEM/ppsspp.ini"
+printf '1000\ngoto -11600 -69500\n25000 nub 0.4 0\n' > "$run/mwpsp-input.txt"
+touch "$run/mwpsp-force-play.txt"
+XDG_CONFIG_HOME="$run/config" XDG_DATA_HOME="$run/share" PPSSPPSDL --graphics=software --root="$run" --no-save-config "$run/EBOOT.PBP"
+python3 tools/test/psp_render_audit.py --data "$run/data" --log "$run/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log" --screenshot "$run/mwpsp-frame.ppm" --expect-guard --expect-animation --expect-minimap --expect-hud --expect-music --expect-viewmodel
+```
+
+Close PPSSPP after the input sequence finishes. For a shorter stationary turn, use
+`1000\n15000 nub 0.4 0\n` as the input. The longer route can reach the default
+256 KiB log limit before exit. Use `MWPSP_LOG_KB=512` on a fresh diagnostic build to retain the tail and the crash handler registers.
+The guard audit requires clipping and culling activity, full texture bindings and no reported texture
+eviction or transparent queue overflow. Inspect captures separately for holes and blending.
 
 For a visual UI/viewmodel run, a verification EBOOT built with `MWPSP_AUTOINPUT=1` also reads `host0:/mwpsp-force-play.txt`: if present, it enables the finished-character menus, draws the weapon (`weaponDrawn`, `vm.action=VM_IDLE`, `sheatheTimer=0`) and logs `psp runtime: force-play file`. This is only for the converted chargen saves used by the renderer tests, never a release path. Keep a long final `autoinput` wait in the script: the harness exits the loop when the script ends, and the inventory/viewmodel capture must finish first. The audit's `--expect-inventory --expect-viewmodel --expect-animation --expect-icons --expect-hud --expect-minimap --expect-chargen --expect-book --expect-splash --expect-door` flags require the matching log lines (`screen 4`, `viewmodel draw: N mesh draws`, `deform`, `ui: item icon page`, `ui: button-word hints`, `hud: ...`, `hud: minimap ...`, `chargen: birthsign art ...`, `stats: attribute and skill icons from icons/k` and `book: art ...`, `loading: splash ...`, and the `chargen door exit -> Seyda Neen`/`travel: Seyda Neen` pair). `--allow-legacy-texture-cap` accepts a 256-texel package for a visual run; the PSP default remains 128. The final strict run above uses the 128 package and no legacy allowances.
 
@@ -179,7 +213,7 @@ make -f Makefile.psp PSP=1 BUILD=build/psp-host0-prof TARGET=build/psp-host0-pro
 
 The PSP converter emits the complete original UI theme from the player's own data: `ui/menu.ptx` (title/game menu buttons), `ui/font*.ptx` (Magic Cards/Century Gothic/Daedric, A8-in-T8), `ui/atlas.ptx` (9-slice frame pieces), `ui/icons_*.ptx` (item icons), `ui/keyicons/*.ptx` (attribute/skill/HUD icons), `ui/textures/*.ptx` (all menu/HUD textures) and `art/*.ptx` (logo, book/scroll, loading, level-up, birthsign); the `ui` section goes to `game.json`/`game_ui.json`. Old packages without these files fall back to the port's procedural UI; reconvert after updating the converter. The files are user-converted data and are not committed.
 
-`MWPSP_PROFILE=1` writes `profile update per frame`, `profile sound per frame`, `profile other per frame`, `profile draw per frame` and a `profile state` line each second (plus `profile scripts` whenever a `CharGen*` script's state changes). The counters themselves always run — a handful of clock reads a frame — but the report fills the default 64 KiB boot log within a minute, so it is off unless asked for; see `MWPSP_LOG_KB` below for longer runs. Note that `MWPSP_CAPTURE_FRAME` and these flags change `CFLAGS`, so use a dedicated `BUILD` directory.
+`MWPSP_PROFILE=1` writes `profile update per frame`, `profile sound per frame`, `profile other per frame`, `profile draw per frame` and a `profile state` line each second (plus `profile scripts` whenever a `CharGen*` script's state changes). The counters themselves always run — a handful of clock reads a frame — but the report fills the default 256 KiB boot log in a few minutes, so it is off unless asked for; see `MWPSP_LOG_KB` below for longer runs. Note that `MWPSP_CAPTURE_FRAME` and these flags change `CFLAGS`, so use a dedicated `BUILD` directory.
 
 `MWPSP_AUTOINPUT=1` reads a step list from `host0:/mwpsp-input.txt`, next to the EBOOT:
 
@@ -203,7 +237,7 @@ The PSP converter emits the complete original UI theme from the player's own dat
 
 Button names are `up down left right cross circle square triangle start select l r`. The harness synthesises the pressed/released edges a player's fingers produce (release happens on the step *after* the press, which is why the gaps above matter: the name panel types on release) and its clock ignores any single frame longer than 100 ms, so an emulator stall cannot swallow steps. It logs `autoinput: N steps from ...`, `autoinput: step N` with the frames/s line, and exits the runtime when the list runs out.
 
-The boot log is capped at 64 KiB by default. The per-second profile report fills that in about a minute, which can truncate a long scripted route. Raise the cap for a diagnostic build with `MWPSP_LOG_KB=512` (Memory Stick bytes only; the EBOOT and heap are unchanged).
+The boot log is capped at 256 KiB by default. The per-second profile report fills that in a few minutes, which can truncate a long scripted route. Raise the cap for a diagnostic build with `MWPSP_LOG_KB=512` (Memory Stick bytes only; the EBOOT and heap are unchanged). A bounded PSP exception handler logs `CRASH:` registers and all GPRs (past the cap), flushes and closes the log, then shows the PSPSDK crash dump; pickup/theft/hide/confiscate breadcrumbs are flushed immediately, and main-thread stack total/free is logged at boot and each second.
 
 Run PPSSPP by invoking the Flatpak binary directly — `flatpak run` sandboxes `/tmp` and cannot see `host0:/data`:
 

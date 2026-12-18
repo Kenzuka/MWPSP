@@ -832,6 +832,8 @@ void hideRanges(World& w, Ref& ref)
 			idx[i] = idx[0];
 		platformWritebackDataCache(idx, r.count * sizeof(*idx));
 	}
+	logf("hide: %s ranges %lu savedIndices %lu", ref.idLower.c_str(), (unsigned long)ref.ranges.size(),
+		(unsigned long)ref.savedIndices.size());
 	if (ref.ranges.empty())
 		ref.savedIndices.push_back(0);   // marker: hidden
 }
@@ -868,6 +870,7 @@ void showRanges(World& w, Ref& ref)
 	LoadedCell* live = w.cells[ref.cell].live;
 	if (!live)
 		return;
+	const bool wasHidden = !ref.savedIndices.empty() || !ref.savedCol.empty();
 	if (ref.colCount && !ref.colGone)
 		collisionShowTris(live->cell.collision, ref.colFirst, ref.colCount, ref.savedCol);
 	size_t pos = 0;
@@ -885,6 +888,8 @@ void showRanges(World& w, Ref& ref)
 		platformWritebackDataCache(idx, r.count * sizeof(*idx));
 		pos += r.count;
 	}
+	if (wasHidden)
+		logf("show: %s restored %lu indices", ref.idLower.c_str(), (unsigned long)ref.savedIndices.size());
 	ref.savedIndices.clear();
 }
 

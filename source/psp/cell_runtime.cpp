@@ -6834,6 +6834,10 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			--s_dialogueScroll;
 		if ((pad->pressed & PSP_CTRL_RTRIGGER) && s_dialogueScroll < lastTextScroll)
 			++s_dialogueScroll;
+		if (rows.empty())
+			s_dialogueFocus = 0;
+		else
+			s_dialogueFocus = std::max(0, std::min(s_dialogueFocus, static_cast<int>(rows.size()) - 1));
 		if (!rows.empty() && (pad->pressed & PSP_CTRL_UP))
 			s_dialogueFocus = (s_dialogueFocus + static_cast<int>(rows.size()) - 1) % static_cast<int>(rows.size());
 		if (!rows.empty() && (pad->pressed & PSP_CTRL_DOWN))
@@ -6937,7 +6941,14 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 				s_dialogueRevision = -1;
 			}
 			else
-				dialogueTopic(s_session.dlg, s_session.w, s_session, rows[s_dialogueFocus - serviceCount]);
+			{
+				// rows holds the services first and the dialogue topics after them; the topic list itself is the
+				// authoritative source for dialogueTopic (rows[s_dialogueFocus] is the same string, but using the
+				// topic list keeps the service offset from being applied twice).
+				const int topicIndex = s_dialogueFocus - serviceCount;
+				if (topicIndex >= 0 && topicIndex < static_cast<int>(s_session.dlg.topics.size()))
+					dialogueTopic(s_session.dlg, s_session.w, s_session, s_session.dlg.topics[topicIndex]);
+			}
 		}
 		actions = PlayerInput{};
 	}

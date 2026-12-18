@@ -316,6 +316,12 @@ void monitorOnce(const char* key, const char* fmt, ...)
 	logf("monitor: %s", line);
 }
 
+void logFlush()
+{
+	if (s_log)
+		fflush(s_log);
+}
+
 void logf(const char* fmt, ...)
 {
 	char line[512];

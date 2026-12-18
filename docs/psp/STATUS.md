@@ -1,5 +1,112 @@
 # PSP port status
 
+## 2026-12-18 duties dialogue, pickup crash diagnostics, PSP-3000 hardware findings
+
+Follow-up to the guard-band hardware run (`/tmp/guard-hw18/boot.log`, `/tmp/guard-hw18/boot.previous.log`). Branch
+`psp/guard-band-clipping`; previous uncommitted renderer optimizations preserved. **L1 PASS, L2 PASS, L3 PASS for the
+tested flows; L4/L5 re-test pending on the new diagnostic EBOOT. SD card not modified pending authorization.**
+
+### Opening quest blocked: duties topic (FIXED)
+- **Root cause (verified in code and PPSSPP):** `pspDialogueRows()` builds `[services..., topics...]`, but choosing a
+  topic passed `rows[s_dialogueFocus - serviceCount]`. The focus already indexes the combined list, so any NPC offering
+  a service (Persuasion for every NPC) dispatched the **preceding** row: selecting Morrowind gave Background, so the
+  response containing "duties" was never heard and the topic was never learned; selecting duties likewise dispatched
+  the wrong topic. Fixed in `source/psp/cell_runtime.cpp` to use the authoritative `dlg.topics[focus - serviceCount]`
+  with bounds check and to clamp `s_dialogueFocus` when the row list changes (choices/services). Audited the other
+  service/choice/topic focus uses in the dialogue branch; no other offset error found.
+- **Verified in PPSSPP with the converted `out/guard128` office (temporary fixture, removed):** greeting Sellus
+  Gravius → rows `[Persuasion, Background, Morrowind]`; selecting `Morrowind` at row 2 produced the real Morrowind
+  response and learned `duties`; rows then `[Persuasion, Background, duties, Morrowind, Uriel Septim]`; selecting
+  `duties` at row 2 produced the real package response: `journal A1_1_FindSpymaster = 1`, `bk_a1_1_caiuspackage = 1`,
+  `bk_a1_1_directionscaiuscosades = 1`, `gold_001` 100 → 187 (+87), known topics 0 → 14 (including Balmora, Caius
+  Cosades, my trade, Uriel Septim, South Wall and the other AddTopic entries). No character creation or quest script
+  was bypassed; the greeting still consumed `chargen statssheet`.
+
+### Crash on picking up the platter (INVESTIGATING — root cause not yet established)
+- Hardware report: crash on attempting to pick up what looked like a shield on a bookshelf in the first Census and
+  Excise office; converted office has no placed shield; likely `misc_lw_platter` ref 34 at (191,-483,301), owned by
+  "a shady smuggler". The hardware 64 KiB log stops before the crash, so there is **no evidence yet** of the faulting PC.
+- **Reproduced the lifecycle in PPSSPP with current build** (converted office, temporary fixture removed): `worldPick`
+  aiming at the platter returns ref 34; unwitnessed theft logs `theft: ... unseen`, hides 3 ranges (564 saved indices),
+  carries 1 platter, bounty 0, no guard dialogue; repeated `playerActivate` is a no-op. Witnessed theft logs `seen by
+  chargen door guard`, bounty 650, guard force-greets, the CharGen greeting confiscates the stolen platter (carried 0,
+  bounty 0) and repeated activation is a no-op. No crash in PPSSPP (software/OpenGL) in either path.
+- **Diagnostics added for the next hardware run**: default release log cap 64 → **256 KiB** with a truncation marker;
+  bounded PSP exception handler registered through a local `ExceptionManagerForKernel` import stub
+  (`source/psp/exception_stub.S`), logging `pc/ra/sp/cause/badvaddr/status/hi/lo` + all 32 GPRs, flushing and closing
+  the log, then showing the PSPSDK crash dump; main-thread stack total/free logged at boot and every second; pickup,
+  theft, hide/show and confiscation breadcrumbs (`pickup:`, `theft:`, `hide:`, `show:`, `confiscate:`); `logFlush()`
+  after pickup/theft/confiscation so the breadcrumbs reach the Memory Stick before a freeze. Guard-band clipping skips
+  zero-area hidden triangles. Hardware stack log from old EBOOT not available; the new boot line reports 256 KiB stack.
+- **Next evidence needed:** run the staged diagnostic/release EBOOT, reproduce the pickup, return `logs/boot.log` (and
+  `boot.previous.log`). The exception registers/map symbols and the last breadcrumb will identify the fault; no root
+  cause is claimed until then.
+
+### Real PSP-3000 hardware findings and work from the log
+- Measured on the guard-band EBOOT: Seyda Neen **11–15 FPS** while walking (frame total ~70–105 ms: update 7–20 ms,
+  CPU draw 27–36 ms, GE sync 20–41 ms, vblank 6–12 ms); 511/511 static batches cached (1786 KiB, 261 KiB transient
+  left); 243/243 town textures bound; office 186/186; ship 108/108. **Not** texture residency: the remaining cost is
+  split between CPU submission and GE execution.
+- **Audio starvation found in the log:** underruns are 0 through the first track, then start at tick 220.0 s and grow
+  by ~43/s (one per output block) forever, exactly the end of the 4,219,200-sample/22,050 Hz track started at 28.6 s
+  (191.3 s duration). The reader opens subsequent tracks from inside `pumpMusic()` (two extra stack frames over the
+  first open from `musicTakeRequest()`) with a 16 KiB thread stack; on hardware the thread can be killed at the first
+  track wrap, leaving the stream active and starving. **Changes:** music reader stack 16 → 32 KiB, `audioUpdate()`
+  checks the reader thread status (`STOPPED`/`KILLED`) and restarts it with a fresh playlist generation, bounded
+  `audio: music stream starved ...`/status log lines. Plus earlier `audio: music <file> ...` logging; hardware
+  underrun count must confirm the fix.
+- **Cell transition latency** (hardware `travel: Seyda Neen in 18181 ms`): the log shows `read ext_m2_m9 objects` 260 ms,
+  cell geometry/actors ~3 s, then ~10 s loading 243 textures from the Memory Stick (per-file open/read), followed by
+  ~4.5 s for the 97 textures of `ext_m2_m10`. Per-texture open/read dominates; a texture archive/pack or async preload
+  is the lever (backlog), not a renderer change. Cell loads on PSP remain synchronous under the splash.
+- **Renderer optimizations preserved from the prior pass** (uncommitted in worktree, now reviewed/tested): world
+  fallback iterates only the camera footprint cells (5.88 vs 25 candidate cells/turn), distant terrain cache never
+  overwrites slots still referenced by an unsynced GE list, guard-band clip skips satisfied planes/copies and effect
+  frame math guards non-finite values. PPSSPP at fixed town position: draw 7.61 → 6.65 ms; host tests pass; hardware
+  measurement of these optimizations is still pending.
+- **Staged for physical testing (not copied to the SD card; authorization requested):** `build/psp/EBOOT.PBP` sha256
+  `48eab817509c5d0899182fbf0480efdeb0bf5132ccfe45c57d5aaa0a012c73a9`, `build/psp-profile/EBOOT.PBP` sha256
+  `cfadacb0c8038fb85906c352f9036576b969419a530496a70c99f93db0677a3b` (copied to `/tmp/mwpsp-psp-import/`). Existing
+  SD-card files/logs untouched.
+- **Verified:** strict PSP release/profile builds; `psp_texture_profile.py` 6 OK; `psp_asset_manifest.py` 3 OK;
+  `psp_render_audit_test.py` 2 OK; `psp_guard_band.cpp` guard band PASS; `psp_effect_render.cpp` PASS;
+  `psp_uv_animation.cpp` PASS; 0 verification hook strings in release. **Not run:** physical PSP L4/L5 with this
+  build; the crash remains unreproduced in PPSSPP and awaits the hardware crash log. Known limits unchanged (alpha
+  sorts by batch centre, no mipmaps, shared models expand per placement).
+
+## 2026-12-18 camera turns and pond regression
+
+Follow-up to `0abe749` on `psp/guard-band-clipping`. The renderer now visits only the grid rectangle
+covering the eye and the four far corners before generating fallback land and sea. The 5% overscan
+and 16-unit margin retain edge coverage. A full distant cache uses transient geometry to protect
+vertices still in use by the GE. Clipping skips unaffected side planes and redundant vertex copies.
+The effect renderer also handles overflow of a looping animation's frame calculation.
+
+- **L1 PASS.** The synthetic guard test covers the shared water diagonal, walls, single-plane cuts,
+  duplicate corners and 2,520 camera orientations. A local comparison of 200,000 triangles with
+  `0abe749` matched all output counts and vertex bytes. The effect, UV animation and texture format
+  host checks and 13 Python tests passed. See [BUILD.md](BUILD.md#camera-and-clipping-regression).
+- **L2 PASS.** Strict release and profile builds produced ELF, map and EBOOT under
+  `build/psp-guard-release` and `build/psp-guard-profile`. No capture, autoinput or guard profiler
+  strings were found in the release EBOOT. These local builds have not been installed on a PSP.
+- **L3 PASS for the sampled scenes.** PPSSPP 1.20.4 software rendering at 480×272 with the emulated
+  CPU set to 333 MHz, 57 cells, 128-texel PTX1. The ship, stationary turn, walk through the pond and
+  fixed camera passed the guard audit. The walk logged 243/243 and 97/97 textures bound, 511/511
+  static batches cached, 261 KiB left for transient draws and no texture eviction. The 64 KiB log
+  limit cut off the end of the long walk. The shorter turn and ship logged clean exits.
+- **Visual comparison.** A temporary diagnostic build overrode only the render camera after
+  `viewCamera` at (-11862, -72523, 89), yaw 0.087 and pitch -0.16 radians. The 8-second capture
+  using the `99d3876` renderer had 1,141 pure black pixels in the lower-right ground patch
+  (280 ≤ x < 375, 239 ≤ y < 272). Both `0abe749` and the optimized build had zero. The lower
+  portion of the latter two captures matched exactly. No camera override ships in either EBOOT.
+- **Cost.** At that position, 360 yaw samples averaged 5.88 candidate cells per fallback pass,
+  previously 25. At the fixed angle the median of 24 one-second average draw times after warm-up
+  fell from 7.61 to 6.65 ms versus `0abe749` in PPSSPP. Both checked 2,417 triangles, clipped 9
+  and culled 14,128 per frame. The older renderer with the hole took 3.86 ms in the same test.
+- **L4/L5 NOT RUN.** The physical PSP-3000 still needs a repeat walk and camera turn with the
+  profile EBOOT, a visual check of banks, walls and foliage, and the resulting `logs/boot.log`.
+  Emulator timings cannot establish PSP performance. Transparent batches still sort by centre.
+
 ## Handoff 2026-12-17 (guard-band clipping / eye-relative transforms; hardware try build)
 
 Renderer update imported from the second-pass work: triangles that leave the GE 0..4096 XY guard window are clipped in

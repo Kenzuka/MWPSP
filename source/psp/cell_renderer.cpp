@@ -632,13 +632,11 @@ alignas(64) CompactVertex s_distantCacheVerts[kDistantCacheSlots * kDistantCache
 int s_distantCacheCenterGx = 0, s_distantCacheCenterGy = 0;
 bool s_distantCacheCenterValid = false;
 DistantTerrainCache s_distantCache[kDistantCacheSlots];
-unsigned int s_distantCacheNext;
 
 void invalidateDistantTerrainCache()
 {
 	for (DistantTerrainCache& e : s_distantCache)
 		e.valid = false;
-	s_distantCacheNext = 0;
 	s_distantCacheCenterValid = false;
 }
 
@@ -1152,6 +1150,11 @@ void drawGuarded(int format, const V* vertices, const unsigned short* indices, u
 #endif
 		for (unsigned int i = start; i + 2 < end; i += 3)
 		{
+			// A reference hidden by hideRanges() has every index of its ranges replaced by the first one. Do not run
+			// the guard-band clipper on such a zero-area triangle (it has nothing to draw and keeps the clip path
+			// away from degenerate input on hardware).
+			if (indices[i] == indices[i + 1] && indices[i + 1] == indices[i + 2])
+				continue;
 			const unsigned int a = code(indices[i]), b = code(indices[i + 1]), c = code(indices[i + 2]);
 			if (!s_view.needsClip(a, b, c))
 				continue;
@@ -1398,12 +1401,14 @@ bool drawOrDefer(const Cell& cell, const CellBatch& batch, const RenderCamera& c
 	return true;
 }
 
+constexpr float kExteriorCellUnits = 8192.0f;
+
 struct WorldView
 {
 	const RenderCamera& camera;
 	float planes[5][3];
 	float farPlane;
-	float farReach;
+	int minCell[2], maxCell[2];
 
 	WorldView(const RenderCamera& camera, float farPlane)
 		: camera(camera), farPlane(farPlane)
@@ -1413,7 +1418,13 @@ struct WorldView
 		const float forward[3] = { s_view.forward.x, s_view.forward.y, s_view.forward.z };
 		const float vertical = s_view.slopeY * 1.05f;
 		const float horizontal = vertical * (480.0f / 272.0f);
-		farReach = farPlane * std::sqrt(1.0f + horizontal * horizontal + vertical * vertical);
+		float lo[2], hi[2];
+		s_view.footprint(farPlane, lo, hi);
+		for (int k = 0; k < 2; ++k)
+		{
+			minCell[k] = static_cast<int>(std::floor((camera.pos[k] + lo[k]) / kExteriorCellUnits));
+			maxCell[k] = static_cast<int>(std::floor((camera.pos[k] + hi[k]) / kExteriorCellUnits));
+		}
 		for (int k = 0; k < 3; ++k)
 		{
 			planes[0][k] = forward[k] * horizontal + right[k];
@@ -1554,7 +1565,7 @@ int drawCellGeometry(const Cell& cell, const WorldView& view, const World* world
 	return draws;
 }
 
-constexpr float kExteriorCellUnits = 8192.0f, kSeaTileUnits = 1024.0f;
+constexpr float kSeaTileUnits = 1024.0f;
 
 // Draw one distant-land terrain cell from the compact cache (building it on first use for this gx/gy). Falls back to
 // the float expansion when a cell is larger than the cache slot.
@@ -1571,7 +1582,7 @@ bool drawDistantTerrain(const Cell& here, int gx, int gy, const CellBatch& batch
 		}
 	if (!entry)
 	{
-		// first free slot, else overwrite round-robin (at most 25 cells are in the radius 2 view)
+		// Never overwrite vertices still referenced by an unsynced GE list.
 		unsigned int slot = kDistantCacheSlots;
 		for (unsigned int i = 0; i < kDistantCacheSlots; ++i)
 			if (!s_distantCache[i].valid)
@@ -1580,7 +1591,7 @@ bool drawDistantTerrain(const Cell& here, int gx, int gy, const CellBatch& batch
 				break;
 			}
 		if (slot == kDistantCacheSlots)
-			slot = s_distantCacheNext++ % kDistantCacheSlots;
+			return drawBatch(here, batch, nullptr, nullptr, 1.0f, s_landNow);
 		entry = &s_distantCache[slot];
 		entry->valid = true;
 		entry->gx = gx;
@@ -1630,8 +1641,6 @@ bool drawDistantTerrain(const Cell& here, int gx, int gy, const CellBatch& batch
 
 int drawExteriorFallback(const Cell& here, const World& world, const WorldView& view, bool water)
 {
-	// All cells intersecting the projection, including its diagonal at the far corners.
-	const int radius = static_cast<int>(std::ceil(view.farReach / kExteriorCellUnits));
 	const int centerX = static_cast<int>(std::floor(view.camera.pos[0] / kExteriorCellUnits));
 	const int centerY = static_cast<int>(std::floor(view.camera.pos[1] / kExteriorCellUnits));
 	const PlatformTexture* waterTexture = s_waterFrameNow;
@@ -1707,14 +1716,14 @@ int drawExteriorFallback(const Cell& here, const World& world, const WorldView& 
 	{
 		for (DistantTerrainCache& e : s_distantCache)
 			e.valid = false;
-		s_distantCacheNext = 0;
 		s_distantCacheCenterGx = centerX;
 		s_distantCacheCenterGy = centerY;
 		s_distantCacheCenterValid = true;
 	}
 	int draws = 0;
-	for (int gy = centerY - radius; gy <= centerY + radius; ++gy)
-		for (int gx = centerX - radius; gx <= centerX + radius; ++gx)
+	// Reject whole rows and columns before rebuilding terrain in CPU scratch.
+	for (int gy = view.minCell[1]; gy <= view.maxCell[1]; ++gy)
+		for (int gx = view.minCell[0]; gx <= view.maxCell[0]; ++gx)
 		{
 			const int index = world.gridCell(gx, gy);
 			if (index >= 0 && world.cells[index].live)

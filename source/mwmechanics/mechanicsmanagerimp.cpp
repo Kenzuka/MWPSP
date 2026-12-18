@@ -384,6 +384,7 @@ void Session::takeOwned(int from, const std::string& item, int count)
 	}
 	crimeSeen(CRIME_THEFT, value > 0 ? value : 1, -1);
 	reportCrime(-1, crimeBounty(CRIME_THEFT, value > 0 ? value : 1));
+	logFlush();
 }
 
 // A guard who knows about the player's bounty comes over to arrest them (or, after they
@@ -528,8 +529,16 @@ void World::markStolen(const std::string& item, int count, const std::string& ow
 
 void World::confiscateStolen()
 {
+	int removed = 0;
 	for (auto& s : stolen)
+	{
+		const int before = itemCount(s.first);
 		removeItem(s.first, s.second);
+		removed += before - itemCount(s.first);
+		logf("confiscate: %s -%d", s.first.c_str(), before - itemCount(s.first));
+	}
+	logf("confiscate: done, %d items removed", removed);
+	logFlush();
 	stolen.clear();
 	stolenFrom.clear();
 }

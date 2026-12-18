@@ -40,6 +40,19 @@ struct View
 		return { dot(p, right), dot(p, up), dot(p, forward) };
 	}
 
+	// Horizontal footprint of the eye and all four far-plane corners. Use
+	// the same 5% overscan as world culling, plus room for plane tolerance.
+	void footprint(float farPlane, float lo[2], float hi[2]) const
+	{
+		auto bounds = [&](int axis, float f, float r, float u) {
+			const float spread = 1.05f * (std::fabs(r) * slopeX + std::fabs(u) * slopeY);
+			lo[axis] = std::min(0.0f, farPlane * (f - spread)) - 16.0f;
+			hi[axis] = std::max(0.0f, farPlane * (f + spread)) + 16.0f;
+		};
+		bounds(0, forward.x, right.x, up.x);
+		bounds(1, forward.y, right.y, up.y);
+	}
+
 	// Project an axis-aligned box onto the three camera axes. The small
 	// expansion covers GE rounding at the screen edges.
 	enum Class { Outside, Inside, Check };
@@ -120,14 +133,27 @@ inline int clip(const View& view, const Vertex triangle[3], Vertex output[kMaxVe
 	int count = 3;
 	for (int plane = 0; plane < 5; ++plane)
 	{
-		Vertex* dst = plane & 1 ? temp : output;
+		// Once the first pass has removed any duplicate input corners, a
+		// wholly inside polygon needs neither a copy nor another cleanup.
+		float distances[kMaxVertices];
+		int outside = 0;
+		for (int i = 0; i < count; ++i)
+		{
+			distances[i] = view.distance(src[i].eye, plane);
+			outside += distances[i] < 0;
+		}
+		if (outside == count)
+			return 0;
+		if (!outside && plane != 0)
+			continue;
+		Vertex* dst = src == output ? temp : output;
 		int n = 0;
 		const Vertex* prev = &src[count - 1];
-		float dp = view.distance(prev->eye, plane);
+		float dp = distances[count - 1];
 		for (int i = 0; i < count; ++i)
 		{
 			const Vertex& cur = src[i];
-			const float dc = view.distance(cur.eye, plane);
+			const float dc = distances[i];
 			if (dp > 0 && dc < 0)
 				dst[n++] = intersect(*prev, cur, dp, dc);
 			else if (dp < 0 && dc > 0)
@@ -146,10 +172,14 @@ inline int clip(const View& view, const Vertex triangle[3], Vertex output[kMaxVe
 				return std::fabs(a.eye.x - b.eye.x) < 1e-4f && std::fabs(a.eye.y - b.eye.y) < 1e-4f
 					&& std::fabs(a.eye.z - b.eye.z) < 1e-4f;
 			};
-			int unique = 0;
-			for (int i = 0; i < n; ++i)
-				if (unique == 0 || !same(dst[unique - 1], dst[i]))
-					dst[unique++] = dst[i];
+			int unique = 1;
+			for (int i = 1; i < n; ++i)
+				if (!same(dst[unique - 1], dst[i]))
+				{
+					if (unique != i)
+						dst[unique] = dst[i];
+					++unique;
+				}
 			if (unique > 1 && same(dst[0], dst[unique - 1]))
 				--unique;
 			n = unique;
@@ -159,6 +189,8 @@ inline int clip(const View& view, const Vertex triangle[3], Vertex output[kMaxVe
 		src = dst;
 		count = n;
 	}
+	if (src != output)
+		std::copy_n(src, count, output);
 	return count;
 }
 }

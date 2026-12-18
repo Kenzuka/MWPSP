@@ -11,6 +11,7 @@
 #include "platform/time.hpp"
 
 #include <pspiofilemgr.h>
+#include <pspthreadman.h>
 
 #include <algorithm>
 #include <array>
@@ -87,7 +88,10 @@ unsigned int s_postedGeneration = 1;
 unsigned int s_takenGeneration = 0;
 volatile bool s_musicThreadRun = false;
 SceUID s_musicThread = -1;
-constexpr int kMusicThreadStack = 0x4000;
+// The reader opens the next track from inside pumpMusic() when one ends: that path has two more frames than the
+// first open from musicTakeRequest(), and 16 KiB overflowed on hardware at the end of the first track (the thread
+// was killed and the music stream starved for the rest of the run). 32 KiB leaves room for stdio/string work.
+constexpr int kMusicThreadStack = 0x8000;
 
 bool safeSoundName(const std::string& file);
 
@@ -569,8 +573,39 @@ void audioUpdate()
 	if (!s_enabled)
 		return;
 	serviceMusicOpen();
+	{
+		static std::uint32_t loggedUnderruns = 0;
+		const std::uint32_t underruns = pspAudioStreamUnderruns();
+		if (underruns < loggedUnderruns)
+			loggedUnderruns = underruns;
+		else if (underruns >= loggedUnderruns + 200)
+		{
+			loggedUnderruns = underruns;
+			logf("audio: music stream starved underruns=%u fd=%d left=%u pending=%u state=%d",
+				(unsigned)underruns, (int)s_musicFd, (unsigned)s_musicLeft, (unsigned)s_musicPending,
+				(int)s_musicOpenState);
+		}
+	}
 	if (s_musicThread >= 0)
-		return;
+	{
+		SceKernelThreadInfo info;
+		memset(&info, 0, sizeof(info));
+		info.size = sizeof(info);
+		if (sceKernelReferThreadStatus(s_musicThread, &info) < 0
+			|| (info.status != PSP_THREAD_STOPPED && info.status != PSP_THREAD_KILLED))
+			return;
+		logf("audio: music reader stopped (status %d exit 0x%08x); restarting", info.status, (unsigned)info.exitStatus);
+		sceKernelDeleteThread(s_musicThread);
+		s_musicThread = -1;
+		s_musicThreadRun = false;
+		// Drop the stale stream and force the restarted reader to take the posted playlist again.
+		closeMusicFile();
+		s_musicPending = 0;
+		s_musicPendingAt = 0;
+		s_musicRate = 0;
+		pspAudioStreamStop();
+		s_takenGeneration = 0;
+	}
 	s_musicThreadRun = true;
 	s_musicThread = sceKernelCreateThread("MWPSP music", musicThread, 0x18, kMusicThreadStack, 0, nullptr);
 	if (s_musicThread < 0 || sceKernelStartThread(s_musicThread, 0, nullptr) < 0)

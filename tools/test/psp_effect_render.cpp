@@ -11,6 +11,8 @@ int main()
 	assert(frame(0.15f, 20.0f, 8, false) == 3);
 	assert(frame(99.0f, 20.0f, 4, false) == 3);
 	assert(frame(0.25f, 20.0f, 4, true) == 1);
+	assert(frame(0.15f, 20.0f, 4, true) == 3);
+	assert(frame(0.2f, 20.0f, 4, true) == 0);
 	assert(frame(NAN, 20.0f, 4, false) == 0);
 	assert(frame(std::numeric_limits<float>::max(), 20.0f, 4, false) == 3);
 	assert(frame(std::numeric_limits<float>::max(), 20.0f, 4, true) < 4);

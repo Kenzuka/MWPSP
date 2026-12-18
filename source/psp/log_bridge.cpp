@@ -19,6 +19,11 @@ void logf(const char* format, ...)
 	va_end(args);
 }
 
+void logFlush()
+{
+	pspLogFlush();
+}
+
 void monitorOnce(const char* key, const char* format, ...)
 {
 	static PlatformMutex lock("MWPSP one-time diagnostics");

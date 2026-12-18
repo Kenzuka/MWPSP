@@ -5,38 +5,39 @@ Derived from the current code and L3 evidence, not the stale PORTING_MATRIX. One
 
 ## P0 — correctness and visible defects
 
-### P0-0 Real PSP-3000 report: low FPS with audio, white rendering — fixes in, hardware re-test pending
-2026-12-17: PSP-3000 log from the previous EBOOT showed 5–9 fps in Seyda Neen (130–185 ms/frame; draw 105–165 ms CPU;
-title 60 fps; all town textures bound, 0 missing/deferred). P2-0 compact cache/direct-actor build is now installed on
-the stick; additionally GE state/CLUT/texture caching (0 GE list flushes/frame), clamp-texture UV fix, decal
-`sceGuDepthOffset(2)`, and world near plane 5→20 were added to reduce CPU/depth-popping. User hardware re-test
-pending; the profile EBOOT logs `GE list flushes` now.
-Clock 333/333/166, audio mixer soft-float `double`/23-voice scan/priority fixes, per-frame D-cache writeback and
-always-on texture residency diagnostics are in (2026-12-15 handoff in STATUS.md). 2026-12-16: static-cache hit,
-swizzled textures, minimap VRAM cache (one frame delay + no mid-map list split), texture budget 6144 KB (Seyda Neen
-243/243 bound), sound cache 1024 KiB (voices + boat waves load), mixer/music thread priorities 0x14/0x18 above the
-game thread. **Acceptance:** the staged EBOOT runs on a PSP-3000 at 333 MHz with audio no longer dominating the frame;
-the boot log's `cell textures X/Y bound` / `deferred` / `missing` lines explain any remaining white rendering; the
-profile build's per-second `draw` / `expand` split guides the next optimization.
+### P0-0 PSP-3000 hardware performance/audio — PARTIAL (2026-12-18)
+Guard-band hardware run: Seyda Neen 11–15 FPS (CPU draw 27–36 ms, GE sync 20–41 ms; 511/511 static batches cached
+1786 KiB, 261 KiB transient left; 243/243 town, 186/186 office, 108/108 ship textures bound). Resolved graphical
+regressions (old entries removed for brevity): depth clear now `GU_FALSE`; near plane inherited 5; runtime texture
+streaming disabled (fixed-residency); water depth bias 4; guard-band clipping/eye-relative transforms. Known visual
+improvements confirmed by user hardware test (popping/missing geometry substantially improved). Still open:
+- CPU submission/GE workload: preserve/review prior uncommitted fallback/distant/clip optimizations; measure with
+  `EBOOT-profile.PBP` (`profile draw per frame`, guard triangles checked/clipped/culled, GE list flushes). Indexed
+  16-bit draws and no mipmaps are architecture candidates; do not lower correctness/fog. **Acceptance:** new hardware
+  profile log and a measured frame-time improvement in the town walk.
+- Audio underruns start at first track end (220 s) and grow ~43/s: music reader stack 16→32 KiB and a thread-status
+  restart/watchdog + bounded starvation log are in; hardware log must show loop/restart and underrun recovery.
+- Transition latency `travel: Seyda Neen in 18181 ms` is dominated by per-file texture open/read (243 + 97 textures,
+  ~10 s + ~4.5 s); texture archive/pack or bounded async preload needed (converter/profile contract).
+- **Verification:** L1/L2 PASS; L3 PPSSPP; L4/L5 needs the staged EBOOT run and `boot.log`; SD untouched pending
+  authorization.
 
-### P0-0e Texture popping while walking / half-visible pond water — FIXED (2026-12-17), hardware re-test pending
-`cellTextureStreaming` was true on PSP; every 0.5 s it released far-cell textures (drawing them in vertex colours)
-and re-read up to 320 KB during play, and reading while GE palettes are bound corrupts PPSSPP palettes. Disabled
-runtime streaming on PSP; textures now stay resident per cell load budget (Seyda Neen 243/243 + 97/97, 0 deferred)
-and are freed on cell unload; PPSSPP walk/turn holds 60 fps with zero `tex: let go` passes. Water (loaded cells and
-sea fallback) gets `sceGuDepthOffset(4)` to stop 16-bit depth z-fighting hiding the far half of shallow ponds; the
-expanded `drawBatch` path restores the identity model matrix. Temporary debug hooks removed. L1/L2 PASS, L3 PASS,
-L4/L5 pending on the installed EBOOT.
+### P0-0f Opening quest blocked: dialogue topic selection off by one — DONE (2026-12-18)
+`pspDialogueRows()` puts services before topics, but topic selection used `rows[focus - serviceCount]` (offset applied
+twice), so every NPC offering Persuasion dispatched the preceding row: selecting Morrowind answered Background, so
+`duties` was never learned; selecting duties answered the wrong topic. Fixed to use `dlg.topics[focus - serviceCount]`
+with bounds check and focus clamp for changing row lists; other dialogue focus uses audited. Verified in PPSSPP on the
+converted office: Morrowind → learns duties; duties → journal `A1_1_FindSpymaster` 1, package + directions + 87 gold
+(100→187), topics unlock; no scripts bypassed. L1/L2/L3 PASS.
 
-### P0-0d PSP-3000 see-through walls / half-visible water / texture popping — ROOT CAUSE FIXED (2026-12-17), hardware re-test pending
-The frame depth clear used `sceGuDepthMask(GU_TRUE)` which disables Z writes (PSPSDK: `GU_TRUE` masks writes off,
-`GU_FALSE` enables). PPSSPP's clear ignores the mask; real PSP GE respects it, so the depth buffer kept stale depths
-across frames (see-through walls, water half vanishing, popping while moving). All clears now set `GU_FALSE` first
-(frame/init, view-model, local map, minimap cache). Also reverted the world near plane 20 → inherited 5 (it clipped
-nearby textures), fixed clamp UV shift, added state/texture caching, compacted sea/distant/door/local-map geometry and
-reduced minimap re-renders; PPSSPP town now 56–60 fps with `expand` ~0.5 ms, doors 0.04 ms, minimap cache 0.55 ms.
-**Remaining:** user PSP-3000 re-test with the newly staged EBOOT + boot log; alpha-sorted foliage still batch-centre
-sorted; no mipmaps; shared models not compacted; L4/L5 blocked without hardware.
+### P0-0g Crash picking up the census-office platter — OPEN (crash log needed)
+`misc_lw_platter` ref 34 at (191,-483,301), owned by "a shady smuggler"; user crashed attempting pickup on PSP-3000.
+PPSSPP reproduced the full lifecycle without crash: `worldPick` ref 34; unwitnessed theft hidden/carried/bounty 0;
+witnessed bounty 650 → guard greeting → confiscation/bounty 0; repeat activation no-op. Added 256 KiB default log cap,
+bounded exception handler (registers, flush/close, screen dump) via local `ExceptionManagerForKernel` stub, stack
+total/free logs, pickup/theft/hide/show/confiscate breadcrumbs and logFlush, plus hidden-degenerate clip skip. **Next:**
+authorized install of staged diagnostic EBOOT, reproduce, return `logs/boot.log`/`boot.previous.log`; root cause not
+claimed yet.
 
 ### P0-0c Exterior shadowed triangles / facets popping while walking; upside-down race preview face — DONE (2026-12-16, fourth pass)
 The "shadowed triangle" was the baked vertex light: raw gamma-space bytes on the NIF's dark corners (0.1..0.9 vcol ×

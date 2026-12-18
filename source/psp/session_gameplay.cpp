@@ -35,10 +35,14 @@ void Session::pickUp(int ref)
 	else if (target.type == "REPA") sound = "Item Repair Up";
 	else if (target.type == "APPA") sound = "Item Apparatus Up";
 	else if (target.idLower.rfind("gold_", 0) == 0) sound = "Item Gold Up";
+	logf("pickup: %s x%d ref %d owned %d", target.id.c_str(), target.count > 0 ? target.count : 1, ref,
+		w.ownedByOther(ref) ? 1 : 0);
 	playSound(-1, sound);
 	if (w.ownedByOther(ref))
 		takeOwned(ref, target.id, target.count > 0 ? target.count : 1);
 	w.pickUp(ref);
+	logf("pickup: complete %s ref %d carried %d", target.id.c_str(), ref, w.itemCount(target.id));
+	logFlush();
 }
 
 bool Session::enemiesNear()

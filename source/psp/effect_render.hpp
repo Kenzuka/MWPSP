@@ -13,7 +13,14 @@ inline size_t frame(float time, float fps, size_t count, bool loop)
 		return 0;
 	const float value = time * fps;
 	if (loop)
-		return static_cast<size_t>(std::fmod(value, static_cast<float>(count)));
+	{
+		// Finite operands can still overflow. Never cast fmod(inf, count)
+		// to an array index, and skip the remainder during the first cycle.
+		if (!std::isfinite(value))
+			return 0;
+		const float period = static_cast<float>(count);
+		return static_cast<size_t>(value < period ? value : std::fmod(value, period));
+	}
 	return value >= static_cast<float>(count - 1) ? count - 1 : static_cast<size_t>(value);
 }
 

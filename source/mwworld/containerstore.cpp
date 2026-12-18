@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "mwworld/worldhelpers.hpp"
+#include "components/debug/log.hpp"
 
 // Opening dialogue: the purse is full again once fBarterGoldResetDelay hours have passed since the last time
 void World::restockGold(int ri)
@@ -34,6 +35,7 @@ void World::pickUp(int ri)
 		{
 			ref.pickedUp = true;
 			hideRanges(*this, ref);
+			logf("pickup: hid %s ref %d", ref.idLower.c_str(), ri);
 		}
 		if (it.condition < 0 && it.soul.empty() && it.charge < 0.0f)
 			addItem(it.id, it.count);
@@ -43,6 +45,7 @@ void World::pickUp(int ri)
 	}
 	ref.pickedUp = true;
 	hideRanges(*this, ref);
+	logf("pickup: hid %s ref %d ranges %lu", ref.idLower.c_str(), ri, (unsigned long)ref.ranges.size());
 	// The object's script keeps running while it is carried (mark it before addItem,
 	// which would otherwise start a second copy for the item)
 	if (ref.script >= 0)
