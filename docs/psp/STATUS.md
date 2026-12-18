@@ -12,8 +12,10 @@
   input PASS); strict release/profile builds PASS; 0 verification hooks.
 - Final EBOOTs: release 2,590,656 bytes `264a1170554a0c056c611dd3d5de11c09bdc5257b962c2a6ae7916a044877e31`;
   profile 2,606,912 bytes `4e6997754b38f1de46a2a3ebbbad0cb23e045b68e9a499956c32703b0db24256`.
-- Branch `psp/guard-band-clipping` fast-forwarded into `main` and both pushed per user request; EBOOTs copied to the
-  Memory Stick. Hardware L4/L5 for the new layout/text remains **NOT RUN**.
+- Branch `psp/guard-band-clipping` fast-forwarded into `main` and both pushed per user request; EBOOTs staged in
+  `/tmp/mwpsp-psp-import/`. The Memory Stick was unmounted when installation was attempted, so the new tutorial-text
+  EBOOTs have **not** been copied to it yet (the stick still has the previous layout build). Hardware L4/L5 remains
+  **NOT RUN**.
 
 ent layout + button-badge pass (installed for testing)
 
