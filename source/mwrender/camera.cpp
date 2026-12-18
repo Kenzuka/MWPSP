@@ -290,7 +290,8 @@ void Session::adaptView(float workMs, float frameMs)
 	viewWindowMs = 0.0f, viewWindowFrames = 0;
 #if defined(PSP)
 	// The PSP GE is slower than the Old 3DS GPU: keep the inherited longest/middle views and add the shortest
-	// (viewScaleMin) tier when even the middle runs under the 20 fps floor, rather than accepting 8-12 fps in town.
+	// (viewScaleMin) tier when even the middle runs under the 20 fps floor. Hysteresis: a tier is only retried with a
+	// growing backoff when the current one has headroom (>= ~22 fps), so the fog does not pump every second.
 	const float low = g_profile.viewScaleMin;
 	if (viewScale > mid + 0.001f)
 	{
@@ -298,7 +299,7 @@ void Session::adaptView(float workMs, float frameMs)
 		viewHighFor += secs;
 		if (viewHighFor >= kHighHolds)
 			viewRetryWait = 1.0f;
-		if (fps < g_profile.viewFloorFps)
+		if (fps < g_profile.viewFloorFps + 1.0f)
 		{
 			viewScale = viewDrawn = mid;
 			viewRetryIn = viewRetryWait;
@@ -309,7 +310,7 @@ void Session::adaptView(float workMs, float frameMs)
 	}
 	else if (viewScale > low + 0.001f)
 	{
-		if (fps < g_profile.viewFloorFps)
+		if (fps < g_profile.viewFloorFps + 0.5f)
 		{
 			viewScale = viewDrawn = low;
 			viewRetryIn = viewRetryWait;
@@ -318,20 +319,38 @@ void Session::adaptView(float workMs, float frameMs)
 			viewRetryWait = fminf(kRetryWaitMax, viewRetryWait * 2.0f);
 			viewHighFor = 0.0f;
 		}
-		else if ((viewRetryIn -= secs) <= 0.0f)
-		{
-			viewScale = viewDrawn = high;
-			viewHighFor = 0.0f;
-			logf("view: Auto at the longest view (%.1f fps at the middle)", fps);
-		}
 		else
+		{
 			viewScale = viewDrawn = mid;
+			viewRetryIn -= secs;
+			if (viewRetryIn <= 0.0f)
+			{
+				if (fps >= g_profile.viewFloorFps + 2.5f)
+				{
+					viewScale = viewDrawn = high;
+					viewHighFor = 0.0f;
+					logf("view: Auto tried the longest view (%.1f fps at the middle)", fps);
+				}
+				else
+					viewRetryIn = 3.0f;
+			}
+		}
 	}
-	else if (fps >= g_profile.viewFloorFps + 1.0f)
+	else
 	{
-		viewScale = viewDrawn = mid;
-		viewRetryIn = viewRetryWait;
-		logf("view: Auto at the middle view from the shortest (%.1f fps)", fps);
+		viewScale = viewDrawn = low;
+		viewRetryIn -= secs;
+		if (viewRetryIn <= 0.0f)
+		{
+			if (fps >= g_profile.viewFloorFps + 2.0f)
+			{
+				viewScale = viewDrawn = mid;
+				viewRetryIn = 2.0f;
+				logf("view: Auto tried the middle view (%.1f fps at the shortest)", fps);
+			}
+			else
+				viewRetryIn = 5.0f;
+		}
 	}
 #else
 	if (viewScale > mid + 0.001f)

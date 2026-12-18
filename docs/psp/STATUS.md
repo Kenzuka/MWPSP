@@ -1,5 +1,36 @@
 # PSP port status
 
+## 2026-12-18 follow-up from the real PSP-3000 log (12:57, 241 KB)
+
+Log copied to `/tmp/psp-logs-new/boot.log` (run of the 3b0feb9 EBOOT, 2026-12-18 12:57; build 11:44:02).
+- **No crash in this run:** title → new game ship → Seyda Neen (20.1 s travel) → race screen (now **6–8 meshes / 6 pieces**
+  for every race instead of 27/21; preview screenshot verified) → walked to Census & Excise (arrival **9.3 s**) →
+  class/birthsign/review → Seyda Neen (18.2 s) → walked around town → game menu → save (`save_001.json` written) →
+  load restart → clean exit (`bootstrap clean exit`). The previous walking crash did **not** reproduce; minimap recenter
+  and `state:` lines are present and working; uncached VRAM readback shows the minimap correctly. Keep diagnosing if it
+  returns.
+- **FPS gain confirmed:** exterior now **19–29 fps** at adaptive views 25–55% (was 8–12 fps); GE sync 11–19 ms (was
+  40–70 ms), CPU draw ~17–18 ms, update ~3–5 ms, vblank ~9–10 ms. 20 fps target is reached in heavy town scenes and
+  25–30 fps in lighter ones. Still borderline for 20 fps sustained and view flips were noisy.
+- **Two regressions/defects found in the hardware log and fixed in this build:**
+  1. **Fog/view ping-pong:** the PSP Auto logic promoted shortest → middle every second at >=20.5 fps and middle →
+     longest at >=19.5 fps, so view toggled every ~1 s (fog pumping). Reworked with hysteresis: drop longest under
+     ~20.5 fps, drop middle under ~20.0 fps, only retry a higher tier after the backoff timer **and** >=22–22.5 fps;
+     shortest retries middle after its timer and only when >=21.5 fps. `capSteps=false` for PSP (no unused 30/20 cap
+     logs; the PSP loop waits vblank).
+  2. **Inventory/menu stall:** `SCR_INVENTORY` took **238–245 ms CPU per frame (4 fps, GE 0.05 ms)**. The inventory
+     spans icon pages {1, 2, 3, 8}; the 3-slot full-page icon cache (3 × 128 KB RGBA4444) evicted and reloaded a
+     128 KB PTX page on every row/frame. Replaced with a 48-slot **32×32 tile cache** (96 KB total): each missing icon
+     reads its 16 KB page row span once and stores a 2 KB tile (`pspLoadIconTile`/`pspIconTexture`); icons render
+     correctly in PPSSPP (`/tmp/inv-test.png`). Also keeps ~300 KB linear memory free compared to 3 whole pages.
+- **Still open from this log:** audio underruns grew to **16,123** after the first track (music stream starved,
+  `fd=-1 left=0 pending=8512 state=0`) even with the 32 KiB reader stack — the track-wrap starvation is **not** a stack
+  overflow; needs a music reader fix. Cell transitions still 14–20 s (per-file texture open/read). Long frames during
+  cell/cache transitions (up to 3.4 s at race preview / minimap / first HUD) and occasional 250 ms spikes remain.
+- **Current build:** release `2890474a3a80679c01d53096d1440cb83b4fcbc2b695f869b17d67a62ca08570` (2,587,920 bytes),
+  profile `751d1db1d8d3f262b86e6ca1cbb9991371757eb459f982eb2f39f4b1930fbfc0` (2,603,712 bytes). Host checks PASS;
+  strict release/profile builds PASS; 0 verification hooks. **L4/L5 re-test pending.**
+
 ## 2026-12-18 performance and race-preview pass (physical PSP-3000 log after the 8-12 FPS town report)
 
 Branch `psp/guard-band-clipping`. User report: crash after choosing race and walking toward the first house; low FPS on
@@ -51,8 +82,11 @@ CharGenRaceNPC`, no shutdown/crash line). **L1 PASS, L2 PASS, L3 PASS for tested
 - Preserved prior renderer work (guard-band clipping, compact caches, direct GE actor layout, texture/draw state cache,
   eye-relative transforms). No mechanics, theft/guard rules, quest conditions or asset formats were disabled.
 - **Staged/installed EBOOTs (2026-12-18, copied to `/tmp/mwpsp-psp-import/` and the SD card):**
-  - `build/psp/EBOOT.PBP` 2,584,800 bytes, sha256 `b92e0f3569b9eecc396847f795a0b9aec7105d1033fda4a2c46e71c7a923f90c`
-  - `build/psp-profile/EBOOT.PBP` 2,600,944 bytes, sha256 `c07b60917b59ccb41f0bfccfc99c742b2be6a848333abd00e9b6c64581384f6c`
+  - previous build (`3b0feb9`) hashes: `b92e0f3569b9eecc396847f795a0b9aec7105d1033fda4a2c46e71c7a923f90c`,
+    `c07b60917b59ccb41f0bfccfc99c742b2be6a848333abd00e9b6c64581384f6c` (tested on hardware 2026-12-18 12:57)
+  - current build (after the hardware log follow-up below):
+    - `build/psp/EBOOT.PBP` 2,587,920 bytes, sha256 `2890474a3a80679c01d53096d1440cb83b4fcbc2b695f869b17d67a62ca08570`
+    - `build/psp-profile/EBOOT.PBP` 2,603,712 bytes, sha256 `751d1db1d8d3f262b86e6ca1cbb9991371757eb459f982eb2f39f4b1930fbfc0`
 - **Verified host:** `psp_texture_profile.py` 6 OK, `psp_asset_manifest.py` 3 OK, `psp_render_audit_test.py` 2 OK,
   `psp_guard_band.cpp` PASS, `psp_effect_render.cpp` PASS, `psp_uv_animation.cpp` PASS; release contains 0 verification
   hook strings; strict `-Wall -Wextra -Werror` release+profile build PASS. **L4/L5 hardware test required** for crash,

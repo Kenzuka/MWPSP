@@ -33,6 +33,7 @@ extern "C" { extern unsigned long long g_pspDrawListFlushes; }
 
 #include "psp/render_profile.hpp"
 #include "platform/linear.hpp"
+#include "platform/cache.hpp"
 #include "platform/cellarena.hpp"
 #include "platform/console.hpp"
 #include "platform/render_types.hpp"
@@ -40,6 +41,7 @@ extern "C" { extern unsigned long long g_pspDrawListFlushes; }
 #include "platform/audio_psp.hpp"
 
 #include "platform/psp_memory.h"
+#include "platform/ptx1_format.hpp"
 #include <malloc.h>
 #include <pspgu.h>
 #include <pspctrl.h>
@@ -800,79 +802,127 @@ void pspDrawMapNoteMarker(float x, float y, float size)
 	uiRect(x - half + 1.0f, y - half + 1.0f, size - 2.0f, size - 2.0f, GU_RGBA(214, 58, 38, 255));
 }
 
-// Item icons: the original 32 px pictures packed 8 x 8 in 256 px pages. Keep a few pages resident while an item list
-// is open (the 3DS uiIcon does the same); every picture a row needs is one pspDrawUiPiece sub-rectangle.
-struct PspIconPageSlot
+// Item icons: the original 32 px pictures packed 8 x 8 in 256 px pages. Each icon needed by the HUD or an item list is
+// extracted from its PTX page into a 32x32 RGBA4444 tile (2 KB) and kept in a small LRU cache (48 tiles = 96 KB).
+// Keeping whole 256x256 RGBA4444 pages (128 KB each) thrashed: a 3-slot page cache reloaded four pages every frame
+// for an inventory spanning pages 1, 2, 3 and 8 (4 fps in the game menu on hardware).
+struct PspIconTileSlot
 {
-	int page = -1;
+	int icon = -1;
 	PlatformTexture texture{};
 	bool ok = false;
 	unsigned used = 0;
 };
-static constexpr int kPspIconPageSlots = 3;
-PspIconPageSlot s_iconPageSlots[kPspIconPageSlots];
-unsigned s_iconPageTick;
+static constexpr int kPspIconTileSlots = 48;
+PspIconTileSlot s_iconTileSlots[kPspIconTileSlots];
+unsigned s_iconTileTick;
 
 void pspFreeIconPages()
 {
-	for (PspIconPageSlot& slot : s_iconPageSlots)
+	for (PspIconTileSlot& slot : s_iconTileSlots)
 	{
 		if (slot.texture.data || slot.ok)
 			deferredTexDelete(&slot.texture);
-		slot = PspIconPageSlot{};
+		slot = PspIconTileSlot{};
 	}
 }
 
-const PlatformTexture* pspIconPage(int page)
+bool pspLoadIconTile(int icon, PspIconTileSlot& slot, int page, int k)
 {
 	if (!pspEnsureUiTheme() || page < 0 || page >= static_cast<int>(s_uiTheme.iconPages.size()))
-		return nullptr;
-	for (PspIconPageSlot& slot : s_iconPageSlots)
-		if (slot.page == page && slot.ok)
+		return false;
+	const std::string path = s_dataRoot + "/" + s_uiTheme.iconPages[page].first;
+	FILE* f = std::fopen(path.c_str(), "rb");
+	if (!f)
+		return false;
+	unsigned char headerBytes[ptx1::kHeaderBytes];
+	ptx1::Header header;
+	bool ok = false;
+	if (std::fread(headerBytes, 1, sizeof(headerBytes), f) == sizeof(headerBytes)
+		&& ptx1::decodeHeader(headerBytes, sizeof(headerBytes), header)
+		&& (header.format == ptx1::kRgba4444 || header.format == ptx1::kRgb565))
+	{
+		const int perRow = s_uiTheme.iconPage / std::max(1, s_uiTheme.iconSize);
+		const int tx = (k % perRow) * s_uiTheme.iconSize;
+		const int ty = (k / perRow) * s_uiTheme.iconSize;
+		const int tile = s_uiTheme.iconSize;
+		if (perRow > 0 && tile > 0 && tx + tile <= static_cast<int>(header.width)
+			&& ty + tile <= static_cast<int>(header.height))
 		{
-			slot.used = ++s_iconPageTick;
+			// One contiguous read of the tile's rows (16 KB for 32 rows of a 256-pixel RGBA4444 page).
+			const size_t rowBytes = static_cast<size_t>(header.stride) * 2;
+			const size_t span = rowBytes * static_cast<size_t>(tile);
+			std::vector<unsigned char> rows(span);
+			if (std::fseek(f, static_cast<long>(ptx1::kHeaderBytes) + static_cast<long>(ty) * static_cast<long>(rowBytes),
+					SEEK_SET) == 0 && std::fread(rows.data(), 1, span, f) == span)
+			{
+				const size_t tileBytes = static_cast<size_t>(tile) * static_cast<size_t>(tile) * 2;
+				void* pixels = lockedLinearAlloc(tileBytes);
+				if (pixels)
+				{
+					unsigned char* out = static_cast<unsigned char*>(pixels);
+					for (int y = 0; y < tile; ++y)
+						std::memcpy(out + static_cast<size_t>(y) * tile * 2,
+							rows.data() + static_cast<size_t>(y) * rowBytes + static_cast<size_t>(tx) * 2,
+							static_cast<size_t>(tile) * 2);
+					platformWritebackDataCache(pixels, tileBytes);
+					slot.texture = PlatformTexture{};
+					slot.texture.data = pixels;
+					slot.texture.width = static_cast<u16>(tile);
+					slot.texture.height = static_cast<u16>(tile);
+					slot.texture.stride = static_cast<u16>(tile);
+					slot.texture.format = header.format == ptx1::kRgb565 ? GU_PSM_5650 : GU_PSM_4444;
+					slot.texture.ownsData = true;
+					slot.texture.swizzled = false;
+					slot.icon = icon;
+					slot.ok = true;
+					ok = true;
+				}
+			}
+		}
+	}
+	std::fclose(f);
+	return ok;
+}
+
+const PlatformTexture* pspIconTexture(int icon)
+{
+	if (!pspEnsureUiTheme() || s_uiTheme.iconSize <= 0 || s_uiTheme.iconPage <= 0)
+		return nullptr;
+	for (PspIconTileSlot& slot : s_iconTileSlots)
+		if (slot.icon == icon && slot.ok)
+		{
+			slot.used = ++s_iconTileTick;
 			return &slot.texture;
 		}
+	const int perRow = s_uiTheme.iconPage / s_uiTheme.iconSize;
+	const int perPage = perRow * perRow;
+	if (perRow <= 0 || perPage <= 0)
+		return nullptr;
 	int pick = 0;
-	for (int i = 0; i < kPspIconPageSlots; ++i)
+	for (int i = 0; i < kPspIconTileSlots; ++i)
 	{
-		if (!s_iconPageSlots[i].ok) { pick = i; break; }
-		if (s_iconPageSlots[i].used < s_iconPageSlots[pick].used) pick = i;
+		if (!s_iconTileSlots[i].ok) { pick = i; break; }
+		if (s_iconTileSlots[i].used < s_iconTileSlots[pick].used) pick = i;
 	}
-	PspIconPageSlot& slot = s_iconPageSlots[pick];
+	PspIconTileSlot& slot = s_iconTileSlots[pick];
 	if (slot.texture.data || slot.ok)
 		deferredTexDelete(&slot.texture);
-	slot = PspIconPageSlot{};
-	const std::string path = s_dataRoot + "/" + s_uiTheme.iconPages[page].first;
-	slot.ok = texImportFile(&slot.texture, path.c_str());
-	slot.page = page;
-	slot.used = ++s_iconPageTick;
-	if (!slot.ok)
-	{
-		logf("ui: cannot load item icon page %s", path.c_str());
+	slot = PspIconTileSlot{};
+	if (!pspLoadIconTile(icon, slot, icon / perPage, icon % perPage))
 		return nullptr;
-	}
-#if defined(MWPSP_PROFILE)
-	logf("ui: item icon page %s (%ux%u)", path.c_str(), (unsigned)slot.texture.width, (unsigned)slot.texture.height);
-#endif
+	slot.used = ++s_iconTileTick;
 	return &slot.texture;
 }
 
 bool pspDrawItemIcon(int icon, float x, float y, float size)
 {
-	if (icon < 0 || size <= 0.0f || s_uiTheme.iconSize <= 0 || s_uiTheme.iconPage <= 0)
+	if (icon < 0 || size <= 0.0f)
 		return false;
-	const int perRow = s_uiTheme.iconPage / s_uiTheme.iconSize;
-	const int perPage = perRow * perRow;
-	if (perRow <= 0)
-		return false;
-	const PlatformTexture* texture = pspIconPage(icon / perPage);
+	const PlatformTexture* texture = pspIconTexture(icon);
 	if (!texture)
 		return false;
-	const int k = icon % perPage;
-	const UiPiece piece = { static_cast<u16>((k % perRow) * s_uiTheme.iconSize),
-		static_cast<u16>((k / perRow) * s_uiTheme.iconSize),
-		static_cast<u16>(s_uiTheme.iconSize), static_cast<u16>(s_uiTheme.iconSize) };
+	const UiPiece piece = { 0, 0, texture->width, texture->height };
 	pspDrawUiPiece(*texture, piece, x, y, size, size, 0xFFFFFFFFu);
 	return true;
 }

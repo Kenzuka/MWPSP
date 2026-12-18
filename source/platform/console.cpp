@@ -76,6 +76,7 @@ void consoleProfileInit(bool new3ds, size_t heapBytes)
 	p.detailScale = 0.6f;
 	p.actorViewLimit = 3000.0f;
 	p.actorDetailScale = 0.45f;
+	p.capSteps = false;           // the PSP loop waits vblank; no extra 30/20 frame cap is applied by main.c
 #endif
 	p.cleanAtDoors = p.smallHeap;
 	p.streamWaitsForBlock = p.smallHeap;

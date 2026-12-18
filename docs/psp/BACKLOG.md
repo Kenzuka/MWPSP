@@ -182,3 +182,11 @@ Now (`source/psp/cell_renderer.cpp`, `source/mwrender/animation.cpp`):
   hardware FPS/race-change/transition/audio after this build. Remaining perf levers if 20 fps is unmet: batch/UV-transform
   merging, actor mesh draw merging, cell geometry LOD, texture-archive transition reads (18 s travel), music reader
   track-wrap starvation (underruns after first track still present in the 2026-12-18 log despite 32 KiB stack).
+
+## 2026-12-18 late update (from 12:57 hardware log)
+- DONE (PPSSPP + hardware log): no walking crash on 3b0feb9; exterior 19-29 fps; race preview 6 pieces; minimap
+  uncached readback fine; save/load and office transitions exercised.
+- FIXED in next build: view Auto fog ping-pong (PSP hysteresis + backoff); inventory 4 fps page-cache thrash replaced by
+  32x32 tile cache (48 tiles/96 KB). Pending hardware verification.
+- STILL OPEN: music track-wrap starvation (16,123 underruns after first track; fd=-1 pending=8512 state=0, 32 KiB stack
+  not the cause); 14-20 s cell transition texture reads; long frame spikes; 20 fps target borderline in loaded town.
