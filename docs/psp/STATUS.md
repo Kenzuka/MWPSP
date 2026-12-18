@@ -64,9 +64,12 @@ tested flows; L4/L5 re-test pending on the new diagnostic EBOOT. SD card not mod
   overwrites slots still referenced by an unsynced GE list, guard-band clip skips satisfied planes/copies and effect
   frame math guards non-finite values. PPSSPP at fixed town position: draw 7.61 → 6.65 ms; host tests pass; hardware
   measurement of these optimizations is still pending.
-- **Staged for physical testing (not copied to the SD card; authorization requested):** `build/psp/EBOOT.PBP` sha256
-  `48eab817509c5d0899182fbf0480efdeb0bf5132ccfe45c57d5aaa0a012c73a9`, `build/psp-profile/EBOOT.PBP` sha256
-  `cfadacb0c8038fb85906c352f9036576b969419a530496a70c99f93db0677a3b` (copied to `/tmp/mwpsp-psp-import/`). Existing
+- **Boot fix:** the local `ExceptionManagerForKernel` import stub had flags/version `0x00010000`; PSP firmware rejected the
+  EBOOT before `main` (no log rotation) while PPSSPP tolerated it. Changed to the standard `0x40010000` module flags
+  matching every other PSPSDK import; verified `.lib.stub` now shows `00000140` for the entry. **Staged and copied to the
+  SD card (2026-12-18):** `build/psp/EBOOT.PBP` sha256
+  `6e594042d9977dd6dbb4e8fcd28631fd58f37bbe635589a17327736823dc5903`, `build/psp-profile/EBOOT.PBP` sha256
+  `a54dd999825f0d939f099cdf5df9345c06d97cd05789823ed7fa62df5c71ae99` (copied to `/tmp/mwpsp-psp-import/`). Existing
   SD-card files/logs untouched.
 - **Verified:** strict PSP release/profile builds; `psp_texture_profile.py` 6 OK; `psp_asset_manifest.py` 3 OK;
   `psp_render_audit_test.py` 2 OK; `psp_guard_band.cpp` guard band PASS; `psp_effect_render.cpp` PASS;
