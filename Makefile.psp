@@ -40,7 +40,7 @@ MWPSP_NO_MINIMAP ?= 0
 # World::load accepts the indexed cell name or filename stem (without .cel).
 MWPSP_START_CELL ?= imperial_prison_ship
 
-OBJS = $(BUILD)/main.o $(BUILD)/input.o $(BUILD)/log.o $(BUILD)/threadid.o $(BUILD)/renderer_smoke.o $(BUILD)/cell_runtime.o $(BUILD)/exception_stub.o
+OBJS = $(BUILD)/main.o $(BUILD)/input.o $(BUILD)/log.o $(BUILD)/threadid.o $(BUILD)/renderer_smoke.o $(BUILD)/cell_runtime.o
 PSP_DATA_FLAGS = -DMWPSP_DATA_ROOT='"$(MWPSP_DATA_ROOT)"' -DMWPSP_START_CELL='"$(MWPSP_START_CELL)"'
 CFLAGS = -O2 -g -Wall -Wextra -Werror -G0 -ffunction-sections -fdata-sections -MMD -MP -DPSP $(PSP_DATA_FLAGS) -DPSP_LOG_LIMIT_KB=$(MWPSP_LOG_KB) -DMWPSP_BOOT_MENU=$(MWPSP_BOOT_MENU) -DMWPSP_NO_DECALS=$(MWPSP_NO_DECALS) -DMWPSP_NO_DISTANT=$(MWPSP_NO_DISTANT) -DMWPSP_DEBUG_BATCH_COLORS=$(MWPSP_DEBUG_BATCH_COLORS) -DMWPSP_NO_TRANSPARENT=$(MWPSP_NO_TRANSPARENT) -DMWPSP_NO_SKY=$(MWPSP_NO_SKY) -DMWPSP_NO_TERRAIN=$(MWPSP_NO_TERRAIN) -DMWPSP_NO_VIEWMODEL=$(MWPSP_NO_VIEWMODEL) -DMWPSP_NO_MINIMAP=$(MWPSP_NO_MINIMAP)
 ifeq ($(MWPSP_CAPTURE_FRAME),1)
@@ -148,8 +148,6 @@ $(BUILD)/main.o: source/psp/main.c source/psp/input.h source/psp/log.h FORCE | $
 $(BUILD)/input.o: source/psp/input.c source/psp/input.h | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/exception_stub.o: source/psp/exception_stub.S | $(BUILD)
-	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/autoinput.o: source/psp/autoinput.c source/psp/autoinput.h source/psp/input.h source/psp/log.h | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@

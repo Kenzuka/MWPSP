@@ -64,12 +64,14 @@ tested flows; L4/L5 re-test pending on the new diagnostic EBOOT. SD card not mod
   overwrites slots still referenced by an unsynced GE list, guard-band clip skips satisfied planes/copies and effect
   frame math guards non-finite values. PPSSPP at fixed town position: draw 7.61 → 6.65 ms; host tests pass; hardware
   measurement of these optimizations is still pending.
-- **Boot fix:** the local `ExceptionManagerForKernel` import stub had flags/version `0x00010000`; PSP firmware rejected the
-  EBOOT before `main` (no log rotation) while PPSSPP tolerated it. Changed to the standard `0x40010000` module flags
-  matching every other PSPSDK import; verified `.lib.stub` now shows `00000140` for the entry. **Staged and copied to the
-  SD card (2026-12-18):** `build/psp/EBOOT.PBP` sha256
-  `6e594042d9977dd6dbb4e8fcd28631fd58f37bbe635589a17327736823dc5903`, `build/psp-profile/EBOOT.PBP` sha256
-  `a54dd999825f0d939f099cdf5df9345c06d97cd05789823ed7fa62df5c71ae99` (copied to `/tmp/mwpsp-psp-import/`). Existing
+- **Boot failures and resolution:** first the local `ExceptionManagerForKernel` import stub had flags/version `0x00010000`
+  (PSP firmware rejected it before `main`, PPSSPP tolerated it); changing it to `0x40010000` then produced firmware error
+  `0x8002013C` (library/import rejection for the added `ExceptionManagerForKernel` import). Removed the custom exception
+  handler and import entirely; the EBOOT now has the same import set as the last working build. Crash-PC registers are no
+  longer captured, but the 256 KiB log, truncation marker, immediate pickup/theft/hide/show/confiscate breadcrumb flushes,
+  and main-thread stack logging remain. Rebuilt, PPSSPP boot verified, and copied to the SD card (2026-12-18): `build/psp/EBOOT.PBP` sha256
+  `1e8526c59d915b850c1f485b44707d5fc29729bdc3b5d75d0f04b7276069e35a`, `build/psp-profile/EBOOT.PBP` sha256
+  `314c76e0fa668dfb1e42fbef800cd4c20eca378689d4e414d0b1f4fd96570007` (copied to `/tmp/mwpsp-psp-import/`). Existing
   SD-card files/logs untouched.
 - **Verified:** strict PSP release/profile builds; `psp_texture_profile.py` 6 OK; `psp_asset_manifest.py` 3 OK;
   `psp_render_audit_test.py` 2 OK; `psp_guard_band.cpp` guard band PASS; `psp_effect_render.cpp` PASS;

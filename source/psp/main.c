@@ -61,36 +61,6 @@ static void *gu_depthbuffer;
 // minimap cache render switches the draw target and needs to restore this one.
 static void *active_draw_buffer;
 
-// Bounded crash diagnostics: write the exception registers to the persistent log (and close it so the Memory
-// Stick records its length), then show the standard crash dump on screen. A fault inside the log must not recurse:
-// once pspLog is disabled/closed the writes are skipped.
-static void crash_handler(PspDebugRegBlock *regs)
-{
-	pspLogEnableCrash();
-	pspLogf("CRASH: exception pc=%08x ra=%08x sp=%08x cause=%08x badvaddr=%08x status=%08x hi=%08x lo=%08x",
-		(unsigned)regs->epc, (unsigned)regs->r[31], (unsigned)regs->r[29], (unsigned)regs->cause,
-		(unsigned)regs->badvaddr, (unsigned)regs->status, (unsigned)regs->hi, (unsigned)regs->lo);
-	char line[220];
-	for (int base = 0; base < 32; base += 8)
-	{
-		int n = snprintf(line, sizeof(line), "CRASH: r%02d", base);
-		for (int k = 0; k < 8 && base + k < 32 && n < (int)sizeof(line) - 12; ++k)
-			n += snprintf(line + n, sizeof(line) - (size_t)n, " %08x", (unsigned)regs->r[base + k]);
-		pspLogf("%s", line);
-	}
-	pspLogFlush();
-	pspLogClose();
-#if !defined(MWPSP_CAPTURE_FRAME)
-	pspDebugScreenInit();
-	pspDebugScreenSetBackColor(0x00A00000);
-	pspDebugScreenSetTextColor(0x00FFFFFF);
-	pspDebugScreenClear();
-	pspDebugScreenPrintf("MWPSP crashed - see logs/boot.log\n\n");
-	pspDebugDumpException(regs);
-#endif
-	sceKernelExitGame();
-}
-
 #if defined(MWPSP_CAPTURE_FRAME)
 // A capture build draws a scripted route first: capture the framebuffer after a fixed time, not a frame count, because
 // the emulator's frame rate and the view model's load both vary. 12 s is past the office load, the hands and the menus.
@@ -285,7 +255,6 @@ int main(void)
 	platformThreadInit();
 	setup_callbacks();
 	const int log_ready = pspLogInit();
-	pspDebugInstallErrorHandler(crash_handler);
 	pspLogf("MWPSP bootstrap start; build %s %s", __DATE__, __TIME__);
 	{
 		SceKernelThreadInfo ti;

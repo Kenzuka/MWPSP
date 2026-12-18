@@ -22,7 +22,6 @@
 static SceUID s_log_fd = -1;
 static unsigned int s_log_bytes;
 static int s_log_disabled;
-static int s_log_crash;
 
 int pspLogHealthy(void)
 {
@@ -55,16 +54,6 @@ int pspLogInit(void)
 	return 1;
 }
 
-// Crash path: allow a bounded set of lines past the normal cap (the file is closed right after).
-void pspLogEnableCrash(void)
-{
-	if (s_log_fd >= 0)
-	{
-		s_log_crash = 1;
-		s_log_disabled = 0;
-	}
-}
-
 void pspLogClose(void)
 {
 	if (s_log_fd >= 0)
@@ -93,7 +82,7 @@ void pspLogVf(const char *format, va_list args)
 
 	if (s_log_fd < 0 || s_log_disabled)
 		return;
-	if (!s_log_crash && length > PSP_LOG_LIMIT - s_log_bytes)
+	if (length > PSP_LOG_LIMIT - s_log_bytes)
 	{
 		// Leave a visible truncation marker when there is room for it (the next line is rejected, not overwritten).
 		static const char kTruncated[] = "log: limit reached; further lines are dropped\n";
