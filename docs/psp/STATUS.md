@@ -1,4 +1,21 @@
-## 2026-12-18 movement layout + button-badge pass (installed for testing)
+## 2026-12-18 tutorial controller-text alignment (merged to main)
+
+- Replaced the remaining 3DS/PC/Xbox controller instructions shown by Morrowind's script message boxes on PSP
+  (`source/mwscript/interpretercontext.cpp`): hatch "A button" → Cross, movement thumbsticks → nub look + L/R walk,
+  menus B → START/D-pad/Cross, journal WHITE → START menu Journal (including the full opening message), weapon X/right
+  trigger → Square/Cross, Active Magic Y/right trigger → Circle, rest BLACK → START Rest/Wait (including full bed
+  message), captain "Press A" → Cross, combat dagger "A button" → Cross. Full-message replacements come before the
+  shorter generic fragments so the closing sentences stay grammatical.
+- Fixed the Repair hint's action word "UP/DOWN SELECT" → "UP/DOWN CHOOSE" so it is not rendered as a SELECT badge.
+- Verified new PSP strings present in the release ELF; old strings remain only as the left-hand match table entries.
+  Host tests PASS (texture profile 6, manifest 3, render audit 2, guard band, effect render, UV animation, gameplay
+  input PASS); strict release/profile builds PASS; 0 verification hooks.
+- Final EBOOTs: release 2,590,656 bytes `264a1170554a0c056c611dd3d5de11c09bdc5257b962c2a6ae7916a044877e31`;
+  profile 2,606,912 bytes `4e6997754b38f1de46a2a3ebbbad0cb23e045b68e9a499956c32703b0db24256`.
+- Branch `psp/guard-band-clipping` fast-forwarded into `main` and both pushed per user request; EBOOTs copied to the
+  Memory Stick. Hardware L4/L5 for the new layout/text remains **NOT RUN**.
+
+ent layout + button-badge pass (installed for testing)
 
 - **Movement reworked** (`source/psp/input_game.cpp`; `README.md` control table updated):
   - Analog nub now **always looks/turns the camera** (sensitivity/deadzone/invert from Options → Controls).

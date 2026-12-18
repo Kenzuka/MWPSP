@@ -4087,7 +4087,7 @@ void drawPspRepair(Session& session)
 		}
 	}
 	uiText(session.repairRef >= 0 ? "CROSS REPAIR   UP/DOWN CHOOSE   CIRCLE BACK"
-		: "CROSS TRY REPAIR   UP/DOWN SELECT   CIRCLE INVENTORY", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
+		: "CROSS TRY REPAIR   UP/DOWN CHOOSE   CIRCLE INVENTORY", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
