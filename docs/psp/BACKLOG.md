@@ -1,4 +1,9 @@
 
+## 2026-12-18 tutorial text pass
+- DONE: PSP tutorial message substitutions updated to the new nub/L/R/D-pad/Cross/Circle/Square/START mapping; full
+  opening/journal/bed/weapon/magic/captain/dagger messages replaced; "UP/DOWN SELECT" action hint fixed.
+- Branch merged to main and pushed; next hardware test covers new controls + text; audio/transition/20fps open items.
+
 ## 2026-12-18 movement/badge pass
 - CHANGED (pending hardware test): nub=look, L=forward, R=backward, D-pad=quick keys 1-4, Cross tap/hold =
   activate/attack, Circle tap/hold = cast/sneak, Select+D-pad assigns quick keys; host input test PASS.
