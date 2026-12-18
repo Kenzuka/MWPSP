@@ -1,3 +1,10 @@
+
+## 2026-12-18 movement/badge pass
+- CHANGED (pending hardware test): nub=look, L=forward, R=backward, D-pad=quick keys 1-4, Cross tap/hold =
+  activate/attack, Circle tap/hold = cast/sneak, Select+D-pad assigns quick keys; host input test PASS.
+- FIXED: START/SELECT badges now STA/SEL; scaled hint lines use icon badges; literal "O"/"X" hints and mixed-case
+  prose false positives fixed; Options Controls lists the layout. Evidence `/tmp/options-controls3.png`.
+- STILL OPEN: music track-wrap starvation/16k underruns, 14-20 s cell texture transitions, 20 fps borderline in town.
 # PSP backlog (prioritised)
 
 Derived from the current code and L3 evidence, not the stale PORTING_MATRIX. One item per commit/branch; keep

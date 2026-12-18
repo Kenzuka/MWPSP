@@ -4,70 +4,83 @@
 
 #include <algorithm>
 
+// Movement layout (reworked):
+//   Analog nub: look / turn camera
+//   L shoulder: move forward     R shoulder: move backward
+//   D-pad: quick keys 0..3 (Up, Right, Down, Left) during play; normal navigation in menus
+//   Cross tap: activate/use      Cross hold (>= 0.25 s): attack (weapon) / release to strike
+//   Circle tap: cast selected spell / use readied spell
+//   Circle hold (>= 0.5 s): toggle sneak (the game menu is on START)
+//   Square: ready / put away weapon; Triangle: jump
+//   Select tap: first/third person; Select hold: turn camera around the player (third person)
 PlayerInput pspGameplayReadInput(PspGameplayInputState *state, const PspInputSnapshot *pad,
 	float dt, int menu_open, const PspGameplayInputOptions *options)
 {
 	PlayerInput input = {};
 	const float step = std::max(0.0f, std::min(dt, 0.1f));
+	const float look = options->look_scale;
+	const bool l_held = (pad->held & PSP_CTRL_LTRIGGER) != 0;
+	const bool r_held = (pad->held & PSP_CTRL_RTRIGGER) != 0;
 	const bool cross_held = (pad->held & PSP_CTRL_CROSS) != 0;
 	const bool cross_pressed = (pad->pressed & PSP_CTRL_CROSS) != 0;
 	const bool cross_released = (pad->released & PSP_CTRL_CROSS) != 0;
-	const bool quick_chord = !menu_open && (pad->held & PSP_CTRL_LTRIGGER) != 0;
-	static const unsigned quick_buttons[4] = { PSP_CTRL_UP, PSP_CTRL_RIGHT, PSP_CTRL_DOWN, PSP_CTRL_LEFT };
-	if (quick_chord)
+	const bool circle_held = (pad->held & PSP_CTRL_CIRCLE) != 0;
+	const bool circle_released = (pad->released & PSP_CTRL_CIRCLE) != 0;
+
+	// D-pad is free of movement/look now: it fires the four quick keys directly during play. In menus and
+	// screens the frontend consumes the D-pad before these actions are used.
+	if (!menu_open)
+	{
+		static const unsigned quick_buttons[4] = { PSP_CTRL_UP, PSP_CTRL_RIGHT, PSP_CTRL_DOWN, PSP_CTRL_LEFT };
 		for (int k = 0; k < 4; ++k)
 			if (pad->pressed & quick_buttons[k])
 				input.quick = k;
+	}
+
+	// Cross: short tap activates/uses; holding starts an attack windup. The 0.25 s threshold keeps a door or
+	// item activation from swinging the weapon, while a held Cross still charges/releases a blow.
 	if (cross_held)
 		state->cross_held_seconds += step;
 	if (menu_open)
 		input.activate = cross_pressed;
 	else
 		input.activate = cross_released && state->cross_held_seconds < 0.25f;
+	if (cross_held && !menu_open && state->cross_held_seconds >= 0.25f)
+		input.attack = true;
 	if (!cross_held)
 		state->cross_held_seconds = 0.0f;
 
-	const float turn = options->turn_scale;
-	const float look = options->look_scale;
-	if (quick_chord)
-	{
-		// L + D-pad selects quick keys; the chord does not also move or look.
-	}
-	else if (cross_held && !menu_open)
-	{
-		input.lookX += pad->stick_x * look;
-		input.lookY += pad->stick_y * look;
-	}
-	else
-	{
-		input.lookX += pad->stick_x * turn;
-		input.moveY = pad->stick_y;
-	}
-	if (pad->held & PSP_CTRL_LEFT)
-		input.moveX -= 1.0f;
-	if (pad->held & PSP_CTRL_RIGHT)
-		input.moveX += 1.0f;
-	if (pad->held & PSP_CTRL_UP)
-		input.lookY += look;
-	if (pad->held & PSP_CTRL_DOWN)
-		input.lookY -= look;
+	// Analog nub always looks/turns the camera. L/R shoulders walk forward/back.
+	input.lookX += pad->stick_x * look;
+	input.lookY += pad->stick_y * look;
+	if (l_held)
+		input.moveY += 1.0f;
+	if (r_held)
+		input.moveY -= 1.0f;
 	if (options->invert_y)
 		input.lookY = -input.lookY;
 
-	const bool circle_held = (pad->held & PSP_CTRL_CIRCLE) != 0;
+	// Circle: tap casts the selected spell; holding it toggles sneak. (START always opens the game menu.)
 	if (circle_held)
 		state->circle_held_seconds += step;
-	if ((pad->released & PSP_CTRL_CIRCLE) != 0)
+	if (circle_released)
 	{
-		if (state->circle_held_seconds >= 0.5f)
-			input.openMenus = true;
-		else if (!menu_open)
-			state->sneak_on = !state->sneak_on;
+		if (!menu_open)
+		{
+			if (state->circle_held_seconds >= 0.5f)
+			{
+				state->sneak_on = !state->sneak_on;
+				input.sneak = state->sneak_on != 0;
+			}
+			else
+				input.cast = true;
+		}
 		state->circle_held_seconds = 0.0f;
 	}
+	if (!circle_held && state->circle_held_seconds > 0.0f && !circle_released)
+		state->circle_held_seconds = 0.0f;
 	input.sneak = state->sneak_on != 0;
-	input.attack = (pad->held & PSP_CTRL_RTRIGGER) != 0;
-	input.cast = (pad->pressed & PSP_CTRL_LTRIGGER) != 0 && !quick_chord;
+
 	input.readyToggle = (pad->pressed & PSP_CTRL_SQUARE) != 0;
 	input.jump = (pad->pressed & PSP_CTRL_TRIANGLE) != 0;
 	input.togglePov = (pad->pressed & PSP_CTRL_SELECT) != 0;

@@ -1,4 +1,28 @@
-# PSP port status
+## 2026-12-18 movement layout + button-badge pass (installed for testing)
+
+- **Movement reworked** (`source/psp/input_game.cpp`; `README.md` control table updated):
+  - Analog nub now **always looks/turns the camera** (sensitivity/deadzone/invert from Options → Controls).
+  - **L shoulder = forward**, **R shoulder = backward** (PSP has only L/R shoulder buttons; no L2/R2).
+  - **D-pad is free in play**: Up/Right/Down/Left = quick keys 1–4; menus keep normal D-pad focus.
+  - **Cross tap (<0.25 s)** = activate/use; **Cross hold (≥0.25 s)** = attack/wind-up, release strikes.
+  - **Circle tap** = cast selected spell; **Circle hold (0.5 s)** = toggle sneak; **START** = game menu.
+  - Square = ready/park weapon, Triangle = jump, Select tap/hold = POV/orbit unchanged.
+  - Quick-key assignment moved from L+D-pad to **Select + D-pad** in Inventory/Magic; Quick-key/recharge
+    chords use Select+Triangle in Inventory; hints updated.
+  - Host test added: `tools/test/psp_input_game.cpp` (+ `tools/test/psp_input_stub/pspctrl.h`): `PSP gameplay input: PASS`.
+  - PPSSPP integration check: holding L logged `move=(0.00,1.00)` and moved feet forward with yaw unchanged.
+- **Button badge/label fixes** (`source/psp/cell_runtime.cpp`):
+  - START/SELECT badges no longer show ambiguous `S`/`s`: wide pills **STA** and **SEL**; new **NUB** badge.
+  - Added scaled hint renderer `uiHintScaled`; converted Options footer, Level-up, race, class list/editor, dialogue,
+    book, and layout hint lines so Circle/Cross/Square/Triangle/arrows are icons instead of words like "CIRCLE".
+  - Replaced literal `O BACK`/`X READY O BACK`/`Cross OK` hints with proper badge tokens.
+  - `uiText` now only converts all-uppercase button tokens, so normal mixed-case prose containing words like
+    "right"/"down"/"circle" is no longer replaced by button badges. Options → Controls now lists the full new layout.
+  - Screenshots verified in PPSSPP: `/tmp/options-controls3.png` (layout+badges), `/tmp/inv-test.png` (icon tiles).
+- **Current installed EBOOTs** (strict release/profile builds PASS; host tests incl. new input mapper PASS; 0 hooks):
+  - `build/psp/EBOOT.PBP` 2,588,816 bytes, sha256 `729221232803bd9b5b6b8785f8a8b4f8c7d5038cdf6e979fe535577bd567b683`
+  - `build/psp-profile/EBOOT.PBP` 2,605,136 bytes, sha256 `89df67542b41e883e9ad09b6f5bfcd51d6acfc93881a758ba3cf61610f4f73b1`
+  - Hardware L4/L5 **NOT RUN** for this layout; audio starvation/transition latency remain open as above.
 
 ## 2026-12-18 follow-up from the real PSP-3000 log (12:57, 241 KB)
 

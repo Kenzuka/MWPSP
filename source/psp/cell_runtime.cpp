@@ -402,11 +402,11 @@ float pspUiTextWidthScaled(const char* text, float scale)
 	return pspUiTextWidth(text) * scale;
 }
 
-// The PSP's face buttons and shoulders, as small badges in place of the words in the hints. A token parser is used
-// rather than rewriting every screen's string: CROSS/CIRCLE/SQUARE/TRIANGLE/TRI/START/SELECT/DPAD/L/R/UP/DOWN/LEFT/RIGHT
-// become a coloured badge with the console's symbol.
+// The PSP's face buttons and shoulders, as small badges in place of the words in hints. A token parser is used rather
+// than rewriting every screen's string. Normal prose is left alone: `uiText` only promotes all-uppercase button words,
+// and `uiHintScaled` is the explicit mixed-case entry point for the smaller hint lines.
 enum UiButton { UI_CROSS, UI_CIRCLE, UI_SQUARE, UI_TRIANGLE, UI_L, UI_R, UI_DPAD, UI_START, UI_SELECT,
-	UI_UP, UI_DOWN, UI_LEFT, UI_RIGHT };
+	UI_UP, UI_DOWN, UI_LEFT, UI_RIGHT, UI_NUB };
 
 int uiButtonToken(const char* token, int length)
 {
@@ -414,6 +414,7 @@ int uiButtonToken(const char* token, int length)
 		{ "CROSS", UI_CROSS }, { "CIRCLE", UI_CIRCLE }, { "SQUARE", UI_SQUARE }, { "TRIANGLE", UI_TRIANGLE },
 		{ "TRI", UI_TRIANGLE }, { "START", UI_START }, { "SELECT", UI_SELECT }, { "DPAD", UI_DPAD },
 		{ "L", UI_L }, { "R", UI_R }, { "UP", UI_UP }, { "DOWN", UI_DOWN }, { "LEFT", UI_LEFT }, { "RIGHT", UI_RIGHT },
+		{ "NUB", UI_NUB }, { "ANALOG", UI_NUB },
 	};
 	for (const auto& word : words)
 		if (static_cast<int>(std::strlen(word.name)) == length)
@@ -428,11 +429,16 @@ int uiButtonToken(const char* token, int length)
 	return -1;
 }
 
-void uiButtonBadge(int button, float x, float y)
+// Draw one badge and return its width. `scale` lets the smaller hint lines use proportionate badges; START/SELECT are
+// wider pills labelled STA/SEL so they cannot be mistaken for a keyboard "S".
+float uiButtonBadge(int button, float x, float y, float scale)
 {
-	// (the Magic Cards glyphs are 12-15 px tall at scale 1.0 with bearY 2: a hint line's letters sit at y+2..y+17.
-	// The old 12x12 box with its letter at x+3.5, y+2 stuck out to the right and below the box it belonged to.)
-	const float w = 16.0f, h = 16.0f;
+	if (!(scale > 0.0f))
+		scale = 1.0f;
+	const bool wide = button == UI_START || button == UI_SELECT || button == UI_NUB;
+	const float baseWidth = button == UI_NUB ? 30.0f : wide ? 34.0f : 16.0f;
+	const float w = baseWidth * scale, h = 16.0f * scale;
+	const float top = y + 1.0f * scale;
 	unsigned bg = GU_RGBA(70, 62, 52, 235);
 	switch (button)
 	{
@@ -441,66 +447,89 @@ void uiButtonBadge(int button, float x, float y)
 	case UI_SQUARE: bg = GU_RGBA(150, 82, 145, 235); break;
 	case UI_TRIANGLE: bg = GU_RGBA(60, 132, 82, 235); break;
 	case UI_L: case UI_R: bg = GU_RGBA(74, 96, 130, 235); break;
+	case UI_NUB: bg = GU_RGBA(56, 72, 82, 235); break;
 	default: break;
 	}
-	uiRect(x, y + 1.0f, w, h, bg);
+	uiRect(x, top, w, h, bg);
 	const unsigned fg = GU_RGBA(255, 248, 232, 255);
-	const float cx = x + w * 0.5f, cy = y + 1.0f + h * 0.5f;
+	const float cx = x + w * 0.5f, cy = top + h * 0.5f;
 	auto letter = [&](const char* text)
 	{
-		const float tw = pspUiTextWidthScaled(text, 1.0f);
-		uiTextRaw(text, x + (w - tw) * 0.5f, y, fg);     // same baseline as the neighbouring hint words
+		const float tw = pspUiTextWidthScaled(text, scale);
+		uiTextScaled(text, x + (w - tw) * 0.5f, y, scale, fg);
 	};
+	const float k = scale;
+	auto bar = [&](float rx, float ry, float rw, float rh) { uiRect(cx + rx * k, cy + ry * k, rw * k, rh * k, fg); };
 	switch (button)
 	{
 	case UI_CROSS: letter("X"); break;
 	case UI_CIRCLE: letter("O"); break;
 	case UI_L: letter("L"); break;
 	case UI_R: letter("R"); break;
-	case UI_START: letter("S"); break;
-	case UI_SELECT: letter("s"); break;
+	case UI_START:
+	{
+		const float tw = pspUiTextWidthScaled("STA", k);
+		uiTextScaled("STA", x + (w - tw) * 0.5f, y, k, fg);
+		break;
+	}
+	case UI_SELECT:
+	{
+		const float tw = pspUiTextWidthScaled("SEL", k);
+		uiTextScaled("SEL", x + (w - tw) * 0.5f, y, k, fg);
+		break;
+	}
+	case UI_NUB:
+	{
+		const float tw = pspUiTextWidthScaled("NUB", k * 0.85f);
+		uiTextScaled("NUB", x + (w - tw) * 0.5f, y, k * 0.85f, fg);
+		break;
+	}
 	case UI_SQUARE:
-		uiRect(cx - 5.0f, cy - 5.0f, 10.0f, 1.0f, fg);
-		uiRect(cx - 5.0f, cy + 4.0f, 10.0f, 1.0f, fg);
-		uiRect(cx - 5.0f, cy - 5.0f, 1.0f, 10.0f, fg);
-		uiRect(cx + 4.0f, cy - 5.0f, 1.0f, 10.0f, fg);
+		bar(-5, -5, 10, 1); bar(-5, 4, 10, 1); bar(-5, -5, 1, 10); bar(4, -5, 1, 10);
 		break;
 	case UI_TRIANGLE:
-		uiTriangle(cx - 5.0f, cy + 4.0f, cx + 5.0f, cy + 4.0f, cx, cy - 5.0f, fg);
+		uiTriangle(cx - 5.0f * k, cy + 4.0f * k, cx + 5.0f * k, cy + 4.0f * k, cx, cy - 5.0f * k, fg);
 		break;
 	case UI_DPAD:
-		uiRect(cx - 5.0f, cy - 1.5f, 10.0f, 3.0f, fg);
-		uiRect(cx - 1.5f, cy - 5.0f, 3.0f, 10.0f, fg);
+		bar(-5, -1.5f, 10, 3); bar(-1.5f, -5, 3, 10);
 		break;
 	case UI_LEFT:
-		uiTriangle(cx + 5.0f, cy - 5.0f, cx + 5.0f, cy + 5.0f, cx - 4.0f, cy, fg);
+		uiTriangle(cx + 5.0f * k, cy - 5.0f * k, cx + 5.0f * k, cy + 5.0f * k, cx - 4.0f * k, cy, fg);
 		break;
 	case UI_RIGHT:
-		uiTriangle(cx - 5.0f, cy - 5.0f, cx - 5.0f, cy + 5.0f, cx + 4.0f, cy, fg);
+		uiTriangle(cx - 5.0f * k, cy - 5.0f * k, cx - 5.0f * k, cy + 5.0f * k, cx + 4.0f * k, cy, fg);
 		break;
 	case UI_UP:
-		uiTriangle(cx - 5.0f, cy + 4.0f, cx + 5.0f, cy + 4.0f, cx, cy - 5.0f, fg);
+		uiTriangle(cx - 5.0f * k, cy + 4.0f * k, cx + 5.0f * k, cy + 4.0f * k, cx, cy - 5.0f * k, fg);
 		break;
 	case UI_DOWN:
-		uiTriangle(cx - 5.0f, cy - 4.0f, cx + 5.0f, cy - 4.0f, cx, cy + 5.0f, fg);
+		uiTriangle(cx - 5.0f * k, cy - 4.0f * k, cx + 5.0f * k, cy - 4.0f * k, cx, cy + 5.0f * k, fg);
 		break;
 	default: break;
 	}
+	return w;
 }
 
-// Draw a hint string, replacing button words with badges. False when the string has no button word (the normal text
-// path then draws it unchanged).
-bool uiTextWithButtons(const char* text, float x, float y, unsigned color)
+bool uiTextWithButtons(const char* text, float x, float y, unsigned color, float scale, bool requireUpper)
 {
 	if (!text)
 		return false;
+	if (!(scale > 0.0f))
+		scale = 1.0f;
+	auto tokenButton = [&](const char* start, const char* end) {
+		if (requireUpper)
+			for (const char* q = start; q < end; ++q)
+				if (std::islower(static_cast<unsigned char>(*q)))
+					return -1;
+		return uiButtonToken(start, static_cast<int>(end - start));
+	};
 	bool has = false;
 	for (const char* p = text; *p;)
 	{
 		while (*p && !std::isalnum(static_cast<unsigned char>(*p))) ++p;
 		const char* start = p;
 		while (*p && std::isalnum(static_cast<unsigned char>(*p))) ++p;
-		if (p > start && uiButtonToken(start, static_cast<int>(p - start)) >= 0)
+		if (p > start && tokenButton(start, p) >= 0)
 		{
 			has = true;
 			break;
@@ -518,24 +547,33 @@ bool uiTextWithButtons(const char* text, float x, float y, unsigned color)
 #endif
 	float at = x;
 	const char* p = text;
+	auto drawToken = [&](const char* start, const char* end) {
+		const std::string token(start, end);
+		if (scale == 1.0f)
+		{
+			uiTextRaw(token.c_str(), at, y, color);
+			at += pspUiTextWidth(token.c_str());
+		}
+		else
+		{
+			uiTextScaled(token.c_str(), at, y, scale, color);
+			at += pspUiTextWidthScaled(token.c_str(), scale);
+		}
+	};
 	while (*p)
 	{
 		if (std::isalnum(static_cast<unsigned char>(*p)))
 		{
 			const char* start = p;
 			while (*p && std::isalnum(static_cast<unsigned char>(*p))) ++p;
-			const int button = uiButtonToken(start, static_cast<int>(p - start));
+			const int button = tokenButton(start, p);
 			if (button >= 0)
 			{
-				uiButtonBadge(button, at, y);
-				at += 18.0f;
+				const float w = uiButtonBadge(button, at, y, scale);
+				at += w + 2.0f * scale;
 			}
 			else
-			{
-				const std::string token(start, p);
-				uiTextRaw(token.c_str(), at, y, color);
-				at += pspUiTextWidth(token.c_str());
-			}
+				drawToken(start, p);
 		}
 		else
 		{
@@ -546,18 +584,22 @@ bool uiTextWithButtons(const char* text, float x, float y, unsigned color)
 			{
 				const char sep = *start;
 				if (sep == ' ')
-				{
-					at += 6.0f;
-				}
+					at += 6.0f * scale;
 				else
-				{
 					for (const char* q = start; q < p; ++q)
 					{
 						const char one[2] = { *q, 0 };
-						uiTextRaw(one, at, y, color);
-						at += pspUiTextWidth(one);
+						if (scale == 1.0f)
+						{
+							uiTextRaw(one, at, y, color);
+							at += pspUiTextWidth(one);
+						}
+						else
+						{
+							uiTextScaled(one, at, y, scale, color);
+							at += pspUiTextWidthScaled(one, scale);
+						}
 					}
-				}
 			}
 		}
 	}
@@ -566,9 +608,17 @@ bool uiTextWithButtons(const char* text, float x, float y, unsigned color)
 
 void uiText(const char* text, float x, float y, unsigned int color)
 {
-	if (uiTextWithButtons(text, x, y, color))
+	if (uiTextWithButtons(text, x, y, color, 1.0f, true))
 		return;
 	uiTextRaw(text, x, y, color);
+}
+
+// Smaller hint lines (options footer, race/class/dialogue/book hints): badges scaled to the text, mixed case allowed.
+void uiHintScaled(const char* text, float x, float y, float scale, unsigned int color)
+{
+	if (uiTextWithButtons(text, x, y, color, scale, false))
+		return;
+	uiTextScaled(text, x, y, scale, color);
 }
 
 // M4-UI: the original menu button art. The converter packs the player's own textures/menu_*.dds into one PTX1
@@ -1420,7 +1470,7 @@ void pspDrawMenuButtons(bool inGame)
 				pspMenuButton(items[i].piece, items[i].label, rightX, centerY - rightH * 0.5f, i == s_titleFocus,
 					items[i].enabled);
 		}
-		uiText("CROSS SELECT", 130.0f, 248.0f, GU_RGBA(205, 184, 145, 255));
+		uiText("CROSS CHOOSE", 128.0f, 248.0f, GU_RGBA(205, 184, 145, 255));
 		uiText("CIRCLE RETURN", 290.0f, 248.0f, GU_RGBA(205, 184, 145, 255));
 		return;
 	}
@@ -1491,8 +1541,8 @@ void pspDrawTitleLoad()
 			uiText(title.c_str(), 70.0f, y, i == s_saveFocus ? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 		}
 	}
-	uiText("Cross Load", 70.0f, 244.0f, GU_RGBA(205, 184, 145, 255));
-	uiText("Circle Back", 300.0f, 244.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("CROSS LOAD", 70.0f, 244.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("CIRCLE BACK", 300.0f, 244.0f, GU_RGBA(205, 184, 145, 255));
 }
 
 void pspDrawTitleCredits()
@@ -1524,7 +1574,7 @@ void pspDrawConfirm()
 			uiRect(x - 6.0f, 158.0f, 80.0f, 24.0f, GU_RGBA(77, 59, 34, 255));
 		uiText(choices[i], x + 16.0f, 164.0f, GU_RGBA(255, 242, 211, 255));
 	}
-	uiText("Cross OK   Circle Back", 114.0f, 198.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("CROSS OK   CIRCLE BACK", 114.0f, 198.0f, GU_RGBA(205, 184, 145, 255));
 }
 
 void drawPspMenu()
@@ -1559,8 +1609,8 @@ void drawPspMenu()
 					? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 			}
 		}
-		uiText("Cross Load", 88.0f, 229.0f, GU_RGBA(205, 184, 145, 255));
-		uiText("Circle Back", 270.0f, 229.0f, GU_RGBA(205, 184, 145, 255));
+		uiText("CROSS LOAD", 88.0f, 229.0f, GU_RGBA(205, 184, 145, 255));
+		uiText("CIRCLE BACK", 270.0f, 229.0f, GU_RGBA(205, 184, 145, 255));
 	}
 	else
 	{
@@ -1704,14 +1754,21 @@ void drawPspOptions()
 		}
 		uiText(value, 286.0f, y, GU_RGBA(239, 211, 157, 255));
 	}
+	if (s_optionsTab == 2)
+	{
+		// The new movement layout is shown in the Controls tab itself (it changed from nub-move to nub-look).
+		uiHintScaled("NUB LOOK   L FWD   R BACK   DPAD QUICKKEYS", 70.0f, 178.0f, 0.55f, GU_RGBA(205, 184, 145, 255));
+		uiHintScaled("CROSS USE/HOLD ATTACK   CIRCLE CAST/HOLD SNEAK", 70.0f, 191.0f, 0.55f, GU_RGBA(205, 184, 145, 255));
+		uiHintScaled("SQUARE READY   TRIANGLE JUMP   SELECT POV", 70.0f, 204.0f, 0.55f, GU_RGBA(205, 184, 145, 255));
+	}
 	// A footer strip and rule keep the hint badges clear of the last option row (they used to crowd "Subtitles").
 	uiRect(64.0f, 220.0f, 352.0f, 38.0f, GU_RGBA(26, 22, 17, 255));
 	uiRect(72.0f, 220.0f, 336.0f, 1.0f, GU_RGBA(185, 143, 78, 255));
 	// Plain small text here, not the button badges: the badges sat above this line's baseline and made the footer
 	// read as a scatter of squares. The original options window names the controls in text as well.
-	uiTextScaled("L/R Page   Up/Down Select   Left/Right Change", 70.0f, 226.0f, 0.6f,
+	uiHintScaled("L/R PAGE   UP/DOWN CHOOSE   LEFT/RIGHT CHANGE", 70.0f, 226.0f, 0.6f,
 		GU_RGBA(205, 184, 145, 255));
-	uiTextScaled("Square Defaults   Circle Back", 112.0f, 242.0f, 0.6f, GU_RGBA(205, 184, 145, 255));
+	uiHintScaled("SQUARE DEFAULTS   CIRCLE BACK", 112.0f, 242.0f, 0.6f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -2059,8 +2116,8 @@ void drawPspMagic()
 			}
 		}
 	}
-	uiText("L+DPAD SET QUICKKEY", 54.0f, 245.0f, GU_RGBA(205, 184, 145, 255));
-	uiText("X READY O BACK", 300.0f, 245.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("SELECT+DPAD QUICK", 46.0f, 245.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("SQUARE READY  CIRCLE BACK", 242.0f, 245.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -2293,7 +2350,7 @@ void drawPspMap()
 		uiText("WORLD MAP", 34.0f, 15.0f, GU_RGBA(239, 211, 157, 255));
 		uiText("DPAD PAN L/R ZOOM TRI CENTER", 34.0f, 236.0f, GU_RGBA(205, 184, 145, 255));
 		uiText("SQUARE LOCAL MAP", 34.0f, 254.0f, GU_RGBA(205, 184, 145, 255));
-		uiText("O BACK", 400.0f, 254.0f, GU_RGBA(205, 184, 145, 255));
+		uiText("CIRCLE BACK", 390.0f, 254.0f, GU_RGBA(205, 184, 145, 255));
 		sceGuEnable(GU_DEPTH_TEST);
 		return;
 	}
@@ -2371,10 +2428,10 @@ void drawPspMap()
 	uiText(interior ? "LOCAL INTERIOR MAP" : "LOCAL EXTERIOR MAP", 34.0f, 15.0f,
 		GU_RGBA(239, 211, 157, 255));
 	uiText("DPAD PAN L/R ZOOM TRI CENTER", 34.0f, 236.0f, GU_RGBA(205, 184, 145, 255));
-	uiText(world.game.map.file.empty() ? "O BACK" : "SQUARE WORLD MAP", 34.0f, 254.0f,
+	uiText(world.game.map.file.empty() ? "CIRCLE BACK" : "SQUARE WORLD MAP", 34.0f, 254.0f,
 		GU_RGBA(205, 184, 145, 255));
 	if (!world.game.map.file.empty())
-		uiText("O BACK", 400.0f, 254.0f, GU_RGBA(205, 184, 145, 255));
+		uiText("CIRCLE BACK", 390.0f, 254.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -2477,7 +2534,7 @@ void drawPspLevelUp()
 	if (s_session.levelCursor == 8)
 		uiRect(183.0f, 201.0f, 112.0f, 24.0f, GU_RGBA(77,59,34,255));
 	uiTextScaled("OK", 222.0f, 207.0f, 0.8f, GU_RGBA(255,242,211,255));
-	uiTextScaled("CROSS SELECT   UP/DOWN MOVE   LEFT/RIGHT COLUMN", 68.0f, 234.0f, 0.55f,
+	uiHintScaled("CROSS CHOOSE   UP/DOWN MOVE   LEFT/RIGHT COLUMN", 68.0f, 234.0f, 0.55f,
 		GU_RGBA(205,184,145,255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
@@ -2884,7 +2941,7 @@ void drawPspRace(Session& session)
 	uiText("UP/DOWN RACE", 9.0f, 224.0f, labelColor);
 	uiText("CROSS OK", 12.0f, 244.0f, labelColor);
 	// under the preview: how to turn the face
-	uiTextScaled("NUB TURN FACE", previewX + 6.0f, previewY + previewH + 12.0f, 0.72f, labelColor);
+	uiHintScaled("NUB TURN FACE", previewX + 6.0f, previewY + previewH + 12.0f, 0.72f, labelColor);
 	// right: the selected race's details and the appearance rows
 	uiRect(detailX, 6.0f, detailW, 260.0f, GU_RGBA(37, 30, 22, 238));
 	uiRect(detailX, 6.0f, detailW, 2.0f, GU_RGBA(185, 143, 78, 255));
@@ -2970,10 +3027,10 @@ void drawPspRace(Session& session)
 		headCount ? headIndex + 1 : 0, headCount, hairCount ? hairIndex + 1 : 0, hairCount);
 	uiTextScaled(faceHair, dx, 170.0f, 0.68f, selectedColor);
 	uiTextScaled(female ? "SEX  FEMALE" : "SEX  MALE", dx, 184.0f, 0.68f, selectedColor);
-	uiTextScaled("LEFT/RIGHT FACE", dx, 202.0f, 0.62f, labelColor);
-	uiTextScaled("L/R HAIR", dx, 213.5f, 0.62f, labelColor);
-	uiTextScaled("SQUARE/TRIANGLE SEX", dx, 225.0f, 0.62f, labelColor);
-	uiTextScaled("CROSS OK", dx, 236.5f, 0.62f, labelColor);
+	uiHintScaled("LEFT/RIGHT FACE", dx, 202.0f, 0.62f, labelColor);
+	uiHintScaled("L/R HAIR", dx, 213.5f, 0.62f, labelColor);
+	uiHintScaled("SQUARE/TRIANGLE SEX", dx, 225.0f, 0.62f, labelColor);
+	uiHintScaled("CROSS OK", dx, 236.5f, 0.62f, labelColor);
 	sceGuDisable(GU_BLEND);
 	sceGuEnable(GU_DEPTH_TEST);
 }
@@ -3295,7 +3352,7 @@ void drawPspClassCreate(Session& session)
 			uiTextScaled(label.c_str(), attribute || skill ? 68.0f : 48.0f, y, 0.66f,
 				GU_RGBA(255,242,211,255));
 		}
-		uiTextScaled("CROSS CHOOSE   CIRCLE BACK", 40.0f, 228.0f, 0.55f, GU_RGBA(205,184,145,255));
+		uiHintScaled("CROSS CHOOSE   CIRCLE BACK", 40.0f, 228.0f, 0.55f, GU_RGBA(205,184,145,255));
 	}
 	else
 	{
@@ -3345,7 +3402,7 @@ void drawPspClassCreate(Session& session)
 			uiTextScaled(line.c_str(), x, y, 0.6f, field == s_classField
 				? GU_RGBA(255,242,211,255) : GU_RGBA(205,184,145,255));
 		}
-		uiTextScaled("UP/DOWN MOVE   CROSS EDIT   CIRCLE BACK", 38.0f, 239.0f, 0.55f,
+		uiHintScaled("UP/DOWN MOVE   CROSS EDIT   CIRCLE BACK", 38.0f, 239.0f, 0.55f,
 			GU_RGBA(205,184,145,255));
 	}
 	sceGuEnable(GU_DEPTH_TEST);
@@ -3806,7 +3863,7 @@ void drawPspDialogue(Session& session)
 		uiTextScaled(bye.c_str(), 336.0f + (136.0f - w) * 0.5f, 213.0f, 0.62f, GU_RGBA(239, 211, 157, 255));
 	}
 	// Hints: the page scroll, the selection and the Goodbye control.
-	uiTextScaled("L/R SCROLL   CROSS SELECT   CIRCLE GOODBYE", 14.0f, 242.0f, 0.55f,
+	uiHintScaled("L/R SCROLL   CROSS CHOOSE   CIRCLE GOODBYE", 14.0f, 242.0f, 0.55f,
 		GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
@@ -4407,7 +4464,7 @@ void drawPspInventory(Session& session)
 		}
 	}
 	uiText("CROSS USE  SQUARE DROP  TRI ENCHANT", 46.0f, 218.0f, GU_RGBA(205,184,145,255));
-	uiText("L+DPAD QUICKKEY  L+TRI CHARGE  CIRCLE BACK", 46.0f, 236.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("SELECT+DPAD QUICK  SELECT+TRI RECHARGE  CIRCLE BACK", 36.0f, 236.0f, GU_RGBA(205, 184, 145, 255));
 	if (session.dropCounting)
 	{
 		const bool hasSelection = !rows.empty() && s_inventoryFocus >= 0 && s_inventoryFocus < static_cast<int>(rows.size());
@@ -4779,7 +4836,7 @@ void drawPspBook(Session& session)
 		uiTextScaled(pageNumber, ax + 10.0f, 249.0f, 0.55f, gold);
 		const char* hint = scroll || session.bookRef < 0
 			? "LEFT/RIGHT TURN   CIRCLE CLOSE" : "LEFT/RIGHT TURN   CROSS TAKE   CIRCLE CLOSE";
-		uiTextScaled(hint, ax + 84.0f, 249.0f, 0.55f, gold);
+		uiHintScaled(hint, ax + 84.0f, 249.0f, 0.55f, gold);
 	}
 	else
 	{
@@ -5956,7 +6013,7 @@ void drawPspMessage(Session& session)
 		uiText(message.buttons[i].c_str(), x + 8.0f, buttonTop + 4.0f, i == s_messageFocus
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 	}
-	uiText(lines.size() > static_cast<size_t>(rows) ? "L R Scroll   Cross OK" : "Cross OK",
+	uiText(lines.size() > static_cast<size_t>(rows) ? "L R SCROLL   CROSS OK" : "CROSS OK",
 		40.0f, 222.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
@@ -7724,7 +7781,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		{
 			bool quickAssigned = false;
 			static const unsigned quickButtons[4] = { PSP_CTRL_UP, PSP_CTRL_RIGHT, PSP_CTRL_DOWN, PSP_CTRL_LEFT };
-			if ((pad->held & PSP_CTRL_LTRIGGER) && !rows.empty()
+			if ((pad->held & PSP_CTRL_SELECT) && !rows.empty()
 				&& s_inventoryFocus >= 0 && s_inventoryFocus < static_cast<int>(rows.size()))
 			{
 				for (int slot = 0; slot < 4; ++slot)
@@ -7767,7 +7824,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 				acceptPspInventoryChoice(s_session, false);
 			else if (!quickAssigned && (pad->released & PSP_CTRL_TRIANGLE) && !rows.empty())
 			{
-				if (pad->held & PSP_CTRL_LTRIGGER)
+				if (pad->held & PSP_CTRL_SELECT)
 					acceptPspInventoryChoice(s_session, false, false, true);
 				else
 					acceptPspInventoryChoice(s_session, false, true);
@@ -8406,10 +8463,10 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	{
 		const std::vector<std::string> choices = pspMagicChoices(s_session);
 		const int count = static_cast<int>(choices.size());
-		const bool lHeld = (pad->held & PSP_CTRL_LTRIGGER) != 0;
+		const bool selectHeld = (pad->held & PSP_CTRL_SELECT) != 0;
 		const std::uint32_t directions = PSP_CTRL_UP | PSP_CTRL_RIGHT | PSP_CTRL_DOWN | PSP_CTRL_LEFT;
 		const std::uint32_t pressedDirections = pad->pressed & directions;
-		if (lHeld && pressedDirections && count > 0)
+		if (selectHeld && pressedDirections && count > 0)
 		{
 			int slot = -1;
 			if (pressedDirections & PSP_CTRL_UP) slot = 0;

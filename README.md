@@ -130,21 +130,24 @@ activation and capture commands used for the verified runs are in [`docs/psp/BUI
 
 | Input | Action |
 |---|---|
-| Analog nub | Walk / turn |
-| Hold Cross + nub | Aim: stand still, look with the nub |
-| Cross tap (< 0.25 s) | Activate: talk, open, take |
-| D-pad left / right | Strafe |
-| D-pad up / down | Look |
-| R (hold) | Attack |
-| L | Cast the selected spell |
-| L + D-pad | Use a quick key |
+| Analog nub | Look / turn the camera |
+| L (hold) | Walk forward |
+| R (hold) | Walk backward |
+| D-pad (in play) | Quick keys: Up / Right / Down / Left = slots 1–4 |
+| Cross tap (< 0.25 s) | Activate / use: talk, open, take |
+| Cross hold (≥ 0.25 s) | Attack with the ready weapon (release to strike) |
+| Circle tap | Cast the selected spell |
+| Circle hold (0.5 s) | Toggle sneak |
 | Square | Ready / put away the weapon |
 | Triangle | Jump |
-| Select | First / third person, hold to turn the camera |
-| Circle tap | Sneak on / off |
-| Circle hold (0.5 s) | Game menu |
+| Select | First / third person; hold to turn the camera around the player |
 | START | Game menu |
+| Select + D-pad | Assign / change a quick key in Inventory or Magic |
+| Select + Triangle | Recharge an item from a soul gem in Inventory |
 | In menus | D-pad focus, Cross select, Circle back, L/R page |
+
+The PSP has only the L and R shoulder buttons (no separate L2/R2). The D-pad no longer moves or looks; it fires the
+four quick keys during play and keeps normal focus/navigation in menus.
 
 The bindings are documented as provisional and checked against the original/OpenMW behaviour before being finalised;
 see `docs/psp/BUILD.md` for the evidence runs.
