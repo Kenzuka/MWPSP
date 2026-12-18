@@ -370,7 +370,7 @@ void Session::viewModelUpdate(const PlayerInput& in, float dt)
 		body.free(w);
 	if (thirdPerson || previewFace)
 	{
-		body.rebuild(w, weaponDrawn);
+		body.rebuild(w, weaponDrawn, previewFace && !thirdPerson);
 		float speed = sqrtf(in.moveX * in.moveX + in.moveY * in.moveY) * w.player.runSpeed * w.player.loadSpeed;
 		// The arms do what the first-person ones do: a blow by the weapon's NPC group (a lockpick or probe swings as a
 		// one-handed weapon), a cast by its first effect's range, as NPCs do (npcCastSpell)

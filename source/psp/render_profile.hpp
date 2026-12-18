@@ -26,3 +26,8 @@ enum {
 };
 
 extern float g_pspRenderProfile[PSP_RP_COUNT];
+extern unsigned long long g_pspProfileTriangles, g_pspProfileDrawCalls;
+enum { PSP_PASS_CELL, PSP_PASS_NEIGHBOR, PSP_PASS_DISTANT, PSP_PASS_ACTORS, PSP_PASS_DOORS, PSP_PASS_EFFECTS,
+	PSP_PASS_DECALS, PSP_PASS_SEA, PSP_PASS_TRANSPARENT, PSP_PASS_OTHER, PSP_PASS_COUNT };
+extern unsigned long long g_pspProfilePassTris[PSP_PASS_COUNT], g_pspProfilePassDraws[PSP_PASS_COUNT];
+extern int g_pspProfilePass;

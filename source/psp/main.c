@@ -38,6 +38,8 @@ extern void pspCellRuntimeBeginLoad(void);
 extern int pspCellRuntimeWantsQuit(void);
 extern void pspCellRuntimeLogProfile(unsigned int frames);
 extern void pspCellRuntimeShutdown(void);
+extern void pspCellRuntimeRetire(void);
+extern void pspCellRuntimeAdaptView(float workMs, float frameMs);
 
 #ifndef MWPSP_DATA_ROOT
 #define MWPSP_DATA_ROOT "ms0:/PSP/GAME/MWPSP/data"
@@ -386,6 +388,7 @@ int main(void)
 		float frame_seconds = (float)frame_delta / 1000000.0f;
 		if (frame_seconds > 0.1f)
 			frame_seconds = 0.1f;
+		uint32_t update_us_this = 0;
 		if (cell_ready)
 		{
 			const uint32_t update_start = sceKernelGetSystemTimeLow();
@@ -395,6 +398,7 @@ int main(void)
 				break;
 			}
 			const uint32_t update_us = (uint32_t)(sceKernelGetSystemTimeLow() - update_start);
+			update_us_this = update_us;
 			update_total_us += update_us;
 			if (update_us > update_max_us) update_max_us = update_us;
 			if (pspCellRuntimeWantsQuit())
@@ -443,6 +447,8 @@ int main(void)
 		const uint32_t sync_us = (uint32_t)(sceKernelGetSystemTimeLow() - sync_start);
 		sync_total_us += sync_us;
 		if (sync_us > sync_max_us) sync_max_us = sync_us;
+		// GE finished this frame's list: pending linear frees (piece/texture changes) are now safe to return.
+		pspCellRuntimeRetire();
 		const uint32_t vblank_start = sceKernelGetSystemTimeLow();
 #if !defined(MWPSP_NO_VBLANK_WAIT)
 		sceDisplayWaitVblankStart();
@@ -468,6 +474,8 @@ int main(void)
 		const uint32_t frame_us = (uint32_t)(now - frame_start);
 		frame_total_us += frame_us;
 		if (frame_us > frame_max_us) frame_max_us = frame_us;
+		if (cell_ready)
+			pspCellRuntimeAdaptView((update_us_this + draw_us + sync_us) / 1000.0f, frame_us / 1000.0f);
 		if ((uint32_t)(now - last_report) >= 1000000U)
 		{
 #if !defined(MWPSP_CAPTURE_FRAME)

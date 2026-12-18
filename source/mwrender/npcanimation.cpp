@@ -63,7 +63,7 @@ void PlayerBody::rebuildWolf(World& w)
 	logf("playerbody: the werewolf, %d meshes on skeleton %d", (int)set.actors[0].meshes.size(), skel);
 }
 
-void PlayerBody::rebuild(World& w, bool weaponOut)
+void PlayerBody::rebuild(World& w, bool weaponOut, bool previewOnly)
 {
 	if (w.stats.werewolf)
 	{
@@ -165,6 +165,19 @@ void PlayerBody::rebuild(World& w, bool weaponOut)
 					glow[s.first] = w.game.enchantGlow(it.id);
 				}
 		}
+	// Character creation's race preview is a framed head-and-shoulders portrait (cell_runtime drawPspRace): the lower
+	// body and arms are outside the preview window. Loading only the visible slots saves most of the Memory Stick
+	// reads/texture loads on every race change; the full body is built again when third person is actually used
+	// (leaving the race screen in first person frees the preview body anyway).
+	if (previewOnly)
+	{
+		for (int s = 0; s < kSlotCount; ++s)
+		{
+			const bool kept = s == 0 || s == 1 || s == 2 || s == 3 || s == 13 || s == 14 || s == 23 || s == 24;
+			if (!kept)
+				part[s].clear();
+		}
+	}
 	// The weapon while it is out (the first-person piece of it rides the weapon bone either way). Equipped arrows and
 	// bolts are ammo, not the weapon (Session::playerWeaponItem): arrows ahead of a sword in the inventory put the arrow
 	// in the fist, a thin stick with its head out at the tip

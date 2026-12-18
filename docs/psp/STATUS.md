@@ -1,5 +1,63 @@
 # PSP port status
 
+## 2026-12-18 performance and race-preview pass (physical PSP-3000 log after the 8-12 FPS town report)
+
+Branch `psp/guard-band-clipping`. User report: crash after choosing race and walking toward the first house; low FPS on
+real hardware once outside; race changes take seconds. Hardware log copied to `/tmp/psp-logs-2026-12-18/` (run of
+`1e8526…`, 2026-12-18 12:18; 65,592 bytes, ends at tick 236.939 s while walking after `script controls: enabled by
+CharGenRaceNPC`, no shutdown/crash line). **L1 PASS, L2 PASS, L3 PASS for tested PPSSPP flows; L4/L5 pending on this build.**
+
+### Crash investigation (root cause still unconfirmed; PPSSPP did not reproduce)
+- PPSSPP route (`ext_m2_m9`, forced race Nord, then walk to the Census office) runs at 60 fps with 0 crashes; no
+  reproducible null/dangling pointer in the pickup or walking paths. The hardware log has no `CRASH:` because the
+  exception handler was removed (extra `ExceptionManagerForKernel` import rejected by firmware with `0x8002013C`).
+- **Likely memory pressure found and fixed:** `lockedLinearFree` on PSP queues GPU-safe frees in `s_pending`, but the
+  PSP main loop never called `linearRetire()` during play (only cell loads/shutdown). Race-preview cycling freed and
+  reloaded body pieces/textures, leaking all pending frees until the next cell transition; combined with 1,392 KiB
+  linear free on entering Seyda Neen this could exhaust linear memory. `main.c` now calls `pspCellRuntimeRetire()`
+  after every frame's `sceGuSync` (drains pending blocks safely once the GE is done). Not proven to be the crash cause.
+- **Minimap recenter hardening:** the CPU readback of the 128×128 4444 cache now uses the uncached EDRAM alias
+  `0x40000000 | (0x04000000 + kPspMinimapCacheVramOffset)` (the cached alias can return stale lines); each recenter and
+  a once-per-second `state: cell … feet … yaw … heap free …` line are logged (with a flush on recenter) so the next
+  hardware run shows the exact position/action before a fault. `linearRetire` + these breadcrumbs are the evidence path
+  for the remaining crash; no root cause is claimed until the next hardware log.
+- **Race preview memory/load fix:** `PlayerBody::rebuild(..., previewOnly=true)` now loads only the head-and-shoulders
+  slots visible in the framed race portrait (head, hair, neck, chest, upper arms, clavicles: 6-8 meshes / 6 pieces in
+  PPSSPP instead of 27 meshes / 21 pieces); the full body still builds for third person, and leaving the race screen in
+  first person frees the preview body as before. Screenshot `/tmp/race-preview.png` shows the preview complete in-frame.
+  Hardware timing pending (expected ~3x fewer `.fpm`/texture reads than the 3.3 s frame stalls).
+
+### Real hardware FPS root causes and changes
+- **Adaptive view/fog was never run on PSP.** `Session::adaptView()` exists (Old 3DS profile: frame-work view distance
+  auto, particle budget, frame cap) and `engine.cpp` calls it, but the PSP loop omitted it, so every exterior frame drew
+  the full 7168-unit fog view. `main.c` now calls `pspCellRuntimeAdaptView(update+draw+GE ms, frame ms)` once per frame.
+  PSP profile (`source/platform/console.cpp`): `viewScaleMax 0.55`, `viewScaleMin 0.25`, `detailScale 0.6`,
+  `actorViewLimit 3000`, `actorDetailScale 0.45`; `Session::adaptView` has a PSP third Auto tier (longest 0.55 →
+  middle 0.40 → shortest 0.25) when even the middle is under the 20 fps floor. Fog colours/ranges now scale with
+  `fogScale = viewNow() × weatherFogScale()` (as in `rendererDrawWorld`).
+- **Inherited batch visibility cutoffs were missing in the PSP renderer.** `CellBatch::maxDist` was parsed but ignored;
+  terrain decals (BATCH_DECAL) had no `kTerrainLayerDistance` (4000 × fogScale) cutoff; actor small-mesh detail skip
+  (`<60 tris` beyond `1800 × actorDetailScale`) was missing. Implemented in `source/psp/cell_renderer.cpp`:
+  `batch.maxDist × fogScale × detailScale`, decal 4000 × fogScale, shared-place cutoff scaled the same way, actor view
+  distance min(actorViewLimit, scaled fog), far small actor mesh skip, and a 2-pixel projected-radius cull for static
+  non-decal batches. `WorldView` carries `fogScale`; `setupFog` scales fog start/end and weather fog start.
+- **Measured culling in PPSSPP profile** (same route, submitted GE draw segments/triangles per frame; full geometry
+  before this pass was ~450 draws / 60k tris submitted after earlier caches): forced view 0.4 → **300 draws / 38,028
+  tris** (cell 208/26,373; neighbors 0; distant 2/384; actors 42/7,290; doors 8/752; decals 13/1,744; transparent
+  22/525). At view 0.55 ~45k tris; hardware expected to auto-drop from 0.55 to 0.40/0.25 under load. Hardware FPS not
+  yet measured; **L4/L5 NOT RUN**.
+- New profile-only counters/log: `profile submitted per frame: draws … triangles … (cell/neighbor/distant/actors/doors/
+  decals/transparent …)`; normal release logs `state:` once/sec.
+- Preserved prior renderer work (guard-band clipping, compact caches, direct GE actor layout, texture/draw state cache,
+  eye-relative transforms). No mechanics, theft/guard rules, quest conditions or asset formats were disabled.
+- **Staged/installed EBOOTs (2026-12-18, copied to `/tmp/mwpsp-psp-import/` and the SD card):**
+  - `build/psp/EBOOT.PBP` 2,584,800 bytes, sha256 `b92e0f3569b9eecc396847f795a0b9aec7105d1033fda4a2c46e71c7a923f90c`
+  - `build/psp-profile/EBOOT.PBP` 2,600,944 bytes, sha256 `c07b60917b59ccb41f0bfccfc99c742b2be6a848333abd00e9b6c64581384f6c`
+- **Verified host:** `psp_texture_profile.py` 6 OK, `psp_asset_manifest.py` 3 OK, `psp_render_audit_test.py` 2 OK,
+  `psp_guard_band.cpp` PASS, `psp_effect_render.cpp` PASS, `psp_uv_animation.cpp` PASS; release contains 0 verification
+  hook strings; strict `-Wall -Wextra -Werror` release+profile build PASS. **L4/L5 hardware test required** for crash,
+  FPS, race-change latency, audio underruns and transition latency.
+
 ## 2026-12-18 duties dialogue, pickup crash diagnostics, PSP-3000 hardware findings
 
 Follow-up to the guard-band hardware run (`/tmp/guard-hw18/boot.log`, `/tmp/guard-hw18/boot.previous.log`). Branch

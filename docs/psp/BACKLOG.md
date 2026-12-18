@@ -172,3 +172,13 @@ Now (`source/psp/cell_renderer.cpp`, `source/mwrender/animation.cpp`):
 - CI job for the PSP cross-build + asset-free checks (no game data).
 - Physical PSP L4/L5: boot, GE/VRAM, Memory Stick saves, audio, suspend/resume, 30-minute soak. **BLOCKED** (no hardware).
 - Reproducible 3DS baseline build (DEVKITARM absent here).
+
+## 2026-12-18 update (performance/race-preview pass)
+- DONE (PPSSPP verified, hardware pending): PSP adaptive fog/view distance now runs (`adaptView`, three tiers for PSP);
+  static batch `maxDist`, terrain-layer 4000 cutoff, actor detail mesh skip, apparent-size cull; per-frame `linearRetire`
+  stops race-preview piece/texture linear-memory accumulation; race preview loads head/shoulders slots only (6-8 meshes
+  instead of 27); minimap readback uses uncached EDRAM; release logs `state:` and minimap recenters.
+- OPEN: hardware-verify the remaining walking crash (next run's `state:`/`hud: minimap recenter` logs), and measure
+  hardware FPS/race-change/transition/audio after this build. Remaining perf levers if 20 fps is unmet: batch/UV-transform
+  merging, actor mesh draw merging, cell geometry LOD, texture-archive transition reads (18 s travel), music reader
+  track-wrap starvation (underruns after first track still present in the 2026-12-18 log despite 32 KiB stack).

@@ -23,6 +23,7 @@
 #include "platform/linear.hpp"
 #include "platform/render_types.hpp"
 #include "platform/psp_light.hpp"
+#include "platform/console.hpp"
 #include "psp/uv_animation.hpp"
 #include "psp/effect_render.hpp"
 #include "psp/render_profile.hpp"
@@ -30,6 +31,9 @@
 #include "psp/guard_band.hpp"
 
 float g_pspRenderProfile[PSP_RP_COUNT];
+unsigned long long g_pspProfileTriangles, g_pspProfileDrawCalls;
+unsigned long long g_pspProfilePassTris[PSP_PASS_COUNT], g_pspProfilePassDraws[PSP_PASS_COUNT];
+int g_pspProfilePass = PSP_PASS_OTHER;
 
 // Morrowind's water surface is a sequence of pictures the 3DS cycles at the game's water rate (art/water/waterNN.t3x).
 // The PSP package carries the same frames as PTX1 (tools/convert/waterframes.py); a scrolling batch whose texture is the
@@ -1058,6 +1062,10 @@ void drawClipped(const pspGuard::Vertex triangle[3])
 	sceGuDrawArray(GU_TRIANGLE_FAN, kFloatFormat, count, nullptr, out);
 #if defined(MWPSP_PROFILE)
 	++g_pspRenderProfile[PSP_RP_CLIPPED];
+	g_pspProfileTriangles += static_cast<unsigned long long>(count - 2);
+	++g_pspProfileDrawCalls;
+	g_pspProfilePassTris[g_pspProfilePass] += static_cast<unsigned long long>(count - 2);
+	++g_pspProfilePassDraws[g_pspProfilePass];
 #endif
 }
 
@@ -1069,6 +1077,12 @@ void drawIndexed(int format, const void* vertices, const unsigned short* indices
 		const unsigned int n = std::min(count, 65532u);
 		pspReserveDrawList(128);
 		sceGuDrawArray(GU_TRIANGLES, format | GU_INDEX_16BIT, n, indices, vertices);
+#if defined(MWPSP_PROFILE)
+		g_pspProfileTriangles += n / 3;
+		++g_pspProfileDrawCalls;
+		g_pspProfilePassTris[g_pspProfilePass] += n / 3;
+		++g_pspProfilePassDraws[g_pspProfilePass];
+#endif
 		count -= n;
 		indices += n;
 	}
@@ -1408,10 +1422,11 @@ struct WorldView
 	const RenderCamera& camera;
 	float planes[5][3];
 	float farPlane;
+	float fogScale;
 	int minCell[2], maxCell[2];
 
-	WorldView(const RenderCamera& camera, float farPlane)
-		: camera(camera), farPlane(farPlane)
+	WorldView(const RenderCamera& camera, float farPlane, float fogScale)
+		: camera(camera), farPlane(farPlane), fogScale(fogScale)
 	{
 		const float right[3] = { s_view.right.x, s_view.right.y, s_view.right.z };
 		const float up[3] = { s_view.up.x, s_view.up.y, s_view.up.z };
@@ -1452,11 +1467,25 @@ struct WorldView
 	}
 };
 
+bool withinMaxDist(const float bmin[3], const float bmax[3], const RenderCamera& camera, float maxDist)
+{
+	if (!(maxDist > 0.0f))
+		return true;
+	float d2 = 0.0f;
+	for (int k = 0; k < 3; ++k)
+	{
+		const float p = camera.pos[k];
+		const float d = std::max(bmin[k] - p, std::max(p - bmax[k], 0.0f));
+		d2 += d * d;
+	}
+	return d2 <= maxDist * maxDist;
+}
+
 int drawCellGeometry(const Cell& cell, const WorldView& view, const World* world, bool decals)
 {
 	int draws = 0;
 	const bool ordered = !decals && cell.drawOrder.size() == cell.batches.size();
-	const float fogLimit = cell.fogEnd > 0.0f ? cell.fogEnd + 512.0f : 0.0f;
+	const float fogLimit = cell.fogEnd > 0.0f ? cell.fogEnd * view.fogScale + 512.0f : 0.0f;
 	const CellCache* cache = findCellCache(cell);
 	auto visibleBatch = [&](const CellBatch& batch) -> bool {
 #if MWPSP_NO_TERRAIN
@@ -1465,9 +1494,34 @@ int drawCellGeometry(const Cell& cell, const WorldView& view, const World* world
 			&& cell.textureNames[batch.tex].compare(0, 6, "tx_bc_") == 0)
 			return false;
 #endif
+		if (bool(batch.flags & BATCH_DECAL) != decals)
+			return false;
+		// The inherited renderer's clutter cutoff and terrain-layer distance, scaled with the adaptive view
+		// (renderingmanager.cpp: maxDist * fogScale * detailScale; decals: kTerrainLayerDistance * fogScale).
+		float maxDist = (batch.flags & BATCH_DECAL) ? 4000.0f * view.fogScale
+			: batch.maxDist * view.fogScale * g_profile.detailScale;
+		if (!withinMaxDist(batch.bmin, batch.bmax, view.camera, maxDist))
+			return false;
+		// PSP GE is triangle/state bound: drop untextured-size clutter whose projected radius is under two pixels
+		// (the 3DS relies on the converter's size tiers; many small pieces here have no tier, especially interiors).
+		if (decals == bool(batch.flags & BATCH_DECAL) && !(batch.flags & BATCH_DECAL))
+		{
+			const float dx = (batch.bmax[0] - batch.bmin[0]) * 0.5f;
+			const float dy = (batch.bmax[1] - batch.bmin[1]) * 0.5f;
+			const float dz = (batch.bmax[2] - batch.bmin[2]) * 0.5f;
+			const float radius = std::sqrt(dx * dx + dy * dy + dz * dz);
+			const float cx = (batch.bmin[0] + batch.bmax[0]) * 0.5f - view.camera.pos[0];
+			const float cy = (batch.bmin[1] + batch.bmax[1]) * 0.5f - view.camera.pos[1];
+			const float cz = (batch.bmin[2] + batch.bmax[2]) * 0.5f - view.camera.pos[2];
+			const float dist2 = cx * cx + cy * cy + cz * cz;
+			const float minPixels = 2.0f;
+			const float fovScale = s_view.slopeY > 0.01f ? s_view.slopeY : 0.577f;
+			if (dist2 > 1.0f && radius * 136.0f < minPixels * std::sqrt(dist2) * fovScale)
+				return false;
+		}
 		// GU fog uses forward depth, like MW3DS boxVisible. Radial distance
 		// dropped still-visible geometry at the corners of the widescreen view.
-		return bool(batch.flags & BATCH_DECAL) == decals && view.visible(batch.bmin, batch.bmax, fogLimit);
+		return view.visible(batch.bmin, batch.bmax, fogLimit);
 	};
 	// Walk once. Terrain layers have cumulative alpha weights and must stay
 	// in package order even when only some fit in the compact cache.
@@ -1528,18 +1582,9 @@ int drawCellGeometry(const Cell& cell, const WorldView& view, const World* world
 			&& (static_cast<size_t>(place.ref) >= world->refs.size()
 				|| world->refs[place.ref].at >= 0 || !world->refs[place.ref].visible()))
 			continue;
-		if (place.maxDist > 0.0f)
-		{
-			float d2 = 0.0f;
-			for (int k = 0; k < 3; ++k)
-			{
-				const float p = view.camera.pos[k];
-				const float distance = std::max(place.bmin[k] - p, std::max(p - place.bmax[k], 0.0f));
-				d2 += distance * distance;
-			}
-			if (d2 > place.maxDist * place.maxDist)
-				continue;
-		}
+		const float placeMaxDist = place.maxDist * view.fogScale * g_profile.detailScale;
+		if (!withinMaxDist(place.bmin, place.bmax, view.camera, placeMaxDist))
+			continue;
 		const SharedModel& model = cell.models[place.model];
 		if (!model.colors || model.numVerts == 0)
 			continue;
@@ -2052,7 +2097,9 @@ bool drawActors(World& world, const RenderCamera& camera, const WorldView& view,
 		logf("actor mesh budget: %d meshes, %d verts, %d indices", meshes, verts, indices);
 	}
 #endif
-	constexpr float actorDistance = 4000.0f;
+	float actorDistance = g_profile.actorViewLimit > 0.0f ? g_profile.actorViewLimit : 4000.0f;
+	if (world.current >= 0 && world.here().fogEnd > 0.0f)
+		actorDistance = std::min(actorDistance, world.here().fogEnd * view.fogScale);
 	const float actorDistance2 = actorDistance * actorDistance;
 	for (LoadedCell* loaded : world.loaded)
 	{
@@ -2075,6 +2122,8 @@ bool drawActors(World& world, const RenderCamera& camera, const WorldView& view,
 				if (!view.visible(lo, hi))
 					continue;
 			}
+			const bool far = dx * dx + dy * dy
+				> (1800.0f * g_profile.actorDetailScale) * (1800.0f * g_profile.actorDetailScale);
 			if (!actor.deformed || actor.skinSerial != actor.poseSerial || actor.frozen)
 			{
 				std::uint32_t since = profNow();
@@ -2085,6 +2134,9 @@ bool drawActors(World& world, const RenderCamera& camera, const WorldView& view,
 			for (ActorMesh& mesh : actor.meshes)
 			{
 				if (((mesh.flags & ACTOR_MESH_WEAPON) && !actor.showWeapon) || !actorMeshShown(actor, mesh))
+					continue;
+				// The inherited renderer drops meshes under 60 triangles past the detail distance (rings, belts, hair)
+				if (far && mesh.numIndices < 60 * 3)
 					continue;
 				float transform[12];
 				actorMeshMatrix(actor, mesh, transform);
@@ -2561,17 +2613,17 @@ bool drawEffectMeshes(const Cell& cell, Session& session, const RenderCamera& ca
 	return true;
 }
 
-void setupFog(const Cell& cell, const World* world, const RenderCamera& camera, float farPlane)
+void setupFog(const Cell& cell, const World* world, const RenderCamera& camera, float farPlane, float fogScale)
 {
 	sceGuDisable(GU_FOG);
 	const bool underwater = world && world->underWater(camera.pos[2]);
 	if (cell.fogEnd <= 0.0f && !underwater)
 		return;
-	float end = cell.fogEnd > 0.0f ? std::min(cell.fogEnd, farPlane) : farPlane;
-	float start = std::min(cell.fogStart, end);
+	float end = cell.fogEnd > 0.0f ? std::min(cell.fogEnd * fogScale, farPlane) : farPlane;
+	float start = std::min(cell.fogStart * fogScale, end);
 	const bool weather = world && world->game.hasWeather && cell.underSky();
 	if (weather && world->weatherFogStart() > -1.5f)
-		start = std::min(end, 7168.0f) * world->weatherFogStart();
+		start = std::min(end, 7168.0f * fogScale) * world->weatherFogStart();
 	if (underwater)
 		start = end * (1.0f - world->underwaterFog());
 	start = fminf(start, end - 1.0f);
@@ -2685,7 +2737,13 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	s_eye = { camera.pos[0], camera.pos[1], camera.pos[2] };
 	s_view.setup(camera.yaw, camera.pitch, std::tan(fovDegrees * (GU_PI / 360.0f)), nearPlane);
 	s_worldPass = true;
-	const WorldView view(camera, farPlane);
+	float fogScale = 1.0f;
+	if (session && world && cell.underSky())
+	{
+		const float view = session->viewNow();
+		fogScale = (view > 0.05f ? view : 1.0f) * world->weatherFogScale();
+	}
+	const WorldView view(camera, farPlane, fogScale);
 	ScePspFVector3 eye = {};
 	ScePspFVector3 target = { s_view.forward.x, s_view.forward.y, s_view.forward.z };
 	ScePspFVector3 up = { 0.0f, 0.0f, 1.0f };
@@ -2715,7 +2773,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	if (world && world->current >= 0 && !drawSky(cell, *world, camera))
 		return -1;
 #endif
-	setupFog(cell, world, camera, farPlane);
+	setupFog(cell, world, camera, farPlane, fogScale);
 	// One line per cell: how many of its textures are actually bound. A cell drawn white in vertex colours shows here
 	// as 0/N even when the cell record was loaded, which separates a texture-load/budget problem from a GE problem.
 	{
@@ -2734,6 +2792,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	}
 	profAdd(PSP_RP_SETUP, since);
 	const bool exterior = world && !(cell.flags & CELL_INTERIOR);
+	g_pspProfilePass = PSP_PASS_CELL;
 	int draws = drawCellGeometry(cell, view, world, false);
 	if (draws < 0)
 		return -1;
@@ -2743,6 +2802,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 		{
 			if (!loaded || &loaded->cell == &cell || (loaded->cell.flags & CELL_INTERIOR))
 				continue;
+			g_pspProfilePass = PSP_PASS_NEIGHBOR;
 			const int neighborDraws = drawCellGeometry(loaded->cell, view, world, false);
 			if (neighborDraws < 0)
 				return -1;
@@ -2772,6 +2832,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 		}
 	}
 #endif
+	g_pspProfilePass = PSP_PASS_DISTANT;
 	const int distantDraws = exterior ? drawExteriorFallback(cell, *world, view, false) : 0;
 #endif
 	if (distantDraws < 0)
@@ -2779,12 +2840,16 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	draws += distantDraws;
 	profAdd(PSP_RP_SHARED, since);
 
+	g_pspProfilePass = PSP_PASS_ACTORS;
 	if (world && !drawActors(*world, camera, view, playerBody))
 		return -1;
 	profAdd(PSP_RP_ACTORS, since);
-	if (world && !drawDoors(*world, camera))
+	const float worldFogLimit = cell.fogEnd > 0.0f ? cell.fogEnd * fogScale + 512.0f : 7168.0f;
+	g_pspProfilePass = PSP_PASS_DOORS;
+	if (world && !drawDoors(*world, camera, std::min(7168.0f, worldFogLimit)))
 		return -1;
 	profAdd(PSP_RP_DOORS, since);
+	g_pspProfilePass = PSP_PASS_EFFECTS;
 	if (session && !drawEffectMeshes(cell, *session, camera))
 		return -1;
 	profAdd(PSP_RP_EFFECTS, since);
@@ -2798,6 +2863,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 #if MWPSP_NO_DECALS
 	const int decals = 0;
 #else
+	g_pspProfilePass = PSP_PASS_DECALS;
 	const int decals = drawCellGeometry(cell, view, world, true);
 #endif
 	if (decals < 0)
@@ -2820,6 +2886,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 #if !MWPSP_NO_DECALS
 	sceGuDepthOffset(0);
 #endif
+	g_pspProfilePass = PSP_PASS_SEA;
 	const int seaDraws = exterior ? drawExteriorFallback(cell, *world, view, true) : 0;
 	if (seaDraws < 0)
 		return -1;
@@ -2834,6 +2901,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	}
 #endif
 #if !MWPSP_NO_TRANSPARENT
+	g_pspProfilePass = PSP_PASS_TRANSPARENT;
 	if (!drawTransparentQueue())
 		return -1;
 #endif
@@ -2849,6 +2917,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	sceGuEnable(GU_CLIP_PLANES);
 	invalidateGuState();
 	s_worldPass = false;
+	g_pspProfilePass = PSP_PASS_OTHER;
 	profAdd(PSP_RP_TAIL, since);
 	return draws;
 }

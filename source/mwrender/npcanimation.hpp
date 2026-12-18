@@ -67,7 +67,7 @@ struct PlayerBody
 	bool wolf = false;                            // in wolf form: the werewolf's own model (rebuildWolf), its textures the cell's
 	int wolfCell = -1;                            // ... built in this cell
 
-	void rebuild(World& w, bool weaponOut);
+	void rebuild(World& w, bool weaponOut, bool previewOnly = false);
 	void rebuildWolf(World& w);      // (re)dress when race, head, hair or equipment changed
 	// Animation from what the player does; place at feet, facing yaw
 	void update(World& w, float dt, float speed, bool swimming, bool sneaking, bool weaponOut, const BodyAct& act);

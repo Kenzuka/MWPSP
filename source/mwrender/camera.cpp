@@ -288,6 +288,52 @@ void Session::adaptView(float workMs, float frameMs)
 		return;
 	float fps = viewWindowFrames * 1000.0f / viewWindowMs, secs = viewWindowMs / 1000.0f;
 	viewWindowMs = 0.0f, viewWindowFrames = 0;
+#if defined(PSP)
+	// The PSP GE is slower than the Old 3DS GPU: keep the inherited longest/middle views and add the shortest
+	// (viewScaleMin) tier when even the middle runs under the 20 fps floor, rather than accepting 8-12 fps in town.
+	const float low = g_profile.viewScaleMin;
+	if (viewScale > mid + 0.001f)
+	{
+		viewScale = viewDrawn = high;
+		viewHighFor += secs;
+		if (viewHighFor >= kHighHolds)
+			viewRetryWait = 1.0f;
+		if (fps < g_profile.viewFloorFps)
+		{
+			viewScale = viewDrawn = mid;
+			viewRetryIn = viewRetryWait;
+			logf("view: Auto at the middle view (%.1f fps), the longest tried again in %.0f s", fps, viewRetryIn);
+			viewRetryWait = fminf(kRetryWaitMax, viewRetryWait * 2.0f);
+			viewHighFor = 0.0f;
+		}
+	}
+	else if (viewScale > low + 0.001f)
+	{
+		if (fps < g_profile.viewFloorFps)
+		{
+			viewScale = viewDrawn = low;
+			viewRetryIn = viewRetryWait;
+			logf("view: Auto at the shortest view (%.1f fps at the middle), the middle tried again in %.0f s",
+				fps, viewRetryIn);
+			viewRetryWait = fminf(kRetryWaitMax, viewRetryWait * 2.0f);
+			viewHighFor = 0.0f;
+		}
+		else if ((viewRetryIn -= secs) <= 0.0f)
+		{
+			viewScale = viewDrawn = high;
+			viewHighFor = 0.0f;
+			logf("view: Auto at the longest view (%.1f fps at the middle)", fps);
+		}
+		else
+			viewScale = viewDrawn = mid;
+	}
+	else if (fps >= g_profile.viewFloorFps + 1.0f)
+	{
+		viewScale = viewDrawn = mid;
+		viewRetryIn = viewRetryWait;
+		logf("view: Auto at the middle view from the shortest (%.1f fps)", fps);
+	}
+#else
 	if (viewScale > mid + 0.001f)
 	{
 		viewScale = viewDrawn = high;
@@ -311,4 +357,5 @@ void Session::adaptView(float workMs, float frameMs)
 	}
 	else
 		viewScale = viewDrawn = mid;
+#endif
 }

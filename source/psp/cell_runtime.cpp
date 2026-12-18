@@ -40,6 +40,7 @@ extern "C" { extern unsigned long long g_pspDrawListFlushes; }
 #include "platform/audio_psp.hpp"
 
 #include "platform/psp_memory.h"
+#include <malloc.h>
 #include <pspgu.h>
 #include <pspctrl.h>
 #include <pspkernel.h>
@@ -5255,8 +5256,10 @@ void pspRefreshMinimapCache(World& world)
 	// Finish the previous frame's render: the framebuffer target has been swapped out and its pixels are in VRAM.
 	if (s_minimapCachePending)
 	{
+		// CPU reads of EDRAM use the uncached shortcut (0x40000000 | sceGeEdramGetAddr() + offset; the GE buffers
+		// use offsets relative to EDRAM start). The cached alias can hand back stale lines.
 		const volatile std::uint32_t* vram =
-			(const volatile std::uint32_t*)(0x04000000u + kPspMinimapCacheVramOffset);
+			(const volatile std::uint32_t*)(0x40000000u | (0x04000000u + kPspMinimapCacheVramOffset));
 		std::uint32_t* pixels = reinterpret_cast<std::uint32_t*>(s_minimapCachePixels);
 		const int words = kPspMinimapCacheSize * kPspMinimapCacheSize / 2;
 		for (int i = 0; i < words; ++i)
@@ -5305,6 +5308,9 @@ void pspRefreshMinimapCache(World& world)
 	// Snap the anchor to a slack-sized grid: crossing the threshold re-centres once, not on every step.
 	s_minimapPendingX = std::floor(px / s_minimapCacheSlack) * s_minimapCacheSlack;
 	s_minimapPendingY = std::floor(py / s_minimapCacheSlack) * s_minimapCacheSlack;
+	logf("hud: minimap recenter at %.0f %.0f (player %.0f %.0f)", (double)s_minimapPendingX,
+		(double)s_minimapPendingY, (double)px, (double)py);
+	logFlush();
 	// The cache render reuses the frame geometry arena's dynamic part and draws into a different GE render target:
 	// finish the scene/earlier HUD list first, then sync after it before the arena is reused.
 	pspFlushDrawList();
@@ -6666,6 +6672,11 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	if ((uint32_t)(audioReportNow - s_audioReportAt) >= 1000000U)
 	{
 		logf("audio: streamed playback underruns=%lu", static_cast<unsigned long>(pspAudioStreamUnderruns()));
+		if (s_loaded && s_session.w.current >= 0 && static_cast<size_t>(s_session.w.current) < s_session.w.cells.size())
+			logf("state: cell %s feet %.0f %.0f %.0f yaw %.2f heap free %u KB",
+				s_session.w.cellName().c_str(), (double)s_session.w.player.feet[0],
+				(double)s_session.w.player.feet[1], (double)s_session.w.player.feet[2],
+				(double)s_session.w.player.yaw, static_cast<unsigned>(mallinfo().fordblks / 1024));
 		s_audioReportAt = audioReportNow;
 	}
 	if (s_session.screen == SCR_AUDIO || s_session.screen == SCR_LOOK)
@@ -8606,6 +8617,19 @@ extern "C" void pspCellRuntimeLogProfile(unsigned int frames)
 		(double)g_pspDrawListFlushes / n);
 	logf("profile guard triangles per frame: checked %.0f clipped %.0f culled %.0f",
 		rp[PSP_RP_CHECKED] / n, rp[PSP_RP_CLIPPED] / n, rp[PSP_RP_CULLED] / n);
+	logf("profile submitted per frame: draws %lu triangles %lu (cell %lu/%lu neighbor %lu/%lu distant %lu/%lu actors %lu/%lu doors %lu/%lu decals %lu/%lu transparent %lu/%lu)",
+		static_cast<unsigned long>(g_pspProfileDrawCalls / frames), static_cast<unsigned long>(g_pspProfileTriangles / frames),
+		static_cast<unsigned long>(g_pspProfilePassDraws[PSP_PASS_CELL] / frames), static_cast<unsigned long>(g_pspProfilePassTris[PSP_PASS_CELL] / frames),
+		static_cast<unsigned long>(g_pspProfilePassDraws[PSP_PASS_NEIGHBOR] / frames), static_cast<unsigned long>(g_pspProfilePassTris[PSP_PASS_NEIGHBOR] / frames),
+		static_cast<unsigned long>(g_pspProfilePassDraws[PSP_PASS_DISTANT] / frames), static_cast<unsigned long>(g_pspProfilePassTris[PSP_PASS_DISTANT] / frames),
+		static_cast<unsigned long>(g_pspProfilePassDraws[PSP_PASS_ACTORS] / frames), static_cast<unsigned long>(g_pspProfilePassTris[PSP_PASS_ACTORS] / frames),
+		static_cast<unsigned long>(g_pspProfilePassDraws[PSP_PASS_DOORS] / frames), static_cast<unsigned long>(g_pspProfilePassTris[PSP_PASS_DOORS] / frames),
+		static_cast<unsigned long>(g_pspProfilePassDraws[PSP_PASS_DECALS] / frames), static_cast<unsigned long>(g_pspProfilePassTris[PSP_PASS_DECALS] / frames),
+		static_cast<unsigned long>(g_pspProfilePassDraws[PSP_PASS_TRANSPARENT] / frames), static_cast<unsigned long>(g_pspProfilePassTris[PSP_PASS_TRANSPARENT] / frames));
+	memset(g_pspProfilePassDraws, 0, sizeof(g_pspProfilePassDraws));
+	memset(g_pspProfilePassTris, 0, sizeof(g_pspProfilePassTris));
+	g_pspProfileTriangles = 0;
+	g_pspProfileDrawCalls = 0;
 	g_pspDrawListFlushes = 0;
 	// (how hard the physics asked the collision grid: floors, rays and the triangles both of them looked at)
 	logf("profile collision per frame: triangles %lu floors %d rays %d steps %d",
@@ -8834,6 +8858,21 @@ extern "C" int pspCellRuntimeDraw(void)
 			drawPspHud(world);
 	}
 	return draws;
+}
+
+// Called by main.c after each frame's GE sync: pending GPU-freed linear blocks (race-piece changes, texture frees)
+// can now be returned to the heap instead of accumulating until the next cell load.
+extern "C" void pspCellRuntimeRetire(void)
+{
+	linearRetire();
+}
+
+// Called by main.c once per frame after measuring update/draw/GE: drives the inherited adaptive view distance
+// (Session::adaptView) and particle budget, which the 3DS engine loop calls but the PSP loop had omitted.
+extern "C" void pspCellRuntimeAdaptView(float workMs, float frameMs)
+{
+	if (s_loaded)
+		s_session.adaptView(workMs, frameMs);
 }
 
 extern "C" void pspCellRuntimeShutdown(void)

@@ -68,6 +68,15 @@ void consoleProfileInit(bool new3ds, size_t heapBytes)
 	// The 128-texel town cell needs 4,844 KB; the heap could give 7,568 KB after geometry and actors)
 	p.soundCacheBytes = 1024u << 10;  // (sea ambience 611 KB + a voice line 200-250 KB: 256 KB refused both)
 #endif
+	// PSP: the GE is triangle/state bound at 333 MHz and the Memory Stick is slower than the 3DS SD card. Keep the
+	// inherited detail tiers and adaptive view, but start them a little shorter and shrink clutter/people sooner.
+#if defined(PSP)
+	p.viewScaleMin = 0.25f;
+	p.viewScaleMax = 0.55f;       // longest 55% of the fog view; Auto drops to the 40% middle view under load
+	p.detailScale = 0.6f;
+	p.actorViewLimit = 3000.0f;
+	p.actorDetailScale = 0.45f;
+#endif
 	p.cleanAtDoors = p.smallHeap;
 	p.streamWaitsForBlock = p.smallHeap;
 	// (the 3DS's figure: a cell takes 1 to 3 MB of linear memory and its read's transients besides)
