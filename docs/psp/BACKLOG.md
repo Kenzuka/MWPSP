@@ -19,17 +19,15 @@ default level.
 - **Acceptance:** full-game package loads/travels without OOM; all main quest chapters and representative side quests
   are traversable; object/NPC/dialogue/journal counts reconcile against ESM; audit clean on every cell.
 
-### P0-C Dynamic sky and dynamic lights — OPEN (stubs)
-`Session::updateSky`/`updateLights` in `source/psp/session_platform_services.cpp` are explicit stubs. Current PSP draws
-converted static sky cells only; no moving sun/moon/stars/clouds, no carried lights or per-actor dynamic light tints.
-- **Art:** `out/world/tex/` already contains `tx_sun_05`, `tx_sun_flash_grey_05`, `tx_masser_*`, `tx_secunda_*`,
-  `tx_mooncircle_*`, `tx_stars*`, weather cloud textures (`tx_sky_*`, `tx_ash_cloud`, `tx_blight_cloud`).
-- **Work:** reuse the math in 3DS `sky.cpp` (sun arc, moon phases/paths, star fade, cloud blending, `weatherColour`,
-  `stormDirection`) and render through PSP GU with appropriate blend/additive/depth state; implement dynamic carried
-  light attenuation/tints without changing shared gameplay rules; update sky bodies when weather/time changes.
-- **Acceptance:** PPSSPP captures at sunrise/day/sunset/night + weather transition match reference layout/colour
-  ordering; carried torch/light changes nearby geometry tint/blending; profile cost measured; feature flag/log if any
-  source art is missing.
+### P0-C Dynamic carried/actor lights — OPEN (dynamic sky done)
+Dynamic sun/moons/stars/weather clouds now render in the PSP sky pass (see STATUS). `Session::updateLights()` is still a
+stub: carried torches/lamps and nearby lights do not tint nearby geometry/actors at runtime, and player Night-Eye
+lighting is not applied as a world light.
+- **Work:** implement dynamic point-light contribution for nearby static/terrain/actor geometry (respecting the cached
+  vertex format/lighting cost; measure on hardware) and the shared `updateLights` semantics (equipped light radius/
+  colour, world light refs, Night Eye). Preserve static light cache or rebuild only affected cells.
+- **Acceptance:** PPSSPP capture/log of torch/equipped-light flicker on nearby surfaces + actor tint and Night Eye;
+  no visual regression in day/night; frame cost profiled.
 
 ### P0-D Enchantment caustics — OPEN
 `source/mwstate/statemanagerimp.cpp` logs that enchantment caustics are unavailable on PSP. Converted caustic frames
@@ -105,9 +103,9 @@ Bloodmoon conversion to verify. Preserve the explicit missing-art log/skip behav
 
 ### P2-G Default package heap headroom — PARTIAL
 Streaming long ambient loops freed ~822 KB: default `out/world` now reports ~864 KB linear free after two cells on
-`ext_m2_m9` (`sounds 44 KB`), the original `ui/menu.ptx` atlas loads, save/load/weather work, and open-menu theme-copy
-crash is gone (theme referenced, HUD/icon textures trimmed and reloaded lazily). Still short of a comfortable
-hardware reserve and far short of full-world ESM/NPC streaming (~6 MB game tables + cells/textures).
+`ext_m2_m9` clear (`sounds 44 KB`; ~752–800 KB with dynamic sky textures), the original `ui/menu.ptx` atlas loads,
+save/load/weather work, and open-menu theme-copy crash is gone. Still short of a comfortable hardware reserve and far
+short of full-world ESM/NPC streaming (~6 MB game tables + cells/textures).
 - **Work:** reclaim/stream enough resident data (cell/object caches, distant stats, adaptive load policies) for a safe
   reserve on physical PSP; do not silently drop gameplay/quest state. Weather art lazy-load first-frame hitch and
   dynamic sky/caustics still need headroom budgeting.

@@ -55,6 +55,18 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (was 32–64 KB). The 131 KB original `ui/menu.ptx` atlas now loads (`ui: original menu buttons 256x256 ... (7 pieces)`,
   `menu: game menu opened ... original art buttons`, `/tmp/menu-loop-original.png`); HUD/icon cache still trims on menu
   open and reloads on resume. Music/weather underrun logs stayed 0 in sampled runs.
+- Dynamic sky (`88f2590`): `source/psp/cell_renderer.cpp` now computes and draws the 3DS/OpenMW sun arc, glare,
+  star dome (night fade), both moons (rise increments, phases, axis offset, fade angles, disk + phase picture,
+  Secunda script colour) and the current/next weather cloud picture blended on the converted cloud dome. Sky textures
+  are owned per slot (`tex.pak`/sharded fallback), released when time/weather no longer uses them (peak 6–7 loaded,
+  ~64–112 KB). `Session::updateSky` no longer logs dynamic sky as unavailable. PPSSPP `ext_m2_m9` with
+  `mwpsp-force-hour.txt`:
+  - noon Clear: `sky: texture tx_sun_05.ptx / tx_sky_clear.ptx / tx_sun_flash_grey_05.ptx loaded`, 800 KB free,
+    `/tmp/sky-noon.png`;
+  - midnight Clear: `tx_stars.ptx`, `tx_mooncircle_full_m.ptx`, `tx_masser_full.ptx`,
+    `tx_mooncircle_full_s.ptx`, `tx_secunda_full.ptx`, `tx_sky_clear.ptx` loaded, 752 KB free;
+  - noon Cloudy: `tx_sky_cloudy.ptx` loaded (dynamic cloud override path), 800 KB free.
+  - `psp_render_audit.py --data out/world --log ... --expect-sky`: `NO ISSUES FOUND`.
 - Save/load dialog and low-memory save (PPSSPP `mwpsp-force-play` scripted route on `ext_m2_m9`):
   - Game menu → Save opens a modal confirmation (`Save game?` / Yes-No, original thick frame + button badges); Yes writes
     a save through the PSP streaming path with zlib state from the arena when the heap is fragmented. Evidence:
@@ -75,10 +87,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,610,988 bytes, sha256
-  `9990a264509ab1264fe56362b00b902438a392996ccaa8a31c00b7d4cd6a8e6e`
-- `EBOOT-profile.PBP`: 2,626,812 bytes, sha256
-  `24db19978b88cc02dfb745a5b568eca0d6de76cfc819fcf4841e996495465671`
+- `EBOOT.PBP`: 2,621,276 bytes, sha256
+  `dedd036813ba1e34c15f9b55324f04502678a29001bbdf6f503816a65f09739a`
+- `EBOOT-profile.PBP`: 2,637,276 bytes, sha256
+  `d2a9152aaf2581e2ea763afbc8d47e34e6be806f6168711592c293299df96a75`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
@@ -129,8 +141,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   and `host0:/mwpsp-force-*.txt` are compiled out of release. Check the release EBOOT has zero hook strings before
   staging.
 - **Full game gap:** full island (2,538 cells, 11,927 objects, 2,675 NPCs, all 2,358 dialogue topics) is not yet
-  converted/loadable; dynamic sky/sun/moon/stars/clouds, carried/per-actor dynamic lights, enchantment caustics,
-  werewolf view/claw, full GUI window chrome and remaining quests/interiors outside the default package are open.
-  See [BACKLOG.md](BACKLOG.md).
+  converted/loadable; carried/per-actor dynamic lights, enchantment caustics, werewolf view/claw, full GUI window
+  chrome and remaining quests/interiors outside the default package are open. See [BACKLOG.md](BACKLOG.md).
 - **L4/L5** remain explicitly set aside until physical hardware is available; never infer hardware timings from
   PPSSPP.

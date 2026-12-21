@@ -111,9 +111,11 @@ Optional AUTOINPUT hooks (never release): `mwpsp-force-screen.txt` (`race`, `sta
 `scroll`, `enchant`, `spellmake`), `mwpsp-force-door.txt`, `mwpsp-force-mapnote.txt`, `mwpsp-force-hudfx.txt`,
 `mwpsp-force-play.txt`, `mwpsp-force-skipchargen.txt`, `mwpsp-force-weather.txt` (`Clear`, `Cloudy`, `Foggy`,
 `Overcast`, `Rain`, `Thunderstorm`/`thunder`, `Ashstorm`/`ash`, `Blight`, `Snow`, `Blizzard`, or REGN index `0..9`;
-AUTOINPUT only, forces the weather each frame for precipitation captures). Audit weather runs with
-`--expect-weather` (requires `weather: precipitation ...` and a loaded weather particle texture line). The latest
-default-package Rain/Ashstorm captures were verified with `--expect-weather` and `RENDER AUDIT: NO ISSUES FOUND`.
+AUTOINPUT only, forces the weather each frame for precipitation/sky captures), `mwpsp-force-hour.txt` (game hour
+`0..24`, AUTOINPUT only; forces day/night for dynamic-sky captures). Audit weather runs with `--expect-weather`
+(requires `weather: precipitation ...` and a loaded weather particle texture line); audit sky runs with `--expect-sky`
+(requires a loaded `sky: texture tx_... loaded` line). Rain/Ashstorm and noon/midnight/Cloudy sky runs were verified
+with those flags and `RENDER AUDIT: NO ISSUES FOUND`.
 
 ## Host tests
 
