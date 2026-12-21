@@ -1350,6 +1350,13 @@ void pspFrame(const char* style, float x, float y, float w, float h)
 	sceGuDisable(GU_BLEND);
 }
 
+// A service/inventory/journal window: the dark panel inside the original menu_thick_border 9-slice frame.
+void pspDialogPanel()
+{
+	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
+	pspFrame("menu_thick_border", 28.0f, 18.0f, 424.0f, 242.0f);
+}
+
 // Keep the original font/frame textures only while a menu or message is up: the town cell needs the bytes back
 // the moment play resumes.
 void pspUiThemeTick()
@@ -3825,8 +3832,7 @@ void drawPspBarter(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspDialogPanel();
 	uiText(merchant.c_str(), 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	uiText(session.barterSell ? "SELL  (L/R BUY)" : "BUY  (L/R SELL)", 46.0f, 52.0f,
 		GU_RGBA(255, 242, 211, 255));
@@ -4068,8 +4074,7 @@ void drawPspPersuade(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspDialogPanel();
 	uiText("PERSUASION", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	const std::string disposition = "DISPOSITION " + std::to_string(session.w.disposition(session.dlg.ref));
 	uiText(disposition.c_str(), 280.0f, 35.0f, GU_RGBA(205, 184, 145, 255));
@@ -4100,8 +4105,7 @@ void drawPspSpellShop(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspDialogPanel();
 	uiText("SPELLS", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	char gold[32];
 	snprintf(gold, sizeof(gold), "GOLD %d", session.w.itemCount("gold_001"));
@@ -4143,8 +4147,7 @@ void drawPspTraining(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspDialogPanel();
 	uiText("TRAINING", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	char gold[32];
 	snprintf(gold, sizeof(gold), "GOLD %d", session.w.itemCount("gold_001"));
@@ -4188,8 +4191,7 @@ void drawPspRepair(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspDialogPanel();
 	if (session.repairRef >= 0)
 		uiText("SMITH REPAIR", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	else
@@ -4509,8 +4511,7 @@ void drawPspContainer(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspDialogPanel();
 	uiText(title.c_str(), 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	if (canPut)
 	{
@@ -4574,8 +4575,7 @@ void drawPspInventory(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspDialogPanel();
 	uiText("INVENTORY", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	static const char* const tabKeys[5] = { "salltab", "sweapontab", "sappareltab", "smagictab", "smisctab" };
 	static const char* const tabNames[5] = { "All", "Weapon", "Apparel", "Magic", "Misc" };
@@ -4664,8 +4664,7 @@ void drawPspAlchemy(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspDialogPanel();
 	uiText("ALCHEMY", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	uiText("INGREDIENTS", 46.0f, 54.0f, s_alchemyPane == 0 ? GU_RGBA(255,242,211,255) : GU_RGBA(205,184,145,255));
 	uiText("MORTAR / PESTLE", 269.0f, 54.0f, quality[0] > 0.0f ? GU_RGBA(205,184,145,255) : GU_RGBA(190,100,84,255));
@@ -4747,8 +4746,7 @@ void drawPspRecharge(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspDialogPanel();
 	uiText("RECHARGE ENCHANTED ITEM", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	const Object* gemObject = session.w.game.object(session.w.inventory[gem].id);
 	const std::string gemLabel = (gemObject ? gemObject->name.str() : session.w.inventory[gem].id)
@@ -5389,8 +5387,7 @@ void drawPspJournal(Session& session)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(28.0f, 18.0f, 424.0f, 242.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(28.0f, 18.0f, 424.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspDialogPanel();
 	if (topics)
 		uiText("JOURNAL TOPICS", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	else

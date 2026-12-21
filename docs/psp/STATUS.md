@@ -130,16 +130,20 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   rendered its inline map picture and Close button, 60 fps (`/tmp/book-scroll.png`); a lying `book` picked
   `bk_BriefHistoryEmpire1` and loaded `take_over`, 60 fps. Text pages remain paginated with the original parchment
   frames; scroll continuous scrolling and `_pressed` button states remain minor P1 gaps.
+- Original window chrome on service/menu panels: `pspDialogPanel()` draws the dark interior inside the converted
+  `menu_thick_border` 9-slice (with thin-line fallback) for barter, persuasion, spell shop, training, repair,
+  container, inventory, alchemy, recharge and journal. PPSSPP Census office forced Inventory shows the frame loaded,
+  60 fps (`/tmp/ui-inventory-frame.png`). Internal tab/grid/row layouts remain port styling (P1).
 - Opening route verified with controller/scripted input: title → ship → race preview → office → Seyda Neen; opening
   `duties` topic grants journal/package/directions entries and 87 gold; platter pickup/theft lifecycle exercised
   (unwitnessed and witnessed/confiscation) without emulator crash.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,649,420 bytes, sha256
-  `81d9e103eec6e96de41a1517530adb1c80fe6e52bb66d358e92c00bbcef29796`
-- `EBOOT-profile.PBP`: 2,667,164 bytes, sha256
-  `57aa66532479c8aa114677545d071911a50cf98d40bfb233b91eb5000d7112b6`
+- `EBOOT.PBP`: 2,648,604 bytes, sha256
+  `96127b685c300001eb06084f38103a6a524e912ec52fd74d2628705c01b60593`
+- `EBOOT-profile.PBP`: 2,666,348 bytes, sha256
+  `84c6559faf453ef75d5c6865e7d3e75449857bcbffb8781fc7a7970bbce5bc6e`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

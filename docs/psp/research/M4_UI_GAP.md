@@ -42,19 +42,19 @@ Open:
 ### Windows and screens still using port layouts
 - **Dialogue**: framed window, page + scrollbar, disposition bar, topic list and Goodbye exist; parchment page art,
   Century Gothic history text and inline persuasion/barter rows are incomplete.
-- **Inventory**: functional actions/filters/icons exist; original tabs/grid/equipment-slot/weight/gold window layout
-  not complete.
+- **Inventory**: functional actions/filters/icons and original thick border frame exist; original tabs/grid/
+  equipment-slot/weight/gold internal layout is not complete.
 - **Magic/Stats**: functional lists/selection and original icons exist; original window frames/headers/row layout
   not complete.
 - **Map**: local/world map renders geometry, discovery, fog and note markers; original frame, compass, map markers
   (`menu_map_*`), scroll/zoom chrome incomplete.
-- **Journal**: entries, filters, search, links and topic index exist; original book skin and Century Gothic routing
-  incomplete.
+- **Journal**: entries, filters, search, links, topic index, original thick frame and Century Gothic body text exist;
+  original book skin/Daedric routing where appropriate incomplete.
 - **Book/scroll**: pages, inline pictures and original Take/Close/Prev/Next button art work; `_pressed` button
   states (no touch on PSP) and scroll's original continuous scrolling remain minor gaps.
 - **Services** (barter, container, travel, training, repair, spellmaking, enchanting, recharge, persuasion,
-  spell-buying): shared transactions and keyboard/D-pad operation exist; original window frames/headers/rows/
-  scrollbars incomplete.
+  spell-buying): shared transactions and keyboard/D-pad operation exist; barter, persuasion, spell shop, training,
+  repair, container, alchemy and recharge use the original thick frame; headers/rows/scrollbars remain port styling.
 - **Character creation** (name/race/stats/class/class-create/birthsign/review): complete flow works; year/month/day
   selector and name-date original styling still incomplete where present; birthsign art/attribute-skill icons used.
 - **Rest/wait, level-up, arrest, death, end**: functional shared rules; original dialog metrics/frames incomplete.

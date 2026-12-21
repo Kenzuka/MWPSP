@@ -58,12 +58,12 @@ Current native screens exist and are reachable, but several still use port layou
 
 | Item | Where | Remaining work |
 |---|---|---|
-| Inventory | `drawPspInventory` | Original tabs/grid/equipment/weight/gold layout, icon styling; keep filters/actions. |
-| Journal | `drawPspJournal` | Original book skin/frame; Century Gothic body text is now routed (Daedric where appropriate still open); preserve filters/search/links. |
+| Inventory | `drawPspInventory` | Original thick frame now used; tabs/grid/equipment/weight/gold layout and icon styling remain; keep filters/actions. |
+| Journal | `drawPspJournal` | Original thick frame and Century Gothic body text now used; book skin/Daedric where appropriate remains; preserve filters/search/links. |
 | Dialogue | `drawPspDialogue` | Parchment history page art and persuasion/barter inline rows; Century Gothic history text is now routed; topic/service semantics stay. |
 | Map | `drawPspMap`/`drawPspWorldMap` | Original window frame, compass/markers, scroll/zoom chrome; keep panning/discovery/fog. |
 | Book/scroll | `drawPspBook` | Original art, inline pictures and Take(lit)/Close/Prev/Next button art done; `_pressed` states (no touch) and continuous scroll remain. |
-| Services | barter/container/travel/training/repair/spellmaking/enchanting/recharge/persuasion/spell-buying | Original frames/headers/rows/scrollbars; keep shared transactions and rules. |
+| Services | barter/container/travel/training/repair/spellmaking/enchanting/recharge/persuasion/spell-buying | Shared transactions/rules stay; barter/persuade/spellshop/training/repair/container/alchemy/recharge and inventory/journal now use original thick frame; headers/rows/scrollbars still port styling. |
 | Rest/wait, level-up, arrest, death, end | `drawPspRest` etc. | Original dialog metrics/frames. |
 | Options | `drawPspOptions` | Full original pages, key rebinding, menu transparency; keep current settings persistence. |
 | Message/confirm boxes | `drawPspMessage` | Original `HUD_Box` fill/wrap/button row. |
