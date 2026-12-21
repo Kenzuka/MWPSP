@@ -158,6 +158,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (difficulty, volumes, look sensitivity, dead zone) and a bordered checkbox (filled gold when on) for boolean rows
   (hit numbers, best attack, subtitles, invert look). PPSSPP forced Options: 60 fps,
   `/tmp/ui-options-widgets.png`. Original multi-page layout/key rebinding/menu transparency remain open.
+- HUD quick-key strip: four 26×26 slots left of the minimap draw the U/R/D/L direction letter and the assigned item's
+  icon (or spell/ name initials), matching the 3DS `drawQuickStrip`; assignment remains SELECT+D-pad in Inventory/Magic.
+  PPSSPP scripted Inventory assignment (`SELECT+UP` then close) logged `hud: quick key slots 1 assigned (U R D L)`,
+  57–60 fps (`/tmp/hud-quickkeys.png`). Effect/skill tooltips and a dedicated quick-key overview screen remain open.
 - Message boxes: `drawPspMessage` now follows the 3DS/OpenMW sidebar rule: left-aligned word wrap; buttons
   stack full width along the bottom with the original `menu_button_frame` when the text fits, otherwise buttons move to
   a right-hand column and the text scrolls in the left column with a proportional `menu_scroll_bar_vert` /
@@ -183,10 +187,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,657,340 bytes, sha256
-  `2b9d46426c0c35a92e0219dcb98f77211d4ab26294e6a8b4b94cf6eb8ff5d9be`
-- `EBOOT-profile.PBP`: 2,675,388 bytes, sha256
-  `7adea42d1b4127ba30af153ad1a21fd41deb01302315abaf91aa24b8563e874c`
+- `EBOOT.PBP`: 2,658,668 bytes, sha256
+  `2455a79eb7c5273599483a8f9ee63bca80908c645b4146575eaf3d771f2cf404`
+- `EBOOT-profile.PBP`: 2,677,020 bytes, sha256
+  `aa527c3b6ccc19dcf7d5dbbef019889cfa81a9612238bbc1ce2c7b3190a6472b`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

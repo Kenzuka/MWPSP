@@ -34,7 +34,8 @@ compass), with smooth 32×32 bilinear interior fog and red Tribunal map-note mar
 and blind fader are drawn.
 
 Open:
-- No effect hover tooltip; large `menu_compass_large` unused.
+- Four HUD quick-key slots left of the minimap show direction letters and assigned item icons/spell initials.
+- No effect hover tooltip (large `menu_compass_large` is now used as the map player arrow).
 - Werewolf first-person fur overlay, claw hand icon and wider werewolf FOV are wired from converted Bloodmoon HUD art
   with explicit unavailable-art fallback.
 - Outdoor map fog uses per-cell dimming (matches reference: 32×32 fog grid is interior-only). No fog texture outdoors.

@@ -6410,6 +6410,57 @@ void drawPspHud(World& world)
 		pspDrawUiPieceRotated(s_hudCompass, full, mmX + designSize(18.0f), mmY + mmH - designSize(18.0f),
 			designSize(32.0f), -world.player.yaw, 0xFFFFFFFFu);
 	}
+	// The four quick keys (OpenMW/MW3DS drawQuickStrip), left of the minimap: direction letter, item icon or spell initials.
+	{
+		static const char* const dirs[4] = { "U", "R", "D", "L" };
+		const float slot = 26.0f;
+		const float qy = mmY;
+		const float qx = mmX - 8.0f - 4.0f * (slot + 2.0f);
+		int assigned = 0;
+		for (int k = 0; k < 4; ++k)
+		{
+			const float x = qx + k * (slot + 2.0f);
+			const std::string& q = world.stats.quickKeys[k];
+			uiRect(x, qy, slot, slot, GU_RGBA(12, 10, 8, 232));
+			pspFrame("menu_thin_border", x, qy, slot, slot);
+			uiTextScaled(dirs[k], x + 2.0f, qy + 1.0f, 0.45f, GU_RGBA(239, 211, 157, 255));
+			if (!q.empty())
+			{
+				++assigned;
+				const bool isSpell = q.compare(0, 6, "magic:") == 0 && q.compare(0, 11, "magic:item:") != 0;
+				const std::string id = q.compare(0, 4, "inv:") == 0 ? q.substr(4)
+					: q.compare(0, 11, "magic:item:") == 0 ? q.substr(11)
+					: q.compare(0, 6, "magic:") == 0 ? q.substr(6) : q;
+				const Object* object = isSpell ? nullptr : world.game.object(id);
+				bool iconDrawn = false;
+				if (object && object->iconIx >= 0)
+					iconDrawn = pspDrawItemIcon(object->iconIx, x + 2.0f, qy + 4.0f, slot - 4.0f);
+				if (!iconDrawn)
+				{
+					std::string name = isSpell
+						? (world.game.spells.count(id) ? world.game.spells.find(id)->second.name : id)
+						: object ? object->name.str() : id;
+					if (name.size() > 3) name.resize(3);
+					const float tw = pspUiTextWidthScaled(name.c_str(), 0.5f);
+					uiTextScaled(name.c_str(), x + (slot - tw) * 0.5f, qy + slot * 0.5f - 2.0f, 0.5f,
+						isSpell ? GU_RGBA(175, 195, 235, 255) : GU_RGBA(205, 184, 145, 255));
+				}
+			}
+		}
+#if defined(MWPSP_PROFILE)
+		static bool loggedQuickKeys;
+		static int lastAssigned = -1;
+		if (assigned != lastAssigned)
+		{
+			lastAssigned = assigned;
+			if (assigned && !loggedQuickKeys)
+			{
+				loggedQuickKeys = true;
+				logf("hud: quick key slots %d assigned (U R D L)", assigned);
+			}
+		}
+#endif
+	}
 #if defined(MWPSP_PROFILE)
 	static bool loggedMinimap;
 	if (!loggedMinimap)
