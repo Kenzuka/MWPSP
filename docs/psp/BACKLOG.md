@@ -34,10 +34,11 @@ linear free, 60 fps steady / 57–58 walking, draw actors 0.01 ms after initial 
 (`/tmp/nighteye.png`). Cached door batches relight in world space through their composed door transform (a coarse
 placement sphere test per door first), verified in the Census office walking with the lantern:
 `light: relit 1/2/4 cached door batches` near the door, 60 fps. Per-frame expanded piece meshes (race-preview/player
-body and `npcDress` dressed actors) now receive `dynamicActorTint` through the tinted `drawOrDefer` path; race preview
-relit 56 piece meshes (`light: piece meshes tinted 56`) at 60 fps, and `npcDress` frees library `baseColors` with its
-old meshes. Remaining: first-person `ViewModel` tint/torch light and the 3DS per-pixel torch path, and hardware cost
-measurement.
+body and `npcDress` dressed actors) and the first-person `ViewModel` now receive `dynamicActorTint` through the
+tinted `drawBatch`/`drawOrDefer` path; race preview relit 56 piece meshes (`light: piece meshes tinted 56`) at 60 fps,
+first-person night lantern tinted 32 viewmodel meshes (`light: piece meshes tinted 32`, 432 KB linear free, 60 fps
+steady / 57–58 walking), and `npcDress` frees library `baseColors` with its old meshes. Remaining: the 3DS per-pixel
+torch path (OpenMW per-vertex falloff is used on PSP) and hardware cost measurement.
 - **Acceptance:** torch/equipped light visibly lights nearby world, actors and doors; Night Eye brightens world and
   actors consistently; PPSSPP capture/logs + profile cost; no release-only hooks.
 

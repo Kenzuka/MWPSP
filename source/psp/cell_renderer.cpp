@@ -4750,6 +4750,8 @@ int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& c
 	invalidateGuState();
 	int draws = 0;
 	const Cell& textureCell = world.here();
+	float pieceTint[3];
+	dynamicActorTint(actor, pieceTint);
 	for (ActorMesh& mesh : actor.meshes)
 	{
 		if (torchOnly && mesh.bone != shieldBone)
@@ -4787,9 +4789,12 @@ int pspRenderViewModel(ViewModel& viewModel, World& world, const RenderCamera& c
 #endif
 		const PlatformTexture* texture = mesh.tex >= 0 && static_cast<size_t>(mesh.tex) < viewModel.textures.size()
 			? viewModel.textures[mesh.tex] : nullptr;
-		if (!drawBatch(textureCell, batch, transform, nullptr, alpha, nullptr, texture, true,
+		if (!drawBatch(textureCell, batch, transform, nullptr, alpha, pieceTint, texture, true,
 			0.0f, 0.0f, false, -1, mesh.zwrite && alpha >= 0.999f))
 			return -1;
+#if defined(MWPSP_PROFILE)
+		++s_pspPieceMeshTints;
+#endif
 #if defined(PSP)
 		if (mesh.glow && alpha >= 0.999f && !(mesh.flags & BATCH_BLEND))
 			if (!drawShimmerActorMesh(textureCell, mesh, transform, mesh.glow, false))
