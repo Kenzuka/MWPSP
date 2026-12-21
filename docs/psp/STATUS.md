@@ -161,6 +161,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Magic effect tooltip: holding SELECT on the Magic screen (without a D-pad direction, so quick-key assignment
+  keeps working) draws a framed `EFFECTS` panel listing each selected spell/enchantment effect with magnitude,
+  duration, area and Self/Touch/Target range. PPSSPP runner Magic + SELECT: `magic: effect tooltip Star of the West`,
+  59 fps, PASS.
 - Service header dividers: added `pspDialogRule(y)` (gold rule x46..434) under the title/subtitle block of Persuasion,
   Spell Shop, Travel, Training, Repair and Recharge panels; existing rows/highlights/scrollbars unchanged.
 - Inventory item stats line: the selected-item panel now shows category stats in a compact gold line (weapons:
@@ -293,10 +297,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,684,780 bytes, sha256
-  `5d6f01ff5948baa16212ce756baac1aaf04f6c3b3225944c68e005a06f7d69c2`
-- `EBOOT-profile.PBP`: 2,705,212 bytes, sha256
-  `a92a0321e5fc5c7f21ed503942c79086b9b947a43c04868740a67fa2091602af`
+- `EBOOT.PBP`: 2,686,092 bytes, sha256
+  `be42cbfcedd40d50e1df0be1e00920410db46b1722910eb5f84c26e0466cd5c2`
+- `EBOOT-profile.PBP`: 2,706,668 bytes, sha256
+  `dd68b94a1ba436877a9d64ff53eac636a76c21c188f17cd1d974501b804e667c`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

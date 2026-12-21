@@ -80,6 +80,7 @@ bool s_deathScreenActive;
 int s_statsPage;
 int s_statsSkillFocus;
 int s_magicFocus;
+bool s_magicTooltip;
 float s_mapCenterX, s_mapCenterY, s_mapExtent, s_mapHomeExtent;
 bool s_mapGlobal;
 bool s_worldMapTried;
@@ -2663,6 +2664,81 @@ void drawPspMagic()
 	}
 	uiHintScaled("SELECT+DPAD QUICK   SQUARE READY   CIRCLE BACK", 46.0f, 241.0f, 0.52f,
 		GU_RGBA(205, 184, 145, 255));
+	if (s_magicTooltip && count > 0)
+	{
+		const std::string& picked = choices[s_magicFocus];
+		const bool item = picked.compare(0, 5, "item:") == 0;
+		const std::string key = item ? picked.substr(5) : picked;
+		const SpellDef* spell = nullptr;
+		if (item)
+		{
+			const Object* object = s_session.w.game.object(key);
+			if (object && !object->ench.empty())
+			{
+				auto ench = s_session.w.game.spells.find(object->ench.str());
+				if (ench != s_session.w.game.spells.end())
+					spell = &ench->second;
+			}
+		}
+		else
+		{
+			auto found = s_session.w.game.spells.find(key);
+			if (found != s_session.w.game.spells.end())
+				spell = &found->second;
+		}
+		uiRect(96.0f, 72.0f, 288.0f, 132.0f, GU_RGBA(18, 15, 12, 248));
+		pspFrame("menu_thick_border", 96.0f, 72.0f, 288.0f, 132.0f);
+		uiTextScaled("EFFECTS", 112.0f, 82.0f, 0.62f, GU_RGBA(239, 211, 157, 255));
+		int lineNo = 0;
+		if (spell)
+		{
+			static const char* const ranges[] = { "Self", "Touch", "Target" };
+			for (const SpellEffect& e : spell->effects)
+			{
+				if (lineNo >= 7)
+					break;
+				std::string part = s_session.effectLabel(e.effect, e.skill, e.attribute);
+				const auto me = s_session.w.game.magicEffects.find(e.effect);
+				const int flags = me != s_session.w.game.magicEffects.end() ? me->second.flags : 0;
+				char amount[32];
+				if (!(flags & 0x8) && (e.min || e.max))
+				{
+					if (e.min == e.max)
+						std::snprintf(amount, sizeof(amount), " %d", e.min);
+					else
+						std::snprintf(amount, sizeof(amount), " %d-%d", e.min, e.max);
+					part += amount;
+				}
+				if (!(flags & 0x4) && e.duration > 1)
+				{
+					std::snprintf(amount, sizeof(amount), " %ds", e.duration);
+					part += amount;
+				}
+				if (e.area > 0)
+				{
+					std::snprintf(amount, sizeof(amount), " %dft", e.area);
+					part += amount;
+				}
+				part += " on ";
+				part += ranges[e.range >= 0 && e.range < 3 ? e.range : 0];
+				if (part.size() > 42)
+					part.resize(42);
+				uiTextScaled(part.c_str(), 112.0f, 102.0f + lineNo * 13.0f, 0.52f,
+					GU_RGBA(255, 242, 211, 255));
+				++lineNo;
+			}
+		}
+		if (lineNo == 0)
+			uiTextScaled("NO EFFECTS", 112.0f, 104.0f, 0.55f, GU_RGBA(205, 184, 145, 255));
+#if defined(MWPSP_PROFILE)
+		static bool loggedMagicTooltip;
+		if (!loggedMagicTooltip)
+		{
+			logf("magic: effect tooltip %s", spell ? spell->name.c_str() : key.c_str());
+			loggedMagicTooltip = true;
+		}
+#endif
+	}
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -10295,6 +10371,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		const bool selectHeld = (pad->held & PSP_CTRL_SELECT) != 0;
 		const std::uint32_t directions = PSP_CTRL_UP | PSP_CTRL_RIGHT | PSP_CTRL_DOWN | PSP_CTRL_LEFT;
 		const std::uint32_t pressedDirections = pad->pressed & directions;
+		s_magicTooltip = selectHeld && !pressedDirections && count > 0;
 		if (selectHeld && pressedDirections && count > 0)
 		{
 			int slot = -1;
