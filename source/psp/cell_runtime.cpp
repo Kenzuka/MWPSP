@@ -4606,17 +4606,33 @@ void drawPspInventory(Session& session)
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
 	pspDialogPanel();
-	uiText("INVENTORY", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
+	uiText(session.w.game.gmst("sinventory", "Inventory").c_str(), 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	static const char* const tabKeys[5] = { "salltab", "sweapontab", "sappareltab", "smagictab", "smisctab" };
 	static const char* const tabNames[5] = { "All", "Weapon", "Apparel", "Magic", "Misc" };
 	const int tab = std::max(0, std::min(session.invTab, 4));
-	const std::string filter = "FILTER: " + session.w.game.gmstLabel(tabKeys[tab], tabNames[tab]) + "  LEFT/RIGHT";
-	uiText(filter.c_str(), 46.0f, 50.0f, GU_RGBA(205,184,145,255));
-	char gold[24];
-	snprintf(gold, sizeof(gold), "GOLD %d", session.w.itemCount("gold_001"));
-	uiText(gold, 342.0f, 35.0f, GU_RGBA(205, 184, 145, 255));
+	// The original inventory tabs (All / Weapon / Apparel / Magic / Misc) are all visible; L/R switches them.
+	for (int t = 0; t < 5; ++t)
+	{
+		const float tx = 44.0f + t * 78.0f;
+		std::string label = session.w.game.gmstLabel(tabKeys[t], tabNames[t]);
+		if (label.size() > 10)
+			label.resize(10);
+		if (t == tab)
+			uiRect(tx - 4.0f, 49.0f, 74.0f, 17.0f, GU_RGBA(77, 59, 34, 255));
+		uiText(label.c_str(), tx, 52.0f, t == tab ? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
+	}
+	// Gold and the encumbrance load, right-aligned as in the original's header.
+	const float loadWeight = session.w.encumbrance();
+	const float carryMax = session.w.game.gmstf("fencumbrancestrmult", 5.0f)
+		* session.w.stats.attributes[ATTR_STRENGTH];
+	char header[80];
+	std::snprintf(header, sizeof(header), "WEIGHT %d/%d   GOLD %d",
+		static_cast<int>(std::ceil(loadWeight - 0.001f)), static_cast<int>(carryMax),
+		session.w.itemCount("gold_001"));
+	uiText(header, 452.0f - pspUiTextWidth(header), 35.0f,
+		loadWeight > carryMax ? GU_RGBA(232, 150, 100, 255) : GU_RGBA(205, 184, 145, 255));
 	if (rows.empty())
-		uiText("NO ITEMS", 48.0f, 68.0f, GU_RGBA(205, 184, 145, 255));
+		uiText("NO ITEMS", 48.0f, 76.0f, GU_RGBA(205, 184, 145, 255));
 	const int first = std::max(0, s_inventoryFocus - 4);
 	const int last = std::min(static_cast<int>(rows.size()), first + 8);
 	for (int i = first; i < last; ++i)
@@ -4628,9 +4644,9 @@ void drawPspInventory(Session& session)
 			label += " X " + std::to_string(item.count);
 		if (item.equipped)
 			label = "* " + label;
-		const float y = 68.0f + (i - first) * 17.0f;
+		const float y = 74.0f + (i - first) * 16.0f;
 		if (i == s_inventoryFocus)
-			uiRect(40.0f, y - 2.0f, 400.0f, 17.0f, GU_RGBA(77, 59, 34, 255));
+			uiRect(40.0f, y - 2.0f, 400.0f, 16.0f, GU_RGBA(77, 59, 34, 255));
 		const bool icon = object && object->iconIx >= 0 && pspDrawItemIcon(object->iconIx, 46.0f, y, 14.0f);
 		uiText(label.c_str(), icon ? 64.0f : 48.0f, y, i == s_inventoryFocus
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
@@ -4641,9 +4657,15 @@ void drawPspInventory(Session& session)
 		const Object* object = session.w.game.object(item.id);
 		if (object)
 		{
-			char details[32];
-			snprintf(details, sizeof(details), "WEIGHT %d", static_cast<int>(object->weight * item.count));
-			uiText(details, 48.0f, 203.0f, GU_RGBA(205, 184, 145, 255));
+			char details[96];
+			std::snprintf(details, sizeof(details), "WT %.1f  VAL %d", object->weight, object->value);
+			uiText(details, 48.0f, 204.0f, GU_RGBA(205, 184, 145, 255));
+			if (!item.soul.empty())
+			{
+				char soul[48];
+				std::snprintf(soul, sizeof(soul), "SOUL %d", session.w.soulValue(item));
+				uiText(soul, 452.0f - pspUiTextWidth(soul), 204.0f, GU_RGBA(205, 184, 145, 255));
+			}
 		}
 	}
 	uiText("CROSS USE  SQUARE DROP  TRI ENCHANT", 46.0f, 218.0f, GU_RGBA(205,184,145,255));

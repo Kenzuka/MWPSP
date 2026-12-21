@@ -43,8 +43,8 @@ Open:
 ### Windows and screens still using port layouts
 - **Dialogue**: framed window, page + scrollbar, disposition bar, topic list and Goodbye exist; parchment page art,
   Century Gothic history text and inline persuasion/barter rows are incomplete.
-- **Inventory**: functional actions/filters/icons and original thick border frame exist; original tabs/grid/
-  equipment-slot/weight/gold internal layout is not complete.
+- **Inventory**: functional actions/filters/icons, original thick border frame, visible five-tab row, right-aligned
+  weight/load + gold header and selected-item WT/VAL line exist; original icon grid/equipment-doll layout is not complete.
 - **Magic/Stats**: functional lists/selection and original icons exist; original window frames/headers/row layout
   not complete.
 - **Map**: local/world map renders geometry, discovery, fog and note markers; original frame, compass, map markers

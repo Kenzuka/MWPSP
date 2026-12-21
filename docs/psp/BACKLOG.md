@@ -65,7 +65,7 @@ Current native screens exist and are reachable, but several still use port layou
 
 | Item | Where | Remaining work |
 |---|---|---|
-| Inventory | `drawPspInventory` | Original thick frame now used; tabs/grid/equipment/weight/gold layout and icon styling remain; keep filters/actions. |
+| Inventory | `drawPspInventory` | Original thick frame, visible five-tab row, gold + encumbrance load header and selected-item WT/VAL info now used; icon grid/doll layout and icon styling remain; keep filters/actions. |
 | Journal | `drawPspJournal` | Original thick frame and Century Gothic body text now used; book skin/Daedric where appropriate remains; preserve filters/search/links. |
 | Dialogue | `drawPspDialogue` | Parchment history page art and persuasion/barter inline rows; Century Gothic history text is now routed; topic/service semantics stay. |
 | Map | `drawPspMap`/`drawPspWorldMap` | Original window frame, compass/markers, scroll/zoom chrome; keep panning/discovery/fog. |
