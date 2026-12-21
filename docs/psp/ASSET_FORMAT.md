@@ -57,12 +57,16 @@ four fonts (Magic Cards, Century Gothic regular/big, Daedric), 39 frame 9-slice 
 textures, 737 item icons, 39 attribute/skill/HUD icons, title logo, book/scroll pictures (35 `bookart/`), 11 loading
 splashes, 21 level-up pictures, 13 birthsign constellations, sneak eye, world map base/detail tiles, sky bodies
 (`tx_sun_05`, `tx_sun_flash_grey_05`, `tx_masser_*`, `tx_secunda_*`, `tx_mooncircle_*`, `tx_stars*`), weather clouds
-and precipitation art. Weather art conversion is partly prepared; Bink movies remain unconverted (explicit
-unavailable). Source conversion keys are documented in `tools/convert/level.py` and `docs/psp/BUILD.md`.
+and precipitation art. The PSP conversion profile emits weather particle art automatically under `art/weather/`:
+`rain.ptx`, `ash_flake.ptx`, `ash_cloud.ptx`, `blight_cloud.ptx`, `rain_sheet.ptx` (128×256 RGBA4444, 65,556 B) and
+`splash.ptx`; Bloodmoon adds `snow_flake.ptx` and `blizzard_cloud.ptx` when enabled. `python3 tools/convert/artassets.py
+--weather` regenerates them into an existing package (with `MW3DS_PROFILE=psp MW3DS_OUT=<package>`). Bink movies remain
+unconverted (explicit unavailable). Source conversion keys are documented in `tools/convert/level.py` and
+`docs/psp/BUILD.md`.
 
 ## Current status / open format work
 
-Default package `out/world` (167 cells, 2,619 textures, `tex.pak` 29,500,576 bytes) passes `psp_render_audit.py`
-with no issues. Open: finish weather precipitation textures (`rain_sheet`/splash/snow/blizzard paths), full-world
-cell/object/NPC conversion scope, optional Bloodmoon werewolf/caustic art wiring, and movie decoding if pursued.
-No format change may silently disable gameplay, theft/quest rules, or asset validation.
+Default package `out/world` (167 cells, 2,619 textures, `tex.pak` 29,500,576 bytes, six weather particle PTX1 files)
+passes `psp_render_audit.py` with no issues. Open: full-world cell/object/NPC conversion scope, optional Bloodmoon
+snow/blizzard + werewolf art conversion/testing, caustic art wiring, and movie decoding if pursued. No format change
+may silently disable gameplay, theft/quest rules, or asset validation.

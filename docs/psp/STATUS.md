@@ -10,9 +10,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 | Level | State | Evidence |
 |---|---|---|
 | L0 source inspection | PASS | Platform boundaries and ownership notes in [ARCHITECTURE.md](ARCHITECTURE.md), [PORTING_MATRIX.md](PORTING_MATRIX.md), [ASSET_FORMAT.md](ASSET_FORMAT.md). |
-| L1 host tests | PASS | PTX1/MWC1 profile, manifest, map, render audit, guard-band clipping, VFX/UV animation, input mapping, texture pack, save replacement, data-path safety and converter helper checks. |
+| L1 host tests | PASS | PTX1/MWC1 profile, manifest, map, render audit, weather-art conversion, guard-band clipping, VFX/UV animation, input mapping, texture pack, save replacement, data-path safety and converter helper checks. |
 | L2 PSP build | PASS | Strict `-Wall -Wextra -Werror` release and profile builds via `Makefile.psp` (`PSP=1`); release contains zero verification hooks. |
-| L3 PPSSPP | PASS for sampled flows | Scripted opening through ship, race/class creation, Census Office, Seyda Neen, dialogue/services, inventory, map, save/load and clean exit; default-level package cells load with 0 missing/deferred textures. PPSSPP timings are emulator-only. |
+| L3 PPSSPP | PASS for sampled flows | Scripted opening through ship, race/class creation, Census Office, Seyda Neen, dialogue/services, inventory, map, save/load and clean exit; default-level package cells load with 0 missing/deferred textures. Weather rain and ashstorm precipitation verified. PPSSPP timings are emulator-only. |
 | L4 physical PSP | NOT RUN / deferred | No hardware attached here; user hardware runs are tracked separately. Do not claim physical validation from PPSSPP. |
 | L5 hardware soak | NOT RUN / deferred | No real GE/VRAM/Memory Stick timing or 30-minute soak. |
 
@@ -39,16 +39,25 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Music: 0.25 s synthetic tracks loop continuously for 30 s with `underruns=0`; playlist wraps to next track.
 - Seyda Neen walk/turn: 56–60 fps standing/walking in PPSSPP (`CPUSpeed=333` software/OpenGL verification run), with
   compact multi-cell static caches, direct GE actor meshes, GE state caching and zero GE list flushes.
+- Weather precipitation (`mwpsp-force-weather.txt` verification runs on `ext_m2_m9`):
+  - Rain: 311 streaks, two far-rain sheet rings and landing splashes drawn and captured (`/tmp/weather-rain3.png`),
+    `weather: precipitation Rain ...`, all required weather textures loaded, 53–60 fps in PPSSPP, no OOM after lazy art
+    loading.
+  - Ashstorm: 240 ash flakes and 24 dust clouds (`ash_cloud`) drawn/captured (`/tmp/weather-ash3.png`),
+    `weather: precipitation Ashstorm ...`, 53–60 fps, no OOM.
+  - `psp_render_audit.py --data out/world --log ... --screenshot ... --expect-weather`: `NO ISSUES FOUND`.
 - Opening route verified with controller/scripted input: title → ship → race preview → office → Seyda Neen; opening
   `duties` topic grants journal/package/directions entries and 87 gold; platter pickup/theft lifecycle exercised
   (unwitnessed and witnessed/confiscation) without emulator crash.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,593,888 bytes, sha256
-  `6adbf1c6b843b4e89d9eacbd365f347279ff1908f9fb66a733e6b7051d6e7934`
-- `EBOOT-profile.PBP`: 2,610,144 bytes, sha256
-  `efec434cb78245a9f8ae2caa3bd4d6102c2a332686fc63014954670f12d440eb`
+- `EBOOT.PBP`: 2,606,640 bytes, sha256
+  `cbff2327c069bdcc419b86bf09580ccc738dc73eeac6121829dc4b530f09b35b`
+- `EBOOT-profile.PBP`: 2,622,192 bytes, sha256
+  `08d6fa93f1b3fcb6fd9693117cfec6b14639fa0224f24cb2f3f63a6ab6354b79`
+- `tex.pak`: 29,500,576 bytes, sha256
+  `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
   plus an older EBOOT and must be refreshed from `out/world/` and these EBOOTs when attached. Preserve `saves/` and
   `logs/`.
@@ -73,6 +82,14 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - **Audio:** SND1 PCM16 for PSP; game thread opens/validates music descriptors for the reader thread (PSP threads have
   no CWD); reader stack 32 KiB; `pumpMusic()` is called unconditionally each loop and opens the next track after track
   end; `audioUpdate()` checks/restarts a stopped reader and logs bounded starvation messages.
+- **Weather precipitation:** Rain/Thunderstorm streaks, snow flakes, ash/blight flakes, dust clouds, two far-rain rings
+  and landing splashes implemented in `source/psp/cell_renderer.cpp` with the same 3DS boxes/densities/wind/fade/storm
+  rules; bounded 64-quad scratch batch drawn through `drawBatch` (frame arena, no per-frame heap), `rainExtras=true`
+  and `snowFlakes=240`. Weather art (`art/weather/*.ptx`) loads lazily on first precipitation like the 3DS reference
+  (`rain_sheet` 65 KB; rain/splash 68 KB total; ash/blight cloud 33 KB) to leave room for the 244 KB/207 KB weather
+  loop sounds. Base package converts rain, ash, blight, rain sheet and splash; snow/blizzard art requires Bloodmoon
+  conversion and is not yet exercised. First rain art load is synchronous (PPSSPP ~40 ms frame; hardware hitch not
+  measured); see BACKLOG P2-E.
 - **Saves:** writes `<save>.tmp`, prefers atomic rename, falls back to `.bak` recovery if PSP FAT overwrite rename fails;
   preserves previous save until success. Host-tested; Memory Stick power-loss/rename remains unverified physically.
 - **Controls:** analog nub = look; L/R = forward/back; D-pad = quick keys 1–4 in play; Cross tap = activate / hold =
@@ -82,8 +99,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   and `host0:/mwpsp-force-*.txt` are compiled out of release. Check the release EBOOT has zero hook strings before
   staging.
 - **Full game gap:** full island (2,538 cells, 11,927 objects, 2,675 NPCs, all 2,358 dialogue topics) is not yet
-  converted/loadable; weather precipitation, dynamic sky/sun/moon/stars/clouds, carried/per-actor dynamic lights,
-  enchantment caustics, werewolf view/claw, full GUI window chrome and remaining quests/interiors outside the default
-  package are open. See [BACKLOG.md](BACKLOG.md).
+  converted/loadable; dynamic sky/sun/moon/stars/clouds, carried/per-actor dynamic lights, enchantment caustics,
+  werewolf view/claw, full GUI window chrome and remaining quests/interiors outside the default package are open.
+  See [BACKLOG.md](BACKLOG.md).
 - **L4/L5** remain explicitly set aside until physical hardware is available; never infer hardware timings from
   PPSSPP.

@@ -19,14 +19,6 @@ default level.
 - **Acceptance:** full-game package loads/travels without OOM; all main quest chapters and representative side quests
   are traversable; object/NPC/dialogue/journal counts reconcile against ESM; audit clean on every cell.
 
-### P0-B Weather precipitation — OPEN (partially converted)
-3DS `source/mwrender/sky.cpp` draws rain, splashes, ash/ash clouds, blight, snow and blizzard. PSP currently only
-uses weather colours/fog/sounds. `out/world/art/weather/` has partial art; `tools/convert/artassets.py::weather_art`
-still needs the remaining weather outputs checked and `rain_sheet` path fixed. Add a bounded PSP precipitation path
-(sprite/quads, wind/density rules, texture cache, under-water suppression).
-- **Acceptance:** clear/rain/ash/snow/blizzard test fixtures draw and suppress correctly in PPSSPP; budget/memory logged;
-  no per-frame allocation; no release-only debug hooks.
-
 ### P0-C Dynamic sky and dynamic lights — OPEN (stubs)
 `Session::updateSky`/`updateLights` in `source/psp/session_platform_services.cpp` are explicit stubs. Current PSP draws
 converted static sky cells only; no moving sun/moon/stars/clouds, no carried lights or per-actor dynamic light tints.
@@ -107,6 +99,15 @@ blending without modifying users' original data.
 `zfile: inflate failed (-4)` (`Z_MEM_ERROR`) seen on exterior neighbor streaming (`ext_m2_m10`). Reproduce, measure
 scratch requirement, reserve/retry clearly instead of silently skipping a neighbor.
 - **Acceptance:** repeated exterior transition logs no inflate failure; malformed input still reports explicit error.
+
+### P2-F Weather art lazy-load hitch and Bloodmoon snow/blizzard — OPEN
+Weather particle art loads lazily on first precipitation to leave heap room for the weather ambient loop sounds (base
+package: rain sheet 65 KB, rain/splash 68 KB total; ash/blight cloud 33 KB). The first rain frame cost ~40 ms in
+PPSSPP (host/emulator read); hardware hitch and whether `rainExtras`/far sheet/splash should use a memory threshold
+when linear free is tiny are unmeasured. Snow/blizzard flake-sheet and cloud paths are implemented but require a
+Bloodmoon conversion to verify. Preserve the explicit missing-art log/skip behavior.
+- **Acceptance:** measure first-rain latency on target; preload/cache strategy keeps reserve >= 64 KB with all
+  precipitation layers; rain/thunder/ash/blight clear-run + snow/blizzard (Bloodmoon) screenshots/audit.
 
 ### P2-E PSP renderer/audio architecture follow-ups — OPEN
 Remaining measured levers: 16-bit indexed draws/vertex format choices if profiling justifies; mipmaps if memory/cost
