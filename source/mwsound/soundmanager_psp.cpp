@@ -47,6 +47,21 @@ std::unordered_map<std::string, int> s_started;
 std::unordered_map<std::string, float> s_startVolume;
 std::uint32_t s_cacheBytes = 0;
 int s_denied = 0;
+// Long looping ambient sounds (boat waves, water loops, etc.) stream through the audio driver's loop rings instead of
+// occupying the cached PCM budget; the game thread opens/validates the SND1 descriptor, the reader thread reads it.
+struct LoopStreamState
+{
+	SceUID fd = -1;
+	std::uint32_t rate = 0, samples = 0, left = 0, generation = 0;
+	bool active = false;
+	float volume = 0.0f, pan = 0.0f;
+};
+LoopStreamState s_loopStream[PSP_AUDIO_LOOP_SLOTS];
+PlatformMutex s_loopStreamLock("MWPSP loop streams");
+SceUID s_loopRetired[32];
+int s_loopRetiredCount = 0;
+std::int16_t s_loopScratch[PSP_AUDIO_STREAM_BLOCK_SAMPLES];
+constexpr std::uint32_t kLoopStreamThresholdBytes = 128u * 1024u;
 float s_fxScale = 1.0f;
 float s_musicScale = 1.0f;
 constexpr float kOutputGain = 1.4f;
@@ -251,11 +266,106 @@ void musicTakeRequest()
 	}
 }
 
+void drainRetiredLoopFds()
+{
+	SceUID closeList[32];
+	int count = 0;
+	s_loopStreamLock.lock();
+	count = s_loopRetiredCount;
+	for (int i = 0; i < count; ++i)
+		closeList[i] = s_loopRetired[i];
+	s_loopRetiredCount = 0;
+	s_loopStreamLock.unlock();
+	for (int i = 0; i < count; ++i)
+		if (closeList[i] >= 0)
+			sceIoClose(closeList[i]);
+}
+
+void retireLoopStream(int slot, bool closeLater)
+{
+	if (slot < 0 || slot >= PSP_AUDIO_LOOP_SLOTS)
+		return;
+	s_loopStreamLock.lock();
+	LoopStreamState& loop = s_loopStream[slot];
+	const SceUID fd = loop.fd;
+	loop.fd = -1;
+	loop.active = false;
+	++loop.generation;
+	loop.left = 0;
+	if (fd >= 0)
+	{
+		if (closeLater && s_loopRetiredCount < 32)
+			s_loopRetired[s_loopRetiredCount++] = fd;
+		else
+			sceIoClose(fd);
+	}
+	s_loopStreamLock.unlock();
+	pspAudioLoopStreamStop(slot);
+}
+
+void pumpLoopStreams()
+{
+	drainRetiredLoopFds();
+	for (int slot = 0; slot < PSP_AUDIO_LOOP_SLOTS; ++slot)
+	{
+		s_loopStreamLock.lock();
+		LoopStreamState& state = s_loopStream[slot];
+		const SceUID fd = state.fd;
+		const std::uint32_t generation = state.generation;
+		const bool active = state.active;
+		std::uint32_t left = state.left;
+		const std::uint32_t samples = state.samples;
+		s_loopStreamLock.unlock();
+		if (!active || fd < 0)
+			continue;
+		if (left == 0)
+		{
+			s_loopStreamLock.lock();
+			if (state.fd == fd && state.generation == generation && state.active)
+			{
+				if (sceIoLseek(fd, static_cast<SceOff>(sizeof(SoundHeader)), PSP_SEEK_SET) >= 0)
+					state.left = samples;
+			}
+			s_loopStreamLock.unlock();
+			continue;
+		}
+		const std::uint32_t freeSamples = pspAudioLoopStreamFree(slot);
+		if (freeSamples < 256)
+			continue;
+		std::uint32_t chunk = std::min<std::uint32_t>(PSP_AUDIO_STREAM_BLOCK_SAMPLES, freeSamples);
+		chunk = std::min<std::uint32_t>(chunk, left);
+		const int bytes = static_cast<int>(sceIoRead(fd, s_loopScratch, static_cast<SceSize>(chunk * sizeof(std::int16_t))));
+		const std::uint32_t got = bytes > 0 ? static_cast<std::uint32_t>(bytes / static_cast<int>(sizeof(std::int16_t))) : 0;
+		if (got == 0)
+		{
+			s_loopStreamLock.lock();
+			if (state.fd == fd && state.generation == generation && state.active)
+			{
+				if (sceIoLseek(fd, static_cast<SceOff>(sizeof(SoundHeader)), PSP_SEEK_SET) >= 0)
+					state.left = samples;
+			}
+			s_loopStreamLock.unlock();
+			continue;
+		}
+		s_loopStreamLock.lock();
+		const bool same = state.fd == fd && state.generation == generation && state.active;
+		if (same)
+		{
+			const std::uint32_t remaining = state.left;
+			state.left = remaining > got ? remaining - got : 0;
+		}
+		s_loopStreamLock.unlock();
+		if (same)
+			pspAudioLoopStreamSubmit(slot, s_loopScratch, got);
+	}
+}
+
 int musicThread(SceSize, void*)
 {
 	while (s_musicThreadRun)
 	{
 		musicTakeRequest();
+		pumpLoopStreams();
 		// Hand the ring block after block while it has room; sleep when it is full or there is nothing to play.
 		// Do not require an open fd here: at a track's end closeMusicFile() clears it while the last pending blocks
 		// still need submitting, and pumpMusic() opens the next track once pending reaches zero. Gating on fd left the
@@ -436,6 +546,8 @@ void audioCacheClear()
 			pspAudioVoiceStop(i);
 		s_channels[i] = ChannelState{};
 	}
+	for (int slot = 0; slot < PSP_AUDIO_LOOP_SLOTS; ++slot)
+		retireLoopStream(slot, true);
 	s_cache.clear();
 	s_cacheBytes = 0;
 }
@@ -458,6 +570,9 @@ void audioCacheTrim()
 void audioExit()
 {
 	stopMusicThread();
+	drainRetiredLoopFds();
+	for (int slot = 0; slot < PSP_AUDIO_LOOP_SLOTS; ++slot)
+		retireLoopStream(slot, false);
 	audioCacheClear();
 	pspAudioDriverExit();
 	s_enabled = false;
@@ -620,10 +735,75 @@ void audioUpdate()
 	}
 }
 
+bool startLoopStream(const std::string& file, float volume, float pan, int& channel)
+{
+	if (!safeSoundName(file) || !(volume > 0.0f))
+		return false;
+	const std::string path = shardedPath(s_dataDir, "snd", file);
+	const SceUID fd = sceIoOpen(path.c_str(), PSP_O_RDONLY, 0);
+	if (fd < 0)
+		return false;
+	SoundHeader header{};
+	const int got = static_cast<int>(sceIoRead(fd, &header, sizeof(header)));
+	const SceOff size = sceIoLseek(fd, 0, PSP_SEEK_END);
+	bool usable = got == static_cast<int>(sizeof(header)) && std::memcmp(header.magic, "SND1", 4) == 0
+		&& header.rate && header.rate <= 48000 && header.samples && header.samples <= (1u << 27)
+		&& size == static_cast<SceOff>(sizeof(header) + static_cast<unsigned long long>(header.samples) * 2ULL)
+		&& static_cast<unsigned long long>(header.samples) * 2ULL >= kLoopStreamThresholdBytes;
+	if (usable)
+		usable = sceIoLseek(fd, static_cast<SceOff>(sizeof(header)), PSP_SEEK_SET) == static_cast<SceOff>(sizeof(header));
+	int slot = -1;
+	if (usable)
+	{
+		s_loopStreamLock.lock();
+		for (int i = 0; i < PSP_AUDIO_LOOP_SLOTS; ++i)
+			if (s_loopStream[i].fd < 0 && !s_loopStream[i].active)
+			{
+				slot = i;
+				break;
+			}
+		if (slot >= 0)
+		{
+			LoopStreamState& state = s_loopStream[slot];
+			state.fd = fd;
+			state.rate = header.rate;
+			state.samples = header.samples;
+			state.left = header.samples;
+			++state.generation;
+			state.active = true;
+			state.volume = volume;
+			state.pan = pan;
+		}
+		s_loopStreamLock.unlock();
+	}
+	if (!usable || slot < 0)
+	{
+		sceIoClose(fd);
+		return false;
+	}
+	if (!pspAudioLoopStreamBegin(slot, header.rate, volume * s_fxScale, pan))
+	{
+		retireLoopStream(slot, true);
+		return false;
+	}
+	channel = kVoiceCount + slot;
+	++s_started[file];
+	s_startVolume[file] = volume;
+	logf("audio: streaming loop %s %u Hz, %u samples (slot %d)", file.c_str(), (unsigned)header.rate,
+		(unsigned)header.samples, slot);
+	return true;
+}
+
 int audioPlay(const std::string& file, float volume, float pan, bool loop, float pitch)
 {
 	if (!s_enabled || file.empty())
 		return -1;
+	if (loop && pitch > 0.99f && pitch < 1.01f)
+	{
+		int channel = -1;
+		if (startLoopStream(file, volume, pan, channel))
+			return channel;
+	}
 	CachedSound* sound = load(file);
 	if (!sound)
 		return -1;
@@ -644,12 +824,20 @@ int audioPlay(const std::string& file, float volume, float pan, bool loop, float
 
 bool audioPlaying(int voice)
 {
-	return s_enabled && pspAudioVoicePlaying(voice);
+	if (!s_enabled)
+		return false;
+	if (voice >= kVoiceCount && voice < kVoiceCount + PSP_AUDIO_LOOP_SLOTS)
+		return pspAudioLoopStreamActive(voice - kVoiceCount);
+	return pspAudioVoicePlaying(voice);
 }
 
 float audioLoudness(int voice)
 {
-	if (!audioPlaying(voice) || voice >= kVoiceCount)
+	if (!audioPlaying(voice))
+		return 0.0f;
+	if (voice >= kVoiceCount)
+		return 0.5f;
+	if (voice < 0)
 		return 0.0f;
 	auto found = s_cache.find(s_channels[voice].file);
 	if (found == s_cache.end())
@@ -670,6 +858,11 @@ float audioLoudness(int voice)
 
 void audioStop(int voice)
 {
+	if (voice >= kVoiceCount && voice < kVoiceCount + PSP_AUDIO_LOOP_SLOTS)
+	{
+		retireLoopStream(voice - kVoiceCount, true);
+		return;
+	}
 	if (s_enabled)
 		pspAudioVoiceStop(voice);
 	if (voice >= 0 && voice < kVoiceCount)
@@ -678,6 +871,19 @@ void audioStop(int voice)
 
 void audioSetMix(int voice, float volume, float pan)
 {
+	if (voice >= kVoiceCount && voice < kVoiceCount + PSP_AUDIO_LOOP_SLOTS)
+	{
+		const int slot = voice - kVoiceCount;
+		s_loopStreamLock.lock();
+		LoopStreamState& state = s_loopStream[slot];
+		state.volume = volume;
+		state.pan = pan;
+		const bool active = state.active;
+		s_loopStreamLock.unlock();
+		if (active && s_enabled)
+			pspAudioLoopStreamSetMix(slot, volume * s_fxScale, pan);
+		return;
+	}
 	if (s_enabled)
 		pspAudioVoiceSetMix(voice, volume * s_fxScale, pan);
 	if (voice >= 0 && voice < kVoiceCount)
@@ -697,6 +903,11 @@ void audioSetScales(float effects, float music)
 	for (int i = 0; i < kVoiceCount; ++i)
 		if (pspAudioVoicePlaying(i))
 			pspAudioVoiceSetMix(i, s_channels[i].volume * s_fxScale, s_channels[i].pan);
+	s_loopStreamLock.lock();
+	for (int slot = 0; slot < PSP_AUDIO_LOOP_SLOTS; ++slot)
+		if (s_loopStream[slot].active)
+			pspAudioLoopStreamSetMix(slot, s_loopStream[slot].volume * s_fxScale, s_loopStream[slot].pan);
+	s_loopStreamLock.unlock();
 }
 
 void Session::mix3d(const float* pos, float& volume, float& pan, float minDist, float maxDist, bool inverse,

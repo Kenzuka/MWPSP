@@ -50,8 +50,30 @@ struct StreamRing
 	float phase = 0.0f;
 };
 
+// Long looping ambient sounds (sea, wind, water): two small rings the reader thread fills from SND1 files. They
+// are mixed like extra mono voices; the sound cache keeps only short effects/voices.
+constexpr unsigned kLoopCapacity = PSP_AUDIO_STREAM_BLOCK_SAMPLES * 2;
+constexpr unsigned kLoopMask = kLoopCapacity - 1;
+static_assert((kLoopCapacity & kLoopMask) == 0, "the loop ring's size is a power of two");
+struct LoopRing
+{
+	std::int16_t samples[kLoopCapacity];
+	volatile std::uint32_t written = 0;
+	volatile std::uint32_t consumed = 0;
+	unsigned int index = 0;
+	float phase = 0.0f;
+};
+struct LoopState
+{
+	volatile bool active = false;
+	float step = 0.0f, volume = 0.0f, pan = 0.0f, leftGain = 0.0f, rightGain = 0.0f;
+	std::uint32_t underruns = 0;
+};
+
 Voice s_voices[kVoiceCount];
 StreamRing s_stream;
+LoopRing s_loopRing[PSP_AUDIO_LOOP_SLOTS];
+LoopState s_loopState[PSP_AUDIO_LOOP_SLOTS];
 SceLwMutexWorkarea s_mutex{};
 int s_outputChannel = -1;
 SceUID s_thread = -1;
@@ -85,6 +107,12 @@ void updateVoiceGains(Voice& voice)
 {
 	voice.leftGain = voice.volume * (voice.pan > 0.0f ? 1.0f - voice.pan : 1.0f);
 	voice.rightGain = voice.volume * (voice.pan < 0.0f ? 1.0f + voice.pan : 1.0f);
+}
+
+void updateLoopGains(LoopState& loop)
+{
+	loop.leftGain = loop.volume * (loop.pan > 0.0f ? 1.0f - loop.pan : 1.0f);
+	loop.rightGain = loop.volume * (loop.pan < 0.0f ? 1.0f + loop.pan : 1.0f);
 }
 
 float voiceStep(std::uint32_t rate, float pitch)
@@ -143,6 +171,37 @@ int audioThread(SceSize, void*)
 							s_streamActive = false;
 						else
 							streamStarved = true;
+					}
+					for (int li = 0; li < PSP_AUDIO_LOOP_SLOTS; ++li)
+					{
+						LoopState& loop = s_loopState[li];
+						if (!loop.active)
+							continue;
+						LoopRing& ring = s_loopRing[li];
+						const std::uint32_t written = ring.written;
+						if (ring.consumed < written)
+						{
+							const std::uint32_t i0 = ring.index;
+							const std::uint32_t i1 = ring.consumed + 1 < written ? (i0 + 1) & kLoopMask : i0;
+							const float s0 = ring.samples[i0];
+							const float s1 = ring.samples[i1];
+							const float sample = s0 + (s1 - s0) * ring.phase;
+							left += sample * loop.leftGain;
+							right += sample * loop.rightGain;
+							ring.phase += loop.step;
+							const unsigned int advance = static_cast<unsigned int>(ring.phase);
+							ring.phase -= static_cast<float>(advance);
+							ring.consumed += advance;
+							ring.index = (ring.index + advance) & kLoopMask;
+							if (ring.consumed > written)
+							{
+								ring.consumed = written;
+								ring.index = written & kLoopMask;
+								ring.phase = 0.0f;
+							}
+						}
+						else if ((frame & 255u) == 0)
+							++loop.underruns;
 					}
 					std::uint32_t mask = activeMask;
 					while (mask)
@@ -263,6 +322,11 @@ void pspAudioDriverExit()
 		s_stream.consumed = 0;
 		s_stream.index = 0;
 		s_stream.phase = 0.0f;
+		for (int i = 0; i < PSP_AUDIO_LOOP_SLOTS; ++i)
+		{
+			s_loopState[i] = LoopState{};
+			s_loopRing[i] = LoopRing{};
+		}
 		unlockVoices();
 	}
 	sceKernelDeleteLwMutex(&s_mutex);
@@ -403,6 +467,109 @@ std::uint32_t pspAudioStreamUnderruns()
 	if (!lockVoices())
 		return 0;
 	const std::uint32_t underruns = s_streamUnderruns;
+	unlockVoices();
+	return underruns;
+}
+
+bool pspAudioLoopStreamBegin(int slot, std::uint32_t rate, float volume, float pan)
+{
+	if (!s_running || slot < 0 || slot >= PSP_AUDIO_LOOP_SLOTS || !rate || rate > 48000
+		|| !std::isfinite(volume) || !std::isfinite(pan) || !lockVoices())
+		return false;
+	LoopRing& ring = s_loopRing[slot];
+	ring.written = 0;
+	ring.consumed = 0;
+	ring.index = 0;
+	ring.phase = 0.0f;
+	LoopState& loop = s_loopState[slot];
+	loop.step = static_cast<float>(rate) / static_cast<float>(kOutputRate);
+	loop.volume = std::max(0.0f, volume);
+	loop.pan = std::max(-1.0f, std::min(1.0f, pan));
+	updateLoopGains(loop);
+	loop.underruns = 0;
+	loop.active = true;
+	unlockVoices();
+	return true;
+}
+
+std::uint32_t pspAudioLoopStreamFree(int slot)
+{
+	if (slot < 0 || slot >= PSP_AUDIO_LOOP_SLOTS || !lockVoices())
+		return 0;
+	const std::uint32_t written = s_loopRing[slot].written;
+	const std::uint32_t consumed = s_loopRing[slot].consumed;
+	const std::uint32_t used = written - consumed;
+	const std::uint32_t freeSamples = used >= kLoopCapacity ? 0 : kLoopCapacity - used;
+	unlockVoices();
+	return freeSamples;
+}
+
+bool pspAudioLoopStreamSubmit(int slot, const std::int16_t* mono, std::uint32_t samples)
+{
+	if (!mono || samples > kLoopCapacity || slot < 0 || slot >= PSP_AUDIO_LOOP_SLOTS || !lockVoices())
+		return false;
+	LoopRing& ring = s_loopRing[slot];
+	if (!s_loopState[slot].active)
+	{
+		unlockVoices();
+		return false;
+	}
+	const std::uint32_t written = ring.written;
+	const std::uint32_t used = written - ring.consumed;
+	if (samples > kLoopCapacity - used)
+	{
+		unlockVoices();
+		return false;
+	}
+	const unsigned int at = written & kLoopMask;
+	const unsigned int first = std::min<std::uint32_t>(samples, kLoopCapacity - at);
+	std::copy(mono, mono + first, ring.samples + at);
+	std::copy(mono + first, mono + samples, ring.samples);
+	__sync_synchronize();
+	ring.written = written + samples;
+	unlockVoices();
+	return true;
+}
+
+void pspAudioLoopStreamSetMix(int slot, float volume, float pan)
+{
+	if (slot < 0 || slot >= PSP_AUDIO_LOOP_SLOTS || !std::isfinite(volume) || !std::isfinite(pan) || !lockVoices())
+		return;
+	LoopState& loop = s_loopState[slot];
+	loop.volume = std::max(0.0f, volume);
+	loop.pan = std::max(-1.0f, std::min(1.0f, pan));
+	updateLoopGains(loop);
+	unlockVoices();
+}
+
+void pspAudioLoopStreamStop(int slot)
+{
+	if (slot < 0 || slot >= PSP_AUDIO_LOOP_SLOTS || !lockVoices())
+		return;
+	LoopState& loop = s_loopState[slot];
+	loop.active = false;
+	LoopRing& ring = s_loopRing[slot];
+	ring.written = 0;
+	ring.consumed = 0;
+	ring.index = 0;
+	ring.phase = 0.0f;
+	unlockVoices();
+}
+
+bool pspAudioLoopStreamActive(int slot)
+{
+	if (slot < 0 || slot >= PSP_AUDIO_LOOP_SLOTS || !lockVoices())
+		return false;
+	const bool active = s_loopState[slot].active;
+	unlockVoices();
+	return active;
+}
+
+std::uint32_t pspAudioLoopStreamUnderruns(int slot)
+{
+	if (slot < 0 || slot >= PSP_AUDIO_LOOP_SLOTS || !lockVoices())
+		return 0;
+	const std::uint32_t underruns = s_loopState[slot].underruns;
 	unlockVoices();
 	return underruns;
 }
