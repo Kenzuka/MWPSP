@@ -161,6 +161,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Inventory equipped-gear strip: up to 8 equipped items show as icons on original `menu_icon_equip` backgrounds in the
+  left margin (2 columns × 4 rows), keeping equipped gear visible across all tabs. PPSSPP forced Inventory:
+  `inventory: equipped strip 4 items`, 59 fps (`/tmp/ui-inventory-equip-strip.png`).
 - World-map texture reclamation: closing the map screen releases `map.ptx` (257 KB) and any loaded detail tiles
   (513 KB each), resetting the lazy loader for the next open; the previous shutdown block now shares the helper.
   PPSSPP runner forced Map then Circle: `map: released world map textures after closing the map`, 59 fps, PASS.
@@ -283,10 +286,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,682,892 bytes, sha256
-  `fcade4aa08f36456100fe1ed26d55f47d988ab0ee866e41fc68469bb11d1b0eb`
-- `EBOOT-profile.PBP`: 2,703,356 bytes, sha256
-  `182fc6b09aaae395725e6ee70dc637910bfa48c9d15a7a5c03333ceef9a5d8c8`
+- `EBOOT.PBP`: 2,683,404 bytes, sha256
+  `154ebcac10510ab73a27f369bd3f048eb168670b04c839f06bfee013c827515d`
+- `EBOOT-profile.PBP`: 2,703,932 bytes, sha256
+  `d01ad14c61bd46ba50d298b7174e8298b91ff85c2f4ded2f5c2a99139b20dbad`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

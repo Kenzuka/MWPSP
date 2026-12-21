@@ -5227,6 +5227,36 @@ void drawPspInventory(Session& session)
 		loadWeight > carryMax ? GU_RGBA(232, 150, 100, 255) : GU_RGBA(205, 184, 145, 255));
 	if (rows.empty())
 		uiText("NO ITEMS", 48.0f, 80.0f, GU_RGBA(205, 184, 145, 255));
+	// Equipped-gear strip in the left margin (original menu_icon_equip backgrounds + item icons up to 8 items):
+	// keeps equipped gear visible while any inventory tab is selected.
+	{
+		int stripDrawn = 0;
+		for (const InventoryItem& item : session.w.inventory)
+		{
+			if (!item.equipped || item.count <= 0 || stripDrawn >= 8)
+				continue;
+			const Object* object = session.w.game.object(item.id);
+			if (!object || object->iconIx < 0)
+				continue;
+			const float sx = 34.0f + (stripDrawn % 2) * 21.0f;
+			const float sy = 76.0f + (stripDrawn / 2) * 24.0f;
+			uiRect(sx, sy, 20.0f, 20.0f, GU_RGBA(20, 17, 13, 255));
+			pspDrawAtlasPiece("menu_icon_equip", sx, sy, 20.0f, 20.0f, 44.0f);
+			if (pspDrawItemIcon(object->iconIx, sx + 1.0f, sy + 1.0f, 18.0f))
+				++stripDrawn;
+		}
+#if defined(MWPSP_PROFILE)
+		if (stripDrawn > 0)
+		{
+			static int loggedStrip = -1;
+			if (stripDrawn != loggedStrip)
+			{
+				loggedStrip = stripDrawn;
+				logf("inventory: equipped strip %d items", stripDrawn);
+			}
+		}
+#endif
+	}
 	// The original 8-column icon grid with equipped/magic cell backgrounds, selection outline and stack counts.
 	constexpr int kCols = 8;
 	constexpr float kCell = 40.0f;
