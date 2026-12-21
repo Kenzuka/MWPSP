@@ -2836,6 +2836,24 @@ void drawPspWorldMap(World& world)
 	}
 }
 
+void pspDrawMapZoomChrome()
+{
+	const float home = s_mapHomeExtent > 0.0f ? s_mapHomeExtent : 1.0f;
+	const float extent = std::max(0.01f, s_mapExtent);
+	const float factor = home / extent;
+	const float fraction = std::max(0.0f, std::min(1.0f, (2.0f - extent / home) / (2.0f - 0.15f)));
+	pspFrame("menu_thin_border", 334.0f, 8.0f, 136.0f, 26.0f);
+	uiTextScaled("ZOOM", 342.0f, 17.0f, 0.52f, GU_RGBA(205, 184, 145, 255));
+	char value[16];
+	std::snprintf(value, sizeof(value), "%.1fX", factor);
+	uiTextScaled(value, 466.0f - pspUiTextWidthScaled(value, 0.52f), 17.0f, 0.52f,
+		GU_RGBA(255, 242, 211, 255));
+	const float bx = 392.0f, by = 19.0f, bw = 44.0f;
+	uiRect(bx, by, bw, 5.0f, GU_RGBA(12, 10, 8, 255));
+	uiRect(bx + 1.0f, by + 1.0f, (bw - 2.0f) * fraction, 3.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(bx + 1.0f + (bw - 4.0f) * fraction, by - 2.0f, 4.0f, 9.0f, GU_RGBA(255, 242, 211, 255));
+}
+
 void drawPspMap()
 {
 	World& world = s_session.w;
@@ -2849,6 +2867,7 @@ void drawPspMap()
 		uiRect(0.0f, 0.0f, 480.0f, 42.0f, GU_RGBA(20, 16, 12, 225));
 		uiRect(0.0f, 232.0f, 480.0f, 40.0f, GU_RGBA(20, 16, 12, 225));
 		uiText("WORLD MAP", 34.0f, 15.0f, GU_RGBA(239, 211, 157, 255));
+		pspDrawMapZoomChrome();
 		uiText("DPAD PAN L/R ZOOM TRI CENTER", 34.0f, 236.0f, GU_RGBA(205, 184, 145, 255));
 		uiText("SQUARE LOCAL MAP", 34.0f, 254.0f, GU_RGBA(205, 184, 145, 255));
 		uiText("CIRCLE BACK", 390.0f, 254.0f, GU_RGBA(205, 184, 145, 255));
@@ -2935,6 +2954,7 @@ void drawPspMap()
 	uiRect(0.0f, 232.0f, 480.0f, 40.0f, GU_RGBA(20, 16, 12, 225));
 	uiText(interior ? "LOCAL INTERIOR MAP" : "LOCAL EXTERIOR MAP", 34.0f, 15.0f,
 		GU_RGBA(239, 211, 157, 255));
+	pspDrawMapZoomChrome();
 	uiText("DPAD PAN L/R ZOOM TRI CENTER", 34.0f, 236.0f, GU_RGBA(205, 184, 145, 255));
 	uiText(world.game.map.file.empty() ? "CIRCLE BACK" : "SQUARE WORLD MAP", 34.0f, 254.0f,
 		GU_RGBA(205, 184, 145, 255));
