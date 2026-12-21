@@ -75,6 +75,8 @@ struct ActorMesh
 #if defined(PSP)
 	bool geLayout = false;             // PSP: verts are in the GE's own 24-byte order (u,v,colour,x,y,z), UV V flipped,
 	                                   // baked light lifted/interior-clamped, drawn directly with a model matrix
+	u32* baseColors = nullptr;         // PSP library actors: original GE-layout RGBA colours (4 B a vertex) for dynamic
+	                                   // day/night/lamp/carried/NightEye relighting; null for copied fp meshes
 #endif
 	int bone;                          // rigid: skeleton bone (-1 = actor root)
 	u32 numVerts, numIndices;
@@ -188,6 +190,13 @@ struct Actor
 	Atom weaponShown, shieldShown;
 	bool gearKnown = false;
 	float scaleFactor = 1.0f;          // SetScale's factor its place already holds (World::syncActor brings it to the Ref's)
+#if defined(PSP)
+	// Last dynamic lighting state applied to this actor's GE-layout meshes (renderer updateActorLighting); avoids
+	// re-writing every vertex colour when day/lamp/carried light did not change.
+	float pspTint[3] = { -1.0f, -1.0f, -1.0f }, pspAmbient = -1.0f;
+	float pspCarryPos[3] = { 0, 0, 0 }, pspCarryRgb[3] = { 0, 0, 0 }, pspCarryRadius = 0.0f;
+	bool pspCarryApplied = false;
+#endif
 };
 
 // How solid an actor is drawn under Invisibility and Chameleon (OpenMW's CharacterController::setVisibility): invisible,

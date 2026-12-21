@@ -472,6 +472,9 @@ void PlayerBody::free(World& w)
 		{
 			lockedLinearFree(m.verts);
 			lockedLinearFree(m.indices);
+#if defined(PSP)
+			lockedLinearFree(m.baseColors);
+#endif
 		}
 	wolf = false;
 	wolfCell = -1;

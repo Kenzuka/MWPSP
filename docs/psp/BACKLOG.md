@@ -23,8 +23,14 @@ default level.
 Implemented on PSP for world/cell geometry: equipped light contribution (per-vertex OpenMW falloff, radius/colour ×0.8)
 and Night Eye (`0.7 × min(1, effectTotal(43)/100)`) baked into expanded/cached vertex colours. Carried light relights
 only cached batches/vertices inside the current/previous sphere and refreshes on ≥8-unit movement (57–58 fps PPSSPP
-with a 128-radius lantern). Remaining: per-actor lamp/torch tints (`Actor::lampNow`/heldLight on actor meshes), door
-and shared-model relighting, the 3DS per-pixel torch path in first person, and hardware cost measurement.
+with a 128-radius lantern). World library actor meshes also relight dynamically at 15 Hz from their stored GE-layout
+base colours (171 KB for Seyda Neen): `Session::updateLights` collects nearby lamps/other torches into `Actor::lampNow`
+and the renderer applies day/night actor tint, ambient/Night Eye, `heldLight`, owner lamps and carried light; updates
+are skipped when tint/ambient/carried state is unchanged, far actors skip per-vertex carried-light transforms, and
+only visible-state changes write back. PPSSPP night lantern: `light: actors relit 343 meshes, 42078 verts`, 464 KB
+linear free, 60 fps steady / 57–58 walking, draw actors 0.01 ms after initial relight. Remaining: door and shared-model
+relighting, actor first-person held-torch/dressed-piece dynamic tinting beyond library meshes, the 3DS per-pixel torch
+path in first person, and hardware cost measurement.
 - **Acceptance:** torch/equipped light visibly lights nearby world, actors and doors; Night Eye brightens world and
   actors consistently; PPSSPP capture/logs + profile cost; no release-only hooks.
 

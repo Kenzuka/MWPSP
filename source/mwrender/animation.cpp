@@ -116,6 +116,15 @@ static bool readBatchBuffers(FILE* f, ActorMesh& m, ActorSet& set, const u8* tin
 #endif
 	for (u32 i = 0; i < m.numVerts; i++)
 		memcpy(&m.src[i * 3], (u8*)m.verts + i * 24 + positionOffset, 12);
+#if defined(PSP)
+	if (m.geLayout && m.numVerts)
+	{
+		m.baseColors = (u32*)lockedLinearAlloc(static_cast<size_t>(m.numVerts) * sizeof(u32));
+		if (m.baseColors)
+			for (u32 i = 0; i < m.numVerts; ++i)
+				std::memcpy(&m.baseColors[i], (u8*)m.verts + i * 24 + 8, sizeof(u32));
+	}
+#endif
 	return true;
 }
 
@@ -696,6 +705,9 @@ int actorsAddFromLibrary(ActorSet& set, Cell& cell, TextureCache& cache, const c
 		{
 			lockedLinearFree(m.verts);
 			lockedLinearFree(m.indices);
+#if defined(PSP)
+			lockedLinearFree(m.baseColors);
+#endif
 		}
 		set.actors.pop_back();
 		return -1;
@@ -812,6 +824,9 @@ void actorsFree(ActorSet& set)
 		{
 			lockedLinearFree(m.verts);
 			lockedLinearFree(m.indices);
+#if defined(PSP)
+			lockedLinearFree(m.baseColors);
+#endif
 		}
 	set = ActorSet();
 }

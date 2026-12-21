@@ -2396,6 +2396,139 @@ bool drawShimmerPackedTransformed(const CellBatch& batch, const float transform[
 		batch.numIndices, (batch.flags & BATCH_TWO_SIDED) != 0, true);
 }
 
+void dynamicActorTint(const Actor& a, float out[3])
+{
+	for (int k = 0; k < 3; ++k)
+	{
+		const float all = a.tint[k];
+		const float lamp = a.lamp[k] < a.tint[k] ? a.lamp[k] : a.tint[k];
+		const float held = a.heldLight[k] * 128.0f;
+		const float now = a.lampSplit ? a.lampNow[k] : lamp;
+		out[k] = all > 0.0f ? (s_landNow[k] * (all - lamp) + now + held) / all
+			: s_landNow[k] + (now + held) / 64.0f;
+		if (a.dressed)
+			out[k] *= (all > 0.0f ? all / 64.0f : 1.0f) * kPieceLight;
+	}
+}
+
+// Updates world library actors' GE vertex colours from their base colours: day/night actorTint, the nearby lamps and
+// other people's torches (Session::updateLights), Night Eye and the player's carried light. Runs at 15 Hz (same cadence
+// as the shared lamp computation); direct actor meshes keep their GE-layout positions/UVs untouched.
+void updateActorLighting(World& world)
+{
+	static unsigned tick;
+	if ((tick++ & 3) != 0)
+		return;
+	const bool hasCarried = s_carriedRadius > 0.0f
+		&& (s_carriedRgb[0] > 0.0f || s_carriedRgb[1] > 0.0f || s_carriedRgb[2] > 0.0f);
+	const float carriedR2 = s_carriedRadius * s_carriedRadius;
+	unsigned relitMeshes = 0, relitVerts = 0;
+	for (LoadedCell* loaded : world.loaded)
+	{
+		if (!loaded)
+			continue;
+		for (Actor& actor : loaded->actors.actors)
+		{
+			float tint[3];
+			dynamicActorTint(actor, tint);
+			const float ax = actor.place[3] - s_carriedPos[0];
+			const float ay = actor.place[7] - s_carriedPos[1];
+			const float az = actor.place[11] - s_carriedPos[2];
+			const float nearRange = s_carriedRadius + 220.0f;
+			const bool carryNow = hasCarried && ax * ax + ay * ay + az * az < nearRange * nearRange;
+			bool tintChanged = std::fabs(actor.pspAmbient - s_ambientAdd) > 0.005f;
+			for (int k = 0; k < 3; ++k)
+				if (std::fabs(actor.pspTint[k] - tint[k]) > 0.004f)
+					tintChanged = true;
+			bool carryChanged = carryNow != actor.pspCarryApplied;
+			if (carryNow)
+			{
+				const float dx = s_carriedPos[0] - actor.pspCarryPos[0], dy = s_carriedPos[1] - actor.pspCarryPos[1];
+				const float dz = s_carriedPos[2] - actor.pspCarryPos[2];
+				if (dx * dx + dy * dy + dz * dz > 64.0f || std::fabs(s_carriedRadius - actor.pspCarryRadius) > 0.5f
+					|| std::fabs(s_carriedRgb[0] - actor.pspCarryRgb[0]) > 0.01f
+					|| std::fabs(s_carriedRgb[1] - actor.pspCarryRgb[1]) > 0.01f
+					|| std::fabs(s_carriedRgb[2] - actor.pspCarryRgb[2]) > 0.01f)
+					carryChanged = true;
+			}
+			if (!tintChanged && !carryChanged)
+				continue;
+			for (ActorMesh& mesh : actor.meshes)
+			{
+				if (!mesh.geLayout || mesh.gpuSkin || !mesh.baseColors || !mesh.verts || mesh.numVerts == 0)
+					continue;
+				float transform[12];
+				if (carryNow)
+					actorMeshMatrix(actor, mesh, transform);
+				unsigned char* raw = static_cast<unsigned char*>(mesh.verts);
+				bool changed = false;
+				for (u32 i = 0; i < mesh.numVerts; ++i)
+				{
+					const u32 base = mesh.baseColors[i];
+					const unsigned char* b = reinterpret_cast<const unsigned char*>(&base);
+					float r = b[0] * tint[0] + s_ambientAdd * 255.0f;
+					float g = b[1] * tint[1] + s_ambientAdd * 255.0f;
+					float bl = b[2] * tint[2] + s_ambientAdd * 255.0f;
+					if (carryNow)
+					{
+						float local[3];
+						std::memcpy(local, raw + static_cast<size_t>(i) * 24 + 12, sizeof(local));
+						float worldPos[3];
+						transformPoint(transform, local, worldPos);
+						const float dx = worldPos[0] - s_carriedPos[0];
+						const float dy = worldPos[1] - s_carriedPos[1];
+						const float dz = worldPos[2] - s_carriedPos[2];
+						const float d2 = dx * dx + dy * dy + dz * dz;
+						if (d2 < carriedR2)
+						{
+							const float f = 1.0f - d2 / carriedR2;
+							r += s_carriedRgb[0] * f * 255.0f;
+							g += s_carriedRgb[1] * f * 255.0f;
+							bl += s_carriedRgb[2] * f * 255.0f;
+						}
+					}
+					unsigned char* out = raw + static_cast<size_t>(i) * 24 + 8;
+					const unsigned char nr = static_cast<unsigned char>(std::max(0.0f, std::min(255.0f, r)));
+					const unsigned char ng = static_cast<unsigned char>(std::max(0.0f, std::min(255.0f, g)));
+					const unsigned char nb = static_cast<unsigned char>(std::max(0.0f, std::min(255.0f, bl)));
+					if (out[0] != nr || out[1] != ng || out[2] != nb)
+					{
+						out[0] = nr; out[1] = ng; out[2] = nb;
+						changed = true;
+					}
+				}
+				if (changed)
+				{
+					platformWritebackDataCache(mesh.verts, static_cast<size_t>(mesh.numVerts) * 24);
+					++relitMeshes;
+					relitVerts += mesh.numVerts;
+				}
+			}
+			for (int k = 0; k < 3; ++k)
+				actor.pspTint[k] = tint[k];
+			actor.pspAmbient = s_ambientAdd;
+			actor.pspCarryApplied = carryNow;
+			if (carryNow)
+			{
+				for (int k = 0; k < 3; ++k)
+				{
+					actor.pspCarryPos[k] = s_carriedPos[k];
+					actor.pspCarryRgb[k] = s_carriedRgb[k];
+				}
+				actor.pspCarryRadius = s_carriedRadius;
+			}
+		}
+	}
+#if defined(MWPSP_PROFILE)
+	static bool loggedActorLighting;
+	if (!loggedActorLighting && relitMeshes)
+	{
+		loggedActorLighting = true;
+		logf("light: actors relit %u meshes, %u verts (tint/ambient/carried)", relitMeshes, relitVerts);
+	}
+#endif
+}
+
 bool drawFpPieceItems(Session& session, World& world, const Cell& textureCell, const FpPiece& piece,
 	const float transform[12], u32 glow)
 {
@@ -4335,6 +4468,8 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	draws += distantDraws;
 	profAdd(PSP_RP_SHARED, since);
 
+	if (world)
+		updateActorLighting(*world);
 	g_pspProfilePass = PSP_PASS_ACTORS;
 	if (world && !drawActors(*world, camera, view, playerBody))
 		return -1;

@@ -89,8 +89,13 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   the light sphere refresh is gated to 8-unit movement/colour/radius changes. PPSSPP `ext_m2_m9` midnight with
   `mwpsp-force-light.txt` (`light_com_lantern_01_128`, radius 128):
   `light: carried radius 128 rgb 0.77 0.44 0.13 ...; 28 cached batches relit`; walking holds **57–58 fps** with
-  draw ~6 ms (vs no relight 60). Per-actor lamp/torch tints on actor meshes, door/shared-model relighting and
-  per-pixel torch falloff (OpenMW per-vertex falloff is used) remain open; see BACKLOG P0-C.
+  draw ~6 ms (vs no relight 60). World library actor meshes (GE layout) keep a copy of their loaded GE colours
+  (171 KB for Seyda Neen's 42,078 verts) and relight at 15 Hz from day/night actor tint, nearby lamps/other torches
+  (`Session::updateLights` computes `Actor::lampNow` every 4th frame), Night Eye ambient and the player's carried
+  light; no writes when tint/ambient/carried state is unchanged, fine grain >8-unit carried refresh, 343 input meshes
+  relit once (`light: actors relit 343 meshes, 42078 verts`). PPSSPP night lantern: 464 KB linear free, 60 fps steady
+  / 57–58 walking, actors 0.01 ms after the initial relight. Door/shared-model carried-light relighting, dressed-piece
+  and first-person held-torch tints, per-pixel torch falloff and hardware cost measurement remain open; see P0-C.
 - Enchantment caustic shimmer: 32 converted `art/magicitem/caustNN.ptx` frames load before cell loading (66 KB; log
   `renderer: 32 enchantment shimmer frames`). Enchanted lying refs (`LoadedCell::glowRefs`), actor/player body meshes
   (`ActorMesh::glow`) and the first-person view model draw an additive, decal-depth second pass with vertex colour =
@@ -110,18 +115,18 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
     `-12104 -74572 273`, logged `save: loaded ...`, `Game loaded.` and freed memory (800 KB linear free after reload).
   - Fixed a hard crash when opening the game menu under the tight default package: `pspLoadMenuTexture` and
     `pspEnsureUiTheme` copied the whole `UiThemeDef` (maps/strings) at near-zero linear memory; they now reuse the
-    parsed theme by reference once loaded. The 131 KB menu atlas itself still fails to load under the current default
-    package headroom (text-button fallback is used and safe); tracked in BACKLOG P2-G.
+    parsed theme by reference once loaded. The 131 KB original `ui/menu.ptx` atlas then loads via streamed ambient
+    loops (`ui: original menu buttons 256x256 from ui/menu.ptx (7 pieces)`); low-memory fallback remains safe.
 - Opening route verified with controller/scripted input: title → ship → race preview → office → Seyda Neen; opening
   `duties` topic grants journal/package/directions entries and 87 gold; platter pickup/theft lifecycle exercised
   (unwitnessed and witnessed/confiscation) without emulator crash.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,634,668 bytes, sha256
-  `a6aad24756edabbe9e6d6970537eb9ccb99139bf3f5519b480693686f4c05341`
-- `EBOOT-profile.PBP`: 2,651,148 bytes, sha256
-  `b5aacac9a250a87b17222f0d6b3d3e7e7c54abc13ea953cf51c88d69d34e5b3a`
+- `EBOOT.PBP`: 2,640,924 bytes, sha256
+  `7c4e111450febd8ce09cf5ada1a04ad2cf602ef7de785be25ef8a29acb3eabcd`
+- `EBOOT-profile.PBP`: 2,657,548 bytes, sha256
+  `c7cdd8ce6da7e841ae4fce0a2d52d7f425bdee2d1f58273d2342f7c0a436d539`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
@@ -172,7 +177,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   and `host0:/mwpsp-force-*.txt` are compiled out of release. Check the release EBOOT has zero hook strings before
   staging.
 - **Full game gap:** full island (2,538 cells, 11,927 objects, 2,675 NPCs, all 2,358 dialogue topics) is not yet
-  converted/loadable; per-actor lamp/torch tints, door/shared-model carried-light relighting, door/projectile
+  converted/loadable; door/shared-model carried-light relighting, dressed-piece/held-torch tints, door/projectile
   enchantment shimmer, werewolf view/claw, full GUI window chrome and remaining quests/interiors outside the default
   package are open. See [BACKLOG.md](BACKLOG.md).
 - **L4/L5** remain explicitly set aside until physical hardware is available; never infer hardware timings from

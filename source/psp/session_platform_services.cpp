@@ -1,7 +1,9 @@
 #include "mwbase/session.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <vector>
 
 #include "components/debug/log.hpp"
 #include "mwsound/soundmanagerimp.hpp"
@@ -82,11 +84,69 @@ void Session::updateSky()
 
 void Session::updateLights()
 {
-	// The PSP renderer computes the player's carried light and Night Eye directly from World/Session state each frame
-	// (source/psp/cell_renderer.cpp) and relights nearby cached geometry. Per-actor lamp/torch tints on actor meshes are
-	// still not applied by the PSP fixed-function path.
-	monitorOnce("psp-actor-dynamic-lighting-unavailable",
-		"PSP renderer applies carried light and Night Eye to cell geometry; per-actor lamp/torch mesh tinting is not yet applied");
+	// (the carried light and Night Eye are read from World/Session state by source/psp/cell_renderer.cpp; here the
+	// per-actor lamps/other people's torches are collected every fourth frame, as the shared 3DS lightmanager does)
+	static unsigned tick;
+	if ((tick++ & 3) != 0)
+		return;
+	struct Lamp { float pos[3]; float radius; float rgb[3]; int holder; };
+	static std::vector<Lamp> lamps;
+	lamps.clear();
+	for (LoadedCell* l : w.loaded)
+		for (int i : l->lightRefs)
+		{
+			const Ref& r = w.refs[i];
+			if (!r.visible() || !r.obj)
+				continue;
+			const float sign = (r.obj->flags & 4) ? -1.0f : 1.0f;      // (LHDT 0x4: a negative light)
+			const Lamp L = { { r.pos[0], r.pos[1], r.pos[2] }, static_cast<float>(r.obj->lightRadius),
+				{ sign * r.obj->lightColor[0] / 255.0f, sign * r.obj->lightColor[1] / 255.0f,
+					sign * r.obj->lightColor[2] / 255.0f }, -1 };
+			lamps.push_back(L);
+		}
+	w.forLoadedActors([&](int i) {
+		const Actor* a = w.actorOf(i);
+		if (!a || !a->torchOut)
+			return;
+		const Ref& r = w.refs[i];
+		if (const Object* o = w.game.carriedLight(r.obj ? r.obj : w.game.object(r.id)))
+		{
+			const Lamp L = { { r.pos[0], r.pos[1], r.pos[2] + 100.0f }, static_cast<float>(o->lightRadius),
+				{ o->lightColor[0] / 255.0f, o->lightColor[1] / 255.0f, o->lightColor[2] / 255.0f }, i };
+			lamps.push_back(L);
+		}
+	});
+	constexpr float kLightBounds = 1.65f;
+	auto lightAt = [&](int i) {
+		Actor* a = w.actorOf(i);
+		if (!a)
+			return;
+		const Ref& r = w.refs[i];
+		const float at[3] = { r.pos[0], r.pos[1], r.pos[2] + 64.0f };
+		float sum[3] = { 0.0f, 0.0f, 0.0f };
+		for (const Lamp& L : lamps)
+		{
+			if (L.holder == i)
+				continue;
+			float d2 = 0.0f;
+			for (int k = 0; k < 3; ++k)
+				d2 += (L.pos[k] - at[k]) * (L.pos[k] - at[k]);
+			const float bounds = kLightBounds * L.radius;
+			if (d2 >= bounds * bounds)
+				continue;
+			const float d = fmaxf(sqrtf(d2), 1.0f), x = fminf(fmaxf((d / bounds - 0.75f) / 0.25f, 0.0f), 1.0f);
+			const float f = (L.radius / (3.0f * d)) * (1.0f - x * x) * (1.0f - x * x) * (1.0f / 3.14159265f) * 128.0f;
+			for (int k = 0; k < 3; ++k)
+				sum[k] += f * L.rgb[k];
+		}
+		for (int k = 0; k < 3; ++k)
+			a->lampNow[k] = fminf(fmaxf(sum[k], 0.0f), 255.0f);
+	};
+	w.forLoadedActors(lightAt);
+	for (LoadedCell* l : w.loaded)
+		for (const Actor& a : l->actors.actors)
+			if (a.ref >= 0 && a.ref < static_cast<int>(w.refs.size()) && w.refs[a.ref].actor < 0)
+				lightAt(a.ref);
 }
 
 void DevConsole::print(const std::string& text, bool error)
