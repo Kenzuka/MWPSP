@@ -9,9 +9,9 @@ to build, test and send a change; the project contract itself is [`AGENTS.md`](A
 - **Hardware results**: real PSP testing is the biggest gap right now (L4/L5 in [`docs/psp/ROADMAP.md`](docs/psp/ROADMAP.md)).
   A boot log from a PSP-3000 is valuable even when everything seems fine.
 - **Code and docs**: the ordered work list is [`docs/psp/BACKLOG.md`](docs/psp/BACKLOG.md) (correctness items first,
-  then GUI fidelity, memory/streaming/converter, verification). The 2-cell town's per-frame geometry re-expansion and
-  frame pacing (P2-0) is a good performance task; every window that still uses a port layout instead of the original
-  art is listed in [`docs/psp/research/M4_UI_GAP.md`](docs/psp/research/M4_UI_GAP.md).
+  then GUI fidelity, memory/streaming/converter, verification). Current top tasks include weather precipitation,
+  dynamic sky/lights, enchantment caustics, werewolf view, full-world streaming/quests and original GUI window chrome;
+  remaining windows/art are listed in [`docs/psp/research/M4_UI_GAP.md`](docs/psp/research/M4_UI_GAP.md).
 - **Converter tests and synthetic fixtures**: anything that can be checked without shipping game content.
 
 ## Before you start
@@ -44,7 +44,7 @@ python3 tools/test/psp_asset_manifest.py      # manifest parser
 python3 -m compileall -q tools                # every converter/test script loads
 ```
 
-The PSP build is strict (`-Wall -Wextra -Werror`); keep warnings at zero. Four verification levels are used
+The PSP build is strict (`-Wall -Wextra -Werror`); keep warnings at zero. Five verification levels are used
 throughout the docs: **L1** host tests, **L2** cross-compile/link and EBOOT package, **L3** PPSSPP execution, **L4**
 physical PSP execution, **L5** physical PSP measurements/soak. CI runs the host checks and the PSP + 3DS builds only;
 real gameplay tests need a Morrowind install and are run by the maintainer (or by you locally).

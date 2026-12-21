@@ -181,9 +181,9 @@ Issues, hardware reports (especially from a real PSP-2000/3000) and pull request
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to build, what checks exist, how to report a bug or a PSP run, and what a
   pull request needs (one small branch per issue, a test with code changes, docs updated, honest `PASS` / `FAIL` /
   `NOT RUN` / `BLOCKED` states).
-- [`docs/psp/BACKLOG.md`](docs/psp/BACKLOG.md): the ordered work list — correctness, GUI fidelity, memory/streaming and
-  verification. Good next items are the 2-cell town's per-frame geometry re-expansion (P2-0) and physical PSP testing
-  (L4/L5 in [`docs/psp/ROADMAP.md`](docs/psp/ROADMAP.md)).
+- [`docs/psp/BACKLOG.md`](docs/psp/BACKLOG.md): the ordered open work list — full-world content/quests, weather
+  precipitation, dynamic sky/lights, caustics, werewolf view, remaining GUI fidelity, streaming and verification.
+  Physical PSP testing (L4/L5 in [`docs/psp/ROADMAP.md`](docs/psp/ROADMAP.md)) is deferred until hardware is available.
 - Keep the inherited **3DS build** working where practical; it is the regression reference.
 - Never commit or upload Morrowind files, converted packages, saves, screenshots containing large amounts of game
   content, or your `.env`.
