@@ -72,6 +72,8 @@ static const int kLookDefaultPct = 200;
 // Subtitles (Options > Display; settings.txt subtitles=on|off): spoken lines written on the top screen. Off, a line
 // with a voice is only heard; one with no voice file is still written (it would be lost otherwise)
 extern bool g_subtitles;
+// Menu backdrop transparency (0 opaque .. 100 fully see-through; settings.txt menutransparency=)
+extern int g_menuTransparency;
 // Depth buffer (Options > Display; settings.txt depth=24|16in3d|16): the top screen's depth buffer, 24 bits, 16 bits
 // while 3D is on (half the depth traffic for two eyes), or 16 always. 16 bits may show far surfaces fighting
 // (Engine::useTopDepth)

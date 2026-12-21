@@ -1855,7 +1855,9 @@ void drawPspMenu()
 		// (the original menu lets the paused scene show through; Morrowind.ini's menu transparency becomes this dim)
 		sceGuEnable(GU_BLEND);
 		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
-		uiRect(0.0f, 0.0f, 480.0f, 272.0f, GU_RGBA(0, 0, 0, 110));
+		const int backdrop = std::max(0, std::min(100, g_menuTransparency));
+		uiRect(0.0f, 0.0f, 480.0f, 272.0f,
+			GU_RGBA(0, 0, 0, static_cast<unsigned>(100 - backdrop) * 255u / 100u));
 		sceGuDisable(GU_BLEND);
 		pspDrawMenuButtons(true);
 		if (s_menuNotice)
@@ -1868,7 +1870,7 @@ void drawPspMenu()
 
 int pspOptionRows(int tab)
 {
-	static const int counts[] = { 5, 2, 3 };
+	static const int counts[] = { 5, 3, 3 };
 	return counts[std::max(0, std::min(2, tab))];
 }
 
@@ -1892,8 +1894,10 @@ void pspChangeOption(Session& session, int direction)
 	case 1:
 		if (s_optionsFocus == 0)
 			session.effectsVolume = std::max(0, std::min(100, session.effectsVolume + direction * 10));
-		else
+		else if (s_optionsFocus == 1)
 			session.musicVolume = std::max(0, std::min(100, session.musicVolume + direction * 10));
+		else
+			g_menuTransparency = std::max(0, std::min(100, g_menuTransparency + direction * 10));
 		break;
 	case 2:
 		switch (s_optionsFocus)
@@ -1922,6 +1926,7 @@ void pspDefaultOptions(Session& session)
 		break;
 	case 1:
 		session.effectsVolume = session.musicVolume = 100;
+		g_menuTransparency = 57;
 		break;
 	case 2:
 		g_lookSpeed = kLookDefaultPct;
@@ -1939,7 +1944,7 @@ void drawPspOptions()
 	static const char* const tabs[] = { "Gameplay", "Audio", "Controls" };
 	static const char* const labels[3][5] = {
 		{ "Difficulty", "Combat Hits", "Hit Numbers", "Use Best Attack", "Subtitles" },
-		{ "Effects Volume", "Music Volume", "", "", "" },
+		{ "Effects Volume", "Music Volume", "Menu Transparency", "", "" },
 		{ "Look Sensitivity", "Analog Dead Zone", "Invert Look", "", "" }
 	};
 	char value[40];
@@ -1994,9 +1999,17 @@ void drawPspOptions()
 			}
 			break;
 		case 1:
-			std::snprintf(value, sizeof(value), "%d%%", row == 0 ? s_session.effectsVolume : s_session.musicVolume);
+			if (row == 2)
+			{
+				std::snprintf(value, sizeof(value), "%d%%", g_menuTransparency);
+				fraction = g_menuTransparency / 100.0f;
+			}
+			else
+			{
+				std::snprintf(value, sizeof(value), "%d%%", row == 0 ? s_session.effectsVolume : s_session.musicVolume);
+				fraction = (row == 0 ? s_session.effectsVolume : s_session.musicVolume) / 100.0f;
+			}
 			numeric = true;
-			fraction = (row == 0 ? s_session.effectsVolume : s_session.musicVolume) / 100.0f;
 			break;
 		default:
 			switch (row)

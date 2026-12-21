@@ -161,6 +161,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Menu transparency option: Audio tab now includes `Menu Transparency` (0–100, default 57) saved as
+  `menutransparency=` in `settings.txt` and applied to the paused game-menu backdrop alpha. PPSSPP forced Options,
+  R to Audio, Down×2, Left: `settings.txt` wrote `menutransparency=47`, 59–60 fps, no allocation failures.
 - Map note marker art: Tribunal custom map notes now draw the converted `menu_map_smark` picture (8×8, with the old
   red-square fallback only if absent). PPSSPP forced local Map + `mwpsp-force-mapnote.txt`: `map: original note marker
   menu_map_smark 8x8`, `map: note markers 1`, 59–60 fps (`/tmp/ui-map-marker.png`).
@@ -227,10 +230,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,674,380 bytes, sha256
-  `2ef88ddeb1ecfac7fe61e584e09c2fc42d6b40ae2ddbcb7fbff2a8bec496f82a`
-- `EBOOT-profile.PBP`: 2,693,116 bytes, sha256
-  `491c0b27c1fc8f4e350f59ce47aee23f8910bf6e637cf1ea30de0c45c5ea24af`
+- `EBOOT.PBP`: 2,674,828 bytes, sha256
+  `a038a43a79c528bae733b00a9693527cdc802954e155cec578857fba8042e6c3`
+- `EBOOT-profile.PBP`: 2,693,612 bytes, sha256
+  `516f4f425eb592d79edc69e47ac0706d240c3d734da3a388f00c966189960b73`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
