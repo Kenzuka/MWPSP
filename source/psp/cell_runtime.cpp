@@ -1924,10 +1924,18 @@ void pspDrawTitleCredits()
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
 	uiRect(0.0f, 0.0f, 480.0f, 272.0f, GU_RGBA(18, 15, 12, 255));
-	uiText("CREDITS", 204.0f, 56.0f, GU_RGBA(223, 201, 159, 255));
-	uiText("THE ORIGINAL CREDITS MOVIE IS NOT CONVERTED FOR PSP.", 72.0f, 124.0f, GU_RGBA(205, 184, 145, 255));
-	uiText("IT IS TRACKED WITH THE REMAINING TITLE-SCREEN VIDEO WORK.", 60.0f, 142.0f, GU_RGBA(150, 128, 92, 255));
-	uiText("CIRCLE BACK", 186.0f, 220.0f, GU_RGBA(205, 184, 145, 255));
+	uiRect(46.0f, 44.0f, 388.0f, 184.0f, GU_RGBA(37, 30, 22, 255));
+	pspFrame("menu_thick_border", 46.0f, 44.0f, 388.0f, 184.0f);
+	const char* heading = "CREDITS";
+	pspGothicBigTextScaled(heading, 240.0f - pspUiTextWidthScaled(heading, 0.9f) * 0.5f, 62.0f, 0.9f,
+		GU_RGBA(239, 211, 157, 255));
+	const char* line1 = "THE ORIGINAL CREDITS MOVIE IS NOT CONVERTED FOR PSP.";
+	uiTextScaled(line1, 240.0f - pspUiTextWidthScaled(line1, 0.5f) * 0.5f, 112.0f, 0.5f,
+		GU_RGBA(205, 184, 145, 255));
+	const char* line2 = "IT IS TRACKED WITH THE REMAINING TITLE-SCREEN VIDEO WORK.";
+	uiTextScaled(line2, 240.0f - pspUiTextWidthScaled(line2, 0.45f) * 0.5f, 132.0f, 0.45f,
+		GU_RGBA(150, 128, 92, 255));
+	uiHintScaled("CIRCLE BACK", 196.0f, 190.0f, 0.62f, GU_RGBA(205, 184, 145, 255));
 }
 
 void pspDrawConfirm()

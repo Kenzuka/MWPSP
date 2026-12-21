@@ -161,6 +161,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Credits screen framing: the Credits title sub-screen now draws an original thick frame panel with a Century Gothic
+  Big heading and centered explicit unavailable notice (Bink credits movie is still not converted for PSP).
 - Skill description tooltip: on Stats skill pages (1–3), holding SELECT over the highlighted skill opens a framed panel
   with its original `SkillDef::desc` wrapped in Century Gothic Big title/body lines, with a no-description fallback.
   PPSSPP runner Stats + R + SELECT: `stats: skill tooltip Block`, 59 fps, PASS.
@@ -300,10 +302,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,686,988 bytes, sha256
-  `abe0fa6eea5ba48413b8e6f76ff48ba18981e27905c804b0de2c780230d6e592`
-- `EBOOT-profile.PBP`: 2,707,260 bytes, sha256
-  `ea21cb1a427cd2b4f528989544fa9f2366a033f546314eca82724a183e95355d`
+- `EBOOT.PBP`: 2,687,116 bytes, sha256
+  `1650d2a096e883995bef44e4f4f9376e2758e2549006bb265bb1a539cf2c35f8`
+- `EBOOT-profile.PBP`: 2,707,676 bytes, sha256
+  `cbd78f2c6e91731ee9f6c7d40ddf620e6c2f6da422cc831fbcc970e771f1517a`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
