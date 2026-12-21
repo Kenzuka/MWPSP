@@ -105,14 +105,16 @@ permit; alpha-batch sorting beyond center sort (per-triangle or depth partitioni
 geometry LOD; viewmodel/PlayerBody fp-piece expansion on hardware; sprite ring budget (currently 400 quads/frame) for
 heavy spell scenes; sound cache pressure only if measured.
 
-### P2-H Dropped items / projectiles residual — PARTIAL
+### P2-H Dropped items / projectiles residual — DONE (PPSSPP)
 Base dropped-item and arrow/bolt/thrown-item fp-piece drawing is implemented and verified in PPSSPP
 (`force-worlditem`). Spell bolts with no model draw a bounded untextured additive glow fallback with a short fading
 trail (`projectile: additive glow fallback`); modelled spell bolts (`pfx_*bolt_auto`) animate their pieces (track /
 billboard / alpha / UV / flipbook / path frames) and shed their `#pfx` particle sprites along flight (3DS
 effectmanager rule; bounded by the shared 400-quad sprite cap); PPSSPP forced run logged `projectile: modelled bolt
 fx/age ... (pfx_destructbolt_auto)` alongside the glow fallback, effects ~1.9 ms/frame at 53–56 fps in that 3-projectile
-stress shot. Remaining: preloading frequently used item pieces to avoid first-draw read hitch.
+stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are now preloaded once after cell load
+(bounded 2 pieces, 64 KB linear; PPSSPP force-worlditem: `preloaded 2 common item pieces`, no first-use piece load,
+53–56 fps).
 
 ## P3 — verification and release
 

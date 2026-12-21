@@ -7440,6 +7440,33 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		pspUiThemeTick();      // a sub-screen opened this frame gets its textures before the draw
 		return 1;
 	}
+	// Preload the few item meshes that dropped objects and ammo projectiles reach for first, so their first use
+	// does not read a piece during the draw. Bounded: missing ids are skipped and each piece stays in vm.pieces.
+	{
+		static bool preloadedItems = false;
+		if (!preloadedItems && s_session.vm.ready)
+		{
+			preloadedItems = true;
+			static const char* const commonItems[] = { "iron dagger", "iron arrow" };
+#if defined(MWPSP_PROFILE)
+			const size_t before = linearSpaceFree();
+#endif
+			int loaded = 0;
+			for (const char* id : commonItems)
+			{
+				auto it = s_session.w.game.firstPerson.items.find(s_session.w.game.modelId(id));
+				if (it == s_session.w.game.firstPerson.items.end() || it->second.model.empty())
+					continue;
+				if (s_session.vm.piece(s_session.w, it->second.model))
+					++loaded;
+			}
+#if defined(MWPSP_PROFILE)
+			logf("viewmodel: preloaded %d common item pieces (linear free %u -> %u KB)", loaded,
+				static_cast<unsigned>(before / 1024), static_cast<unsigned>(linearSpaceFree() / 1024));
+#endif
+			(void)loaded;
+		}
+	}
 #if defined(MWPSP_AUTOINPUT)
 	// Verification route: host0:/mwpsp-force-worlditem.txt drops an item at the player's feet and launches an arrow
 	// ahead, exercising dropped-item/projectile mesh drawing (AUTOINPUT builds only; never saved/released).

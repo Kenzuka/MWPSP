@@ -161,6 +161,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Dropped/projectile item preload: the two common item meshes (`iron dagger`, `iron arrow`) are loaded once after
+  the cell is ready (`viewmodel: preloaded 2 common item pieces (linear free 1168 -> 1104 KB)`), so the first dropped
+  item/arrow draw does not read a piece. PPSSPP `force-worlditem`: no first-use `w_iron_dagger_item`/`w_iron_arrow_item`
+  load, 53–56 fps; P2-H open residual closed (64 KB bounded cost).
 - Level-up window: thickened original frame, per-attribute `menu_button_frame` rows with picked/focus overlays,
   `xN` multiplier markers and framed OK button. PPSSPP forced levelup renders cleanly
   (`/tmp/ui-levelup-frame.png`), with no allocation failures. Remaining shared dialog metric styling remains P1.
@@ -205,10 +209,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,670,572 bytes, sha256
-  `47abd5dc32b79b4d3f619824f02b65f451ad0ec28f6b100e0901d1601ab05d1f`
-- `EBOOT-profile.PBP`: 2,688,732 bytes, sha256
-  `48d46b830bb72ce372f1e668419f4e9cbc86f63a3a21d2cf2e2c097be06ab65b`
+- `EBOOT.PBP`: 2,670,668 bytes, sha256
+  `e49f611c62c725be846693584c63bc0dc0437c71ac7951840846fdafd4daaa87`
+- `EBOOT-profile.PBP`: 2,689,388 bytes, sha256
+  `973497878e1510fcda08bd89a5234873fc4c61ae08d6ea71a68f8e54b8acbbec`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
