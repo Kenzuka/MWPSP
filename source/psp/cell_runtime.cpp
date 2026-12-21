@@ -1984,13 +1984,13 @@ void drawPspArrest()
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(42.0f, 50.0f, 396.0f, 172.0f, GU_RGBA(18, 15, 12, 240));
-	uiRect(50.0f, 58.0f, 380.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(42.0f, 50.0f, 396.0f, 184.0f, GU_RGBA(18, 15, 12, 240));
+	pspFrame("menu_thick_border", 42.0f, 50.0f, 396.0f, 184.0f);
 	uiText("GUARD", 66.0f, 70.0f, GU_RGBA(239, 211, 157, 255));
 	char message[128];
-	std::snprintf(message, sizeof(message), "STOP RIGHT THERE. YOUR BOUNTY IS %d GOLD.", s_session.w.bounty);
+	std::snprintf(message, sizeof(message), "Stop! Your bounty is %d gold.", s_session.w.bounty);
 	uiText(message, 66.0f, 97.0f, GU_RGBA(255, 242, 211, 255));
-	uiText("PAY THE COURT, SERVE YOUR SENTENCE, OR RESIST.", 66.0f, 116.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("Pay the court, serve time, or resist.", 66.0f, 116.0f, GU_RGBA(205, 184, 145, 255));
 	for (int i = 0; i < count; ++i)
 	{
 		const int choice = canPay ? i : i + 1;
@@ -2008,7 +2008,7 @@ void drawPspArrest()
 			uiText(labels[choice], 74.0f, y, i == s_arrestFocus
 				? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 	}
-	uiText("UP/DOWN CHOOSE  CROSS CONFIRM", 92.0f, 202.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("UP/DOWN CHOOSE  CROSS CONFIRM", 92.0f, 210.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -2063,8 +2063,8 @@ void drawPspDeath()
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(48.0f, 50.0f, 384.0f, 170.0f, GU_RGBA(18, 15, 12, 240));
-	uiRect(56.0f, 58.0f, 368.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	uiRect(48.0f, 50.0f, 384.0f, 180.0f, GU_RGBA(18, 15, 12, 240));
+	pspFrame("menu_thick_border", 48.0f, 50.0f, 384.0f, 180.0f);
 	uiText("YOU HAVE DIED", 72.0f, 72.0f, GU_RGBA(239, 211, 157, 255));
 	uiText(s_session.deathAnySave ? "LOAD A SAVE TO CONTINUE." : "THERE ARE NO SAVES TO LOAD.",
 		72.0f, 99.0f, GU_RGBA(205, 184, 145, 255));
@@ -2078,7 +2078,7 @@ void drawPspDeath()
 		uiText(label, 76.0f, y, i == s_deathFocus
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 	}
-	uiText("UP/DOWN CHOOSE  CROSS CONFIRM", 98.0f, 190.0f, GU_RGBA(205, 184, 145, 255));
+	uiText("UP/DOWN CHOOSE  CROSS CONFIRM", 98.0f, 192.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -2114,7 +2114,7 @@ void drawPspEnd()
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
 	uiRect(42.0f, 38.0f, 396.0f, 196.0f, GU_RGBA(18, 15, 12, 240));
-	uiRect(50.0f, 46.0f, 380.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspFrame("menu_thick_border", 42.0f, 38.0f, 396.0f, 196.0f);
 	uiText("RELEASED", 66.0f, 58.0f, GU_RGBA(239, 211, 157, 255));
 	uiText("YOU ARE FREE TO CONTINUE EXPLORING VvARDENFELL.", 66.0f, 92.0f, GU_RGBA(255, 242, 211, 255));
 	uiText("CROSS CONTINUE", 174.0f, 184.0f, GU_RGBA(205, 184, 145, 255));
@@ -2633,7 +2633,7 @@ void drawPspRest()
 	const World& world = s_session.w;
 	uiRect(0.0f, 0.0f, 480.0f, 272.0f, GU_RGBA(18, 15, 12, 255));
 	uiRect(44.0f, 22.0f, 392.0f, 228.0f, GU_RGBA(37, 30, 22, 255));
-	uiRect(44.0f, 30.0f, 392.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspFrame("menu_thick_border", 44.0f, 22.0f, 392.0f, 228.0f);
 	uiText(s_session.restSleep ? "REST" : "WAIT", 66.0f, 42.0f, GU_RGBA(239, 211, 157, 255));
 	const float values[] = { world.stats.health, world.stats.magicka, world.stats.fatigue };
 	const float maxima[] = { world.stats.healthMax, world.stats.magickaMax, world.stats.fatigueMax };
@@ -2679,7 +2679,7 @@ void drawPspRest()
 			uiText(s_restFocus == 1 ? "> CANCEL" : "  CANCEL", 260.0f, 195.0f,
 				s_restFocus == 1 ? GU_RGBA(255,242,211,255) : GU_RGBA(205,184,145,255));
 		}
-		uiText("LEFT/RIGHT HOURS   CROSS CHOOSE   CIRCLE BACK", 68.0f, 231.0f, GU_RGBA(205,184,145,255));
+		uiText("LEFT/RIGHT HOURS   CROSS CHOOSE   CIRCLE BACK", 68.0f, 226.0f, GU_RGBA(205,184,145,255));
 	}
 	sceGuEnable(GU_DEPTH_TEST);
 }
@@ -4073,7 +4073,7 @@ void drawPspTravel(Session& session)
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
 	uiRect(28.0f, 20.0f, 424.0f, 232.0f, GU_RGBA(26,22,18,245));
-	uiRect(28.0f, 20.0f, 424.0f, 2.0f, GU_RGBA(185,143,78,255));
+	pspFrame("menu_thick_border", 28.0f, 20.0f, 424.0f, 232.0f);
 	uiText("TRAVEL", 46.0f, 35.0f, GU_RGBA(239,211,157,255));
 	char gold[32];
 	std::snprintf(gold, sizeof(gold), "GOLD %d", session.w.itemCount("gold_001"));
@@ -4322,7 +4322,7 @@ void drawPspEnchant(Session& session)
 	// (the last row and the single 97-character hint line used to overlap at the bottom, and the hint ran off the
 	// screen's right edge: the rows are 15 px apart and the controls are two short lines inside the panel)
 	uiRect(20.0f, 14.0f, 440.0f, 244.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(20.0f, 14.0f, 440.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspFrame("menu_thick_border", 20.0f, 14.0f, 440.0f, 244.0f);
 	uiText("ENCHANTING", 36.0f, 27.0f, GU_RGBA(239, 211, 157, 255));
 	char gold[32];
 	snprintf(gold, sizeof(gold), "GOLD %d", session.w.itemCount("gold_001"));
@@ -4428,7 +4428,7 @@ void drawPspSpellmake(Session& session)
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
 	uiRect(20.0f, 14.0f, 440.0f, 244.0f, GU_RGBA(26, 22, 18, 245));
-	uiRect(20.0f, 14.0f, 440.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
+	pspFrame("menu_thick_border", 20.0f, 14.0f, 440.0f, 244.0f);
 	uiText("SPELLMAKING", 36.0f, 27.0f, GU_RGBA(239, 211, 157, 255));
 	char gold[32];
 	snprintf(gold, sizeof(gold), "GOLD %d", session.w.itemCount("gold_001"));
@@ -7169,6 +7169,11 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 				else if (std::strstr(name, "options")) forceScreen = SCR_OPTIONS;
 				else if (std::strstr(name, "levelup") || std::strstr(name, "level up"))
 					forceScreen = SCR_LEVELUP;
+				else if (std::strstr(name, "arrest")) forceScreen = SCR_ARREST;
+				else if (std::strstr(name, "rest") || std::strstr(name, "wait"))
+					forceScreen = SCR_REST;
+				else if (std::strstr(name, "death")) forceScreen = SCR_DEATH;
+				else if (std::strstr(name, "end")) forceScreen = SCR_END;
 				else if (std::strncmp(name, "scroll ", 7) == 0 || std::strncmp(name, "book ", 5) == 0)
 				{
 					const char* item = name[0] == 's' ? name + 7 : name + 5;

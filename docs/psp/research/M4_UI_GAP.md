@@ -55,10 +55,13 @@ Open:
   states (no touch on PSP) and scroll's original continuous scrolling remain minor gaps.
 - **Services** (barter, container, travel, training, repair, spellmaking, enchanting, recharge, persuasion,
   spell-buying): shared transactions and keyboard/D-pad operation exist; barter, persuasion, spell shop, training,
-  repair, container, alchemy and recharge use the original thick frame; headers/rows/scrollbars remain port styling.
+  repair, container, alchemy, recharge, travel, spellmaking and enchanting use the original thick frame; headers/rows/
+  scrollbars remain port styling.
 - **Character creation** (name/race/stats/class/class-create/birthsign/review): complete flow works; year/month/day
   selector and name-date original styling still incomplete where present; birthsign art/attribute-skill icons used.
-- **Rest/wait, level-up, arrest, death, end**: functional shared rules; original dialog metrics/frames incomplete.
+- **Rest/wait, level-up, arrest, death, end**: functional shared rules; rest/wait, arrest, death and end use the
+  original thick frame (arrest copy fits without false button-badge substitution); level-up metrics/frames and shared
+  dialog metrics remain incomplete.
 - **Save/load**: save/load works; original save-dialog frame, save time/level/location rows, scrollbar and screenshot
   preview (if reference uses one) incomplete (P0-F).
 - **Options**: current controls/display/audio/gameplay pages persist; original multi-page Options layout,
