@@ -79,6 +79,7 @@ int s_deathFocus;
 bool s_deathScreenActive;
 int s_statsPage;
 int s_statsSkillFocus;
+bool s_statsSkillTooltip;
 int s_magicFocus;
 bool s_magicTooltip;
 float s_mapCenterX, s_mapCenterY, s_mapExtent, s_mapHomeExtent;
@@ -115,6 +116,7 @@ int s_dialogueScroll;
 // (openmw_dialogue_window.layout: the history page shows this many lines at the PSP's 0.62 book-text scale)
 constexpr int kPspDialogueTextRows = 16;
 bool pspInteriorMapBounds(const Cell& cell, float minXY[2], float& size);
+std::vector<std::string> pspBookLines(const std::string& text, int maxChars);
 std::vector<std::string> pspMagicChoices(Session& session);
 int s_travelFocus;
 int s_travelScroll;
@@ -2526,6 +2528,28 @@ void drawPspStats()
 			uiText(line, 72.0f, y, i == s_statsSkillFocus
 				? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 		}
+	}
+	if (s_statsSkillTooltip && s_statsPage > 0 && s_statsSkillFocus >= 0 && s_statsSkillFocus < 27)
+	{
+		const SkillDef& skill = s_session.w.game.skills[s_statsSkillFocus];
+		const std::string title = skillName(s_session.w, s_statsSkillFocus);
+		uiRect(62.0f, 62.0f, 356.0f, 146.0f, GU_RGBA(18, 15, 12, 248));
+		pspFrame("menu_thick_border", 62.0f, 62.0f, 356.0f, 146.0f);
+		pspGothicBigTextScaled(title.c_str(), 78.0f, 74.0f, 0.72f, GU_RGBA(239, 211, 157, 255));
+		std::vector<std::string> descLines = pspBookLines(skill.desc, 58);
+		for (size_t i = 0; i < descLines.size() && i < 6; ++i)
+			uiTextScaled(descLines[i].c_str(), 78.0f, 98.0f + i * 13.0f, 0.58f,
+				GU_RGBA(239, 232, 215, 255));
+		if (descLines.empty())
+			uiTextScaled("NO DESCRIPTION AVAILABLE", 78.0f, 100.0f, 0.58f, GU_RGBA(150, 140, 120, 255));
+#if defined(MWPSP_PROFILE)
+		static bool loggedSkillTip;
+		if (!loggedSkillTip)
+		{
+			logf("stats: skill tooltip %s", title.c_str());
+			loggedSkillTip = true;
+		}
+#endif
 	}
 	uiText("L/R PAGE", 54.0f, 230.0f, GU_RGBA(205, 184, 145, 255));
 	uiText("CIRCLE BACK", 337.0f, 230.0f, GU_RGBA(205, 184, 145, 255));
@@ -10340,6 +10364,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			s_statsPage = (s_statsPage + 3) % 4;
 		if (pad->pressed & PSP_CTRL_RTRIGGER)
 			s_statsPage = (s_statsPage + 1) % 4;
+		s_statsSkillTooltip = s_statsPage > 0 && (pad->held & PSP_CTRL_SELECT) != 0;
 		if (s_statsPage != oldPage && s_statsPage > 0)
 			s_statsSkillFocus = (s_statsPage - 1) * 9;
 		else if (s_statsPage > 0)

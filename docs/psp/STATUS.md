@@ -161,6 +161,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Skill description tooltip: on Stats skill pages (1–3), holding SELECT over the highlighted skill opens a framed panel
+  with its original `SkillDef::desc` wrapped in Century Gothic Big title/body lines, with a no-description fallback.
+  PPSSPP runner Stats + R + SELECT: `stats: skill tooltip Block`, 59 fps, PASS.
 - Magic effect tooltip: holding SELECT on the Magic screen (without a D-pad direction, so quick-key assignment
   keeps working) draws a framed `EFFECTS` panel listing each selected spell/enchantment effect with magnitude,
   duration, area and Self/Touch/Target range. PPSSPP runner Magic + SELECT: `magic: effect tooltip Star of the West`,
@@ -297,10 +300,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,686,092 bytes, sha256
-  `be42cbfcedd40d50e1df0be1e00920410db46b1722910eb5f84c26e0466cd5c2`
-- `EBOOT-profile.PBP`: 2,706,668 bytes, sha256
-  `dd68b94a1ba436877a9d64ff53eac636a76c21c188f17cd1d974501b804e667c`
+- `EBOOT.PBP`: 2,686,988 bytes, sha256
+  `abe0fa6eea5ba48413b8e6f76ff48ba18981e27905c804b0de2c780230d6e592`
+- `EBOOT-profile.PBP`: 2,707,260 bytes, sha256
+  `ea21cb1a427cd2b4f528989544fa9f2366a033f546314eca82724a183e95355d`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
