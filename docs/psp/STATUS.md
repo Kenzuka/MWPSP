@@ -52,7 +52,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
     `save: ms0:/PSP/GAME/MWPSP/saves/save_001.json written (Seyda Neen): 12 KB ... 27 refs changed` (file 3903 B).
   - Load list renders thick frame/header, `saveRow` left column (`Autosave:`, `Starting point:`, name/place) and right
     column (level and date/time), scrollbar when >5 saves, and `CROSS LOAD / CIRCLE BACK` badges; captured at
-    `/tmp/save-confirm3.png`, `/tmp/save-list3.png`. Loading the written save restored Seyda Neen at
+    `/tmp/save-confirm3.png`, `/tmp/save-list3.png`; opening the game menu now trims unused audio cache (~45 KB) and frees
+  HUD/stat-icon textures (~60 KB, lazily reloaded on resume; verified HUD after closing the menu at
+  `/tmp/hud-after-menu.png`). Loading the written save restored Seyda Neen at
     `-12104 -74572 273`, logged `save: loaded ...`, `Game loaded.` and freed memory (800 KB linear free after reload).
   - Fixed a hard crash when opening the game menu under the tight default package: `pspLoadMenuTexture` and
     `pspEnsureUiTheme` copied the whole `UiThemeDef` (maps/strings) at near-zero linear memory; they now reuse the

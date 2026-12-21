@@ -6959,6 +6959,13 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			s_menuNotice = false;
 			s_confirmAction = -1;
 			s_hubBack = false;
+			const unsigned cacheBefore = audioCacheBytes();
+			audioCacheTrim();
+			// (the paused menu replaces the HUD: return its small loaded textures/tiles while the menu atlas/font are up;
+			// they are all lazily loaded again when play resumes or a screen needs them)
+			pspFreeHudTextures();
+			pspFreeIconPages();
+			logf("menu: freed HUD/audio textures (audio %u -> %u KB)", cacheBefore / 1024, audioCacheBytes() / 1024);
 			pspMenuShareSaves();
 			pspLoadMenuTexture();
 			logf("menu: game menu opened (%d saves, %s buttons)", (int)s_saveChoices.size(),
