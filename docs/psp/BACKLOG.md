@@ -125,7 +125,9 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 ## P3 — verification and release
 
 - Extend PPSSPP behavioral runner over inherited `tools/test/cases/` semantics (combat, magic, AI, dialogue,
-  persuasion/barter/services, crime/theft, escort, pathfinding, quest chains); do not weaken assertions.
+  persuasion/barter/services, crime/theft, escort, pathfinding, quest chains); do not weaken assertions. The
+  private-root `tools/test/psp_runner.py` launcher (hook/input/expect/log capture, host-tested helpers) now exists and
+  is verified against a real verification EBOOT; case-language translation and the scenario suite remain open.
 - Add/complete main-quest and Faction quest scenario coverage using local converted data; record findings in
   `docs/psp/`.
 - CI: reproducible PSPDEV cross-build + host tests + asset-free audit; public CI never uses game data. PSP host tests

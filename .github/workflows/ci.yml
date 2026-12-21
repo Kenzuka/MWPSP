@@ -103,6 +103,7 @@ jobs:
           python tools/test/psp_asset_manifest.py
           python tools/test/psp_render_audit_test.py
           python tools/test/psp_weather_art.py
+          python tools/test/psp_runner_test.py
 
   build-psp:
     runs-on: ubuntu-latest

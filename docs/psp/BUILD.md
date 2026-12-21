@@ -96,6 +96,19 @@ SDL_VIDEODRIVER=wayland XDG_CONFIG_HOME="$root/config" XDG_DATA_HOME="$root/shar
 Boot log: `$root/config/ppsspp/PSP/GAME/MWPSP/logs/boot.log` (previous run is `boot.previous.log`). Run one instance
 at a time; close with `pkill -x PPSSPPSDL` when done. Keep PPSSPP windowed when the user is playing.
 
+`tools/test/psp_runner.py` wraps that private-root launch and expectation check (no game data is copied; `--data` is
+symlinked read-only). It writes `--hook NAME=VALUE` files (`screen=map`, `mapnote=Test note`, `detect=all`, ...), can
+pass an AUTOINPUT script with `--input`, waits until every `--expect` regex appears in `boot.log`, then stops PPSSPP:
+
+```sh
+python3 tools/test/psp_runner.py --eboot build/psp-test/EBOOT.PBP --data out/world \
+  --hook 'screen=map' --hook 'mapnote=Test note' \
+  --expect 'map: original note marker' --expect 'frames/s' --log-out /tmp/boot.log
+```
+
+`--config-dir` copies an existing `ppsspp.ini`; without it the runner writes a minimal windowed `CPUSpeed=333`
+configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `--root`/`--keep` preserve the run root.
+
 Scripted input (`host0:/mwpsp-input.txt`, AUTOINPUT builds only): one step per line `<ms> [buttons...]`, plus
 `nub <x> <y>`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk`, `tap`. Buttons: `up down left right cross
 circle square triangle start select l r`. A step with no buttons releases the previous press. Example:

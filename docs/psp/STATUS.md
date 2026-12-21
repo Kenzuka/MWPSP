@@ -161,6 +161,11 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- PPSSPP runner tool: `tools/test/psp_runner.py` launches one EBOOT in a private PPSSPP root with read-only data
+  symlink, writes `--hook NAME=VALUE` files / `--input`, waits for `--expect` regexes in `boot.log`, captures
+  `--log-out`, and stops the emulator. Host tests `psp_runner_test.py` (3 tests) run in CI; verified against the real
+  zoom test EBOOT: `--hook screen=map --expect 'force-screen map' --expect 'frames/s'` → `psp_runner: PASS`.
+  BUILD.md documents usage; P3 case translation/scenario coverage remains.
 - Stats skill selection detail: on Stats skill pages (1–3), Up/Down selects a row (highlighted) and its governing
   attribute plus MAJOR/MINOR/MISCELLANEOUS class rank appears right-aligned in the header; page changes reset focus.
   PPSSPP forced Stats + R + Down×2: 59→54 fps during the input, no allocation failures.
