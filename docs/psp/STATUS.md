@@ -73,7 +73,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   - `psp_render_audit.py --data out/world --log ... --expect-sky`: `NO ISSUES FOUND`.
 - Dropped items and in-flight projectiles: `pspRenderCellBatches` now draws `World::spawned` dropped refs (within
   3000 units, using the fp item model + `dropDrawOffset`, ref yaw and enchanted caustic glow) and
-  `Session::projectiles` (arrow/bolt/thrown item fp pieces with velocity-oriented basis + enchant glow; spell bolt
+  `Session::projectiles` (arrow/bolt/thrown item fp pieces with velocity-oriented basis + enchant glow; modelled spell
+  bolts animate track/billboard/alpha/UV/flip/path frames and shed bounded `#pfx` sprites; 3-projectile PPSSPP run:
+  `projectile: modelled bolt fx/age 0.00 (pfx_destructbolt_auto)`, effects ~1.9 ms, 53–56 fps; spell bolt
   pieces when present). PPSSPP `ext_m2_m9` with `mwpsp-force-worlditem.txt` logged dropped `iron dagger` ref 523,
   loaded `w_iron_dagger_item` / `w_iron_arrow_item`, and ran 57 fps (`effects` ~0.6 ms steady; first piece read ~29 ms
   modelled as effects time). GLOW shimmer and base draw share `drawFpPieceItems`; spell-bolt glow fallback/trail is
@@ -189,10 +191,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,660,220 bytes, sha256
-  `7d810a24995a54dc22ed42a300e71c8b35f58a53d2e45e5cfe4b7d2acf4f2a98`
-- `EBOOT-profile.PBP`: 2,678,700 bytes, sha256
-  `648e5d37c4baf870623b5f88c76c635a67759fd11f523e4689cf025bf86182ad`
+- `EBOOT.PBP`: 2,664,476 bytes, sha256
+  `d50328ce22ff63b70bdf9f949dcc22e799ec1ae3cbf0c1737946b75eaf829d0a`
+- `EBOOT-profile.PBP`: 2,683,084 bytes, sha256
+  `848a2d30c55abfc5114df650df495fa10a57d8f73c8fc6650206b045055b0dad`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

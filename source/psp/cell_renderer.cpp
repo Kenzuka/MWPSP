@@ -2545,36 +2545,158 @@ void updateActorLighting(World& world)
 #endif
 }
 
+const PlatformTexture* effectTexture(Session& session, int effect, bool overrideTexture, const PlatformTexture* own);
+
 bool drawFpPieceItems(Session& session, World& world, const Cell& textureCell, const FpPiece& piece,
-	const float transform[12], u32 glow)
+	const float transform[12], u32 glow, const RenderCamera* camera = nullptr, float time = 0.0f, bool loop = false,
+	float flight = -1.0f, float speed = 0.0f, const float dir[3] = nullptr, int boltEffect = -1)
 {
+	(void)world;
 	for (const ActorMesh& mesh : piece.meshes)
 	{
-		if (!mesh.verts || !mesh.indices || mesh.numIndices < 3 || mesh.numVerts == 0 || mesh.numVerts > 65536)
-			continue;
 		if (!mesh.sprites.empty())
+		{
+			// A bolt's '#pfx' piece sheds particles where it has been (3DS effectmanager projectile draw): each emission
+			// record is born again every cycle and stays behind as the bolt leaves.
+			if (flight < 0.0f || !camera || (mesh.tex < 0 && mesh.fx == false) || mesh.tex < 0
+				|| static_cast<size_t>(mesh.tex) >= piece.textures.size())
+				continue;
+			const float cycle = piece.length > 0.0f ? piece.length : 1.0f;
+			const PlatformTexture* texture = effectTexture(session, boltEffect, mesh.fx, piece.textures[mesh.tex]);
+			const float right[3] = { std::cos(camera->yaw), -std::sin(camera->yaw), 0.0f };
+			const float up[3] = { std::sin(camera->yaw) * std::sin(camera->pitch),
+				std::cos(camera->yaw) * std::sin(camera->pitch), std::cos(camera->pitch) };
+			const float signs[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
+			for (size_t r = 0; r + 9 <= mesh.sprites.size() && s_spriteCount < kMaxParticleSprites; r += 9)
+			{
+				const float* rec = &mesh.sprites[r];
+				if (rec[0] < 0.0f || rec[0] > flight)
+					continue;
+				const int kMax = static_cast<int>((flight - rec[0]) / cycle);
+				for (int k = kMax; k >= 0 && s_spriteCount < kMaxParticleSprites; --k)
+				{
+					const float a = flight - rec[0] - k * cycle;
+					if (a >= rec[7])
+						break;
+					if (a < 0.0f)
+						continue;
+					if (rec[7] <= 0.0f)
+						continue;
+					float local[3];
+					for (int c = 0; c < 3; ++c)
+						local[c] = rec[1 + c] + rec[4 + c] * a + 0.5f * mesh.spriteAccel[c] * a * a;
+					float center[3];
+					transformPoint(transform, local, center);
+					if (speed > 0.0f && dir)
+						for (int c = 0; c < 3; ++c)
+							center[c] -= dir[c] * speed * a;
+					float half = rec[8];
+					if (mesh.spriteGrow > 0.0f && a < mesh.spriteGrow)
+						half *= a / mesh.spriteGrow;
+					if (mesh.spriteFade > 0.0f && rec[7] - a < mesh.spriteFade)
+						half *= (rec[7] - a) / mesh.spriteFade;
+					if (half <= 0.001f)
+						continue;
+					std::uint32_t color = mesh.spriteKeyC.empty() ? 0xFFFFFFFFu : mesh.spriteKeyC[0];
+					const float f = a / rec[7];
+					for (size_t q = 0; q + 1 < mesh.spriteKeyT.size() && q + 1 < mesh.spriteKeyC.size(); ++q)
+						if (f >= mesh.spriteKeyT[q])
+						{
+							const float t0 = mesh.spriteKeyT[q], t1 = mesh.spriteKeyT[q + 1];
+							const float w = t1 > t0 ? std::min(1.0f, (f - t0) / (t1 - t0)) : 1.0f;
+							color = 0;
+							for (int ch = 0; ch < 4; ++ch)
+							{
+								const float a0 = (mesh.spriteKeyC[q] >> (8 * ch)) & 255;
+								const float a1 = (mesh.spriteKeyC[q + 1] >> (8 * ch)) & 255;
+								color |= static_cast<std::uint32_t>(a0 + (a1 - a0) * w) << (8 * ch);
+							}
+						}
+					const unsigned int qi = s_spriteCount++, v = qi * 4, ix = qi * 6;
+					for (int c = 0; c < 4; ++c)
+					{
+						SpriteSource& out = s_spriteVertices[v + c];
+						out.u = (c == 1 || c == 2) ? 1.0f : 0.0f;
+						out.v = (c >= 2) ? 1.0f : 0.0f;
+						out.color = color;
+						out.x = center[0] + half * (right[0] * signs[c][0] + up[0] * signs[c][1]);
+						out.y = center[1] + half * (right[1] * signs[c][0] + up[1] * signs[c][1]);
+						out.z = center[2] + half * (right[2] * signs[c][0] + up[2] * signs[c][1]);
+					}
+					const unsigned short inds[6] = { static_cast<unsigned short>(v), static_cast<unsigned short>(v + 1),
+						static_cast<unsigned short>(v + 2), static_cast<unsigned short>(v),
+						static_cast<unsigned short>(v + 2), static_cast<unsigned short>(v + 3) };
+					std::memcpy(&s_spriteIndices[ix], inds, sizeof(inds));
+					CellBatch sprite{};
+					sprite.tex = mesh.tex;
+					sprite.flags = BATCH_BLEND | BATCH_TEST | BATCH_TWO_SIDED | BATCH_CLAMP | (mesh.flags & BATCH_ADDITIVE);
+					sprite.numVerts = 4;
+					sprite.numIndices = 6;
+					sprite.verts = &s_spriteVertices[v];
+					sprite.indices = &s_spriteIndices[ix];
+					sprite.stride = 24;
+					sprite.uvScale[0] = sprite.uvScale[1] = 1.0f;
+					if (!drawOrDefer(textureCell, sprite, *camera, center, nullptr, nullptr, 1.0f, nullptr, texture, true,
+						0.0f, 0.0f, true))
+						return false;
+				}
+			}
+			continue;
+		}
+		if (!mesh.verts || !mesh.indices || mesh.numIndices < 3 || mesh.numVerts == 0 || mesh.numVerts > 65536)
 			continue;
 		const PlatformTexture* texture = mesh.tex >= 0 && static_cast<size_t>(mesh.tex) < piece.textures.size()
 			? piece.textures[mesh.tex] : nullptr;
+		float localTransform[12];
+		const float* useTransform = transform;
+		if (camera && (!mesh.track.empty() || mesh.billboard))
+		{
+			if (!pspEffectRender::trackMatrix(mesh.track.data(), mesh.track.size() / 12, mesh.radius,
+				mesh.billboard, transform, time, camera->yaw, camera->pitch, localTransform))
+				continue;
+			useTransform = localTransform;
+		}
+		float alpha = 1.0f, uvU = 0.0f, uvV = 0.0f;
+		if (!mesh.alphaTrack.empty())
+		{
+			const size_t count = mesh.alphaTrack.size();
+			alpha = mesh.alphaTrack[pspEffectRender::frame(time, kVfxFps, count, loop)];
+		}
+		if (!mesh.uvTrack.empty())
+		{
+			const size_t count = mesh.uvTrack.size() / 2;
+			const size_t frame = pspEffectRender::frame(time, kVfxFps, count, loop);
+			uvU = mesh.uvTrack[frame * 2];
+			uvV = -mesh.uvTrack[frame * 2 + 1];
+		}
+		if (mesh.flipFrames && mesh.flipCols && mesh.flipRows)
+		{
+			const int frame = static_cast<int>(pspEffectRender::frame(time, mesh.flipFps, mesh.flipFrames, loop));
+			uvU = static_cast<float>(frame % mesh.flipCols) / mesh.flipCols;
+			uvV = -static_cast<float>(frame / mesh.flipCols) / mesh.flipRows;
+		}
+		void* verts = mesh.verts;
+		if (!mesh.pathFrames.empty())
+			verts = mesh.pathFrames[pspEffectRender::frame(time, mesh.pathFps, mesh.pathFrames.size(), false)];
 		CellBatch batch{};
 		batch.tex = mesh.tex;
 		batch.flags = mesh.flags & (BATCH_BLEND | BATCH_TEST | BATCH_TWO_SIDED | BATCH_CLAMP | BATCH_ADDITIVE);
 		batch.alphaRef = mesh.alphaRef;
 		batch.numVerts = mesh.numVerts;
 		batch.numIndices = mesh.numIndices;
-		batch.verts = mesh.verts;
+		batch.verts = verts;
 		batch.indices = mesh.indices;
 		batch.stride = 24;
 		batch.uvScale[0] = batch.uvScale[1] = 1.0f;
-		if (!drawBatch(textureCell, batch, transform, nullptr, 1.0f, nullptr, texture, true, 0.0f, 0.0f,
+		if (alpha < 0.999f)
+			batch.flags |= BATCH_BLEND;
+		if (!drawBatch(textureCell, batch, useTransform, nullptr, alpha, nullptr, texture, true, uvU, uvV,
 			false, -1, false))
 			return false;
 		if (glow && !(mesh.flags & BATCH_BLEND))
-			if (!drawShimmerActorMesh(textureCell, mesh, transform, glow, true))
+			if (!drawShimmerActorMesh(textureCell, mesh, useTransform, glow, true))
 				return false;
 	}
-	(void)session;
-	(void)world;
 	return true;
 }
 
@@ -2690,6 +2812,7 @@ bool drawDroppedAndProjectiles(Session& session, World& world, const RenderCamer
 			continue;
 		const float inv = 1.0f / std::sqrt(l2);
 		const float fx = p.vel[0] * inv, fy = p.vel[1] * inv, fz = p.vel[2] * inv;
+		const bool spellBolt = !p.bolt.empty() || !p.spell.empty();
 		if (!piece)
 		{
 			// Spell bolts without a model (or a failed piece load): additive glow orb + short tail.
@@ -2725,7 +2848,20 @@ bool drawDroppedAndProjectiles(Session& session, World& world, const RenderCamer
 			fx, fy, fz, p.pos[1],
 			upx, upy, upz, p.pos[2]
 		};
-		if (!drawFpPieceItems(session, world, textureCell, *piece, transform, glow))
+		const float age = spellBolt && piece->length > 0.0f
+			? std::fmod(std::max(0.0f, 3.0f - p.life), piece->length) : 0.0f;
+		const float flight = spellBolt ? std::max(0.0f, 3.0f - p.life) : -1.0f;
+		const float dir[3] = { fx, fy, fz };
+#if defined(MWPSP_PROFILE)
+		static bool loggedBoltFx;
+		if (spellBolt && !loggedBoltFx)
+		{
+			loggedBoltFx = true;
+			logf("projectile: modelled bolt fx/age %.2f (%s)", (double)age, p.bolt.c_str());
+		}
+#endif
+		if (!drawFpPieceItems(session, world, textureCell, *piece, transform, glow, &camera, age, true, flight,
+			spellBolt ? std::sqrt(l2) : 0.0f, dir, p.boltEffect))
 			return false;
 		if (p.glow)
 		{
