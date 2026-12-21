@@ -28,9 +28,11 @@ base colours (171 KB for Seyda Neen): `Session::updateLights` collects nearby la
 and the renderer applies day/night actor tint, ambient/Night Eye, `heldLight`, owner lamps and carried light; updates
 are skipped when tint/ambient/carried state is unchanged, far actors skip per-vertex carried-light transforms, and
 only visible-state changes write back. PPSSPP night lantern: `light: actors relit 343 meshes, 42078 verts`, 464 KB
-linear free, 60 fps steady / 57–58 walking, draw actors 0.01 ms after initial relight. Remaining: door and shared-model
-relighting, actor first-person held-torch/dressed-piece dynamic tinting beyond library meshes, the 3DS per-pixel torch
-path in first person, and hardware cost measurement.
+linear free, 60 fps steady / 57–58 walking, draw actors 0.01 ms after initial relight. Night Eye forced via
+`mwpsp-force-nighteye.txt` (real active effect, magnitude 100, midnight Clear): `force-nighteye magnitude 100`,
+`light: Night Eye ambient add 0.70`, `light: actors relit 312 meshes, 39174 verts`, 480 KB free, 60 fps
+(`/tmp/nighteye.png`). Remaining: door and shared-model relighting, actor first-person held-torch/dressed-piece
+dynamic tinting beyond library meshes, the 3DS per-pixel torch path in first person, and hardware cost measurement.
 - **Acceptance:** torch/equipped light visibly lights nearby world, actors and doors; Night Eye brightens world and
   actors consistently; PPSSPP capture/logs + profile cost; no release-only hooks.
 

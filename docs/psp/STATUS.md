@@ -94,8 +94,11 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (`Session::updateLights` computes `Actor::lampNow` every 4th frame), Night Eye ambient and the player's carried
   light; no writes when tint/ambient/carried state is unchanged, fine grain >8-unit carried refresh, 343 input meshes
   relit once (`light: actors relit 343 meshes, 42078 verts`). PPSSPP night lantern: 464 KB linear free, 60 fps steady
-  / 57–58 walking, actors 0.01 ms after the initial relight. Door/shared-model carried-light relighting, dressed-piece
-  and first-person held-torch tints, per-pixel torch falloff and hardware cost measurement remain open; see P0-C.
+  / 57–58 walking, actors 0.01 ms after the initial relight. Night Eye verification hook `mwpsp-force-nighteye.txt`
+  (magnitude 100) adds a real active effect: midnight Clear logs `force-nighteye magnitude 100`,
+  `light: Night Eye ambient add 0.70`, `light: actors relit 312 meshes, 39174 verts`, 480 KB free, 60 fps
+  (`/tmp/nighteye.png`). Door/shared-model carried-light relighting, dressed-piece and first-person held-torch tints,
+  per-pixel torch falloff and hardware cost measurement remain open; see P0-C.
 - Enchantment caustic shimmer: 32 converted `art/magicitem/caustNN.ptx` frames load before cell loading (66 KB; log
   `renderer: 32 enchantment shimmer frames`). Enchanted lying refs (`LoadedCell::glowRefs`), actor/player body meshes
   (`ActorMesh::glow`) and the first-person view model draw an additive, decal-depth second pass with vertex colour =
@@ -124,9 +127,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
 - `EBOOT.PBP`: 2,640,924 bytes, sha256
-  `7c4e111450febd8ce09cf5ada1a04ad2cf602ef7de785be25ef8a29acb3eabcd`
+  `52d820e960f6fe731e6a633b111c7b21b30a9c4d2cb4d77198fc533bb3d330ce`
 - `EBOOT-profile.PBP`: 2,657,548 bytes, sha256
-  `c7cdd8ce6da7e841ae4fce0a2d52d7f425bdee2d1f58273d2342f7c0a436d539`
+  `9289b4e6cba6e4e0accae4c9537bceb30f7589f2e88c5e543ab998738d276523`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

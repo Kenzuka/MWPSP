@@ -6706,6 +6706,30 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 				logf("psp runtime: force-light %s unavailable", id);
 		}
 	}
+	// Verification route: host0:/mwpsp-force-nighteye.txt adds a Night Eye active effect (magnitude 0..100, default
+	// 100) to the player so the Night Eye ambient path can be captured (AUTOINPUT builds only; never saved/released).
+	static bool forceNightEyeTried = false;
+	if (!forceNightEyeTried)
+	{
+		forceNightEyeTried = true;
+		if (FILE* f = fopen("host0:/mwpsp-force-nighteye.txt", "r"))
+		{
+			float magnitude = 100.0f;
+			if (fscanf(f, "%f", &magnitude) != 1)
+				magnitude = 100.0f;
+			fclose(f);
+			magnitude = std::max(0.0f, std::min(100.0f, magnitude));
+			ActiveEffect effect{};
+			effect.effect = 43;                 // EFF_NIGHT_EYE
+			effect.attribute = -1;
+			effect.skill = -1;
+			effect.magnitude = magnitude;
+			effect.remaining = 3600.0f;
+			effect.source = "mwpsp verification";
+			s_session.w.effects.push_back(effect);
+			logf("psp runtime: force-nighteye magnitude %.0f", (double)magnitude);
+		}
+	}
 	// Verification route: a file in the run root makes the converted test save a finished character (the menus open
 	// and the hands are out), because those saves were made during character generation.
 	static int forcePlay = -1;
