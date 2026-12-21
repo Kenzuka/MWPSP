@@ -49,8 +49,8 @@ Current native screens exist and are reachable, but several still use port layou
 | Item | Where | Remaining work |
 |---|---|---|
 | Inventory | `drawPspInventory` | Original tabs/grid/equipment/weight/gold layout, icon styling; keep filters/actions. |
-| Journal | `drawPspJournal` | Original book skin/frame and Century Gothic/Daedric font routing; preserve filters/search/links. |
-| Dialogue | `drawPspDialogue` | Parchment history page art, original fonts, persuasion/barter inline rows; topic/service semantics stay. |
+| Journal | `drawPspJournal` | Original book skin/frame; Century Gothic body text is now routed (Daedric where appropriate still open); preserve filters/search/links. |
+| Dialogue | `drawPspDialogue` | Parchment history page art and persuasion/barter inline rows; Century Gothic history text is now routed; topic/service semantics stay. |
 | Map | `drawPspMap`/`drawPspWorldMap` | Original window frame, compass/markers, scroll/zoom chrome; keep panning/discovery/fog. |
 | Book/scroll | `drawPspBook` | Original art/buttons/picture tags/close-next-prev states. |
 | Services | barter/container/travel/training/repair/spellmaking/enchanting/recharge/persuasion/spell-buying | Original frames/headers/rows/scrollbars; keep shared transactions and rules. |

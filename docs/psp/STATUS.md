@@ -74,6 +74,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   loaded `w_iron_dagger_item` / `w_iron_arrow_item`, and ran 57 fps (`effects` ~0.6 ms steady; first piece read ~29 ms
   modelled as effects time). GLOW shimmer and base draw share `drawFpPieceItems`; projectile particles/spell-bolt glow
   sprite fallback and fp piece track animation remain open.
+- GUI fonts: dialogue history text and journal entry/element text now use the converted original Century Gothic face
+  (`ui/font_gothic.ptx`) via `pspGothicTextScaled`, with Magic Cards fallback when absent; reading screens already used
+  it. PPSSPP `force-screen dialog` logged `book: font gothic 256x256`, rendered at 57 fps, no OOM; `journal` empty
+  screen ran 58 fps (font loads when entries are present).
 - Caustic residual: enchanted swinging doors now draw the additive caustic second pass in both cached and fallback door
   paths (`DoorMesh::glow` looked up once from `GameObject::enchantGlow`), and when caustic frames are absent the
   shimmer falls back to the 3DS flat pulse (`0.30 + 0.12×sin(time×4)`). Lying refs/actors/viewmodel were already
@@ -114,10 +118,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,634,092 bytes, sha256
-  `e0685016b88bd46bdde9d80258dc5d09f99cce64fd025b477047d39c70c58364`
-- `EBOOT-profile.PBP`: 2,651,180 bytes, sha256
-  `87020f51a09b7ddfa5c818e86e9272a307dc6fcab4ac1581d2e3c0f8a9dc5b38`
+- `EBOOT.PBP`: 2,634,668 bytes, sha256
+  `a6aad24756edabbe9e6d6970537eb9ccb99139bf3f5519b480693686f4c05341`
+- `EBOOT-profile.PBP`: 2,651,148 bytes, sha256
+  `b5aacac9a250a87b17222f0d6b3d3e7e7c54abc13ea953cf51c88d69d34e5b3a`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
