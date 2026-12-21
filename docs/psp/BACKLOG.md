@@ -2,7 +2,9 @@
 
 Derived from current source and L3 evidence. One item per commit/branch; keep [STATUS.md](STATUS.md) as the short
 handoff and this file as the ordered open work list. Status values: **OPEN**, **PARTIAL**, **DONE**.
-Completed work is recorded in git history, not duplicated here.
+Completed work is recorded in git history, not duplicated here. Items already implemented and verified in PPSSPP but
+awaiting physical-PSP validation are not kept as open backlog entries; L4/L5 hardware validation is deferred and
+recorded in [STATUS.md](STATUS.md)/[ROADMAP.md](ROADMAP.md).
 
 ## P0 — correctness, content and visible features
 
@@ -38,25 +40,9 @@ body and `npcDress` dressed actors) and the first-person `ViewModel` now receive
 tinted `drawBatch`/`drawOrDefer` path; race preview relit 56 piece meshes (`light: piece meshes tinted 56`) at 60 fps,
 first-person night lantern tinted 32 viewmodel meshes (`light: piece meshes tinted 32`, 496 KB linear free with RGB565 actor bases, 60 fps
 steady / 57–58 walking), and `npcDress` frees library `baseColors` with its old meshes. Remaining: the 3DS per-pixel
-torch path (OpenMW per-vertex falloff is used on PSP) and hardware cost measurement.
+torch path (OpenMW per-vertex falloff is used on PSP).
 - **Acceptance:** torch/equipped light visibly lights nearby world, actors and doors; Night Eye brightens world and
   actors consistently; PPSSPP capture/logs + profile cost; no release-only hooks.
-
-### P0-E Werewolf view and hand-to-hand icon — DONE
-PSP draws the converted `werewolf_overlay` fur edges full-screen in first person (under the HUD/blind fader), the
-`werewolf_hand` claw in the weapon box when unarmed, and widens the world FOV to `firstPerson.werewolfFov` (the shared
-ViewModel already switches to the converted Bloodmoon werewolf first-person skeleton/skin when present); converter
-already gates these HUD assets on `bloodmoon()`. Missing art skips explicitly (`hud: werewolf_overlay art unavailable` /
-`hud: werewolf_hand art unavailable`). PPSSPP with real converter-generated Bloodmoon art (`MW3DS_BLOODMOON=1`):
-`hud: werewolf_overlay 256x256 loaded`, `hud: werewolf_hand 32x32 loaded`, wider FOV + fur/claw visible, 384 KB linear
-free, 56–60 fps (`/tmp/werewolf-view.png`); without art, forced werewolf logged both unavailable messages and ran 60 fps.
-Full Bloodmoon package conversion (first-person werewolf piece/skeleton) was not exercised in this package.
-
-### P0-G Pickup/platter hardware crash diagnostics — PARTIAL / hardware dependent
-Hardware report: crash picking up Census Office platter. PPSSPP reproduced full pickup/theft/confiscation lifecycle
-with no crash. 256 KiB default log cap, breadcrumb flushes (`pickup:`, `theft:`, `hide:`, `show:`, `confiscate:`),
-stack logs and per-second `state:` lines are in place. Custom exception import was rejected by firmware and removed.
-- **Next:** user must run current EBOOT on PSP-3000 and return `logs/boot.log` + `boot.previous.log` if it recurs.
 
 ## P1 — GUI fidelity (remaining original-layout work)
 
@@ -102,19 +88,6 @@ blending without modifying users' original data.
 scratch requirement, reserve/retry clearly instead of silently skipping a neighbor.
 - **Acceptance:** repeated exterior transition logs no inflate failure; malformed input still reports explicit error.
 
-### P2-F Weather art lazy-load hitch and Bloodmoon snow/blizzard — PARTIAL
-Weather particle art loads lazily on first precipitation to leave heap room for the weather ambient loop sounds (base
-package: rain sheet 65 KB, rain/splash 68 KB total; ash/blight cloud 33 KB). The first rain frame cost ~40 ms in
-PPSSPP (host/emulator read); hardware hitch and whether `rainExtras`/far sheet/splash should use a memory threshold
-when linear free is tiny are unmeasured. Bloodmoon snow/blizzard are now verified with real converter art
-(`MW3DS_BLOODMOON=1`): forced Snow logged `weather: precipitation Snow ...` + `weather: snow_flake texture loaded`
-(496 KB free, 57–60 fps, `/tmp/weather-snow.png`); forced Blizzard logged snow_flake + `blizzard_cloud texture loaded`
-(480 KB free, 57–60 fps, `/tmp/weather-blizzard.png`). `tools/test/psp_weather_art.py` now also covers synthetic
-Bloodmoon snow_flake/blizzard_cloud output. Preserve explicit missing-art log/skip behavior.
-- **Acceptance:** measure first-rain latency on target; preload/cache strategy keeps reserve >= 64 KB with all
-  precipitation layers; rain/thunder/ash/blight clear-run + snow/blizzard (Bloodmoon) screenshots/audit. (Snow/blizzard
-  and host converter test now PASS; hardware first-frame latency/reserve measurement remains.)
-
 ### P2-G Default package heap headroom — PARTIAL
 Streaming long ambient loops freed ~822 KB: default `out/world` now reports ~864 KB linear free after two cells on
 `ext_m2_m9` clear (`sounds 44 KB`; ~752–800 KB with dynamic sky textures), the original `ui/menu.ptx` atlas loads,
@@ -123,14 +96,14 @@ short of full-world ESM/NPC streaming (~6 MB game tables + cells/textures).
 - **Work:** reclaim/stream enough resident data (cell/object caches, distant stats, adaptive load policies) for a safe
   reserve on physical PSP; do not silently drop gameplay/quest state. Weather art lazy-load first-frame hitch and
   dynamic sky/caustics still need headroom budgeting.
-- **Acceptance:** repeatable two-cell town route with reserve >= the agreed hardware budget; save/load, weather,
-  menu/UI and repeated A→B→A transitions have zero allocation failures; measured on real hardware.
+- **Acceptance:** repeatable two-cell town route with reserve >= the agreed target; save/load, weather, menu/UI and
+  repeated A→B→A transitions have zero allocation failures in PPSSPP; physical hardware validation is deferred.
 
 ### P2-E PSP renderer/audio architecture follow-ups — OPEN
 Remaining measured levers: 16-bit indexed draws/vertex format choices if profiling justifies; mipmaps if memory/cost
 permit; alpha-batch sorting beyond center sort (per-triangle or depth partitioning); actor mesh draw merging; cell
 geometry LOD; viewmodel/PlayerBody fp-piece expansion on hardware; sprite ring budget (currently 400 quads/frame) for
-heavy spell scenes; sound cache pressure only if measured; hardware GPU/VRAM/cache-coherency validation.
+heavy spell scenes; sound cache pressure only if measured.
 
 ### P2-H Dropped items / projectiles residual — PARTIAL
 Base dropped-item and arrow/bolt/thrown-item fp-piece drawing is implemented and verified in PPSSPP
@@ -146,5 +119,3 @@ preloading frequently used item pieces to avoid first-draw read hitch.
 - Add/complete main-quest and Faction quest scenario coverage using local converted data; record findings in
   `docs/psp/`.
 - CI: reproducible pinned PSPDEV cross-build + host tests + asset-free audit; public CI never uses game data.
-- Physical PSP-2000/3000 L4/L5 (deferred until hardware): boot/model/firmware/clock/memory, buttons/nub, audio output,
-  Memory Stick saves, suspend/resume, GE/VRAM, repeated transitions, 30-minute soak and frame pacing.
