@@ -28,13 +28,6 @@ and shared-model relighting, the 3DS per-pixel torch path in first person, and h
 - **Acceptance:** torch/equipped light visibly lights nearby world, actors and doors; Night Eye brightens world and
   actors consistently; PPSSPP capture/logs + profile cost; no release-only hooks.
 
-### P0-D Enchantment caustics — PARTIAL
-Implemented in `source/psp/cell_renderer.cpp`: 32-frame caustic shimmer (20 FPS, additive/decal second pass) on
-enchanted lying refs, actor/player body meshes and the first-person viewmodel (weapon/armour). Still missing: door-mesh
-shimmer, dropped-item/in-flight projectile shimmer paths (if the PSP renderer draws those objects), and the 3DS flat
-pulse fallback when caustic frames are absent.
-- **Acceptance:** all enchanted render paths shimmer; no release-only debug hooks; memory bounded.
-
 ### P0-E Werewolf view and hand-to-hand icon — OPEN
 3DS has `Session::drawWerewolfView` (`source/mwgui/hud.cpp`) and `werewolf_hand` art. PSP has neither; PSP converter
 does not emit `werewolf_overlay` / `werewolf_hand`.
@@ -117,6 +110,13 @@ Remaining measured levers: 16-bit indexed draws/vertex format choices if profili
 permit; alpha-batch sorting beyond center sort (per-triangle or depth partitioning); actor mesh draw merging; cell
 geometry LOD; viewmodel/PlayerBody fp-piece expansion on hardware; sprite ring budget (currently 400 quads/frame) for
 heavy spell scenes; sound cache pressure only if measured; hardware GPU/VRAM/cache-coherency validation.
+
+### P2-H Dropped items and in-flight projectiles — OPEN
+The PSP renderer currently draws cell/actor/door/sky/effect geometry but does not draw `World::spawned` dropped items
+or `Session::projectiles` (arrows/darts/thrown objects). 3DS draws them in `effectmanager.cpp` with model transforms,
+enchanted shimmer and glow. Implement bounded PSP mesh drawing (likely fp pieces or library meshes) for dropped items
+and projectiles, including caustic shimmer for enchanted ones.
+- **Acceptance:** PPSSPP capture of dropped item and fired arrow/bolt/throw; no unbounded memory; profile cost bounded.
 
 ## P3 — verification and release
 
