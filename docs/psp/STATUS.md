@@ -161,6 +161,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Options four-tab layout: PSP options now match the original tabs (`Prefs`, `Audio`, `Video`, `Controls`) with
+  compact scaled tab labels; Video owns the persisted `View Distance` choice (Auto/Max/Mid/Min → `view=`) and
+  `Menu Transparency` slider, Audio keeps the two volume sliders, Controls keeps sensitivity/dead-zone/invert. PPSSPP
+  runner forced Options, R×2 to Video, Right: `settings.txt` wrote `view=max` and `menutransparency=57`.
 - Century Gothic Big routing: `pspLoadBookFont` lazily loads the converted `gothic_big` font alongside regular
   Century Gothic; `pspGothicBigTextScaled` renders the dialogue speaker name and journal entry title, falling back to
   Magic Cards if absent; both fonts free with the reading art when closing dialogue/journal or opening the menu.
@@ -268,10 +272,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,681,148 bytes, sha256
-  `35183457665454798bd444cf7a9f4a80bb095c12fd6c56d5777ad3410f2864db`
-- `EBOOT-profile.PBP`: 2,700,924 bytes, sha256
-  `6253cf1a680f37c907ad75e73fd701aa34cf34b9d40cb6a00b0bac1d5e367ec8`
+- `EBOOT.PBP`: 2,681,452 bytes, sha256
+  `c74ce2127d26a82658440dc8bef95feb3e50514ba5071b5c6c807c8eef04bbfb`
+- `EBOOT-profile.PBP`: 2,701,724 bytes, sha256
+  `6f5f003051cd95862e7c24675219f2f6dfe27d84ad063f475696153c5cbd16c9`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

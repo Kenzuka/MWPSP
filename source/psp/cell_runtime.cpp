@@ -2004,8 +2004,8 @@ void drawPspMenu()
 
 int pspOptionRows(int tab)
 {
-	static const int counts[] = { 5, 3, 3 };
-	return counts[std::max(0, std::min(2, tab))];
+	static const int counts[] = { 5, 2, 2, 3 };
+	return counts[std::max(0, std::min(3, tab))];
 }
 
 void pspChangeOption(Session& session, int direction)
@@ -2028,12 +2028,23 @@ void pspChangeOption(Session& session, int direction)
 	case 1:
 		if (s_optionsFocus == 0)
 			session.effectsVolume = std::max(0, std::min(100, session.effectsVolume + direction * 10));
-		else if (s_optionsFocus == 1)
+		else
 			session.musicVolume = std::max(0, std::min(100, session.musicVolume + direction * 10));
+		break;
+	case 2:
+		if (s_optionsFocus == 0)
+		{
+			static const int order[] = { Session::VIEW_AUTO, Session::VIEW_MAX, Session::VIEW_MID, Session::VIEW_MIN };
+			int at = 0;
+			for (int k = 0; k < 4; ++k)
+				if (order[k] == session.viewMode)
+					at = k;
+			session.viewMode = order[(at + (direction > 0 ? 1 : 3)) % 4];
+		}
 		else
 			g_menuTransparency = std::max(0, std::min(100, g_menuTransparency + direction * 10));
 		break;
-	case 2:
+	case 3:
 		switch (s_optionsFocus)
 		{
 		case 0: g_lookSpeed = std::max(kLookMinPct, std::min(kLookMaxPct, g_lookSpeed + direction * kLookStepPct)); break;
@@ -2060,9 +2071,12 @@ void pspDefaultOptions(Session& session)
 		break;
 	case 1:
 		session.effectsVolume = session.musicVolume = 100;
-		g_menuTransparency = 57;
 		break;
 	case 2:
+		session.viewMode = Session::VIEW_AUTO;
+		g_menuTransparency = 57;
+		break;
+	case 3:
 		g_lookSpeed = kLookDefaultPct;
 		g_stickZonePct = kStickZoneDefaultPct;
 		g_invertY = false;
@@ -2075,10 +2089,11 @@ void pspDefaultOptions(Session& session)
 
 void drawPspOptions()
 {
-	static const char* const tabs[] = { "Gameplay", "Audio", "Controls" };
-	static const char* const labels[3][5] = {
+	static const char* const tabs[] = { "Prefs", "Audio", "Video", "Controls" };
+	static const char* const labels[4][5] = {
 		{ "Difficulty", "Combat Hits", "Hit Numbers", "Use Best Attack", "Subtitles" },
-		{ "Effects Volume", "Music Volume", "Menu Transparency", "", "" },
+		{ "Effects Volume", "Music Volume", "", "", "" },
+		{ "View Distance", "Menu Transparency", "", "", "" },
 		{ "Look Sensitivity", "Analog Dead Zone", "Invert Look", "", "" }
 	};
 	char value[40];
@@ -2090,12 +2105,12 @@ void drawPspOptions()
 	uiRect(58.0f, 30.0f, 364.0f, 232.0f, GU_RGBA(37, 30, 22, 255));
 	pspFrame("menu_thin_border", 58.0f, 30.0f, 364.0f, 232.0f);
 	uiText("Options", 78.0f, 39.0f, GU_RGBA(239, 211, 157, 255));
-	for (int tab = 0; tab < 3; ++tab)
+	for (int tab = 0; tab < 4; ++tab)
 	{
-		const float x = 78.0f + tab * 112.0f;
+		const float x = 76.0f + tab * 88.0f;
 		if (tab == s_optionsTab)
-			pspFocusRect(x - 4.0f, 68.0f, 98.0f, 22.0f);
-		uiText(tabs[tab], x, 72.0f, tab == s_optionsTab
+			pspFocusRect(x - 4.0f, 68.0f, 82.0f, 22.0f);
+		uiTextScaled(tabs[tab], x, 72.0f, 0.72f, tab == s_optionsTab
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 	}
 	for (int row = 0; row < pspOptionRows(s_optionsTab); ++row)
@@ -2133,17 +2148,23 @@ void drawPspOptions()
 			}
 			break;
 		case 1:
-			if (row == 2)
+			std::snprintf(value, sizeof(value), "%d%%", row == 0 ? s_session.effectsVolume : s_session.musicVolume);
+			fraction = (row == 0 ? s_session.effectsVolume : s_session.musicVolume) / 100.0f;
+			numeric = true;
+			break;
+		case 2:
+			if (row == 0)
 			{
-				std::snprintf(value, sizeof(value), "%d%%", g_menuTransparency);
-				fraction = g_menuTransparency / 100.0f;
+				static const char* const viewNames[] = { "MIN", "AUTO", "MAX", "MID" };
+				std::snprintf(value, sizeof(value), "%s",
+					viewNames[std::max(0, std::min(3, s_session.viewMode))]);
 			}
 			else
 			{
-				std::snprintf(value, sizeof(value), "%d%%", row == 0 ? s_session.effectsVolume : s_session.musicVolume);
-				fraction = (row == 0 ? s_session.effectsVolume : s_session.musicVolume) / 100.0f;
+				std::snprintf(value, sizeof(value), "%d%%", g_menuTransparency);
+				fraction = g_menuTransparency / 100.0f;
+				numeric = true;
 			}
-			numeric = true;
 			break;
 		default:
 			switch (row)
@@ -2203,7 +2224,7 @@ void drawPspOptions()
 		else
 			uiText(value, 408.0f - pspUiTextWidth(value), y, valueColor);
 	}
-	if (s_optionsTab == 2)
+	if (s_optionsTab == 3)
 	{
 		// The new movement layout is shown in the Controls tab itself (it changed from nub-move to nub-look).
 		uiHintScaled("NUB LOOK   L FWD   R BACK   DPAD QUICKKEYS", 70.0f, 178.0f, 0.55f, GU_RGBA(205, 184, 145, 255));
@@ -7690,12 +7711,12 @@ void pspUpdateOptionsInput(const PspInputSnapshot* pad, bool fromTitle)
 	const int count = pspOptionRows(s_optionsTab);
 	if (pad->pressed & PSP_CTRL_LTRIGGER)
 	{
-		s_optionsTab = (s_optionsTab + 2) % 3;
+		s_optionsTab = (s_optionsTab + 3) % 4;
 		s_optionsFocus = std::min(s_optionsFocus, pspOptionRows(s_optionsTab) - 1);
 	}
 	else if (pad->pressed & PSP_CTRL_RTRIGGER)
 	{
-		s_optionsTab = (s_optionsTab + 1) % 3;
+		s_optionsTab = (s_optionsTab + 1) % 4;
 		s_optionsFocus = std::min(s_optionsFocus, pspOptionRows(s_optionsTab) - 1);
 	}
 	else if (count > 0 && (pad->pressed & PSP_CTRL_UP))
@@ -8397,9 +8418,9 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 				(double)s_session.w.player.yaw, static_cast<unsigned>(mallinfo().fordblks / 1024));
 		s_audioReportAt = audioReportNow;
 	}
-	if (s_session.screen == SCR_AUDIO || s_session.screen == SCR_LOOK)
+	if (s_session.screen == SCR_AUDIO || s_session.screen == SCR_DISPLAY || s_session.screen == SCR_LOOK)
 	{
-		s_optionsTab = s_session.screen == SCR_AUDIO ? 1 : 2;
+		s_optionsTab = s_session.screen == SCR_AUDIO ? 1 : s_session.screen == SCR_DISPLAY ? 2 : 3;
 		s_optionsFocus = 0;
 		s_session.screen = SCR_OPTIONS;
 	}
