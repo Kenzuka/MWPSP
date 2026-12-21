@@ -6563,6 +6563,7 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 	cellArenaInit(1536u << 10);
 	// (before the cell: the water surface's frames need 164 KB and after a cell there are tens of KB free)
 	pspRendererLoadWaterFrames(dataRoot);
+	pspRendererLoadCausticFrames(dataRoot);
 	pspRendererLoadWeatherTextures(dataRoot);
 	consoleProfileInit(false, pspHeapFreeBytes());
 	if (!audioInit(dataRoot))
@@ -6592,6 +6593,7 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 		s_session.shutdown();
 		audioExit();
 		pspRendererFreeWaterFrames();
+		pspRendererFreeCausticFrames();
 		pspRendererFreeWeatherTextures();
 		pspRendererFreeSkyTextures();
 		distantFree();
@@ -9175,6 +9177,7 @@ extern "C" void pspCellRuntimeShutdown(void)
 	{
 		audioExit();
 		pspRendererFreeWaterFrames();
+		pspRendererFreeCausticFrames();
 		pspRendererFreeWeatherTextures();
 		pspRendererFreeSkyTextures();
 		distantFree();

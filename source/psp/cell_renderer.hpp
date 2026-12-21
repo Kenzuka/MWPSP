@@ -12,6 +12,8 @@ struct ViewModel;
 // cell is loaded so they have room. A scrolling batch textured with the water picture draws with the frame due now.
 void pspRendererLoadWaterFrames(const char* dataDir);
 void pspRendererFreeWaterFrames();
+void pspRendererLoadCausticFrames(const char* dataDir);
+void pspRendererFreeCausticFrames();
 // Weather particle art (rain, ash, snow, dust clouds, rain sheet, splash): read once before the first cell.
 void pspRendererLoadWeatherTextures(const char* dataDir);
 void pspRendererFreeWeatherTextures();
