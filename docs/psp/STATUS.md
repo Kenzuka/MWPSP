@@ -161,6 +161,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Bevel consistency: remaining flat selection fills in character creation lists, name-entry keyboard and class
+  keyboard now use `pspFocusRect`, matching service/journal/inventory/options selections.
 - Options checkbox dots: boolean Options rows now draw the original `menu_on_dot`/`menu_off_dot` 16×16 art at 14×14
   with blending (procedural bevel fallback if missing). PPSSPP forced Options: `options: original checkbox dots 16x16`,
   `frames/s`, PASS.
@@ -313,10 +315,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,687,548 bytes, sha256
-  `0b170c12c7b5b865b7d5b117f2816bbd441b731fc4d06d5a58b08a72a01a2d94`
-- `EBOOT-profile.PBP`: 2,708,124 bytes, sha256
-  `bb36c093b9d5de22761971568f9f2ff3668bcb0b954b112db6ee796ea23c1d7b`
+- `EBOOT.PBP`: 2,687,580 bytes, sha256
+  `c204da2901129fb7157f709ebb675f6eac725ee691cb9b5bd010a956584932be`
+- `EBOOT-profile.PBP`: 2,708,252 bytes, sha256
+  `52cdce4a910745c394730b47ad19559f96d32bfbdeda3f467fbc5312eab8b246`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

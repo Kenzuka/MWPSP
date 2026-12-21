@@ -3414,7 +3414,10 @@ void drawPspNameEntry()
 			const int row = i / 6, column = i % 6;
 			const float x = 78.0f + column * 53.0f;
 			const float y = 82.0f + row * 26.0f;
-			uiRect(x, y, 49.0f, 22.0f, i == s_nameCursor ? GU_RGBA(77, 59, 34, 255) : GU_RGBA(26, 22, 17, 255));
+			if (i == s_nameCursor)
+				pspFocusRect(x, y, 49.0f, 22.0f);
+			else
+				uiRect(x, y, 49.0f, 22.0f, GU_RGBA(26, 22, 17, 255));
 			const char label[2] = { static_cast<char>('A' + i), 0 };
 			// (raw: the badge parser turns the letters L and R into controller badges)
 			uiTextRaw(label, x + 19.0f, y + 3.0f, i == s_nameCursor ? selectedColor : labelColor);
@@ -3422,7 +3425,10 @@ void drawPspNameEntry()
 		}
 		const float x = 78.0f + (i - 26) * 110.0f;
 		const float y = 214.0f;
-		uiRect(x, y, 104.0f, 22.0f, i == s_nameCursor ? GU_RGBA(77, 59, 34, 255) : GU_RGBA(26, 22, 17, 255));
+		if (i == s_nameCursor)
+			pspFocusRect(x, y, 104.0f, 22.0f);
+		else
+			uiRect(x, y, 104.0f, 22.0f, GU_RGBA(26, 22, 17, 255));
 		const char* label = i == 26 ? "SPACE" : i == 27 ? "DELETE" : "DONE";
 		const float lw = pspUiTextWidth(label);
 		uiTextRaw(label, x + (104.0f - lw) * 0.5f, y + 3.0f,
@@ -3938,9 +3944,8 @@ void drawPspChargen(Session& session)
 		const float y = (quiz ? 114.0f : racePreview ? 76.0f : twoColumn ? 68.0f : 78.0f)
 			+ (i - first) * (quiz ? 40.0f : twoColumn ? 18.0f : 25.0f);
 		if (i == s_chargenFocus)
-			uiRect(racePreview ? 24.0f : twoColumn ? 32.0f : 66.0f, y - 3.0f,
-				racePreview ? 174.0f : twoColumn ? 182.0f : 348.0f, quiz ? 27.0f : 22.0f,
-				GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(racePreview ? 24.0f : twoColumn ? 32.0f : 66.0f, y - 3.0f,
+				racePreview ? 174.0f : twoColumn ? 182.0f : 348.0f, quiz ? 27.0f : 22.0f);
 		const unsigned int rowColor = i == s_chargenFocus
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255);
 		if (quiz)
@@ -4170,7 +4175,10 @@ void drawPspClassCreate(Session& session)
 				else if (i == 27) { x = 262.0f; w = 90.0f; }
 				else { x = 357.0f; w = 72.0f; }
 			}
-			uiRect(x, y, w, 20.0f, i == s_classKeyboardCursor ? GU_RGBA(77,59,34,255) : GU_RGBA(26,22,17,255));
+			if (i == s_classKeyboardCursor)
+				pspFocusRect(x, y, w, 20.0f);
+			else
+				uiRect(x, y, w, 20.0f, GU_RGBA(26, 22, 17, 255));
 			char label[8] = {};
 			if (i < 26) label[0] = static_cast<char>('A' + i);
 			else if (i == 26) std::strcpy(label, "SPACE");
