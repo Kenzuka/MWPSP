@@ -24,12 +24,12 @@ after an exterior load, which is why full-world ESM/cell streaming is required.
   than aborting the frame. Sprite ring cap: 400 quads/frame.
 - Weather precipitation scratch: one 64-quad batch = 6,144 B vertices + 768 B indices static `.bss`; particle state
   ~11.4 KB; weather particle textures are lazy (base set total ~131 KB; active Rain 68 KB, Ashstorm 33 KB; Bloodmoon
-  adds snow/blizzard). Weather ambient loop sounds are cached by `soundCacheBytes = 1024 KiB` (rain 244 KB,
-  ashstorm 207 KB). Default package linear free after two cells measured 0–64 KB in PPSSPP (32 KB during rain;
-  800 KB after a save reload drains the old session before the new cell loads); this is very tight. Opening the menu
-  under that pressure cannot load the 131 KB `ui/menu.ptx` atlas and uses text-button fallback; saves stream with zlib
-  state allocated from arenas. The 6,144 KiB cell budget and full-world/object streaming work are required before
-  claiming reserve.
+  adds snow/blizzard). Weather ambient loop sounds are cached by `soundCacheBytes = 1024 KiB` (rain 290 KB,
+  ashstorm 207 KB). Long looping effects (>=128 KB) stream through four audio-driver loop rings: 4×8192 samples = 64 KB
+  static `.bss`, 8 KB scratch, and transient open descriptors; this freed the large decoded loop cache
+  (measured `sounds 44 KB` vs 866 KB). Default package linear free after two cells measured **864 KB** on
+  `ext_m2_m9` (was 32–64 KB), so the 131 KB `ui/menu.ptx` atlas and saves/weather load; 864 KB is still below the
+  provisional 4 MiB reserve, and full-world content needs object/NPC streaming.
 - Static framebuffer/depth/GE reservations are source-derived; current PPSSPP presentation uses PSP framebuffers and
   scratch buffers. Measure actual PSP VRAM/GE offsets before claiming capacity.
 

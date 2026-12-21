@@ -46,6 +46,15 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   - Ashstorm: 240 ash flakes and 24 dust clouds (`ash_cloud`) drawn/captured (`/tmp/weather-ash3.png`),
     `weather: precipitation Ashstorm ...`, 53–60 fps, no OOM.
   - `psp_render_audit.py --data out/world --log ... --screenshot ... --expect-weather`: `NO ISSUES FOUND`.
+- Long looping ambient sounds stream (`5bc8638`): `sound_fx_envrn_*` loops >=128 KB (rain, dock creak, water waves, sea)
+  now feed four small audio-driver loop rings (4×16 KB + 8 KB scratch static) from the existing reader thread instead
+  of the decoded PCM sound cache. Game thread opens/validates descriptors; reader refills and wraps at SND1 end;
+  channels are `kVoiceCount + slot`, fully integrated with play/stop/setMix/scales/voiceUse/cache clear/exit.
+  PPSSPP on `ext_m2_m9` (`Clear` + force-play): `audio: streaming loop sound_fx_envrn_rain.snd ... (slot 0)`,
+  `...dockcreak... slot1`, `...watr_wave... slot0`; `cellmem ... sounds 44 KB` (was 866 KB), linear free **864 KB**
+  (was 32–64 KB). The 131 KB original `ui/menu.ptx` atlas now loads (`ui: original menu buttons 256x256 ... (7 pieces)`,
+  `menu: game menu opened ... original art buttons`, `/tmp/menu-loop-original.png`); HUD/icon cache still trims on menu
+  open and reloads on resume. Music/weather underrun logs stayed 0 in sampled runs.
 - Save/load dialog and low-memory save (PPSSPP `mwpsp-force-play` scripted route on `ext_m2_m9`):
   - Game menu → Save opens a modal confirmation (`Save game?` / Yes-No, original thick frame + button badges); Yes writes
     a save through the PSP streaming path with zlib state from the arena when the heap is fragmented. Evidence:
@@ -66,10 +75,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,605,148 bytes, sha256
-  `444ed7b828411c84a02f4d66c702b38331713370bcf820db11c9d1526a9ee612`
-- `EBOOT-profile.PBP`: 2,620,892 bytes, sha256
-  `d101f4015d6367d9bdca296eff2de6d294a66b01dec27378904c0fb18477aab3`
+- `EBOOT.PBP`: 2,610,988 bytes, sha256
+  `9990a264509ab1264fe56362b00b902438a392996ccaa8a31c00b7d4cd6a8e6e`
+- `EBOOT-profile.PBP`: 2,626,812 bytes, sha256
+  `24db19978b88cc02dfb745a5b568eca0d6de76cfc819fcf4841e996495465671`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
@@ -95,7 +104,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   Full-world 2,538-cell content does not fit without ESM object/NPC streaming. See [MEMORY_BUDGET.md](MEMORY_BUDGET.md).
 - **Audio:** SND1 PCM16 for PSP; game thread opens/validates music descriptors for the reader thread (PSP threads have
   no CWD); reader stack 32 KiB; `pumpMusic()` is called unconditionally each loop and opens the next track after track
-  end; `audioUpdate()` checks/restarts a stopped reader and logs bounded starvation messages.
+  end; `audioUpdate()` checks/restarts a stopped reader and logs bounded starvation messages. Long looping effects
+  (>=128 KB, `loop && pitch≈1`) stream from pre-opened SND1 descriptors through four 8192-sample audio-driver loop rings
+  mixed like extra mono voices with pan/volume/scales; the sound cache holds only short loops/effects/voices (~44 KB on
+  `ext_m2_m9` vs 866 KB before).
 - **Weather precipitation:** Rain/Thunderstorm streaks, snow flakes, ash/blight flakes, dust clouds, two far-rain rings
   and landing splashes implemented in `source/psp/cell_renderer.cpp` with the same 3DS boxes/densities/wind/fade/storm
   rules; bounded 64-quad scratch batch drawn through `drawBatch` (frame arena, no per-frame heap), `rainExtras=true`

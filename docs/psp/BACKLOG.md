@@ -103,19 +103,16 @@ Bloodmoon conversion to verify. Preserve the explicit missing-art log/skip behav
 - **Acceptance:** measure first-rain latency on target; preload/cache strategy keeps reserve >= 64 KB with all
   precipitation layers; rain/thunder/ash/blight clear-run + snow/blizzard (Bloodmoon) screenshots/audit.
 
-### P2-G Default package heap headroom and menu atlas — OPEN
-The 167-cell default package (`out/world`) leaves only ~0-64 KB linear free after two exterior cells (32 KB observed
-during rain; a reload frees back to ~800 KB before the cell reloads). Opening the game menu under this pressure
-previously crashed copying `UiThemeDef`; fixed by referencing the parsed theme. Opening the menu now trims non-playing
-audio cache entries (~45 KB) and frees HUD/stat-icon textures/tiles (~60 KB), which reload lazily on resume; the 131 KB
-`ui/menu.ptx` atlas still cannot get a contiguous block under the current default-package headroom, so the game menu
-falls back to text buttons (explicit log: `ui: could not load the menu button atlas ...; text buttons instead`). Save
-now succeeds via streaming + arena zlib.
-- **Work:** reclaim/stream enough resident data (cell/object caches, distant stats, adaptive load policies) to keep a
-  safe reserve so the original menu/UI chrome, weather art, save images and future dynamic sky/caustics load without
-  OOM; measure on target. Do not silently drop gameplay/quest state.
-- **Acceptance:** repeatable two-cell town route with reserve >= the agreed memory budget; menu atlas loads; save/load,
-  weather and repeated A→B→A transitions have zero allocation failures; measured in `state:`/`cellmem` logs.
+### P2-G Default package heap headroom — PARTIAL
+Streaming long ambient loops freed ~822 KB: default `out/world` now reports ~864 KB linear free after two cells on
+`ext_m2_m9` (`sounds 44 KB`), the original `ui/menu.ptx` atlas loads, save/load/weather work, and open-menu theme-copy
+crash is gone (theme referenced, HUD/icon textures trimmed and reloaded lazily). Still short of a comfortable
+hardware reserve and far short of full-world ESM/NPC streaming (~6 MB game tables + cells/textures).
+- **Work:** reclaim/stream enough resident data (cell/object caches, distant stats, adaptive load policies) for a safe
+  reserve on physical PSP; do not silently drop gameplay/quest state. Weather art lazy-load first-frame hitch and
+  dynamic sky/caustics still need headroom budgeting.
+- **Acceptance:** repeatable two-cell town route with reserve >= the agreed hardware budget; save/load, weather,
+  menu/UI and repeated A→B→A transitions have zero allocation failures; measured on real hardware.
 
 ### P2-E PSP renderer/audio architecture follow-ups — OPEN
 Remaining measured levers: 16-bit indexed draws/vertex format choices if profiling justifies; mipmaps if memory/cost
