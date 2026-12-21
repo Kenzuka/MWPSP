@@ -102,14 +102,18 @@ blending without modifying users' original data.
 scratch requirement, reserve/retry clearly instead of silently skipping a neighbor.
 - **Acceptance:** repeated exterior transition logs no inflate failure; malformed input still reports explicit error.
 
-### P2-F Weather art lazy-load hitch and Bloodmoon snow/blizzard — OPEN
+### P2-F Weather art lazy-load hitch and Bloodmoon snow/blizzard — PARTIAL
 Weather particle art loads lazily on first precipitation to leave heap room for the weather ambient loop sounds (base
 package: rain sheet 65 KB, rain/splash 68 KB total; ash/blight cloud 33 KB). The first rain frame cost ~40 ms in
 PPSSPP (host/emulator read); hardware hitch and whether `rainExtras`/far sheet/splash should use a memory threshold
-when linear free is tiny are unmeasured. Snow/blizzard flake-sheet and cloud paths are implemented but require a
-Bloodmoon conversion to verify. Preserve the explicit missing-art log/skip behavior.
+when linear free is tiny are unmeasured. Bloodmoon snow/blizzard are now verified with real converter art
+(`MW3DS_BLOODMOON=1`): forced Snow logged `weather: precipitation Snow ...` + `weather: snow_flake texture loaded`
+(496 KB free, 57–60 fps, `/tmp/weather-snow.png`); forced Blizzard logged snow_flake + `blizzard_cloud texture loaded`
+(480 KB free, 57–60 fps, `/tmp/weather-blizzard.png`). `tools/test/psp_weather_art.py` now also covers synthetic
+Bloodmoon snow_flake/blizzard_cloud output. Preserve explicit missing-art log/skip behavior.
 - **Acceptance:** measure first-rain latency on target; preload/cache strategy keeps reserve >= 64 KB with all
-  precipitation layers; rain/thunder/ash/blight clear-run + snow/blizzard (Bloodmoon) screenshots/audit.
+  precipitation layers; rain/thunder/ash/blight clear-run + snow/blizzard (Bloodmoon) screenshots/audit. (Snow/blizzard
+  and host converter test now PASS; hardware first-frame latency/reserve measurement remains.)
 
 ### P2-G Default package heap headroom — PARTIAL
 Streaming long ambient loops freed ~822 KB: default `out/world` now reports ~864 KB linear free after two cells on

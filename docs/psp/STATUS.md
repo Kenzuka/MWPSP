@@ -46,6 +46,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   - Ashstorm: 240 ash flakes and 24 dust clouds (`ash_cloud`) drawn/captured (`/tmp/weather-ash3.png`),
     `weather: precipitation Ashstorm ...`, 53–60 fps, no OOM.
   - `psp_render_audit.py --data out/world --log ... --screenshot ... --expect-weather`: `NO ISSUES FOUND`.
+  - Bloodmoon Snow/Blizzard with real converter art (`MW3DS_BLOODMOON=1` into a local test package): forced Snow logged
+    `weather: precipitation Snow ...` + `weather: snow_flake texture loaded` (496 KB free, 57–60 fps,
+    `/tmp/weather-snow.png`); forced Blizzard logged `snow_flake` + `blizzard_cloud texture loaded` (480 KB free,
+    57–60 fps, `/tmp/weather-blizzard.png`). Host `psp_weather_art.py` now covers synthetic snow_flake/blizzard_cloud.
 - Long looping ambient sounds stream (`5bc8638`): `sound_fx_envrn_*` loops >=128 KB (rain, dock creak, water waves, sea)
   now feed four small audio-driver loop rings (4×16 KB + 8 KB scratch static) from the existing reader thread instead
   of the decoded PCM sound cache. Game thread opens/validates descriptors; reader refills and wraps at SND1 end;
@@ -192,9 +196,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   rules; bounded 64-quad scratch batch drawn through `drawBatch` (frame arena, no per-frame heap), `rainExtras=true`
   and `snowFlakes=240`. Weather art (`art/weather/*.ptx`) loads lazily on first precipitation like the 3DS reference
   (`rain_sheet` 65 KB; rain/splash 68 KB total; ash/blight cloud 33 KB) to leave room for the 244 KB/207 KB weather
-  loop sounds. Base package converts rain, ash, blight, rain sheet and splash; snow/blizzard art requires Bloodmoon
-  conversion and is not yet exercised. First rain art load is synchronous (PPSSPP ~40 ms frame; hardware hitch not
-  measured); see BACKLOG P2-E.
+  loop sounds. Base package converts rain, ash, blight, rain sheet and splash; Bloodmoon conversion also emits
+  snow_flake/blizzard_cloud, now exercised in PPSSPP (Snow/Blizzard logs above, 57–60 fps). First rain art load is
+  synchronous (PPSSPP ~40 ms frame; hardware hitch not measured); see BACKLOG P2-F.
 - **Saves:** writes `<save>.tmp`, prefers atomic rename, falls back to `.bak` recovery if PSP FAT overwrite rename fails;
   preserves previous save until success. Host-tested; Memory Stick power-loss/rename remains unverified physically.
   PSP writes synchronously via the streaming save path (`SaveImage` skipped; zlib allocations fall back from malloc to

@@ -86,6 +86,56 @@ class PspWeatherArtTest(unittest.TestCase):
                 self.assertEqual((header[4], header[5]), size, name)
                 self.assertEqual(header[2], 2, name)  # RGBA4444 keeps the soft particle alpha
 
+    def test_bloodmoon_adds_snow_flake_sheet_and_blizzard_cloud(self):
+        old_dir = os.environ.setdefault("MW3DS_MORROWIND_DIR", "/nonexistent-morrowind-for-test")
+        old_bm = os.environ.get("MW3DS_BLOODMOON")
+        os.environ["MW3DS_BLOODMOON"] = "0"
+        try:
+            import artassets
+        finally:
+            if old_bm is None:
+                os.environ.pop("MW3DS_BLOODMOON", None)
+            else:
+                os.environ["MW3DS_BLOODMOON"] = old_bm
+            if old_dir == "/nonexistent-morrowind-for-test":
+                os.environ.pop("MW3DS_MORROWIND_DIR", None)
+
+        sheet = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+        for y in range(8, 24):
+            for x in range(8, 24):
+                sheet.putpixel((x, y), (255, 255, 255, 180))
+        cloud = Image.new("RGBA", (24, 24), (200, 210, 220, 90))
+        files = {
+            r"textures\tx_bm_snowflakes_01.dds": png_bytes(sheet),
+            r"textures\tx_bm_blizzard_01.dds": png_bytes(cloud),
+        }
+        saved = (artassets.OUT, artassets.PROFILE, artassets.ART_EXT)
+        old_bm_again = os.environ.get("MW3DS_BLOODMOON")
+        os.environ["MW3DS_BLOODMOON"] = "1"
+        try:
+            with tempfile.TemporaryDirectory(prefix="mwpsp-weather-bloodmoon-") as temporary:
+                artassets.OUT = Path(temporary)
+                artassets.PROFILE = "psp"
+                artassets.ART_EXT = ".ptx"
+                try:
+                    artassets.weather_art(FakeArchives(files))
+                finally:
+                    artassets.OUT, artassets.PROFILE, artassets.ART_EXT = saved
+                root = Path(temporary) / "art" / "weather"
+                for name in ("snow_flake.ptx", "blizzard_cloud.ptx"):
+                    path = root / name
+                    self.assertTrue(path.is_file(), name)
+                    header = struct.unpack_from("<4sHBBHHHHI", path.read_bytes(), 0)
+                    self.assertEqual(header[0:2], (b"PTX1", 3), name)
+                    self.assertEqual(header[2], 2, name)
+                    self.assertGreater(header[4], 0, name)
+                    self.assertGreater(header[5], 0, name)
+        finally:
+            if old_bm_again is None:
+                os.environ.pop("MW3DS_BLOODMOON", None)
+            else:
+                os.environ["MW3DS_BLOODMOON"] = old_bm_again
+
 
 if __name__ == "__main__":
     unittest.main()
