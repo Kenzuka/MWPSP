@@ -110,7 +110,8 @@ Optional AUTOINPUT hooks (never release): `mwpsp-force-screen.txt` (`race`, `sta
 `classlist`, `method`, `quiz`, `magic`, `map`, `dialog`, `journal`, `inventory`, `options`, `levelup`, `review`, `book`,
 `scroll`, `enchant`, `spellmake`), `mwpsp-force-door.txt`, `mwpsp-force-mapnote.txt`, `mwpsp-force-hudfx.txt`,
 `mwpsp-force-play.txt`, `mwpsp-force-skipchargen.txt`, `mwpsp-force-light.txt` (equips a light item id, default
-`light_com_lantern_01_128`), `mwpsp-force-weather.txt` (`Clear`, `Cloudy`, `Foggy`,
+`light_com_lantern_01_128`), `mwpsp-force-worlditem.txt` (drops an iron dagger and launches an iron arrow ahead),
+`mwpsp-force-weather.txt` (`Clear`, `Cloudy`, `Foggy`,
 `Overcast`, `Rain`, `Thunderstorm`/`thunder`, `Ashstorm`/`ash`, `Blight`, `Snow`, `Blizzard`, or REGN index `0..9`;
 AUTOINPUT only, forces the weather each frame for precipitation/sky captures), `mwpsp-force-hour.txt` (game hour
 `0..24`, AUTOINPUT only; forces day/night for dynamic-sky captures). Audit weather runs with `--expect-weather`

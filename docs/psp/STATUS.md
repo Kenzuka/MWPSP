@@ -67,10 +67,17 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
     `tx_mooncircle_full_s.ptx`, `tx_secunda_full.ptx`, `tx_sky_clear.ptx` loaded, 752 KB free;
   - noon Cloudy: `tx_sky_cloudy.ptx` loaded (dynamic cloud override path), 800 KB free.
   - `psp_render_audit.py --data out/world --log ... --expect-sky`: `NO ISSUES FOUND`.
+- Dropped items and in-flight projectiles: `pspRenderCellBatches` now draws `World::spawned` dropped refs (within
+  3000 units, using the fp item model + `dropDrawOffset`, ref yaw and enchanted caustic glow) and
+  `Session::projectiles` (arrow/bolt/thrown item fp pieces with velocity-oriented basis + enchant glow; spell bolt
+  pieces when present). PPSSPP `ext_m2_m9` with `mwpsp-force-worlditem.txt` logged dropped `iron dagger` ref 523,
+  loaded `w_iron_dagger_item` / `w_iron_arrow_item`, and ran 57 fps (`effects` ~0.6 ms steady; first piece read ~29 ms
+  modelled as effects time). GLOW shimmer and base draw share `drawFpPieceItems`; projectile particles/spell-bolt glow
+  sprite fallback and fp piece track animation remain open.
 - Caustic residual: enchanted swinging doors now draw the additive caustic second pass in both cached and fallback door
   paths (`DoorMesh::glow` looked up once from `GameObject::enchantGlow`), and when caustic frames are absent the
   shimmer falls back to the 3DS flat pulse (`0.30 + 0.12×sin(time×4)`). Lying refs/actors/viewmodel were already
-  covered. Dropped items and in-flight projectiles are still not drawn by the PSP world renderer at all (P2-H).
+  covered, as are dropped items and in-flight projectiles (above).
 - Carried light + Night Eye on world geometry: each PSP frame reads the equipped REC_LIGH item (radius, colour ×0.8 at
   eye+forward 20/z+100), Night Eye magnitude (`0.7 × min(1, effectTotal(43)/100)`) and the player's carried light,
   bakes them into expanded/cached cell vertex colours. Night Eye triggers the same relight path as day/night. Carried
@@ -107,10 +114,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,630,732 bytes, sha256
-  `227bdeca76ad98e957942a8b2ef6d1959b42ca7edcb4eb679278a565bed1ade3`
-- `EBOOT-profile.PBP`: 2,647,836 bytes, sha256
-  `abaaf157b2df8901b919b11c10c047fbc8c9bbe9f3ec95866493a5ce7a248d38`
+- `EBOOT.PBP`: 2,634,092 bytes, sha256
+  `e0685016b88bd46bdde9d80258dc5d09f99cce64fd025b477047d39c70c58364`
+- `EBOOT-profile.PBP`: 2,651,180 bytes, sha256
+  `87020f51a09b7ddfa5c818e86e9272a307dc6fcab4ac1581d2e3c0f8a9dc5b38`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

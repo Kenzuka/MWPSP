@@ -111,12 +111,11 @@ permit; alpha-batch sorting beyond center sort (per-triangle or depth partitioni
 geometry LOD; viewmodel/PlayerBody fp-piece expansion on hardware; sprite ring budget (currently 400 quads/frame) for
 heavy spell scenes; sound cache pressure only if measured; hardware GPU/VRAM/cache-coherency validation.
 
-### P2-H Dropped items and in-flight projectiles — OPEN
-The PSP renderer currently draws cell/actor/door/sky/effect geometry but does not draw `World::spawned` dropped items
-or `Session::projectiles` (arrows/darts/thrown objects). 3DS draws them in `effectmanager.cpp` with model transforms,
-enchanted shimmer and glow. Implement bounded PSP mesh drawing (likely fp pieces or library meshes) for dropped items
-and projectiles, including caustic shimmer for enchanted ones.
-- **Acceptance:** PPSSPP capture of dropped item and fired arrow/bolt/throw; no unbounded memory; profile cost bounded.
+### P2-H Dropped items / projectiles residual — PARTIAL
+Base dropped-item and arrow/bolt/thrown-item fp-piece drawing is implemented and verified in PPSSPP
+(`force-worlditem`). Remaining: projectile particle sprays shed along flight, spell-bolt glow fallback when no bolt
+piece, fp piece `track`/billboard animation for bolts, and preloading frequently used item pieces to avoid first-draw
+read hitch.
 
 ## P3 — verification and release
 
