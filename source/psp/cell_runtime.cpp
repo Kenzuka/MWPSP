@@ -1915,34 +1915,98 @@ void drawPspOptions()
 	{
 		const float y = 104.0f + row * 24.0f;
 		if (row == s_optionsFocus)
-			uiRect(72.0f, y - 3.0f, 336.0f, 20.0f, GU_RGBA(77, 59, 34, 255));
+			uiRect(72.0f, y - 3.0f, 336.0f, 22.0f, GU_RGBA(77, 59, 34, 255));
 		uiText(labels[s_optionsTab][row], 82.0f, y, row == s_optionsFocus
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
+		bool numeric = false, toggle = false;
+		float fraction = 0.0f;
 		switch (s_optionsTab)
 		{
 		case 0:
 			switch (row)
 			{
-			case 0: std::snprintf(value, sizeof(value), "%d", s_session.difficulty); break;
+			case 0:
+				std::snprintf(value, sizeof(value), "%d", s_session.difficulty);
+				numeric = true;
+				fraction = (s_session.difficulty + 100) / 200.0f;
+				break;
 			case 1: std::snprintf(value, sizeof(value), "%s", s_session.combatMode == Session::COMBAT_GBAC ? "GLANCING + CRITS" : "VANILLA"); break;
-			case 2: std::snprintf(value, sizeof(value), "%s", s_session.hitIndicators ? "ON" : "OFF"); break;
-			case 3: std::snprintf(value, sizeof(value), "%s", s_session.bestAttack ? "ON" : "OFF"); break;
-			default: std::snprintf(value, sizeof(value), "%s", g_subtitles ? "ON" : "OFF"); break;
+			case 2:
+				std::snprintf(value, sizeof(value), "%s", s_session.hitIndicators ? "ON" : "OFF");
+				toggle = true;
+				break;
+			case 3:
+				std::snprintf(value, sizeof(value), "%s", s_session.bestAttack ? "ON" : "OFF");
+				toggle = true;
+				break;
+			default:
+				std::snprintf(value, sizeof(value), "%s", g_subtitles ? "ON" : "OFF");
+				toggle = true;
+				break;
 			}
 			break;
 		case 1:
 			std::snprintf(value, sizeof(value), "%d%%", row == 0 ? s_session.effectsVolume : s_session.musicVolume);
+			numeric = true;
+			fraction = (row == 0 ? s_session.effectsVolume : s_session.musicVolume) / 100.0f;
 			break;
 		default:
 			switch (row)
 			{
-			case 0: std::snprintf(value, sizeof(value), "%d%%", g_lookSpeed); break;
-			case 1: std::snprintf(value, sizeof(value), "%d%%", g_stickZonePct); break;
-			default: std::snprintf(value, sizeof(value), "%s", g_invertY ? "ON" : "OFF"); break;
+			case 0:
+				std::snprintf(value, sizeof(value), "%d%%", g_lookSpeed);
+				numeric = true;
+				fraction = (g_lookSpeed - kLookMinPct) / static_cast<float>(kLookMaxPct - kLookMinPct);
+				break;
+			case 1:
+				std::snprintf(value, sizeof(value), "%d%%", g_stickZonePct);
+				numeric = true;
+				fraction = (g_stickZonePct - kStickZoneMinPct)
+					/ static_cast<float>(kStickZoneMaxPct - kStickZoneMinPct);
+				break;
+			default:
+				std::snprintf(value, sizeof(value), "%s", g_invertY ? "ON" : "OFF");
+				toggle = true;
+				break;
 			}
 			break;
 		}
-		uiText(value, 286.0f, y, GU_RGBA(239, 211, 157, 255));
+		const unsigned int valueColor = GU_RGBA(239, 211, 157, 255);
+		if (numeric)
+		{
+			// Original options sliders: a dark track, gold filled share and a bright thumb; the value sits above.
+			fraction = std::max(0.0f, std::min(1.0f, fraction));
+			uiText(value, 408.0f - pspUiTextWidth(value), y, valueColor);
+			const float sx = 286.0f, sw = 122.0f, sy = y + 13.0f;
+			uiRect(sx, sy, sw, 5.0f, GU_RGBA(12, 10, 8, 255));
+			uiRect(sx + 1.0f, sy + 1.0f, (sw - 2.0f) * fraction, 3.0f, GU_RGBA(185, 143, 78, 255));
+			uiRect(sx + 1.0f + (sw - 4.0f) * fraction, sy - 2.0f, 4.0f, 9.0f, GU_RGBA(255, 242, 211, 255));
+		}
+		else if (toggle)
+		{
+			// Boolean rows: the original-style checkbox with a filled gold square when on, plus ON/OFF.
+			const bool on = g_subtitles;
+			const bool hitIndicators = s_session.hitIndicators;
+			const bool bestAttack = s_session.bestAttack;
+			const bool invert = g_invertY;
+			bool checked = false;
+			if (s_optionsTab == 0)
+				checked = row == 2 ? hitIndicators : row == 3 ? bestAttack : on;
+			else
+				checked = invert;
+			const float bx = 392.0f, by = y + 1.0f, bs = 11.0f;
+			uiRect(bx, by, bs, bs, GU_RGBA(12, 10, 8, 255));
+			const unsigned int gold = GU_RGBA(185, 143, 78, 255);
+			uiRect(bx, by, bs, 1.0f, gold);
+			uiRect(bx, by + bs - 1.0f, bs, 1.0f, gold);
+			uiRect(bx, by, 1.0f, bs, gold);
+			uiRect(bx + bs - 1.0f, by, 1.0f, bs, gold);
+			if (checked)
+				uiRect(bx + 2.0f, by + 2.0f, bs - 4.0f, bs - 4.0f, GU_RGBA(239, 211, 157, 255));
+			uiText(value, bx - 6.0f - pspUiTextWidth(value), y, valueColor);
+		}
+		else
+			uiText(value, 408.0f - pspUiTextWidth(value), y, valueColor);
 	}
 	if (s_optionsTab == 2)
 	{

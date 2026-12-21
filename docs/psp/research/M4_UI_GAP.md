@@ -64,8 +64,8 @@ Open:
   dialog metrics remain incomplete.
 - **Save/load**: save/load works; original save-dialog frame, save time/level/location rows, scrollbar and screenshot
   preview (if reference uses one) incomplete (P0-F).
-- **Options**: current controls/display/audio/gameplay pages persist; original multi-page Options layout,
-  checkboxes/sliders/dropdowns, key rebinding and menu transparency incomplete.
+- **Options**: current controls/display/audio/gameplay pages persist and numeric rows draw sliders while boolean rows
+  draw checkboxes; original multi-page layout/key rebinding/menu transparency remain incomplete.
 - **Message/confirm boxes**: thin frame + Magic Cards; original `HUD_Box` fill, wrap metrics and button row
   approximate.
 - **Widgets/fonts**: scrollbars, checkboxes/dots, sliders, number spinners, divider, size button, `_pressed` state,

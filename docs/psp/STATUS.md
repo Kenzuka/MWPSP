@@ -152,6 +152,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   the active tab highlighted, right-aligned encumbrance load + gold in the header, and the selected item's WT/VAL
   (plus soul value) below the list. PPSSPP forced Inventory in the Census office: 60 fps,
   `/tmp/ui-inventory-tabs.png`; the original icon grid/equipment-doll layout remains open (P1).
+- Options widgets: `drawPspOptions` now draws a dark/gold slider with a bright thumb and value for numeric rows
+  (difficulty, volumes, look sensitivity, dead zone) and a bordered checkbox (filled gold when on) for boolean rows
+  (hit numbers, best attack, subtitles, invert look). PPSSPP forced Options: 60 fps,
+  `/tmp/ui-options-widgets.png`. Original multi-page layout/key rebinding/menu transparency remain open.
 - Dialog frames: travel, spellmaking, enchanting, rest/wait, arrest, death and end now draw the original
   `menu_thick_border` around their panels. Arrest prose was shortened/mixed-case so it fits inside the frame and no
   longer triggers the `RIGHT` button-badge substitution in narrative text. PPSSPP forced screens (`mwpsp-force-screen.txt`
@@ -167,10 +171,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,650,956 bytes, sha256
-  `9cc1043dde68706a11c43c2c91db23d355fa59865c6c8f6b74d8e318c9a9b2ed`
-- `EBOOT-profile.PBP`: 2,668,956 bytes, sha256
-  `2cb0d52f7f6898113c79a1abf11749f96fbcf16321c2712d27574a9eca348f39`
+- `EBOOT.PBP`: 2,652,380 bytes, sha256
+  `16ef8c89ac681cba6daf48cb2106b5db611975012557c94f876c5e31e330e3ab`
+- `EBOOT-profile.PBP`: 2,670,380 bytes, sha256
+  `72ef53365bd253631e9465884089af2f01abffd7126b1f75f44d691b699a74ab`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
