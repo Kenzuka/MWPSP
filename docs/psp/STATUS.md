@@ -161,6 +161,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Century Gothic Big routing: `pspLoadBookFont` lazily loads the converted `gothic_big` font alongside regular
+  Century Gothic; `pspGothicBigTextScaled` renders the dialogue speaker name and journal entry title, falling back to
+  Magic Cards if absent; both fonts free with the reading art when closing dialogue/journal or opening the menu.
+  PPSSPP runner forced dialogue: `book: font gothic 256x256`, `book: font gothic_big 256x256`, `psp_runner: PASS`.
 - Message HUD_Box fill edge: message panels add a dim top/left inset highlight and dark bottom/right inset shadow
   inside the original thin frame, matching the HUD_Box fill detail noted in M4_UI_GAP.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
@@ -264,10 +268,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,680,284 bytes, sha256
-  `b5b7e92f4da721dc75c19ce8923b496d9e52f6fe662d6a5375eb466b4048bee7`
-- `EBOOT-profile.PBP`: 2,700,060 bytes, sha256
-  `4c94d2aef6ed3d7e27e955f2b4cd2c4a42be0751021b923b9d1633be13e61328`
+- `EBOOT.PBP`: 2,681,148 bytes, sha256
+  `35183457665454798bd444cf7a9f4a80bb095c12fd6c56d5777ad3410f2864db`
+- `EBOOT-profile.PBP`: 2,700,924 bytes, sha256
+  `6253cf1a680f37c907ad75e73fd701aa34cf34b9d40cb6a00b0bac1d5e367ec8`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

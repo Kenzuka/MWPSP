@@ -219,6 +219,9 @@ unsigned s_bookPictureClock;
 PlatformTexture s_bookFontTexture{};
 const UiFontDef* s_bookFontDef = nullptr;
 bool s_bookFontTried, s_bookFontOk;
+PlatformTexture s_bookFontBigTexture{};
+const UiFontDef* s_bookFontBigDef = nullptr;
+bool s_bookFontBigTried, s_bookFontBigOk;
 PlatformTexture s_hudCompass{};
 bool s_hudCompassTried, s_hudCompassOk;
 bool s_hudHealthTried, s_hudHealthOk;
@@ -1292,6 +1295,11 @@ void pspFreeBookArt()
 	s_bookFontOk = false;
 	s_bookFontTried = false;
 	s_bookFontDef = nullptr;
+	if (s_bookFontBigOk || s_bookFontBigTexture.data)
+		deferredTexDelete(&s_bookFontBigTexture);
+	s_bookFontBigOk = false;
+	s_bookFontBigTried = false;
+	s_bookFontBigDef = nullptr;
 }
 
 void pspFreeHudTextures()
@@ -1481,6 +1489,17 @@ void pspGothicTextScaled(const char* text, float x, float y, float scale, unsign
 	pspLoadBookFont();
 	if (s_bookFontOk && s_bookFontDef && !s_bookFontDef->glyphs.empty())
 		pspThemeTextFont(s_bookFontTexture, s_bookFontDef->glyphs, text, x, y, scale, color);
+	else
+		uiTextScaled(text, x, y, scale, color);
+}
+
+// Century Gothic Big, for reading-screen headings (journal entry titles, dialogue speaker name), with Magic Cards
+// fallback when the converted font is absent.
+void pspGothicBigTextScaled(const char* text, float x, float y, float scale, unsigned int color)
+{
+	pspLoadBookFont();
+	if (s_bookFontBigOk && s_bookFontBigDef && !s_bookFontBigDef->glyphs.empty())
+		pspThemeTextFont(s_bookFontBigTexture, s_bookFontBigDef->glyphs, text, x, y, scale, color);
 	else
 		uiTextScaled(text, x, y, scale, color);
 }
@@ -4473,7 +4492,7 @@ void drawPspDialogue(Session& session)
 		const Ref& speaker = session.w.refs[session.dlg.ref];
 		npc = speaker.actor >= 0 && speaker.actor < static_cast<int>(session.w.game.actors.size());
 		const std::string name = npc ? session.w.game.actors[speaker.actor].name.str() : speaker.id.str();
-		uiTextScaled(name.c_str(), 14.0f, 4.0f, 0.7f, GU_RGBA(239, 211, 157, 255));
+		pspGothicBigTextScaled(name.c_str(), 14.0f, 4.0f, 0.7f, GU_RGBA(239, 211, 157, 255));
 	}
 	uiRect(10.0f, 23.0f, 460.0f, 1.0f, GU_RGBA(185, 143, 78, 255));
 	// The history page (MW_Box around MW_BookPage), 318 x 204 like the original's 381 x 381 in its 588-wide window.
@@ -5495,6 +5514,21 @@ void pspLoadBookFont()
 	if (s_bookFontOk)
 		logf("book: font gothic %dx%d", s_bookFontTexture.width, s_bookFontTexture.height);
 #endif
+	if (!s_bookFontBigTried)
+	{
+		s_bookFontBigTried = true;
+		auto big = s_uiTheme.fonts.find("gothic_big");
+		if (big != s_uiTheme.fonts.end() && !big->second.file.empty())
+		{
+			s_bookFontBigDef = &big->second;
+			s_bookFontBigOk = texImportFile(&s_bookFontBigTexture,
+				(s_dataRoot + "/" + big->second.file).c_str());
+#if defined(MWPSP_PROFILE)
+			if (s_bookFontBigOk)
+				logf("book: font gothic_big %dx%d", s_bookFontBigTexture.width, s_bookFontBigTexture.height);
+#endif
+		}
+	}
 }
 
 bool pspBookMarkerKey(const std::string& line, std::string& key)
@@ -6125,7 +6159,7 @@ void drawPspJournal(Session& session)
 		uiText(topics ? "NO TOPICS RECORDED" : "NO QUEST ENTRIES", 46.0f, 66.0f, GU_RGBA(205, 184, 145, 255));
 	else
 	{
-		uiText(s_journalTitle.c_str(), 46.0f, 58.0f, GU_RGBA(239, 211, 157, 255));
+		pspGothicBigTextScaled(s_journalTitle.c_str(), 46.0f, 58.0f, 0.78f, GU_RGBA(239, 211, 157, 255));
 		if (!topics && !entryLinks.empty())
 		{
 			std::string link = "LINK: " + entryLinks[s_journalLinkFocus];
