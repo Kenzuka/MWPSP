@@ -2268,6 +2268,7 @@ void drawPspStats()
 	sceGuDisable(GU_CULL_FACE);
 	uiRect(0.0f, 0.0f, 480.0f, 272.0f, GU_RGBA(18, 15, 12, 255));
 	uiRect(34.0f, 24.0f, 412.0f, 224.0f, GU_RGBA(37, 30, 22, 255));
+	pspFrame("menu_thick_border", 34.0f, 24.0f, 412.0f, 224.0f);
 	uiRect(42.0f, 46.0f, 396.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	uiText("CHARACTER STATS", 54.0f, 31.0f, GU_RGBA(239, 211, 157, 255));
 	char line[96];
@@ -2321,6 +2322,7 @@ void drawPspMagic()
 	uiRect(0.0f, 0.0f, 480.0f, 272.0f, GU_RGBA(18, 15, 12, 255));
 	// (tall enough to hold the action hints at the bottom: they were drawn below the old 224 px panel)
 	uiRect(34.0f, 24.0f, 412.0f, 240.0f, GU_RGBA(37, 30, 22, 255));
+	pspFrame("menu_thick_border", 34.0f, 24.0f, 412.0f, 240.0f);
 	uiRect(42.0f, 46.0f, 396.0f, 2.0f, GU_RGBA(185, 143, 78, 255));
 	uiText("SPELLS AND POWERS", 54.0f, 31.0f, GU_RGBA(239, 211, 157, 255));
 	char line[96];
@@ -2333,12 +2335,13 @@ void drawPspMagic()
 		uiText("NO SPELLS OR ENCHANTED ITEMS", 60.0f, 88.0f, GU_RGBA(205, 184, 145, 255));
 	else
 	{
+		const int visibleRows = 8;
 		s_magicFocus = std::max(0, std::min(s_magicFocus, count - 1));
-		const int first = std::max(0, std::min(s_magicFocus - 4, count - 9));
-		const int last = std::min(count, first + 9);
+		const int first = std::max(0, std::min(s_magicFocus - 3, count - visibleRows));
+		const int last = std::min(count, first + visibleRows);
 		for (int i = first; i < last; ++i)
 		{
-			const float y = 61.0f + (i - first) * 18.0f;
+			const float y = 61.0f + (i - first) * 17.0f;
 			if (i == s_magicFocus)
 				uiRect(48.0f, y - 2.0f, 384.0f, 17.0f, GU_RGBA(77, 59, 34, 255));
 			const std::string& id = choices[i];
@@ -2377,26 +2380,72 @@ void drawPspMagic()
 			}
 		}
 		const std::string& selected = choices[s_magicFocus];
+		const SpellDef* selectedSpell = nullptr;
 		if (selected.compare(0, 5, "item:") == 0)
-			uiText("ENCHANTED ITEM", 54.0f, 226.0f, GU_RGBA(205, 184, 145, 255));
+		{
+			const Object* object = s_session.w.game.object(selected.substr(5));
+			if (object && !object->ench.empty())
+			{
+				auto ench = s_session.w.game.spells.find(object->ench.str());
+				if (ench != s_session.w.game.spells.end())
+					selectedSpell = &ench->second;
+			}
+			uiTextScaled("ENCHANTED ITEM", 54.0f, 224.0f, 0.6f, GU_RGBA(205, 184, 145, 255));
+		}
 		else
 		{
 			auto spell = s_session.w.game.spells.find(selected);
 			if (spell != s_session.w.game.spells.end())
 			{
+				selectedSpell = &spell->second;
 				if (spell->second.type == 5)
-					uiText("POWER  ONCE PER DAY", 54.0f, 226.0f, GU_RGBA(205, 184, 145, 255));
+					uiTextScaled("POWER  ONCE PER DAY", 54.0f, 224.0f, 0.6f, GU_RGBA(205, 184, 145, 255));
 				else
 				{
 					std::snprintf(line, sizeof(line), "COST %d MP   CHANCE %d%%", spell->second.cost,
 						s_session.castChance(spell->second));
-					uiText(line, 54.0f, 226.0f, GU_RGBA(205, 184, 145, 255));
+					uiTextScaled(line, 54.0f, 224.0f, 0.6f, GU_RGBA(205, 184, 145, 255));
 				}
 			}
 		}
+		if (selectedSpell)
+		{
+			std::string effectLine;
+			for (size_t ei = 0; ei < selectedSpell->effects.size(); ++ei)
+			{
+				const SpellEffect& e = selectedSpell->effects[ei];
+				std::string part = s_session.effectLabel(e.effect, e.skill, e.attribute);
+				const auto effect = s_session.w.game.magicEffects.find(e.effect);
+				const int flags = effect != s_session.w.game.magicEffects.end() ? effect->second.flags : 0;
+				if (!(flags & 0x8) && (e.min || e.max))
+				{
+					char amount[32];
+					if (e.min == e.max)
+						std::snprintf(amount, sizeof(amount), " %d", e.min);
+					else
+						std::snprintf(amount, sizeof(amount), " %d-%d", e.min, e.max);
+					part += amount;
+				}
+				if (!(flags & 0x4) && e.duration > 1)
+				{
+					char duration[24];
+					std::snprintf(duration, sizeof(duration), " %ds", e.duration);
+					part += duration;
+				}
+				if (!effectLine.empty())
+					effectLine += ", ";
+				effectLine += part;
+				if (effectLine.size() > 62)
+					break;
+			}
+			if (effectLine.size() > 64)
+				effectLine.resize(62), effectLine += "..";
+			if (!effectLine.empty())
+				uiTextScaled(effectLine.c_str(), 54.0f, 204.0f, 0.55f, GU_RGBA(230, 215, 187, 255));
+		}
 	}
-	uiText("SELECT+DPAD QUICK", 46.0f, 245.0f, GU_RGBA(205, 184, 145, 255));
-	uiText("SQUARE READY  CIRCLE BACK", 242.0f, 245.0f, GU_RGBA(205, 184, 145, 255));
+	uiHintScaled("SELECT+DPAD QUICK   SQUARE READY   CIRCLE BACK", 46.0f, 241.0f, 0.52f,
+		GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
