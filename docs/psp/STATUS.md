@@ -67,6 +67,15 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
     `tx_mooncircle_full_s.ptx`, `tx_secunda_full.ptx`, `tx_sky_clear.ptx` loaded, 752 KB free;
   - noon Cloudy: `tx_sky_cloudy.ptx` loaded (dynamic cloud override path), 800 KB free.
   - `psp_render_audit.py --data out/world --log ... --expect-sky`: `NO ISSUES FOUND`.
+- Carried light + Night Eye on world geometry: each PSP frame reads the equipped REC_LIGH item (radius, colour ×0.8 at
+  eye+forward 20/z+100), Night Eye magnitude (`0.7 × min(1, effectTotal(43)/100)`) and the player's carried light,
+  bakes them into expanded/cached cell vertex colours. Night Eye triggers the same relight path as day/night. Carried
+  light updates only cached batches intersecting the current/previous light sphere and only vertices inside the sphere;
+  the light sphere refresh is gated to 8-unit movement/colour/radius changes. PPSSPP `ext_m2_m9` midnight with
+  `mwpsp-force-light.txt` (`light_com_lantern_01_128`, radius 128):
+  `light: carried radius 128 rgb 0.77 0.44 0.13 ...; 28 cached batches relit`; walking holds **57–58 fps** with
+  draw ~6 ms (vs no relight 60). Per-actor lamp/torch tints on actor meshes, door/shared-model relighting and
+  per-pixel torch falloff (OpenMW per-vertex falloff is used) remain open; see BACKLOG P0-C.
 - Enchantment caustic shimmer: 32 converted `art/magicitem/caustNN.ptx` frames load before cell loading (66 KB; log
   `renderer: 32 enchantment shimmer frames`). Enchanted lying refs (`LoadedCell::glowRefs`), actor/player body meshes
   (`ActorMesh::glow`) and the first-person view model draw an additive, decal-depth second pass with vertex colour =
@@ -94,10 +103,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,625,420 bytes, sha256
-  `4a7fdaa2b1f16663926c2b6c83eee56e77a2f09e55d99dd2082cc364bf5948bf`
-- `EBOOT-profile.PBP`: 2,641,868 bytes, sha256
-  `03575e22a3f27f3889f3c788e6a644a5d8e21e1c107c10b4e11cb459ab977fea`
+- `EBOOT.PBP`: 2,629,164 bytes, sha256
+  `5a0dd6fb1d7cfb1ae2d79e848aa8bad99fb74cc1187eb6903eded69e35c14013`
+- `EBOOT-profile.PBP`: 2,646,076 bytes, sha256
+  `db3a448073e19e51e497831dd6353b35f1e9feb58dea405bf34d1cad6b5a750c`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
@@ -148,7 +157,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   and `host0:/mwpsp-force-*.txt` are compiled out of release. Check the release EBOOT has zero hook strings before
   staging.
 - **Full game gap:** full island (2,538 cells, 11,927 objects, 2,675 NPCs, all 2,358 dialogue topics) is not yet
-  converted/loadable; carried/per-actor dynamic lights, door/projectile enchantment shimmer, werewolf view/claw, full
-  GUI window chrome and remaining quests/interiors outside the default package are open. See [BACKLOG.md](BACKLOG.md).
+  converted/loadable; per-actor lamp/torch tints, door/shared-model carried-light relighting, door/projectile
+  enchantment shimmer, werewolf view/claw, full GUI window chrome and remaining quests/interiors outside the default
+  package are open. See [BACKLOG.md](BACKLOG.md).
 - **L4/L5** remain explicitly set aside until physical hardware is available; never infer hardware timings from
   PPSSPP.

@@ -19,15 +19,14 @@ default level.
 - **Acceptance:** full-game package loads/travels without OOM; all main quest chapters and representative side quests
   are traversable; object/NPC/dialogue/journal counts reconcile against ESM; audit clean on every cell.
 
-### P0-C Dynamic carried/actor lights — OPEN (dynamic sky done)
-Dynamic sun/moons/stars/weather clouds now render in the PSP sky pass (see STATUS). `Session::updateLights()` is still a
-stub: carried torches/lamps and nearby lights do not tint nearby geometry/actors at runtime, and player Night-Eye
-lighting is not applied as a world light.
-- **Work:** implement dynamic point-light contribution for nearby static/terrain/actor geometry (respecting the cached
-  vertex format/lighting cost; measure on hardware) and the shared `updateLights` semantics (equipped light radius/
-  colour, world light refs, Night Eye). Preserve static light cache or rebuild only affected cells.
-- **Acceptance:** PPSSPP capture/log of torch/equipped-light flicker on nearby surfaces + actor tint and Night Eye;
-  no visual regression in day/night; frame cost profiled.
+### P0-C Dynamic lights — PARTIAL
+Implemented on PSP for world/cell geometry: equipped light contribution (per-vertex OpenMW falloff, radius/colour ×0.8)
+and Night Eye (`0.7 × min(1, effectTotal(43)/100)`) baked into expanded/cached vertex colours. Carried light relights
+only cached batches/vertices inside the current/previous sphere and refreshes on ≥8-unit movement (57–58 fps PPSSPP
+with a 128-radius lantern). Remaining: per-actor lamp/torch tints (`Actor::lampNow`/heldLight on actor meshes), door
+and shared-model relighting, the 3DS per-pixel torch path in first person, and hardware cost measurement.
+- **Acceptance:** torch/equipped light visibly lights nearby world, actors and doors; Night Eye brightens world and
+  actors consistently; PPSSPP capture/logs + profile cost; no release-only hooks.
 
 ### P0-D Enchantment caustics — PARTIAL
 Implemented in `source/psp/cell_renderer.cpp`: 32-frame caustic shimmer (20 FPS, additive/decal second pass) on
