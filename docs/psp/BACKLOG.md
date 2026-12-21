@@ -29,11 +29,12 @@ lighting is not applied as a world light.
 - **Acceptance:** PPSSPP capture/log of torch/equipped-light flicker on nearby surfaces + actor tint and Night Eye;
   no visual regression in day/night; frame cost profiled.
 
-### P0-D Enchantment caustics — OPEN
-`source/mwstate/statemanagerimp.cpp` logs that enchantment caustics are unavailable on PSP. Converted caustic frames
-exist in art; animate/apply on enchanted equipped items as in 3DS, or keep an explicit documented flag if unsupported.
-- **Acceptance:** equipped enchanted item shows animated caustic shimmer in PPSSPP; texture frames cached/freed with
-  item; no release-only debug hooks.
+### P0-D Enchantment caustics — PARTIAL
+Implemented in `source/psp/cell_renderer.cpp`: 32-frame caustic shimmer (20 FPS, additive/decal second pass) on
+enchanted lying refs, actor/player body meshes and the first-person viewmodel (weapon/armour). Still missing: door-mesh
+shimmer, dropped-item/in-flight projectile shimmer paths (if the PSP renderer draws those objects), and the 3DS flat
+pulse fallback when caustic frames are absent.
+- **Acceptance:** all enchanted render paths shimmer; no release-only debug hooks; memory bounded.
 
 ### P0-E Werewolf view and hand-to-hand icon — OPEN
 3DS has `Session::drawWerewolfView` (`source/mwgui/hud.cpp`) and `werewolf_hand` art. PSP has neither; PSP converter

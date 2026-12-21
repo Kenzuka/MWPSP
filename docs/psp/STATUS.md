@@ -67,6 +67,13 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
     `tx_mooncircle_full_s.ptx`, `tx_secunda_full.ptx`, `tx_sky_clear.ptx` loaded, 752 KB free;
   - noon Cloudy: `tx_sky_cloudy.ptx` loaded (dynamic cloud override path), 800 KB free.
   - `psp_render_audit.py --data out/world --log ... --expect-sky`: `NO ISSUES FOUND`.
+- Enchantment caustic shimmer: 32 converted `art/magicitem/caustNN.ptx` frames load before cell loading (66 KB; log
+  `renderer: 32 enchantment shimmer frames`). Enchanted lying refs (`LoadedCell::glowRefs`), actor/player body meshes
+  (`ActorMesh::glow`) and the first-person view model draw an additive, decal-depth second pass with vertex colour =
+  enchantment RGB and caustic texture tiled 2×, animated at 20 FPS. No per-frame heap allocation (frame arena scratch).
+  PPSSPP `force-play` (`demon katana` enchanted) on `ext_m2_m9`: `shimmer: enchanted caustic pass (524 verts, 90
+  indices, frame 2/32)`, 704 KB free, 60 fps profile. Door meshes and in-flight dropped/projectile shimmer still follow
+  the remaining door/projectile paths.
 - Save/load dialog and low-memory save (PPSSPP `mwpsp-force-play` scripted route on `ext_m2_m9`):
   - Game menu → Save opens a modal confirmation (`Save game?` / Yes-No, original thick frame + button badges); Yes writes
     a save through the PSP streaming path with zlib state from the arena when the heap is fragmented. Evidence:
@@ -87,10 +94,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,621,276 bytes, sha256
-  `dedd036813ba1e34c15f9b55324f04502678a29001bbdf6f503816a65f09739a`
-- `EBOOT-profile.PBP`: 2,637,276 bytes, sha256
-  `d2a9152aaf2581e2ea763afbc8d47e34e6be806f6168711592c293299df96a75`
+- `EBOOT.PBP`: 2,625,420 bytes, sha256
+  `4a7fdaa2b1f16663926c2b6c83eee56e77a2f09e55d99dd2082cc364bf5948bf`
+- `EBOOT-profile.PBP`: 2,641,868 bytes, sha256
+  `03575e22a3f27f3889f3c788e6a644a5d8e21e1c107c10b4e11cb459ab977fea`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
@@ -141,7 +148,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   and `host0:/mwpsp-force-*.txt` are compiled out of release. Check the release EBOOT has zero hook strings before
   staging.
 - **Full game gap:** full island (2,538 cells, 11,927 objects, 2,675 NPCs, all 2,358 dialogue topics) is not yet
-  converted/loadable; carried/per-actor dynamic lights, enchantment caustics, werewolf view/claw, full GUI window
-  chrome and remaining quests/interiors outside the default package are open. See [BACKLOG.md](BACKLOG.md).
+  converted/loadable; carried/per-actor dynamic lights, door/projectile enchantment shimmer, werewolf view/claw, full
+  GUI window chrome and remaining quests/interiors outside the default package are open. See [BACKLOG.md](BACKLOG.md).
 - **L4/L5** remain explicitly set aside until physical hardware is available; never infer hardware timings from
   PPSSPP.
