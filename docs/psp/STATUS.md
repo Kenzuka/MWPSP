@@ -156,6 +156,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (difficulty, volumes, look sensitivity, dead zone) and a bordered checkbox (filled gold when on) for boolean rows
   (hit numbers, best attack, subtitles, invert look). PPSSPP forced Options: 60 fps,
   `/tmp/ui-options-widgets.png`. Original multi-page layout/key rebinding/menu transparency remain open.
+- Map chrome/marker: local and world map screens now draw the original thick frame, and the player position marker
+  uses the converted `menu_compass_large` texture rotated to the player's heading (falls back to the old triangle if the
+  texture is absent). PPSSPP forced Map on `ext_m2_m9`: `map: original player arrow menu_compass_large 32x32`, 57–60 fps,
+  capture `/tmp/ui-map-frame.png`.
 - Dialog frames: travel, spellmaking, enchanting, rest/wait, arrest, death and end now draw the original
   `menu_thick_border` around their panels. Arrest prose was shortened/mixed-case so it fits inside the frame and no
   longer triggers the `RIGHT` button-badge substitution in narrative text. PPSSPP forced screens (`mwpsp-force-screen.txt`
@@ -171,10 +175,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,652,380 bytes, sha256
-  `16ef8c89ac681cba6daf48cb2106b5db611975012557c94f876c5e31e330e3ab`
-- `EBOOT-profile.PBP`: 2,670,380 bytes, sha256
-  `72ef53365bd253631e9465884089af2f01abffd7126b1f75f44d691b699a74ab`
+- `EBOOT.PBP`: 2,653,100 bytes, sha256
+  `23d405ae06641f0b616cf826ee687b389a16be913646607294f5f66f6b1612e0`
+- `EBOOT-profile.PBP`: 2,671,292 bytes, sha256
+  `7175e06111413ffe1094bbeff1651421ac564b610005b1aedfd5735669f956c6`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

@@ -47,8 +47,9 @@ Open:
   weight/load + gold header and selected-item WT/VAL line exist; original icon grid/equipment-doll layout is not complete.
 - **Magic/Stats**: functional lists/selection and original icons exist; original window frames/headers/row layout
   not complete.
-- **Map**: local/world map renders geometry, discovery, fog and note markers; original frame, compass, map markers
-  (`menu_map_*`), scroll/zoom chrome incomplete.
+- **Map**: local/world map renders geometry, discovery, fog and note markers with the original thick frame and
+  original `menu_compass_large` player arrow; converted `menu_map_*` marker icons and scroll/zoom chrome remain
+  incomplete.
 - **Journal**: entries, filters, search, links, topic index, original thick frame and Century Gothic body text exist;
   original book skin/Daedric routing where appropriate incomplete.
 - **Book/scroll**: pages, inline pictures and original Take/Close/Prev/Next button art work; `_pressed` button

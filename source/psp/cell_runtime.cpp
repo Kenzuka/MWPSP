@@ -2377,6 +2377,42 @@ void drawPspMagic()
 
 void drawPspMapArrow(float x, float y, float yaw)
 {
+	static PlatformTexture arrowTexture{};
+	static bool arrowTried = false, arrowOk = false;
+	if (pspLoadNamedUiTexture("menu_compass_large", arrowTexture, arrowTried, arrowOk) && arrowTexture.data)
+	{
+#if defined(MWPSP_PROFILE)
+		static bool loggedArrow;
+		if (!loggedArrow)
+		{
+			logf("map: original player arrow menu_compass_large %dx%d", arrowTexture.width, arrowTexture.height);
+			loggedArrow = true;
+		}
+#endif
+		const float fx = std::sin(yaw), fy = -std::cos(yaw);
+		const float rx = -fy, ry = fx;
+		const float half = 8.0f;
+		const float u1 = static_cast<float>(arrowTexture.width), v1 = static_cast<float>(arrowTexture.height);
+		const unsigned int white = 0xFFFFFFFFu;
+		// The original map arrow points up its picture; rotate the textured quad to the player's heading.
+		const UiTexVertex vertices[4] = {
+			{ 0.0f, 0.0f, white, x - rx * half + fx * half, y - ry * half + fy * half, 0.0f },
+			{ u1, 0.0f, white, x + rx * half + fx * half, y + ry * half + fy * half, 0.0f },
+			{ u1, v1, white, x + rx * half - fx * half, y + ry * half - fy * half, 0.0f },
+			{ 0.0f, v1, white, x - rx * half - fx * half, y - ry * half - fy * half, 0.0f }
+		};
+		pspBindUiTexture(arrowTexture);
+		sceGuEnable(GU_BLEND);
+		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+		pspReserveDrawList(sizeof(vertices) + 64);
+		UiTexVertex* out = static_cast<UiTexVertex*>(sceGuGetMemory(sizeof(vertices)));
+		std::memcpy(out, vertices, sizeof(vertices));
+		sceGuDrawArray(GU_TRIANGLE_FAN, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D,
+			4, nullptr, out);
+		sceGuDisable(GU_BLEND);
+		sceGuDisable(GU_TEXTURE_2D);
+		return;
+	}
 	const float fx = std::sin(yaw), fy = -std::cos(yaw);
 	const float px = -fy, py = fx;
 	const unsigned int color = GU_RGBA(255, 72, 48, 255);
@@ -2605,6 +2641,7 @@ void drawPspMap()
 		uiText("DPAD PAN L/R ZOOM TRI CENTER", 34.0f, 236.0f, GU_RGBA(205, 184, 145, 255));
 		uiText("SQUARE LOCAL MAP", 34.0f, 254.0f, GU_RGBA(205, 184, 145, 255));
 		uiText("CIRCLE BACK", 390.0f, 254.0f, GU_RGBA(205, 184, 145, 255));
+		pspFrame("menu_thick_border", 1.0f, 1.0f, 478.0f, 270.0f);
 		sceGuEnable(GU_DEPTH_TEST);
 		return;
 	}
@@ -2686,6 +2723,7 @@ void drawPspMap()
 		GU_RGBA(205, 184, 145, 255));
 	if (!world.game.map.file.empty())
 		uiText("CIRCLE BACK", 390.0f, 254.0f, GU_RGBA(205, 184, 145, 255));
+	pspFrame("menu_thick_border", 1.0f, 1.0f, 478.0f, 270.0f);
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
