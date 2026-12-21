@@ -1,0 +1,114 @@
+"""Asset-free PSP smoke scenario matrix for a verification EBOOT and a local converted package.
+
+Builds no game data: pass --eboot (an AUTOINPUT verification build) and --data (a local converted package, read-only via
+psp_runner). Each scenario opens a screen/hook and checks the boot.log markers; no copyrighted files are copied or
+committed. Example:
+
+  python3 tools/test/psp_smoke.py --eboot build/psp-test/EBOOT.PBP --data out/world --only map,detect,inventory
+
+Add --keep-log DIR to retain each boot.log for inspection.
+"""
+import argparse
+from pathlib import Path
+import sys
+
+import psp_runner
+
+ROOT = Path(__file__).resolve().parents[2]
+
+# name, hooks (name=value), input text, log expectations
+SCENARIOS = {
+    "inventory": (
+        [("screen", "inventory")],
+        None,
+        [r"force-screen inventory", r"frames/s \d+;"],
+    ),
+    "stats": (
+        [("screen", "stats")],
+        None,
+        [r"force-screen stats", r"frames/s \d+;"],
+    ),
+    "journal": (
+        [("screen", "journal")],
+        None,
+        [r"force-screen journal", r"frames/s \d+;"],
+    ),
+    "options": (
+        [("screen", "options")],
+        None,
+        [r"force-screen options", r"frames/s \d+;"],
+    ),
+    "map": (
+        [("screen", "map"), ("mapnote", "Smoke note")],
+        None,
+        [r"force-screen map", r"map: original note marker", r"map: note markers \d+"],
+    ),
+    "map-zoom": (
+        [("screen", "map")],
+        "1200\n80 r\n600\n",
+        [r"force-screen map", r"map: compass chrome", r"frames/s \d+;"],
+    ),
+    "detect": (
+        [("screen", "map"), ("detect", "all 100")],
+        None,
+        [r"force-screen map", r"psp runtime: force-detect creature",
+         r"map: detected markers \d+"],
+    ),
+    "dialogue": (
+        [("screen", "dialog")],
+        None,
+        [r"force-screen dialog", r"frames/s \d+;"],
+    ),
+}
+
+
+def run_scenarios(eboot, data, names, timeout=20.0, log_dir=None, emulator=None, config_dir=None):
+    results = []
+    for name in names:
+        hooks, input_text, expectations = SCENARIOS[name]
+        log_out = None
+        if log_dir:
+            Path(log_dir).mkdir(parents=True, exist_ok=True)
+            log_out = str(Path(log_dir) / f"{name}.log")
+        ok, log_text, _ = psp_runner.run_ppsspp(
+            eboot, data, hooks=hooks, expectations=expectations, timeout=timeout,
+            emulator=emulator, log_out=log_out, input_text=input_text, config_dir=config_dir)
+        missing = psp_runner.missing_expectations(log_text, expectations)
+        results.append((name, ok and not missing, missing))
+    return results
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--eboot", required=True, help="AUTOINPUT verification EBOOT.PBP")
+    parser.add_argument("--data", default=str(ROOT / "out/world"), help="local converted package")
+    parser.add_argument("--only", help="comma-separated scenario names (default: all)")
+    parser.add_argument("--timeout", type=float, default=20.0, help="per-scenario timeout in seconds")
+    parser.add_argument("--keep-log", help="directory for per-scenario boot.log copies")
+    parser.add_argument("--emulator", help="PPSSPPSDL/PPSSPP binary")
+    parser.add_argument("--config-dir", help="directory containing ppsspp.ini")
+    args = parser.parse_args(argv)
+    names = [n.strip() for n in args.only.split(",")] if args.only else list(SCENARIOS)
+    unknown = [n for n in names if n not in SCENARIOS]
+    if unknown:
+        print("unknown scenario(s): " + ", ".join(unknown), file=sys.stderr)
+        return 2
+    try:
+        results = run_scenarios(args.eboot, args.data, names, args.timeout, args.keep_log,
+                                args.emulator, args.config_dir)
+    except (OSError, ValueError) as error:
+        print(f"psp_smoke: {error}", file=sys.stderr)
+        return 2
+    failed = 0
+    for name, ok, missing in results:
+        if ok:
+            print(f"PASS {name}")
+        else:
+            failed += 1
+            print(f"FAIL {name}: missing {missing}", file=sys.stderr)
+    print(f"psp_smoke: {len(results) - failed}/{len(results)} passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

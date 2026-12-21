@@ -104,6 +104,7 @@ jobs:
           python tools/test/psp_render_audit_test.py
           python tools/test/psp_weather_art.py
           python tools/test/psp_runner_test.py
+          python tools/test/psp_smoke.py --help > /dev/null
 
   build-psp:
     runs-on: ubuntu-latest
