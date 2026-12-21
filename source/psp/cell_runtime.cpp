@@ -2754,6 +2754,19 @@ bool ensureWorldMapDetail(size_t index)
 	return true;
 }
 
+void pspFreeWorldMapTextures()
+{
+	if (s_worldMapTexture.data)
+		deferredTexDelete(&s_worldMapTexture);
+	s_worldMapTexture = PlatformTexture{};
+	for (PlatformTexture& texture : s_worldMapDetailTextures)
+		if (texture.data)
+			deferredTexDelete(&texture);
+	s_worldMapDetailTextures.clear();
+	s_worldMapDetailState.clear();
+	s_worldMapTried = false;
+}
+
 void drawMapTextureRect(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1)
 {
 	pspReserveDrawList(sizeof(MapTextureVertex) * 6 + 64);
@@ -7890,6 +7903,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	}
 	s_quickKeyOverview = (pad->held & PSP_CTRL_SELECT) != 0 && s_session.screen == SCR_NONE
 		&& s_session.messages.empty() && !s_session.menuOpen() && !s_session.wantName;
+	const Screen screenBeforeFrame = s_session.screen;
 	// Preload the few item meshes that dropped objects and ammo projectiles reach for first, so their first use
 	// does not read a piece during the draw. Bounded: missing ids are skipped and each piece stays in vm.pieces.
 	{
@@ -10413,6 +10427,13 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		pspRequestRestart(path);
 	}
 	pspUiThemeTick();          // the screen may have changed this frame
+	if (screenBeforeFrame == SCR_MAP && s_session.screen != SCR_MAP)
+	{
+		pspFreeWorldMapTextures();
+#if defined(MWPSP_PROFILE)
+		logf("map: released world map textures after closing the map");
+#endif
+	}
 	return 1;
 }
 
@@ -10748,12 +10769,7 @@ extern "C" void pspCellRuntimeShutdown(void)
 		pspRendererFreeWeatherTextures();
 		pspRendererFreeSkyTextures();
 		distantFree();
-		deferredTexDelete(&s_worldMapTexture);
-		for (PlatformTexture& texture : s_worldMapDetailTextures)
-			deferredTexDelete(&texture);
-		s_worldMapDetailTextures.clear();
-		s_worldMapDetailState.clear();
-		s_worldMapTried = false;
+		pspFreeWorldMapTextures();
 		linearRetire();
 		s_runtimeInitialized = false;
 	}

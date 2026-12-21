@@ -161,6 +161,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- World-map texture reclamation: closing the map screen releases `map.ptx` (257 KB) and any loaded detail tiles
+  (513 KB each), resetting the lazy loader for the next open; the previous shutdown block now shares the helper.
+  PPSSPP runner forced Map then Circle: `map: released world map textures after closing the map`, 59 fps, PASS.
 - Journal parchment entry page: `drawPspJournal` loads the converted `scroll.ptx` art and draws its central unrolled
   parchment crop behind entry/topic text with dark ink, keeping the Century Gothic Big title; dark-panel/light-text
   fallback remains when art is absent. PPSSPP forced Journal with the new build: `force-screen journal`, frames
@@ -280,10 +283,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,682,476 bytes, sha256
-  `0343e2b4a68c1bf567be092846f29acd5f7cd6eb82e558b271a894ad4b3c1727`
-- `EBOOT-profile.PBP`: 2,702,972 bytes, sha256
-  `b8785f7995e39310cfff8fbeb2a953631bb1b888ed5ebcec29b4ee3ef94c1af2`
+- `EBOOT.PBP`: 2,682,892 bytes, sha256
+  `fcade4aa08f36456100fe1ed26d55f47d988ab0ee866e41fc68469bb11d1b0eb`
+- `EBOOT-profile.PBP`: 2,703,356 bytes, sha256
+  `182fc6b09aaae395725e6ee70dc637910bfa48c9d15a7a5c03333ceef9a5d8c8`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
