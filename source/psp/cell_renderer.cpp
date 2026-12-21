@@ -2398,6 +2398,10 @@ bool drawShimmerPackedTransformed(const CellBatch& batch, const float transform[
 		batch.numIndices, (batch.flags & BATCH_TWO_SIDED) != 0, true);
 }
 
+#if defined(MWPSP_PROFILE)
+unsigned s_pspPieceMeshTints;
+#endif
+
 void dynamicActorTint(const Actor& a, float out[3])
 {
 	for (int k = 0; k < 3; ++k)
@@ -2527,6 +2531,12 @@ void updateActorLighting(World& world)
 	{
 		loggedActorLighting = true;
 		logf("light: actors relit %u meshes, %u verts (tint/ambient/carried)", relitMeshes, relitVerts);
+	}
+	static bool loggedPieceLighting;
+	if (!loggedPieceLighting && s_pspPieceMeshTints)
+	{
+		loggedPieceLighting = true;
+		logf("light: piece meshes tinted %u (dressed/player pieces, per-frame expansion)", s_pspPieceMeshTints);
 	}
 #endif
 }
@@ -2738,6 +2748,8 @@ bool drawActors(World& world, const RenderCamera& camera, const WorldView& view,
 				profAdd(PSP_RP_DEFORM, since);
 				actor.deformed = true;
 			}
+			float pieceTint[3];
+			dynamicActorTint(actor, pieceTint);
 			for (ActorMesh& mesh : actor.meshes)
 			{
 				if (((mesh.flags & ACTOR_MESH_WEAPON) && !actor.showWeapon) || !actorMeshShown(actor, mesh))
@@ -2781,8 +2793,11 @@ bool drawActors(World& world, const RenderCamera& camera, const WorldView& view,
 				if (alpha < 0.999f)
 					batch.flags |= BATCH_BLEND;
 				if (!drawOrDefer(loaded->cell, batch, camera, center, transform, nullptr, alpha,
-					nullptr, nullptr, false, 0.0f, 0.0f, false, false, -1, mesh.zwrite && alpha >= 0.999f))
+					pieceTint, nullptr, false, 0.0f, 0.0f, false, false, -1, mesh.zwrite && alpha >= 0.999f))
 					return false;
+#if defined(MWPSP_PROFILE)
+				++s_pspPieceMeshTints;
+#endif
 #if defined(PSP)
 				if (mesh.glow && alpha >= 0.999f && !(mesh.flags & BATCH_BLEND))
 					if (!drawShimmerActorMesh(loaded->cell, mesh, transform, mesh.glow, true))
@@ -2800,6 +2815,8 @@ bool drawActors(World& world, const RenderCamera& camera, const WorldView& view,
 			actor.deformed = true;
 		}
 		const Cell& textureCell = world.here();
+		float pieceTint[3];
+		dynamicActorTint(actor, pieceTint);
 		for (ActorMesh& mesh : actor.meshes)
 		{
 			if (((mesh.flags & ACTOR_MESH_WEAPON) && !actor.showWeapon) || !actorMeshShown(actor, mesh))
@@ -2838,9 +2855,12 @@ bool drawActors(World& world, const RenderCamera& camera, const WorldView& view,
 			batch.stride = 24;
 			if (alpha < 0.999f)
 				batch.flags |= BATCH_BLEND;
-			if (!drawOrDefer(textureCell, batch, camera, center, transform, nullptr, alpha, nullptr,
+			if (!drawOrDefer(textureCell, batch, camera, center, transform, nullptr, alpha, pieceTint,
 				texture, true, 0.0f, 0.0f, false, false, -1, mesh.zwrite && alpha >= 0.999f))
 				return false;
+#if defined(MWPSP_PROFILE)
+			++s_pspPieceMeshTints;
+#endif
 #if defined(PSP)
 			if (mesh.glow && alpha >= 0.999f && !(mesh.flags & BATCH_BLEND))
 				if (!drawShimmerActorMesh(textureCell, mesh, transform, mesh.glow, true))

@@ -100,7 +100,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (`/tmp/nighteye.png`). Door/shared-model carried-light relighting, dressed-piece and first-person held-torch tints,
   per-pixel torch falloff and hardware cost measurement remain open; see P0-C. Cached swinging-door batches also
   relight through their composed door transform (`light: relit 1/2/4 cached door batches` walking to the Census office
-  door with the lantern; 60 fps).
+  door with the lantern; 60 fps). Per-frame expanded piece meshes (race-preview/player body and `npcDress` dressed
+  actors) now pass `dynamicActorTint` into `drawOrDefer`; PPSSPP forced race preview logged `playerbody: redguard
+  male, 15 meshes` then `light: piece meshes tinted 56 (dressed/player pieces, per-frame expansion)`, 60 fps.
+  `npcDress`'s mesh cleanup now frees library `baseColors`.
 - Enchantment caustic shimmer: 32 converted `art/magicitem/caustNN.ptx` frames load before cell loading (66 KB; log
   `renderer: 32 enchantment shimmer frames`). Enchanted lying refs (`LoadedCell::glowRefs`), actor/player body meshes
   (`ActorMesh::glow`) and the first-person view model draw an additive, decal-depth second pass with vertex colour =
@@ -140,10 +143,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,648,604 bytes, sha256
-  `96127b685c300001eb06084f38103a6a524e912ec52fd74d2628705c01b60593`
-- `EBOOT-profile.PBP`: 2,666,348 bytes, sha256
-  `84c6559faf453ef75d5c6865e7d3e75449857bcbffb8781fc7a7970bbce5bc6e`
+- `EBOOT.PBP`: 2,648,684 bytes, sha256
+  `977988e1a8b2a04586779d1c371e45f0d2908b91c99a7e7a1a76a690b2b3070d`
+- `EBOOT-profile.PBP`: 2,666,556 bytes, sha256
+  `a24a60b0dc01a27b11701190fd7f9b1e8a68f2e59feeb91dd37b750c5a9f3e7d`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

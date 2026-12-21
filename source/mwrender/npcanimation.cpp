@@ -527,6 +527,9 @@ static void freeMesh(ActorMesh& m)
 {
 	lockedLinearFree(m.verts);
 	lockedLinearFree(m.indices);
+#if defined(PSP)
+	lockedLinearFree(m.baseColors);
+#endif
 	for (void* v : m.pathFrames)
 		lockedLinearFree(v);
 }
