@@ -1547,6 +1547,12 @@ void pspDialogPanel()
 	pspFrame("menu_thick_border", 28.0f, 18.0f, 424.0f, 242.0f);
 }
 
+// Original gold rule under a service screen's title/subtitle block.
+void pspDialogRule(float y)
+{
+	uiRect(46.0f, y, 388.0f, 1.0f, GU_RGBA(185, 143, 78, 255));
+}
+
 // A converted UI atlas piece (e.g. Morrowind's equipped / magic item cell backgrounds). The item backgrounds keep
 // the original 44x44 top-left crop of their 64x64 pictures, as the 3DS inventory grid does.
 bool pspDrawAtlasPiece(const char* name, float x, float y, float w, float h, float crop = 0.0f)
@@ -4667,6 +4673,7 @@ void drawPspTravel(Session& session)
 	char gold[32];
 	std::snprintf(gold, sizeof(gold), "GOLD %d", session.w.itemCount("gold_001"));
 	uiText(gold, 340.0f, 35.0f, GU_RGBA(205,184,145,255));
+	pspDialogRule(55.0f);
 	for (int i = s_travelScroll; i < count && i < s_travelScroll + 6; ++i)
 	{
 		const float y = 69.0f + (i - s_travelScroll) * 24.0f;
@@ -4698,6 +4705,7 @@ void drawPspPersuade(Session& session)
 	uiText("PERSUASION", 46.0f, 35.0f, GU_RGBA(239, 211, 157, 255));
 	const std::string disposition = "DISPOSITION " + std::to_string(session.w.disposition(session.dlg.ref));
 	uiText(disposition.c_str(), 280.0f, 35.0f, GU_RGBA(205, 184, 145, 255));
+	pspDialogRule(55.0f);
 	for (int i = 0; i < 6; ++i)
 	{
 		const int y = 66 + i * 22;
@@ -4730,6 +4738,7 @@ void drawPspSpellShop(Session& session)
 	char gold[32];
 	snprintf(gold, sizeof(gold), "GOLD %d", session.w.itemCount("gold_001"));
 	uiText(gold, 342.0f, 35.0f, GU_RGBA(205, 184, 145, 255));
+	pspDialogRule(55.0f);
 	if (spells.empty())
 		uiText("NOTHING YOU DO NOT ALREADY KNOW", 48.0f, 68.0f, GU_RGBA(205, 184, 145, 255));
 	for (int i = 0; i < static_cast<int>(spells.size()); ++i)
@@ -4775,6 +4784,7 @@ void drawPspTraining(Session& session)
 	snprintf(gold, sizeof(gold), "GOLD %d", session.w.itemCount("gold_001"));
 	uiText(gold, 342.0f, 35.0f, GU_RGBA(205, 184, 145, 255));
 	uiText(title.c_str(), 46.0f, 53.0f, GU_RGBA(239, 211, 157, 255));
+	pspDialogRule(74.0f);
 	for (int i = 0; i < 3; ++i)
 	{
 		const int y = 81 + i * 31;
@@ -4832,6 +4842,7 @@ void drawPspRepair(Session& session)
 	else
 		snprintf(gold, sizeof(gold), "ARMORER %d", session.w.stats.skills[1]);
 	uiText(gold, 342.0f, 35.0f, GU_RGBA(205, 184, 145, 255));
+	pspDialogRule(55.0f);
 	if (items.empty())
 		uiText("NOTHING NEEDS REPAIR", 48.0f, 72.0f, GU_RGBA(205, 184, 145, 255));
 	const int first = std::max(0, s_repairFocus - 7);
@@ -5515,6 +5526,7 @@ void drawPspRecharge(Session& session)
 	const std::string gemLabel = (gemObject ? gemObject->name.str() : session.w.inventory[gem].id)
 		+ "   SOUL " + std::to_string(session.w.soulValue(session.w.inventory[gem]));
 	uiText(gemLabel.c_str(), 46.0f, 53.0f, GU_RGBA(205, 184, 145, 255));
+	pspDialogRule(74.0f);
 	if (items.empty())
 		uiText("NOTHING NEEDS RECHARGING", 48.0f, 78.0f, GU_RGBA(205, 184, 145, 255));
 	const int first = std::max(0, s_rechargeFocus - 7);

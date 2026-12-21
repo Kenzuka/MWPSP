@@ -161,6 +161,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Service header dividers: added `pspDialogRule(y)` (gold rule x46..434) under the title/subtitle block of Persuasion,
+  Spell Shop, Travel, Training, Repair and Recharge panels; existing rows/highlights/scrollbars unchanged.
 - Inventory item stats line: the selected-item panel now shows category stats in a compact gold line (weapons:
   CHOP/SLASH/THRUST or ATTACK + COND; armor: ARMOR + COND; lockpick/probe/repair: QUALITY/USES; apparatus:
   QUALITY), with selected name/WT/VAL rescaled and hints moved down so nothing overlaps. PPSSPP forced Inventory
@@ -291,10 +293,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,684,380 bytes, sha256
-  `e186c4e828e970e781b8d4ca6f97af53c34014088fa604c6f37c37cdfcf5507b`
-- `EBOOT-profile.PBP`: 2,704,956 bytes, sha256
-  `b3323985c0f89009526d43960c5e96a2c22bd6b722e4527ff123d9c4cfc95cf1`
+- `EBOOT.PBP`: 2,684,780 bytes, sha256
+  `5d6f01ff5948baa16212ce756baac1aaf04f6c3b3225944c68e005a06f7d69c2`
+- `EBOOT-profile.PBP`: 2,705,212 bytes, sha256
+  `a92a0321e5fc5c7f21ed503942c79086b9b947a43c04868740a67fa2091602af`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
