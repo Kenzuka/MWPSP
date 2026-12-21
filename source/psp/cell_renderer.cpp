@@ -21,6 +21,7 @@
 #include "mwphysics/physicssystem.hpp"
 #include "components/esm3/loadregn.hpp"
 #include "components/debug/log.hpp"
+#include "components/files/datapath.hpp"
 #include "platform/cache.hpp"
 #include "platform/linear.hpp"
 #include "platform/render_types.hpp"
@@ -55,6 +56,13 @@ PlatformTexture s_weatherTex[WT_COUNT];
 bool s_weatherTexOk[WT_COUNT];
 bool s_weatherTexTried[WT_COUNT];
 std::string s_weatherDataDir;
+
+// Dynamic sky art (sun/glare/stars, both moons' phase/disk and current weather clouds). Each slot owns its texture and
+// is released when the current time/weather no longer asks for it, so phases/clouds do not accumulate over a session.
+enum SkyTexSlot { SKY_TEX_SUN, SKY_TEX_GLARE, SKY_TEX_STARS, SKY_TEX_CIRCLE_M, SKY_TEX_CIRCLE_S, SKY_TEX_MASSER,
+	SKY_TEX_SECUNDA, SKY_TEX_CLOUD0, SKY_TEX_CLOUD1, SKY_TEX_COUNT };
+struct SkyTextureSlot { PlatformTexture tex; bool ok = false, tried = false; std::string name; };
+SkyTextureSlot s_skyTex[SKY_TEX_COUNT];
 }
 
 // Morrowind's water surface frames, read once before the first cell (while the heap still has room for them: after a cell
@@ -104,6 +112,16 @@ void pspRendererFreeWeatherTextures()
 		s_weatherTexTried[i] = false;
 	}
 	s_weatherDataDir.clear();
+}
+
+void pspRendererFreeSkyTextures()
+{
+	for (SkyTextureSlot& slot : s_skyTex)
+	{
+		if (slot.ok)
+			deferredTexDelete(&slot.tex);
+		slot = SkyTextureSlot{};
+	}
 }
 
 
@@ -2414,6 +2432,250 @@ bool drawDoors(World& world, const RenderCamera& camera, float maxDistance = 716
 }
 
 #if !MWPSP_NO_SKY
+struct SkyLocalBillboard
+{
+	float dir[3], size, axisU[3], axisV[3];
+	bool fixed = false, additive = false, afterClouds = false;
+	std::uint32_t rgba = 0;
+	int slot = 0;
+	const char* texName = nullptr;
+};
+struct SkyFrameState
+{
+	SkyLocalBillboard bodies[8];
+	int count = 0;
+	float starAlpha = 0.0f;
+	const char* starsName = nullptr;
+	const char* cloudNow = nullptr;
+	const char* cloudNext = nullptr;
+	float cloudBlend = 0.0f;
+};
+
+std::uint32_t skyPackColour(int r, int g, int b, float a)
+{
+	auto source = [](int value) {
+		if (value <= 0) return 0;
+		if (value >= 255) return 255;
+		const float v = value / 255.0f;
+		return static_cast<int>(v * v * 255.0f + 0.5f);
+	};
+	const int aa = static_cast<int>(fminf(1.0f, fmaxf(0.0f, a)) * 255.0f + 0.5f);
+	return static_cast<std::uint32_t>(source(r)) | (static_cast<std::uint32_t>(source(g)) << 8)
+		| (static_cast<std::uint32_t>(source(b)) << 16) | (static_cast<std::uint32_t>(aa) << 24);
+}
+
+const PlatformTexture* skyTexture(World& world, int slot, const char* name, bool used[SKY_TEX_COUNT])
+{
+	if (slot < 0 || slot >= SKY_TEX_COUNT)
+		return nullptr;
+	used[slot] = true;
+	if (!name || !*name)
+		return nullptr;
+	SkyTextureSlot& entry = s_skyTex[slot];
+	if (entry.name == name && entry.tried)
+		return entry.ok ? &entry.tex : nullptr;
+	if (entry.ok)
+		deferredTexDelete(&entry.tex);
+	entry = SkyTextureSlot{};
+	entry.name = name;
+	entry.tried = true;
+	const std::string root = world.dataDir ? world.dataDir : "";
+	bool ok = texImportPacked(&entry.tex, root.c_str(), name);
+	if (!ok)
+	{
+		const std::string path = shardedPath(root, "tex", name);
+		ok = texImportFile(&entry.tex, path.c_str());
+	}
+	entry.ok = ok;
+	logf("sky: texture %s %s", name, ok ? "loaded" : "unavailable (layer skipped)");
+	return ok ? &entry.tex : nullptr;
+}
+
+void releaseUnusedSkyTextures(const bool used[SKY_TEX_COUNT])
+{
+	for (int i = 0; i < SKY_TEX_COUNT; ++i)
+	{
+		if (used[i])
+			continue;
+		SkyTextureSlot& entry = s_skyTex[i];
+		if (!entry.ok && !entry.tried)
+			continue;
+		if (entry.ok)
+			deferredTexDelete(&entry.tex);
+		entry = SkyTextureSlot{};
+	}
+}
+
+// The same sun / moon / star layout as the 3DS reference (source/mwrender/sky.cpp Session::updateSky): Morrowind's
+// fixed sun line, moon rise increments/phases (full on the first day, 3 days each), fade angles, weather glare view,
+// star fade and weather cloud pictures. Pure math; the billboards are drawn by drawSky below.
+void computeSkyState(World& w, SkyFrameState& out)
+{
+	out = SkyFrameState{};
+	if (w.current < 0 || !w.cells[w.current].underSky())
+		return;
+	const SkyBodiesDef& sky = w.game.skyBodies;
+	const GameDate d = w.date();
+	const float h = d.hour;
+	const int nWeather = static_cast<int>(w.game.weatherTypes.size());
+	const int weatherNow = nWeather > 0 ? std::max(0, std::min(w.weatherNow, nWeather - 1)) : 0;
+	const float clear = weatherNow <= 1 ? 1.0f : weatherNow <= 3 ? 0.35f : 0.1f;
+	auto add = [&](const SkyLocalBillboard& b) {
+		if (out.count < 8)
+			out.bodies[out.count++] = b;
+	};
+	const WeatherClock& wc = w.game.weatherClock;
+	const float dayLength = fmaxf(1.0f, wc.sunset + wc.sunsetDur - wc.sunrise);
+	const float st = (h - wc.sunrise) / dayLength;
+	if (st > 0.0f && st < 1.0f)
+	{
+		SkyLocalBillboard sun{};
+		const float orbit = 1.0f - 2.0f * st;
+		const float len = sqrtf(160000.0f * orbit * orbit + 75.0f * 75.0f + 100.0f * 100.0f);
+		sun.dir[0] = 400.0f * orbit / len;
+		sun.dir[1] = -75.0f / len;
+		sun.dir[2] = 100.0f / len;
+		sun.size = 0.5f * 450.0f * 2.7f;
+		const float edge = fminf(1.0f, fminf(st, 1.0f - st) * 20.0f);
+		sun.rgba = skyPackColour(255, 255, 255, clear * fmaxf(0.0f, edge));
+		sun.slot = SKY_TEX_SUN;
+		sun.texName = sky.sun.c_str();
+		add(sun);
+		SkyLocalBillboard glare = sun;
+		glare.size = sun.size * 2.6f;
+		glare.slot = SKY_TEX_GLARE;
+		glare.texName = sky.glare.c_str();
+		glare.afterClouds = true;
+		add(glare);
+	}
+	const float glareView = w.sunVisibility();
+	for (int m = 0; m < 2; ++m)
+	{
+		const MoonDef& md = sky.moons[m];
+		const float speed = fmaxf(md.speed, 180.0f / 23.0f / 15.0f);
+		const float inc = fmodf(md.dailyIncrement, 24.0f);
+		auto rotation = [&](float hours) { return 15.0f * speed * hours; };
+		auto riseHour = [&](int days) {
+			if (inc == 0.0f)
+				return 0.0f;
+			const float offset = (24.0f - fabsf(24.0f / inc)) * floorf((days + 16) / 24.0f);
+			return inc + fmodf((days - 1 + 16 - offset) * inc, 24.0f);
+		};
+		auto angleAt = [&](int days, float hour) {
+			const float riseToday = riseHour(days);
+			float a = 0.0f;
+			if (hour < riseToday)
+			{
+				const float riseYesterday = riseToday - inc;
+				if (riseYesterday < 24.0f)
+				{
+					const float early = md.fadeEndAngle - md.earlyFadeAngle;
+					const float cycle = riseYesterday + early / rotation(1.0f) > 24.0f ? inc : 0.0f;
+					const float yesterday = rotation(24.0f - (riseYesterday + cycle));
+					if (yesterday < 180.0f)
+						a = rotation(hour) + yesterday;
+				}
+			}
+			else
+				a = rotation(hour - riseToday);
+			return a >= 180.0f ? 0.0f : a;
+		};
+		auto shadowAlpha = [&](float a) {
+			const float a1 = md.fadeEndAngle - md.earlyFadeAngle, e2 = 180.0f - md.fadeEndAngle;
+			const float a2 = e2 + md.earlyFadeAngle;
+			if (a >= a1 && a < md.fadeEndAngle)
+				return (a - a1) / fmaxf(0.01f, md.earlyFadeAngle);
+			if (a >= md.fadeEndAngle && a < e2)
+				return 1.0f;
+			if (a >= e2 && a < a2)
+				return (a2 - a) / fmaxf(0.01f, md.earlyFadeAngle);
+			return 0.0f;
+		};
+		auto hourAlpha = [&](float hour) {
+			const float outEnd = md.fadeOutFinish - 0.0167f;
+			if (hour >= md.fadeOutStart && hour < outEnd)
+				return (outEnd - hour) / fmaxf(0.01f, outEnd - md.fadeOutStart);
+			if (hour >= outEnd && hour < md.fadeInStart)
+				return 0.0f;
+			if (hour >= md.fadeInStart && hour < md.fadeInFinish)
+				return (hour - md.fadeInStart) / fmaxf(0.01f, md.fadeInFinish - md.fadeInStart);
+			return 1.0f;
+		};
+		const int day = d.daysPassed;
+		const float angle = angleAt(day, h);
+		float phaseHour = 0.0f;
+		if (hourAlpha(0.0f) > 0.0f && shadowAlpha(angleAt(day, 0.0f)) > 0.0f)
+			phaseHour = (180.0f - md.fadeEndAngle + md.earlyFadeAngle - angleAt(day, 0.0f)) / rotation(1.0f)
+				+ fmaxf(inc, 0.0f);
+		const int phase = h < phaseHour ? (day / 3) % 8 : ((day + 1) / 3) % 8;
+		const float fade = md.fadeStartAngle - md.fadeEndAngle;
+		float textured = 0.0f;
+		if (angle >= md.fadeEndAngle && angle < md.fadeStartAngle)
+			textured = (angle - md.fadeEndAngle) / fmaxf(0.01f, fade);
+		else if (angle >= md.fadeStartAngle && angle < 180.0f - md.fadeStartAngle)
+			textured = 1.0f;
+		else if (angle >= 180.0f - md.fadeStartAngle && angle < 180.0f - md.fadeEndAngle)
+			textured = (180.0f - md.fadeEndAngle - angle) / fmaxf(0.01f, fade);
+		const float a = angle * 0.0174533f, z = md.axisOffset * 0.0174533f;
+		float moonDir[3] = { -sinf(z) * cosf(a), cosf(z) * cosf(a), sinf(a) };
+		const float alpha = glareView * hourAlpha(h) * shadowAlpha(angle);
+		if (alpha <= 0.01f)
+			continue;
+		int tint[3];
+		for (int k = 0; k < 3; ++k)
+			tint[k] = m == 1 && w.moonRed ? sky.scriptColor[k] : 255;
+		SkyLocalBillboard mb{};
+		for (int k = 0; k < 3; ++k)
+			mb.dir[k] = moonDir[k];
+		mb.fixed = true;
+		mb.axisU[0] = cosf(z); mb.axisU[1] = sinf(z); mb.axisU[2] = 0.0f;
+		mb.axisV[0] = -sinf(z) * sinf(a); mb.axisV[1] = cosf(z) * sinf(a); mb.axisV[2] = -cosf(a);
+		mb.size = 0.5f * 450.0f * md.size / 125.0f * 2.7f;
+		if (!sky.circle[m].empty())
+		{
+			int c[3] = {};
+			for (int k = 0; k < 3; ++k)
+				c[k] = static_cast<int>(fminf(1.0f, fmaxf(0.0f, w.weatherColour(0, k))) * 255.0f);
+			SkyLocalBillboard disk = mb;
+			disk.rgba = skyPackColour(c[0], c[1], c[2], alpha);
+			disk.slot = m == 0 ? SKY_TEX_CIRCLE_M : SKY_TEX_CIRCLE_S;
+			disk.texName = sky.circle[m].c_str();
+			add(disk);
+		}
+		SkyLocalBillboard pic = mb;
+		const int litR = static_cast<int>(fminf(255.0f, textured * tint[0]));
+		const int litG = static_cast<int>(fminf(255.0f, textured * tint[1]));
+		const int litB = static_cast<int>(fminf(255.0f, textured * tint[2]));
+		pic.rgba = skyPackColour(litR, litG, litB, alpha);
+		pic.additive = true;
+		pic.slot = m == 0 ? SKY_TEX_MASSER : SKY_TEX_SECUNDA;
+		const int phaseIndex = std::max(0, std::min(phase, 7));
+		pic.texName = (m == 0 ? sky.masser[phaseIndex] : sky.secunda[phaseIndex]).c_str();
+		add(pic);
+	}
+	float night = 0.0f;
+	const float startH = sky.sunset + 1.0f, endH = sky.sunrise - 2.0f;
+	if (h >= startH)
+		night = fminf(1.0f, (h - startH) / 2.0f);
+	else if (h <= endH)
+		night = 1.0f;
+	else if (h < endH + 2.0f)
+		night = 1.0f - (h - endH) / 2.0f;
+	out.starAlpha = night * clear;
+	out.starsName = sky.stars.c_str();
+	if (nWeather > 0)
+	{
+		const int now = weatherNow;
+		const int next = std::max(0, std::min(w.weatherNext, nWeather - 1));
+		out.cloudNow = w.game.weatherTypes[now].clouds.c_str();
+		if (w.weatherNext != w.weatherNow && !w.game.weatherTypes[next].clouds.empty())
+		{
+			out.cloudNext = w.game.weatherTypes[next].clouds.c_str();
+			out.cloudBlend = w.weatherBlend;
+		}
+	}
+}
+
 bool drawSky(const Cell& cell, World& world, const RenderCamera& camera)
 {
 	if (cell.sky.empty() || world.underWater(camera.pos[2]))
@@ -2421,21 +2683,41 @@ bool drawSky(const Cell& cell, World& world, const RenderCamera& camera)
 	sceGuDisable(GU_DEPTH_TEST);
 	const float centered[12] = { 1, 0, 0, camera.pos[0], 0, 1, 0, camera.pos[1], 0, 0, 1, camera.pos[2] };
 	const bool layered = cell.sky.size() >= 2 && cell.sky[1].tex < 0 && (cell.sky[1].flags & BATCH_BLEND);
-	for (size_t i = 0; i < cell.sky.size(); ++i)
+	bool used[SKY_TEX_COUNT] = {};
+	if (!layered)
+	{
+		for (size_t i = 0; i < cell.sky.size(); ++i)
+		{
+			float tint[3] = { 1.0f, 1.0f, 1.0f };
+			const float* tintPtr = nullptr;
+			if (world.game.hasWeather && i >= 2)
+			{
+				for (int c = 0; c < 3; ++c)
+					tint[c] = world.weatherColour(1, c) + 0.13f;
+				tintPtr = tint;
+			}
+			s_noDepthWrite = true;
+			const bool ok = drawBatch(cell, cell.sky[i], centered, nullptr, 1.0f, tintPtr);
+			s_noDepthWrite = false;
+			if (!ok)
+			{
+				sceGuEnable(GU_DEPTH_TEST);
+				return false;
+			}
+		}
+		sceGuEnable(GU_DEPTH_TEST);
+		return true;
+	}
+	// Opaque fog/horizon dome and the sky-coloured overhead dome.
+	for (size_t i = 0; i < 2 && i < cell.sky.size(); ++i)
 	{
 		float tint[3] = { 1.0f, 1.0f, 1.0f };
 		const float* tintPtr = nullptr;
-		if (layered && world.game.hasWeather && i < 2)
+		if (world.game.hasWeather)
 		{
-			const int channel = i == 0 ? 1 : 0; // horizon/fog dome, then overhead/sky dome
+			const int channel = i == 0 ? 1 : 0;
 			for (int c = 0; c < 3; ++c)
 				tint[c] = world.weatherColour(channel, c);
-			tintPtr = tint;
-		}
-		else if (layered && world.game.hasWeather && i >= 2)
-		{
-			for (int c = 0; c < 3; ++c)
-				tint[c] = world.weatherColour(1, c) + 0.13f;
 			tintPtr = tint;
 		}
 		s_noDepthWrite = true;
@@ -2447,6 +2729,174 @@ bool drawSky(const Cell& cell, World& world, const RenderCamera& camera)
 			return false;
 		}
 	}
+	SkyFrameState state;
+	computeSkyState(world, state);
+	// Stars dome, tiled 4 times around.
+	if (state.starAlpha > 0.01f && state.starsName && *state.starsName)
+	{
+		const PlatformTexture* tex = skyTexture(world, SKY_TEX_STARS, state.starsName, used);
+		if (tex)
+		{
+			const int seg = 12, rings = 5;
+			static const float elev[rings] = { 0, 15, 35, 60, 90 };
+			for (int r = 0; r < rings; ++r)
+				for (int i = 0; i <= seg; ++i)
+				{
+					const float e = elev[r] * 0.0174533f, a = 6.2831853f * i / seg;
+					PrecipVertex& v = s_precipVerts[r * (seg + 1) + i];
+					v.x = cosf(e) * sinf(a) * 2800.0f;
+					v.y = cosf(e) * cosf(a) * 2800.0f;
+					v.z = sinf(e) * 2800.0f;
+					v.u = i * 4.0f / seg;
+					v.v = r * 1.5f / (rings - 1);
+					v.color = skyPackColour(255, 255, 255, state.starAlpha);
+				}
+			int nIdx = 0;
+			for (int r = 0; r < rings - 1; ++r)
+				for (int i = 0; i < seg; ++i)
+				{
+					const unsigned short v = static_cast<unsigned short>(r * (seg + 1) + i);
+					const unsigned short u = static_cast<unsigned short>(v + seg + 1);
+					s_precipIndices[nIdx++] = v;
+					s_precipIndices[nIdx++] = static_cast<unsigned short>(v + 1);
+					s_precipIndices[nIdx++] = static_cast<unsigned short>(u + 1);
+					s_precipIndices[nIdx++] = v;
+					s_precipIndices[nIdx++] = static_cast<unsigned short>(u + 1);
+					s_precipIndices[nIdx++] = u;
+				}
+			CellBatch b{};
+			b.tex = -1;
+			b.flags = static_cast<u8>(BATCH_BLEND | BATCH_ADDITIVE | BATCH_TWO_SIDED);
+			b.numVerts = static_cast<u32>(rings * (seg + 1));
+			b.numIndices = static_cast<u32>(nIdx);
+			b.verts = s_precipVerts;
+			b.indices = s_precipIndices;
+			b.stride = 24;
+			b.uvScale[0] = b.uvScale[1] = 1.0f;
+			s_noDepthWrite = true;
+			const bool ok = drawBatch(cell, b, centered, nullptr, 1.0f, nullptr, tex, true, 0.0f, 0.0f,
+				false, -1, false);
+			s_noDepthWrite = false;
+			if (!ok)
+			{
+				releaseUnusedSkyTextures(used);
+				sceGuEnable(GU_DEPTH_TEST);
+				return false;
+			}
+		}
+	}
+	const float right[3] = { s_view.right.x, s_view.right.y, s_view.right.z };
+	const float up[3] = { s_view.up.x, s_view.up.y, s_view.up.z };
+	auto drawBodies = [&](bool afterClouds) -> bool {
+		for (int bi = 0; bi < state.count; ++bi)
+		{
+			const SkyLocalBillboard& sb = state.bodies[bi];
+			if (sb.afterClouds != afterClouds || !sb.texName || !*sb.texName)
+				continue;
+			const PlatformTexture* tex = skyTexture(world, sb.slot, sb.texName, used);
+			if (!tex)
+				continue;
+			const float* ax = sb.fixed ? sb.axisU : right;
+			const float* ay = sb.fixed ? sb.axisV : up;
+			static const float corner[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
+			static const float uv[4][2] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
+			for (int i = 0; i < 4; ++i)
+			{
+				PrecipVertex& v = s_precipVerts[i];
+				v.x = sb.dir[0] * 2700.0f + (ax[0] * corner[i][0] + ay[0] * corner[i][1]) * sb.size;
+				v.y = sb.dir[1] * 2700.0f + (ax[1] * corner[i][0] + ay[1] * corner[i][1]) * sb.size;
+				v.z = sb.dir[2] * 2700.0f + (ax[2] * corner[i][0] + ay[2] * corner[i][1]) * sb.size;
+				v.u = uv[i][0];
+				v.v = uv[i][1];
+				v.color = sb.rgba;
+			}
+			s_precipIndices[0] = 0; s_precipIndices[1] = 1; s_precipIndices[2] = 2;
+			s_precipIndices[3] = 0; s_precipIndices[4] = 2; s_precipIndices[5] = 3;
+			CellBatch b{};
+			b.tex = -1;
+			b.flags = static_cast<u8>(BATCH_BLEND | BATCH_TWO_SIDED | BATCH_CLAMP
+				| (sb.additive ? BATCH_ADDITIVE : 0));
+			b.numVerts = 4;
+			b.numIndices = 6;
+			b.verts = s_precipVerts;
+			b.indices = s_precipIndices;
+			b.stride = 24;
+			b.uvScale[0] = b.uvScale[1] = 1.0f;
+			s_noDepthWrite = true;
+			const bool ok = drawBatch(cell, b, centered, nullptr, 1.0f, nullptr, tex, true, 0.0f, 0.0f,
+				false, -1, false);
+			s_noDepthWrite = false;
+			if (!ok)
+				return false;
+		}
+		return true;
+	};
+	if (!drawBodies(false))
+	{
+		releaseUnusedSkyTextures(used);
+		sceGuEnable(GU_DEPTH_TEST);
+		return false;
+	}
+	// Dynamic cloud layer on the converted cloud dome (sky batch 2), blended between the current and next weather.
+	if (cell.sky.size() >= 3)
+	{
+		const CellBatch& cb = cell.sky[2];
+		float tint[3] = { 1.0f, 1.0f, 1.0f };
+		const float* tintPtr = nullptr;
+		if (world.game.hasWeather)
+		{
+			for (int c = 0; c < 3; ++c)
+				tint[c] = world.weatherColour(1, c) + 0.13f;
+			tintPtr = tint;
+		}
+		const PlatformTexture* nowTex = state.cloudNow && *state.cloudNow
+			? skyTexture(world, SKY_TEX_CLOUD0, state.cloudNow, used) : nullptr;
+		const PlatformTexture* nextTex = state.cloudNext && *state.cloudNext && state.cloudBlend > 0.01f
+			? skyTexture(world, SKY_TEX_CLOUD1, state.cloudNext, used) : nullptr;
+		if (nowTex)
+		{
+			s_noDepthWrite = true;
+			bool ok = true;
+			if (nextTex && state.cloudBlend > 0.01f)
+			{
+				const float blend = std::max(0.0f, std::min(1.0f, state.cloudBlend));
+				ok = drawBatch(cell, cb, centered, nullptr, 1.0f - blend, tintPtr, nowTex, true, 0.0f, 0.0f,
+					false, -1, false);
+				if (ok)
+					ok = drawBatch(cell, cb, centered, nullptr, blend, tintPtr, nextTex, true, 0.0f, 0.0f,
+						false, -1, false);
+			}
+			else
+				ok = drawBatch(cell, cb, centered, nullptr, 1.0f, tintPtr, nowTex, true, 0.0f, 0.0f,
+					false, -1, false);
+			s_noDepthWrite = false;
+			if (!ok)
+			{
+				releaseUnusedSkyTextures(used);
+				sceGuEnable(GU_DEPTH_TEST);
+				return false;
+			}
+		}
+		else
+		{
+			s_noDepthWrite = true;
+			const bool ok = drawBatch(cell, cb, centered, nullptr, 1.0f, tintPtr);
+			s_noDepthWrite = false;
+			if (!ok)
+			{
+				releaseUnusedSkyTextures(used);
+				sceGuEnable(GU_DEPTH_TEST);
+				return false;
+			}
+		}
+	}
+	if (!drawBodies(true))
+	{
+		releaseUnusedSkyTextures(used);
+		sceGuEnable(GU_DEPTH_TEST);
+		return false;
+	}
+	releaseUnusedSkyTextures(used);
 	sceGuEnable(GU_DEPTH_TEST);
 	return true;
 }

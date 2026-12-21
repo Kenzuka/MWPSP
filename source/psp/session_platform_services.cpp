@@ -77,8 +77,7 @@ void Session::updateWeatherEffects(float dt)
 
 void Session::updateSky()
 {
-	monitorOnce("psp-dynamic-sky-unavailable",
-		"PSP renderer currently supports converted static sky domes; dynamic sun, moon, star, and cloud layers are unavailable");
+	// (the PSP renderer computes and draws the dynamic sun, moons, stars and weather clouds each frame in drawSky)
 }
 
 void Session::updateLights()

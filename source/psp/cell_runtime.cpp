@@ -6306,6 +6306,7 @@ extern "C" int pspCellRuntimeDrawLoadingSplash(void)
 	pspFreeMenuOver();
 	pspFreeTitleLogo();
 	pspFreeHudTextures();
+	pspRendererFreeSkyTextures();
 	static const char* const names[] = {
 		"splash_bonelord", "splash_clanndaddy", "splash_clannfear", "splash_daedroth", "splash_hunger",
 		"splash_kwamawarrior", "splash_netch", "splash_nixhound", "splash_siltstriker", "splash_skeleton",
@@ -6592,6 +6593,7 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 		audioExit();
 		pspRendererFreeWaterFrames();
 		pspRendererFreeWeatherTextures();
+		pspRendererFreeSkyTextures();
 		distantFree();
 		linearRetire();
 		s_runtimeInitialized = false;
@@ -6639,6 +6641,24 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	}
 	// Verification route: a screen named in host0:/mwpsp-force-screen.txt opens once, so a screen whose controller
 	// shortcut is not wired yet can still be rendered and captured (AUTOINPUT builds only).
+	// Verification route: host0:/mwpsp-force-hour.txt holds a game hour (0..24) for day/night sky captures
+	// (AUTOINPUT builds only; never saved and never in a release build).
+	static float forceHour = -1.0f;
+	static bool forceHourTried = false;
+	if (!forceHourTried)
+	{
+		forceHourTried = true;
+		if (FILE* f = fopen("host0:/mwpsp-force-hour.txt", "r"))
+		{
+			char text[32] = {};
+			if (fgets(text, sizeof(text), f))
+			{
+				forceHour = static_cast<float>(std::atof(text));
+				logf("psp runtime: force-hour %.2f", (double)forceHour);
+			}
+			fclose(f);
+		}
+	}
 	// Verification route: host0:/mwpsp-force-weather.txt forces one converted weather by name or REGN index
 	// (AUTOINPUT builds only; never saved and never in a release build).
 	static int forceWeather = -2;
@@ -8809,6 +8829,8 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 #if defined(MWPSP_AUTOINPUT)
 	if (forceWeather >= 0)
 		s_session.w.forceWeather(forceWeather);
+	if (forceHour >= 0.0f && forceHour <= 24.0f)
+		s_session.w.gameHour = forceHour;
 #endif
 	// Hit indicators rise and fade like the world: their clock moves here once a frame (the HUD has no time of its own,
 	// and the 3DS ticks them while drawing its two eyes).
@@ -9154,6 +9176,7 @@ extern "C" void pspCellRuntimeShutdown(void)
 		audioExit();
 		pspRendererFreeWaterFrames();
 		pspRendererFreeWeatherTextures();
+		pspRendererFreeSkyTextures();
 		distantFree();
 		deferredTexDelete(&s_worldMapTexture);
 		for (PlatformTexture& texture : s_worldMapDetailTextures)

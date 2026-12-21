@@ -213,6 +213,7 @@ LOG_FAILURES = [
     (re.compile(r"(texture|cell|batch).*(truncated|invalid|failed)", re.I), "cell/texture failure"),
     (re.compile(r"ui: cannot load", re.I), "UI asset load failure"),
     (re.compile(r"weather: .*unavailable", re.I), "weather art load failure"),
+    (re.compile(r"sky: texture .*unavailable", re.I), "sky art load failure"),
 ]
 LOG_REQUIRED = [
     (re.compile(r"cell: .*\(0 missing, \d+ deferred\)"), "a cell loaded with 0 missing textures"),
@@ -323,6 +324,10 @@ def audit_log_evidence(text):
         if not re.search(r"weather: (?:rain|ash_flake|ash_cloud|blight_cloud|rain_sheet|splash|snow_flake|blizzard_cloud) "
                          r"texture loaded", text):
             fail("no weather particle texture loaded evidence")
+    if "sky" in EXPECT:
+        if not re.search(r"sky: texture (?:tx_sun_05|tx_sun_flash_grey_05|tx_stars|tx_mooncircle_[a-z_]+|"
+                         r"tx_masser_[a-z_]+|tx_secunda_[a-z_]+|tx_sky_[a-z]+)\.ptx loaded", text):
+            fail("no dynamic sky texture loaded evidence")
 
 
 def audit_screenshot(path):
@@ -375,6 +380,8 @@ def main():
                         help="require an opened dialogue window (chrome capture)")
     parser.add_argument("--expect-weather", action="store_true",
                         help="require precipitation and loaded weather particle art in a log")
+    parser.add_argument("--expect-sky", action="store_true",
+                        help="require a loaded dynamic sky body/cloud texture in a log")
     parser.add_argument("--allow-legacy-near-deferral", action="store_true",
                         help="accept near-texture deferrals for a 256-texel visual package; the PSP default remains strict")
     parser.add_argument("--allow-legacy-texture-cap", action="store_true",
@@ -383,7 +390,7 @@ def main():
     global ALLOW_LEGACY_NEAR
     ALLOW_LEGACY_NEAR = args.allow_legacy_near_deferral
     for key in ("guard", "inventory", "viewmodel", "animation", "icons", "hud", "minimap", "chargen", "book", "splash",
-                "door", "fog", "markers", "music", "hudfx", "dialogue", "weather"):
+                "door", "fog", "markers", "music", "hudfx", "dialogue", "weather", "sky"):
         if getattr(args, "expect_" + key):
             EXPECT.add(key)
     data_dir = args.data

@@ -15,6 +15,7 @@ void pspRendererFreeWaterFrames();
 // Weather particle art (rain, ash, snow, dust clouds, rain sheet, splash): read once before the first cell.
 void pspRendererLoadWeatherTextures(const char* dataDir);
 void pspRendererFreeWeatherTextures();
+void pspRendererFreeSkyTextures();
 
 // Draws the sky, visible loaded scenery, actors, doors and effects. Exterior
 // gaps use the converted distant height grid and a sea surface. Terrain decals

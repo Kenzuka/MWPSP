@@ -18,6 +18,11 @@ weather: rain texture loaded
 weather: splash texture loaded
 """
 
+SKY_LOG = """sky: texture tx_sun_05.ptx loaded
+sky: texture tx_sky_clear.ptx loaded
+sky: texture tx_stars.ptx loaded
+"""
+
 
 class TestRenderAudit(unittest.TestCase):
     def setUp(self):
@@ -35,6 +40,16 @@ class TestRenderAudit(unittest.TestCase):
         self.assertEqual(audit.findings, [])
         for log in (LOG, LOG + WEATHER_LOG.replace(" texture loaded", " texture unavailable"),
                     LOG + WEATHER_LOG.replace("weather: precipitation Rain", "weather: clear")):
+            with self.subTest(log=log):
+                audit.findings.clear()
+                audit.audit_log_evidence(log)
+                self.assertTrue(audit.findings)
+
+    def test_sky_evidence(self):
+        audit.EXPECT.add("sky")
+        audit.audit_log_evidence(LOG + SKY_LOG)
+        self.assertEqual(audit.findings, [])
+        for log in (LOG, LOG + SKY_LOG.replace("sky: texture", "sky: missing")):
             with self.subTest(log=log):
                 audit.findings.clear()
                 audit.audit_log_evidence(log)
