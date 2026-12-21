@@ -168,6 +168,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   icon (or spell/ name initials), matching the 3DS `drawQuickStrip`; assignment remains SELECT+D-pad in Inventory/Magic.
   PPSSPP scripted Inventory assignment (`SELECT+UP` then close) logged `hud: quick key slots 1 assigned (U R D L)`,
   57–60 fps (`/tmp/hud-quickkeys.png`). Effect/skill tooltips and a dedicated quick-key overview screen remain open.
+- List scrollbars: a shared `pspDrawListScrollbar` uses the original `menu_scroll_bar_vert` / `menu_scroll_button_vert`
+  track/thumb art; applied to Barter, Container, Travel, Spell Shop, Repair, Alchemy, Recharge and Journal list/entry
+  panes when content exceeds the visible window. PPSSPP forced Journal renders cleanly at 59–60 fps; service/header
+  row styling remains P1.
 - Dialogue service rows: the topic list now marks service rows (Persuasion/Barter/Travel/Spells/Spellmaking/Enchanting/
   Training/Repair/Share) with brighter gold labels and draws the 3DS `uiWrapList` divider between the service lead and
   topics. PPSSPP forced dialogue (`chargen door guard`): 59–60 fps, `/tmp/ui-dialogue-services.png`. Parchment history
@@ -197,10 +201,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,665,196 bytes, sha256
-  `80abb76cceec1bd11390465441c135dfa6781e0ecaf2cc221ea37613ec143c39`
-- `EBOOT-profile.PBP`: 2,683,804 bytes, sha256
-  `24737ebd90d0bc8a357a9c636bba09e4e969c9df1b64a27e6e7901fbe4a76f39`
+- `EBOOT.PBP`: 2,666,924 bytes, sha256
+  `4dbd9db5c947811ba2ccf1c7a2ff9feda1e16107a24562df0fa32cc0bc16fdb5`
+- `EBOOT-profile.PBP`: 2,685,308 bytes, sha256
+  `30a55e20d33fc267b93aac5a70379bd73b07424e8dea727011df611e3af4c67e`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

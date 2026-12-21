@@ -3972,6 +3972,36 @@ std::vector<PspBarterItem> pspBarterItems(Session& session)
 	return items;
 }
 
+// A list scrollbar using the original vertical scroll track/thumb art when the list is longer than its window.
+void pspDrawListScrollbar(float x, float y, float h, int first, int visible, int total, float width = 7.0f)
+{
+	if (visible <= 0 || total <= visible || h <= 0.0f)
+		return;
+	static PlatformTexture track{}, thumb{};
+	static bool trackTried = false, trackOk = false, thumbTried = false, thumbOk = false;
+	first = std::max(0, std::min(first, total - visible));
+	sceGuEnable(GU_BLEND);
+	sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+	if (pspLoadNamedUiTexture("menu_scroll_bar_vert", track, trackTried, trackOk))
+	{
+		UiPiece full = { 0, 0, track.width, track.height };
+		pspDrawUiPiece(track, full, x, y, width, h, 0xFFFFFFFFu);
+	}
+	else
+		uiRect(x, y, 3.0f, h, GU_RGBA(77, 59, 34, 255));
+	const float frac = static_cast<float>(visible) / static_cast<float>(total);
+	const float thumbH = std::max(14.0f, h * frac);
+	const float thumbY = y + (h - thumbH) * (static_cast<float>(first) / std::max(1, total - visible));
+	if (pspLoadNamedUiTexture("menu_scroll_button_vert", thumb, thumbTried, thumbOk))
+	{
+		UiPiece full = { 0, 0, thumb.width, thumb.height };
+		pspDrawUiPiece(thumb, full, x, thumbY, width, thumbH, 0xFFFFFFFFu);
+	}
+	else
+		uiRect(x, thumbY, 3.0f, thumbH, GU_RGBA(239, 211, 157, 255));
+	sceGuDisable(GU_BLEND);
+}
+
 void drawPspBarter(Session& session)
 {
 	if (session.barterRef < 0 || session.barterRef >= static_cast<int>(session.w.refs.size()))
@@ -4016,6 +4046,7 @@ void drawPspBarter(Session& session)
 		const std::string price = std::to_string(item.price) + "G";
 		uiText(price.c_str(), 394.0f, y, GU_RGBA(205, 184, 145, 255));
 	}
+	pspDrawListScrollbar(430.0f, 66.0f, 136.0f, s_barterScroll, 8, static_cast<int>(items.size()));
 	const int balance = session.barterBalance();
 	const int total = session.barterHaggled(std::abs(balance));
 	const std::string amount = balance < 0 ? "YOU PAY " + std::to_string(total) + "G"
@@ -4223,6 +4254,7 @@ void drawPspTravel(Session& session)
 		if (label.size() > 40) label.resize(40);
 		uiText(label.c_str(), 50.0f, y, i == s_travelFocus ? GU_RGBA(255,242,211,255) : GU_RGBA(205,184,145,255));
 	}
+	pspDrawListScrollbar(430.0f, 66.0f, 144.0f, s_travelScroll, 6, count);
 	uiText("CROSS TRAVEL   CIRCLE BACK", 46.0f, 226.0f, GU_RGBA(205,184,145,255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
@@ -4295,6 +4327,8 @@ void drawPspSpellShop(Session& session)
 		const std::string priceText = std::to_string(price) + "G";
 		uiText(priceText.c_str(), 394.0f, y, GU_RGBA(205, 184, 145, 255));
 	}
+	pspDrawListScrollbar(430.0f, 58.0f, 153.0f, std::max(0, s_spellShopFocus - 5), 9,
+		static_cast<int>(spells.size()));
 	uiText("CROSS LEARN SELECTED SPELL", 46.0f, 224.0f, GU_RGBA(205, 184, 145, 255));
 	uiText("UP/DOWN CHOOSE  CIRCLE DONE", 46.0f, 242.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
@@ -4406,6 +4440,7 @@ void drawPspRepair(Session& session)
 				? GU_RGBA(205,184,145,255) : GU_RGBA(150,100,84,255));
 		}
 	}
+	pspDrawListScrollbar(430.0f, 60.0f, 152.0f, first, 8, static_cast<int>(items.size()));
 	uiText(session.repairRef >= 0 ? "CROSS REPAIR   UP/DOWN CHOOSE   CIRCLE BACK"
 		: "CROSS TRY REPAIR   UP/DOWN CHOOSE   CIRCLE INVENTORY", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
@@ -4717,6 +4752,7 @@ void drawPspContainer(Session& session)
 		uiText(label.c_str(), icon ? 61.0f : 48.0f, y, row == s_containerFocus
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 	}
+	pspDrawListScrollbar(430.0f, 67.0f, 144.0f, s_containerScroll, 9, count);
 	if (session.companionWarning)
 	{
 		uiRect(45.0f, 88.0f, 390.0f, 82.0f, GU_RGBA(12, 10, 8, 245));
@@ -4912,6 +4948,7 @@ void drawPspAlchemy(Session& session)
 		uiText(label.c_str(), 47.0f, y, row == s_alchemyFocus && s_alchemyPane == 0
 			? GU_RGBA(255,242,211,255) : GU_RGBA(205,184,145,255));
 	}
+	pspDrawListScrollbar(233.0f, 70.0f, 136.0f, first, 8, static_cast<int>(ingredients.size()), 6.0f);
 	uiText("CHOSEN", 260.0f, 72.0f, GU_RGBA(239,211,157,255));
 	if (session.alchemySlots.empty())
 		uiText("CHOOSE TWO OR MORE", 260.0f, 92.0f, GU_RGBA(150,140,120,255));
@@ -4999,6 +5036,7 @@ void drawPspRecharge(Session& session)
 		const std::string chargeLabel = std::to_string(charge) + "/" + std::to_string(maxCharge);
 		uiText(chargeLabel.c_str(), 390.0f, static_cast<float>(y), GU_RGBA(205, 184, 145, 255));
 	}
+	pspDrawListScrollbar(430.0f, 76.0f, 144.0f, first, 8, static_cast<int>(items.size()));
 	uiText("UP/DOWN CHOOSE  CROSS RECHARGE  CIRCLE BACK", 46.0f, 238.0f, GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
@@ -5650,6 +5688,7 @@ void drawPspJournal(Session& session)
 			uiText(title.c_str(), 48.0f, y, i == s_journalFocus
 				? GU_RGBA(255,242,211,255) : GU_RGBA(205,184,145,255));
 		}
+		pspDrawListScrollbar(432.0f, 60.0f, 170.0f, s_journalListScroll, 10, count, 6.0f);
 	}
 	else if (current < 0)
 		uiText(topics ? "NO TOPICS RECORDED" : "NO QUEST ENTRIES", 46.0f, 66.0f, GU_RGBA(205, 184, 145, 255));
@@ -5667,6 +5706,8 @@ void drawPspJournal(Session& session)
 			const float y = (entryLinks.empty() ? 81.0f : 88.0f) + (i - s_journalScroll) * 12.0f;
 			pspGothicTextScaled(s_journalLines[i].c_str(), 46.0f, y, 0.62f, GU_RGBA(239, 232, 215, 255));
 		}
+		pspDrawListScrollbar(432.0f, entryLinks.empty() ? 79.0f : 86.0f, 120.0f, s_journalScroll, 10,
+			static_cast<int>(s_journalLines.size()), 6.0f);
 		char entryNo[32];
 			snprintf(entryNo, sizeof(entryNo), topics ? "TOPIC %d OF %d" : "ENTRY %d OF %d",
 				s_journalFocus + 1, count);
