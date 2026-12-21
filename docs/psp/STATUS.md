@@ -169,6 +169,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Stats skill selection detail: on Stats skill pages (1–3), Up/Down selects a row (highlighted) and its governing
   attribute plus MAJOR/MINOR/MISCELLANEOUS class rank appears right-aligned in the header; page changes reset focus.
   PPSSPP forced Stats + R + Down×2: 59→54 fps during the input, no allocation failures.
+- Map compass chrome: local and world map headers draw the converted original `compass` 32x32 picture (26×26,
+  placed between the title and zoom gauge) with blend and a once-only profile log. PPSSPP runner forced Map:
+  `map: compass chrome compass 32x32`, `frames/s`, `psp_runner: PASS`.
 - Map zoom chrome: local and world maps draw a framed `ZOOM n.nX` gauge in the top-right header with a gold
   track/thumb reflecting L/R zoom extent (50%–667% of the home extent). PPSSPP forced Map + R: 59–60 fps, no
   allocation failures; profile log clean.
@@ -246,10 +249,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,679,516 bytes, sha256
-  `12b55a58ce57b6f27fd06e3d4218945cbbb3714ba09b661748c5d79f7fe1f718`
-- `EBOOT-profile.PBP`: 2,698,892 bytes, sha256
-  `4060d0a425e464cfdc28b1307a19fc1dc874c9656d32496ed82b1743d0303872`
+- `EBOOT.PBP`: 2,679,788 bytes, sha256
+  `df71cdecae40d5eb4ca8e4d79c3a136e17010a026098ccd4b2ec846e114b73a0`
+- `EBOOT-profile.PBP`: 2,699,276 bytes, sha256
+  `1a40d8a86f90298a25997ea6ce171f618e2983ff290cdc88b11a67e5a1b4f230`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

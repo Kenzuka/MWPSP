@@ -2859,6 +2859,24 @@ void drawPspWorldMap(World& world)
 
 void pspDrawMapZoomChrome()
 {
+	static PlatformTexture compass{};
+	static bool compassTried = false, compassOk = false;
+	if (pspLoadNamedUiTexture("compass", compass, compassTried, compassOk) && compass.data)
+	{
+		sceGuEnable(GU_BLEND);
+		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+		UiPiece full = { 0, 0, compass.width, compass.height };
+		pspDrawUiPiece(compass, full, 294.0f, 9.0f, 26.0f, 26.0f, 0xFFFFFFFFu);
+		sceGuDisable(GU_BLEND);
+#if defined(MWPSP_PROFILE)
+		static bool loggedCompass;
+		if (!loggedCompass)
+		{
+			logf("map: compass chrome compass %dx%d", compass.width, compass.height);
+			loggedCompass = true;
+		}
+#endif
+	}
 	const float home = s_mapHomeExtent > 0.0f ? s_mapHomeExtent : 1.0f;
 	const float extent = std::max(0.01f, s_mapExtent);
 	const float factor = home / extent;
