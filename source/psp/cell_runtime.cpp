@@ -2834,22 +2834,42 @@ void drawPspLevelUp()
 	sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
 	uiRect(48.0f, 20.0f, 384.0f, 232.0f, GU_RGBA(18,15,12,190));
 	sceGuDisable(GU_BLEND);
-	uiTextScaled("LEVEL UP - CHOOSE ATTRIBUTES", 68.0f, 36.0f, 0.8f, GU_RGBA(239,211,157,255));
+	pspFrame("menu_thick_border", 48.0f, 20.0f, 384.0f, 232.0f);
+	uiTextScaled("LEVEL UP", 68.0f, 36.0f, 0.8f, GU_RGBA(239,211,157,255));
+	const int nextLevel = s_session.w.stats.level + 1;
+	char levelLabel[32];
+	std::snprintf(levelLabel, sizeof(levelLabel), "LEVEL %d", nextLevel);
+	uiTextScaled(levelLabel, 416.0f - pspUiTextWidthScaled(levelLabel, 0.8f), 36.0f, 0.8f,
+		GU_RGBA(239,211,157,255));
 	for (int i = 0; i < 8; ++i)
 	{
 		const float x = 68.0f + (i / 4) * 178.0f, y = 70.0f + (i % 4) * 30.0f;
 		const bool selected = std::find(s_session.levelPicks.begin(), s_session.levelPicks.end(), i) != s_session.levelPicks.end();
+		const bool can = s_session.w.stats.attributes[i] < 100;
 		if (i == s_session.levelCursor)
 			uiRect(x - 4.0f, y - 3.0f, 168.0f, 24.0f, GU_RGBA(77,59,34,255));
+		else if (selected)
+			uiRect(x - 4.0f, y - 3.0f, 168.0f, 24.0f, GU_RGBA(54,43,29,235));
+		pspFrame("menu_button_frame", x - 4.0f, y - 3.0f, 168.0f, 24.0f);
+		if (i == s_session.levelCursor)
+			pspFrame("menu_thin_border", x - 2.0f, y - 1.0f, 164.0f, 20.0f);
 		char label[48];
-		std::snprintf(label, sizeof(label), "%c %s %d +%d", selected ? '+' : ' ', names[i],
-			s_session.w.stats.attributes[i], s_session.attrMultiplier(i));
-		uiTextScaled(label, x, y, 0.68f, s_session.w.stats.attributes[i] >= 100
-			? GU_RGBA(110,100,82,255) : GU_RGBA(255,242,211,255));
+		std::snprintf(label, sizeof(label), "%c %s %d", selected ? '+' : ' ', names[i],
+			s_session.w.stats.attributes[i]);
+		uiTextScaled(label, x, y, 0.68f, !can ? GU_RGBA(110,100,82,255)
+			: selected ? GU_RGBA(255,242,211,255) : GU_RGBA(230,215,187,255));
+		const int mult = s_session.attrMultiplier(i);
+		if (mult > 1 && can)
+		{
+			char xmult[16];
+			std::snprintf(xmult, sizeof(xmult), "x%d", mult);
+			uiTextScaled(xmult, x + 150.0f, y, 0.68f, GU_RGBA(239,211,157,255));
+		}
 	}
+	pspFrame("menu_button_frame", 183.0f, 201.0f, 112.0f, 24.0f);
 	if (s_session.levelCursor == 8)
-		uiRect(183.0f, 201.0f, 112.0f, 24.0f, GU_RGBA(77,59,34,255));
-	uiTextScaled("OK", 222.0f, 207.0f, 0.8f, GU_RGBA(255,242,211,255));
+		uiRect(186.0f, 204.0f, 106.0f, 18.0f, GU_RGBA(77,59,34,235));
+	uiTextScaled("OK", 226.0f, 205.0f, 0.8f, GU_RGBA(255,242,211,255));
 	uiHintScaled("CROSS CHOOSE   UP/DOWN MOVE   LEFT/RIGHT COLUMN", 68.0f, 234.0f, 0.55f,
 		GU_RGBA(205,184,145,255));
 	sceGuEnable(GU_DEPTH_TEST);

@@ -63,9 +63,9 @@ Open:
   when overflowing; headers/row styling remains port layout.
 - **Character creation** (name/race/stats/class/class-create/birthsign/review): complete flow works; year/month/day
   selector and name-date original styling still incomplete where present; birthsign art/attribute-skill icons used.
-- **Rest/wait, level-up, arrest, death, end**: functional shared rules; rest/wait, arrest, death and end use the
-  original thick frame (arrest copy fits without false button-badge substitution); level-up metrics/frames and shared
-  dialog metrics remain incomplete.
+- **Rest/wait, level-up, arrest, death, end**: functional shared rules; all use the original thick frame (arrest copy
+  fits without false button-badge substitution); level-up attribute rows/OK use original `menu_button_frame` art and
+  `x` multiplier markers; shared dialog metrics remain incomplete.
 - **Save/load**: save/load works; original save-dialog frame, save time/level/location rows, scrollbar and screenshot
   preview (if reference uses one) incomplete (P0-F).
 - **Options**: current controls/display/audio/gameplay pages persist and numeric rows draw sliders while boolean rows

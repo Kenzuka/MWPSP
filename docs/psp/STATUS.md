@@ -161,6 +161,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Level-up window: thickened original frame, per-attribute `menu_button_frame` rows with picked/focus overlays,
+  `xN` multiplier markers and framed OK button. PPSSPP forced levelup renders cleanly
+  (`/tmp/ui-levelup-frame.png`), with no allocation failures. Remaining shared dialog metric styling remains P1.
 - Options widgets: `drawPspOptions` now draws a dark/gold slider with a bright thumb and value for numeric rows
   (difficulty, volumes, look sensitivity, dead zone) and a bordered checkbox (filled gold when on) for boolean rows
   (hit numbers, best attack, subtitles, invert look). PPSSPP forced Options: 60 fps,
@@ -202,10 +205,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,669,996 bytes, sha256
-  `1c78a8e6f7f85d2670cca763932375f6393922c2fd8ca4cdac2f5359c390f643`
-- `EBOOT-profile.PBP`: 2,688,092 bytes, sha256
-  `d6e30bda63f621cd07783bcb7eed1875d2325244ce37b4f7f93c410132898b47`
+- `EBOOT.PBP`: 2,670,572 bytes, sha256
+  `47abd5dc32b79b4d3f619824f02b65f451ad0ec28f6b100e0901d1601ab05d1f`
+- `EBOOT-profile.PBP`: 2,688,732 bytes, sha256
+  `48d46b830bb72ce372f1e668419f4e9cbc86f63a3a21d2cf2e2c097be06ab65b`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
