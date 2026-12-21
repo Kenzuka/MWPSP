@@ -161,6 +161,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Map note marker art: Tribunal custom map notes now draw the converted `menu_map_smark` picture (8×8, with the old
+  red-square fallback only if absent). PPSSPP forced local Map + `mwpsp-force-mapnote.txt`: `map: original note marker
+  menu_map_smark 8x8`, `map: note markers 1`, 59–60 fps (`/tmp/ui-map-marker.png`).
 - Object-budget clamp fix: PSP `refBudget()` no longer compares colored heap free to the impossible 6 MiB threshold
   (which shrank 523 objects to a 392 budget and logged every exterior as over budget); it only shrinks when the object
   count is already over budget and the heap is pressured. PPSSPP `ext_m2_m10` → `ext_m2_m9`: 523 objects retained,
@@ -224,10 +227,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,674,012 bytes, sha256
-  `feb758e31a06d6ecd1e4cb8dfa19e13a16adc3c35eddec21bf928b293b0290b1`
-- `EBOOT-profile.PBP`: 2,692,988 bytes, sha256
-  `2a07c7dd794b609f9172d568493b9cda9765ac60e8ea0cb36dce7c57ed519cd6`
+- `EBOOT.PBP`: 2,674,380 bytes, sha256
+  `2ef88ddeb1ecfac7fe61e584e09c2fc42d6b40ae2ddbcb7fbff2a8bec496f82a`
+- `EBOOT-profile.PBP`: 2,693,116 bytes, sha256
+  `491c0b27c1fc8f4e350f59ce47aee23f8910bf6e637cf1ea30de0c45c5ea24af`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

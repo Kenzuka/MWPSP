@@ -866,9 +866,32 @@ void pspDrawFogRect(const PlatformTexture& texture, float x0, float y0, float x1
 	sceGuScissor(0, 0, 480, 272);
 }
 
-// A Tribunal custom map note (World::mapNotes): the original's small red square marker, a dark rim and a red fill.
+bool pspLoadNamedUiTexture(const char* key, PlatformTexture& texture, bool& tried, bool& ok);
+
+// A Tribunal custom map note (World::mapNotes): the original's marker picture when converted, else the small red
+// square fallback (a dark rim and a red fill).
 void pspDrawMapNoteMarker(float x, float y, float size)
 {
+	static PlatformTexture marker{};
+	static bool tried = false, ok = false;
+	if (pspLoadNamedUiTexture("menu_map_smark", marker, tried, ok) && marker.data)
+	{
+		const float half = size * 0.5f;
+		sceGuEnable(GU_BLEND);
+		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+		UiPiece full = { 0, 0, marker.width, marker.height };
+		pspDrawUiPiece(marker, full, x - half, y - half, size, size, 0xFFFFFFFFu);
+		sceGuDisable(GU_BLEND);
+#if defined(MWPSP_PROFILE)
+		static bool loggedMarker;
+		if (!loggedMarker)
+		{
+			logf("map: original note marker menu_map_smark %dx%d", marker.width, marker.height);
+			loggedMarker = true;
+		}
+#endif
+		return;
+	}
 	const float half = size * 0.5f;
 	uiRect(x - half, y - half, size, size, GU_RGBA(38, 12, 8, 240));
 	uiRect(x - half + 1.0f, y - half + 1.0f, size - 2.0f, size - 2.0f, GU_RGBA(214, 58, 38, 255));
