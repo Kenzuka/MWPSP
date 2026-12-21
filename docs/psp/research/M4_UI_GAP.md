@@ -9,15 +9,15 @@ See [M4_UI_REFERENCE.md](M4_UI_REFERENCE.md) for layout/source paths. Converted 
 | Asset group | Converted | Runtime use |
 |---|---|---|
 | Magic Cards font | 311 glyphs, A8-in-T8 | Menus/messages globally. |
-| Century Gothic regular/big, Daedric | 3 A8-in-T8 fonts | Century Gothic regular on book/scroll pages; big/Daedric routing still incomplete. |
+| Century Gothic regular/big, Daedric | 3 A8-in-T8 fonts | Century Gothic regular on dialogue/journal/book/scroll pages; big/Daedric routing still incomplete. |
 | Window 9-slice pieces | 39 | Thin/thick borders in message/confirm/options/save; small energy-bar frame on HUD. |
 | Menu buttons | 7 normal + 7 `_over` + `_pressed` | Title/game menu normal/`_over`; `_pressed` still unused. |
 | `menu_*`, compass, target, cursors, scroll | 130 textures | HUD bars/crosshair/compass/sneak; title logo; others converted only. |
 | Item icons | 737 icons in ~12 pages | Inventory/container/barter/equipment/quick slots via 48-slot 32×32 tile cache. |
 | Attribute/skill/HUD icons | 39 | HUD health/magicka/fatigue/sneak, stats screen attributes/skills. |
 | Title/logo art | `menu_morrowind` crop/full | Title screen; full art/menu transparency/menu video incomplete. |
-| Book/scroll art | 14 PTX1 pieces | Book/scroll reading screens; button pictures still unused. |
-| Book pictures (`bookart/`) | 35 | **Unused.** |
+| Book/scroll art | 14 PTX1 pieces | Book/scroll reading screens; Take/Close/Prev/Next button art drawn (idle + lit Take). |
+| Book pictures (`bookart/`) | 35 | Rendered inline on book/scroll pages (`[[img:...]]`, four-slot cache). |
 | Splashes (`Splash/`) | 11 | New/Load/door/travel loading frames. |
 | Level-up art | 21 | Class selection/level-up backgrounds. |
 | Birthsign constellations | 13 | Birthsign screen. |
@@ -50,7 +50,8 @@ Open:
   (`menu_map_*`), scroll/zoom chrome incomplete.
 - **Journal**: entries, filters, search, links and topic index exist; original book skin and Century Gothic routing
   incomplete.
-- **Book/scroll**: reading pages and pictures work; take/close/next/prev button art/states incomplete.
+- **Book/scroll**: pages, inline pictures and original Take/Close/Prev/Next button art work; `_pressed` button
+  states (no touch on PSP) and scroll's original continuous scrolling remain minor gaps.
 - **Services** (barter, container, travel, training, repair, spellmaking, enchanting, recharge, persuasion,
   spell-buying): shared transactions and keyboard/D-pad operation exist; original window frames/headers/rows/
   scrollbars incomplete.

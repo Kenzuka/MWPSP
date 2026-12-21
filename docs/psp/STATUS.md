@@ -122,16 +122,24 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
     `pspEnsureUiTheme` copied the whole `UiThemeDef` (maps/strings) at near-zero linear memory; they now reuse the
     parsed theme by reference once loaded. The 131 KB original `ui/menu.ptx` atlas then loads via streamed ambient
     loops (`ui: original menu buttons 256x256 from ui/menu.ptx (7 pieces)`); low-memory fallback remains safe.
+- Book/scroll reader art: `drawPspBook` parses `[[img:...]]` markers into reserved page blocks, loads bookart textures
+  through a four-slot per-spread cache with explicit `book: picture <key> unavailable` skips, and draws the original
+  `take_over`/`close_idle`/`prev_idle`/`next_idle` button art at the original positions (idle buttons stay at 64×32
+  source ratio; Take lit when the book lies in the world). PPSSPP Census office `mwpsp-force-screen.txt`:
+  `book bk_abcs` loaded both page pictures once, 60 fps (`/tmp/book-abcs.png`); `scroll bk_guide_to_vvardenfell`
+  rendered its inline map picture and Close button, 60 fps (`/tmp/book-scroll.png`); a lying `book` picked
+  `bk_BriefHistoryEmpire1` and loaded `take_over`, 60 fps. Text pages remain paginated with the original parchment
+  frames; scroll continuous scrolling and `_pressed` button states remain minor P1 gaps.
 - Opening route verified with controller/scripted input: title → ship → race preview → office → Seyda Neen; opening
   `duties` topic grants journal/package/directions entries and 87 gold; platter pickup/theft lifecycle exercised
   (unwitnessed and witnessed/confiscation) without emulator crash.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,642,764 bytes, sha256
-  `55f02f9b81946e254de20454399ee387e9b7e44ce26f8ed7ee9f61eb24391fa4`
-- `EBOOT-profile.PBP`: 2,659,644 bytes, sha256
-  `12d789f89b54b0cdb866dc3aa47fb0987df41222c5eccaac63657ef4179fd9f0`
+- `EBOOT.PBP`: 2,649,420 bytes, sha256
+  `81d9e103eec6e96de41a1517530adb1c80fe6e52bb66d358e92c00bbcef29796`
+- `EBOOT-profile.PBP`: 2,667,164 bytes, sha256
+  `57aa66532479c8aa114677545d071911a50cf98d40bfb233b91eb5000d7112b6`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

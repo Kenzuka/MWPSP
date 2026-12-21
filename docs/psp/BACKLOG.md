@@ -62,7 +62,7 @@ Current native screens exist and are reachable, but several still use port layou
 | Journal | `drawPspJournal` | Original book skin/frame; Century Gothic body text is now routed (Daedric where appropriate still open); preserve filters/search/links. |
 | Dialogue | `drawPspDialogue` | Parchment history page art and persuasion/barter inline rows; Century Gothic history text is now routed; topic/service semantics stay. |
 | Map | `drawPspMap`/`drawPspWorldMap` | Original window frame, compass/markers, scroll/zoom chrome; keep panning/discovery/fog. |
-| Book/scroll | `drawPspBook` | Original art/buttons/picture tags/close-next-prev states. |
+| Book/scroll | `drawPspBook` | Original art, inline pictures and Take(lit)/Close/Prev/Next button art done; `_pressed` states (no touch) and continuous scroll remain. |
 | Services | barter/container/travel/training/repair/spellmaking/enchanting/recharge/persuasion/spell-buying | Original frames/headers/rows/scrollbars; keep shared transactions and rules. |
 | Rest/wait, level-up, arrest, death, end | `drawPspRest` etc. | Original dialog metrics/frames. |
 | Options | `drawPspOptions` | Full original pages, key rebinding, menu transparency; keep current settings persistence. |
