@@ -6562,57 +6562,162 @@ void drawPspHud(World& world)
 }
 
 // A script's message box: the game's own tutorial text, and its buttons (Ok, and the few that ask something).
+// Mirrors the 3DS messagebox layout: left-aligned wrapped text; the buttons stack along the bottom when they fit, else
+// they move to a right-hand column and the text scrolls in the left column with a proportional scrollbar.
 void drawPspMessage(Session& session)
 {
 	if (session.messages.empty())
 		return;
 	const MessageState& message = session.messages.front();
-	const int buttons = static_cast<int>(message.buttons.size());
-	if (s_messageFocus >= buttons)
-		s_messageFocus = std::max(0, buttons - 1);
-	// (the original font has variable advances: wrap by the panel's pixel width, not by a character count)
-	std::vector<std::string> lines;
-	std::string line;
-	for (char c : message.text)
-	{
-		std::string next = line + c;
-		if (c == '\n' || pspUiTextWidth(next.c_str()) > 400.0f)
-		{
-			lines.push_back(line);
-			line.clear();
-			if (c == '\n')
-				continue;
-		}
-		line.push_back(c);
-	}
-	if (!line.empty())
-		lines.push_back(line);
-	const int rows = s_fontTextureOk ? 9 : 10;
+	const int buttonCount = static_cast<int>(message.buttons.size());
+	if (s_messageFocus >= buttonCount)
+		s_messageFocus = std::max(0, buttonCount - 1);
 	const float lineH = s_fontTextureOk ? pspThemeLineHeight() : 13.0f;
-	s_messageScroll = std::max(0, std::min(s_messageScroll, std::max(0, static_cast<int>(lines.size()) - rows)));
+	auto wrapText = [](const std::string& text, float maxWidth) {
+		std::vector<std::string> out;
+		std::string line;
+		size_t pos = 0;
+		while (pos <= text.size())
+		{
+			const size_t end = text.find('\n', pos);
+			const size_t stop = end == std::string::npos ? text.size() : end;
+			std::string word;
+			auto flushWord = [&]() {
+				if (word.empty())
+					return;
+				if (line.empty())
+					line = word;
+				else if (pspUiTextWidth((line + " " + word).c_str()) <= maxWidth)
+					line += " " + word;
+				else
+				{
+					out.push_back(line);
+					line = word;
+				}
+				word.clear();
+			};
+			for (size_t i = pos; i < stop; ++i)
+			{
+				const char c = text[i];
+				if (c == ' ' || c == '\t' || c == '\r')
+					flushWord();
+				else
+					word.push_back(c);
+			}
+			flushWord();
+			if (!line.empty())
+				out.push_back(line);
+			line.clear();
+			if (end == std::string::npos)
+				break;
+			pos = end + 1;
+		}
+		if (out.empty())
+			out.push_back("");
+		return out;
+	};
+	const float panelX = 24.0f, panelY = 18.0f, panelW = 432.0f, panelH = 236.0f;
+	const float buttonH = 24.0f, buttonGap = 4.0f;
+	const float textX = 40.0f, textY = 32.0f;
+	const float fullTextW = 400.0f;
+	const float footerY = 225.0f;
+	const float totalButtonH = buttonCount > 0 ? buttonCount * buttonH + (buttonCount - 1) * buttonGap : 0.0f;
+	const float bottomByStart = panelY + panelH - 34.0f - totalButtonH;
+	const float bottomTextH = std::max(lineH, bottomByStart - textY - 8.0f);
+	const int bottomRows = std::max(1, static_cast<int>(bottomTextH / lineH));
+	std::vector<std::string> lines = wrapText(message.text, fullTextW);
+	const bool sidebar = static_cast<int>(lines.size()) > bottomRows && buttonCount > 0;
+	float textW = fullTextW;
+	int rows = bottomRows;
+	if (sidebar)
+	{
+		textW = 258.0f;
+		rows = std::max(1, static_cast<int>((footerY - 8.0f - textY) / lineH));
+		lines = wrapText(message.text, textW);
+	}
+	const int total = static_cast<int>(lines.size());
+	s_messageScroll = std::max(0, std::min(s_messageScroll, std::max(0, total - rows)));
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(24.0f, 18.0f, 432.0f, 236.0f, GU_RGBA(26, 22, 18, 248));
-	pspFrame("menu_thin_border", 24.0f, 18.0f, 432.0f, 236.0f);
-	for (int i = s_messageScroll; i < static_cast<int>(lines.size()) && i < s_messageScroll + rows; ++i)
-	{
-		const float w = pspUiTextWidth(lines[i].c_str());
-		uiText(lines[i].c_str(), 40.0f + (400.0f - w) * 0.5f, 32.0f + (i - s_messageScroll) * lineH,
+	uiRect(panelX, panelY, panelW, panelH, GU_RGBA(26, 22, 18, 248));
+	pspFrame("menu_thin_border", panelX, panelY, panelW, panelH);
+	for (int i = s_messageScroll; i < total && i < s_messageScroll + rows; ++i)
+		uiText(lines[i].c_str(), textX, textY + (i - s_messageScroll) * lineH,
 			GU_RGBA(239, 232, 215, 255));
-	}
-	const float buttonTop = 190.0f;
-	const float width = buttons > 0 ? 400.0f / buttons : 0.0f;
-	for (int i = 0; i < buttons; ++i)
+	// Proportional scrollbar when the text cannot all show at once.
+	if (total > rows)
 	{
-		const float x = 40.0f + i * width;
-		if (i == s_messageFocus)
-			uiRect(x, buttonTop, width - 6.0f, 22.0f, GU_RGBA(77, 59, 34, 255));
-		uiText(message.buttons[i].c_str(), x + 8.0f, buttonTop + 4.0f, i == s_messageFocus
-			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
+		const float trackX = sidebar ? textX + textW + 4.0f : textX + fullTextW + 4.0f;
+		const float trackY = textY;
+		const float trackH = rows * lineH;
+		static PlatformTexture track{}, thumb{};
+		static bool trackTried = false, trackOk = false, thumbTried = false, thumbOk = false;
+		sceGuEnable(GU_BLEND);
+		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+		if (pspLoadNamedUiTexture("menu_scroll_bar_vert", track, trackTried, trackOk))
+		{
+			UiPiece full = { 0, 0, track.width, track.height };
+			pspDrawUiPiece(track, full, trackX, trackY, 7.0f, trackH, 0xFFFFFFFFu);
+		}
+		else
+			uiRect(trackX, trackY, 3.0f, trackH, GU_RGBA(77, 59, 34, 255));
+		if (pspLoadNamedUiTexture("menu_scroll_button_vert", thumb, thumbTried, thumbOk))
+		{
+			const float frac = static_cast<float>(rows) / static_cast<float>(total);
+			const float thumbH = std::max(14.0f, trackH * frac);
+			const int maxScroll = std::max(1, total - rows);
+			const float thumbY = trackY + (trackH - thumbH) * (static_cast<float>(s_messageScroll) / maxScroll);
+			UiPiece full = { 0, 0, thumb.width, thumb.height };
+			pspDrawUiPiece(thumb, full, trackX, thumbY, 7.0f, thumbH, 0xFFFFFFFFu);
+		}
+		else
+		{
+			const float frac = static_cast<float>(rows) / static_cast<float>(total);
+			const float thumbH = std::max(10.0f, trackH * frac);
+			const int maxScroll = std::max(1, total - rows);
+			const float thumbY = trackY + (trackH - thumbH) * (static_cast<float>(s_messageScroll) / maxScroll);
+			uiRect(trackX, thumbY, 3.0f, thumbH, GU_RGBA(239, 211, 157, 255));
+		}
+		sceGuDisable(GU_BLEND);
 	}
-	uiText(lines.size() > static_cast<size_t>(rows) ? "L R SCROLL   CROSS OK" : "CROSS OK",
-		40.0f, 222.0f, GU_RGBA(205, 184, 145, 255));
+	auto drawButton = [&](int i, float x, float y, float w, float h) {
+		const std::string& label = message.buttons[i];
+		pspFrame("menu_button_frame", x, y, w, h);
+		if (i == s_messageFocus)
+			uiRect(x + 3.0f, y + 3.0f, w - 6.0f, h - 6.0f, GU_RGBA(77, 59, 34, 235));
+		float scale = 1.0f;
+		const float natural = pspUiTextWidth(label.c_str());
+		if (natural > w - 14.0f && natural > 0.0f)
+			scale = (w - 14.0f) / natural;
+		const float tw = pspUiTextWidthScaled(label.c_str(), scale);
+		const float th = 11.0f * scale;
+		if (scale < 0.999f)
+			uiTextScaled(label.c_str(), x + (w - tw) * 0.5f, y + (h - th) * 0.5f, scale,
+				i == s_messageFocus ? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
+		else
+			uiText(label.c_str(), x + (w - tw) * 0.5f, y + (h - 11.0f) * 0.5f,
+				i == s_messageFocus ? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
+	};
+	if (sidebar)
+	{
+		// Right-hand column, like the 3DS messagebox sidebar.
+		const float bx = textX + fullTextW - 124.0f, bw = 124.0f;
+		float by = textY;
+		for (int i = 0; i < buttonCount; ++i)
+		{
+			drawButton(i, bx, by, bw, 26.0f);
+			by += 30.0f;
+		}
+	}
+	else if (buttonCount > 0)
+	{
+		// Bottom stack: full-width original button strips, as in the 3DS messagebox when the text fits above them.
+		for (int i = 0; i < buttonCount; ++i)
+			drawButton(i, textX, bottomByStart + i * (buttonH + buttonGap), fullTextW, buttonH);
+	}
+	uiText(total > rows ? "L R SCROLL   CROSS OK" : "CROSS OK", 40.0f, footerY,
+		GU_RGBA(205, 184, 145, 255));
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -7478,6 +7583,38 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		}
 		else
 			logf("force-book: no readable book in the cell or inventory");
+	}
+	// Verification route: host0:/mwpsp-force-message.txt shows a script-style message box (long text unless "short")
+	// so the message chrome/wrapping/scrollbar can be captured (AUTOINPUT builds only; never saved/released).
+	static bool forceMessageTried = false;
+	if (!forceMessageTried)
+	{
+		forceMessageTried = true;
+		if (FILE* f = fopen("host0:/mwpsp-force-message.txt", "r"))
+		{
+			char kind[32] = {};
+			if (!fgets(kind, sizeof(kind), f))
+				kind[0] = 0;
+			fclose(f);
+			const bool shortMessage = std::strstr(kind, "short") != nullptr;
+			MessageState message{};
+			message.fromScript = true;
+			if (shortMessage)
+			{
+				message.text = "Do you wish to continue?";
+				message.buttons = { "Yes", "No" };
+			}
+			else
+			{
+				message.text = "These are the directions Caius Cosades gave you. Travel south from Seyda Neen to Balmora, "
+					"find the South Wall Cornerclub, and ask for Caius Cosades. He lives upstairs. The journey is long, "
+					"and the roads are dangerous, so bring food, weapons, and restore your health before leaving. ";
+				message.text += message.text;
+				message.buttons = { "Accept", "Decline" };
+			}
+			s_session.messages.push_back(message);
+			logf("psp runtime: force-message %s", shortMessage ? "short" : "long");
+		}
 	}
 	// Verification route: host0:/mwpsp-force-hudfx.txt keeps one hit indicator and the hurt flash on screen so the two
 	// shared HUD behaviours can be captured (AUTOINPUT builds only).

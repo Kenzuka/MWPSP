@@ -69,8 +69,10 @@ Open:
   preview (if reference uses one) incomplete (P0-F).
 - **Options**: current controls/display/audio/gameplay pages persist and numeric rows draw sliders while boolean rows
   draw checkboxes; original multi-page layout/key rebinding/menu transparency remain incomplete.
-- **Message/confirm boxes**: thin frame + Magic Cards; original `HUD_Box` fill, wrap metrics and button row
-  approximate.
+- **Message/confirm boxes**: adaptive 3DS-derived layout now renders left-aligned word-wrapped text, bottom stacked
+  buttons when text fits or a right-column button stack with proportional scrollbar when it does not; button strips use
+  the original `menu_button_frame`; confirm dialogs use the thick frame. Remaining differences are minor `HUD_Box`
+  fill styling.
 - **Widgets/fonts**: scrollbars, checkboxes/dots, sliders, number spinners, divider, size button, `_pressed` state,
   cursors, map markers, Century Gothic big/Daedric routing, tooltips/quick-keys menu incomplete.
 - **Movies/credits**: decoder/frame conversion not implemented; title/menu video loop and credits unavailable.

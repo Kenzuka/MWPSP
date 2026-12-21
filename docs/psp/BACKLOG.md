@@ -73,7 +73,7 @@ Current native screens exist and are reachable, but several still use port layou
 | Services | barter/container/travel/training/repair/spellmaking/enchanting/recharge/persuasion/spell-buying | Shared transactions/rules stay; barter/persuade/spellshop/training/repair/container/alchemy/recharge/inventory/journal/travel/spellmaking/enchanting now use original thick frame; headers/rows/scrollbars still port styling. |
 | Rest/wait, level-up, arrest, death, end | `drawPspRest` etc. | Rest/wait, arrest, death and end now use the original thick border frame (arrest text also shortened to fit inside the frame without button-word substitution); level-up metrics/frames and shared dialog metrics remain port styling. |
 | Options | `drawPspOptions` | Numeric options now draw sliders and booleans draw checkboxes; full original pages, key rebinding and menu transparency remain; keep settings persistence. |
-| Message/confirm boxes | `drawPspMessage` | Original `HUD_Box` fill/wrap/button row. |
+| Message/confirm boxes | `drawPspMessage` | Adaptive 3DS-derived layout done: left-aligned word wrap, bottom full-width original-frame buttons when text fits, right-hand button column + proportional scrollbar for long text; confirm boxes use thick frame. Original HUD_Box fill details remain minor styling. |
 | Widgets/fonts | UI | Scrollbars, sliders, checkboxes/dots, spinners, `_pressed`, cursors, map markers; Century Gothic big/Daedric routing. |
 | Tooltips/quick keys | UI | Effect/skill tooltips; quick-keys assignment screen. |
 | Movies/credits | `Session::playMovie` | Converted/decoded Bink frames + sound or explicit unavailable message; title menu video loop and credits. |

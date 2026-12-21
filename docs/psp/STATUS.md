@@ -158,6 +158,12 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (difficulty, volumes, look sensitivity, dead zone) and a bordered checkbox (filled gold when on) for boolean rows
   (hit numbers, best attack, subtitles, invert look). PPSSPP forced Options: 60 fps,
   `/tmp/ui-options-widgets.png`. Original multi-page layout/key rebinding/menu transparency remain open.
+- Message boxes: `drawPspMessage` now follows the 3DS/OpenMW sidebar rule: left-aligned word wrap; buttons
+  stack full width along the bottom with the original `menu_button_frame` when the text fits, otherwise buttons move to
+  a right-hand column and the text scrolls in the left column with a proportional `menu_scroll_bar_vert` /
+  `menu_scroll_button_vert` scrollbar. Verification hook `mwpsp-force-message.txt` (`long`/`short`). PPSSPP
+  `ext_m2_m9`: long message sidebar and short bottom stack both render cleanly, 57–60 fps
+  (`/tmp/ui-message-long.png`, `/tmp/ui-message-short.png`).
 - Map chrome/marker: local and world map screens now draw the original thick frame, and the player position marker
   uses the converted `menu_compass_large` texture rotated to the player's heading (falls back to the old triangle if the
   texture is absent). PPSSPP forced Map on `ext_m2_m9`: `map: original player arrow menu_compass_large 32x32`, 57–60 fps,
@@ -177,10 +183,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,654,412 bytes, sha256
-  `f1eae25012c09019b1328c57d418f6e8412765eddda3ba11f0f8aabedaa623ac`
-- `EBOOT-profile.PBP`: 2,672,348 bytes, sha256
-  `c59a37673140425532a6c887b1f04a1527df4955a2207f552ed4c69e3c5f6eb5`
+- `EBOOT.PBP`: 2,657,340 bytes, sha256
+  `2b9d46426c0c35a92e0219dcb98f77211d4ab26294e6a8b4b94cf6eb8ff5d9be`
+- `EBOOT-profile.PBP`: 2,675,388 bytes, sha256
+  `7adea42d1b4127ba30af153ad1a21fd41deb01302315abaf91aa24b8563e874c`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
