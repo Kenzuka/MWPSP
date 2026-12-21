@@ -897,6 +897,101 @@ void pspDrawMapNoteMarker(float x, float y, float size)
 	uiRect(x - half + 1.0f, y - half + 1.0f, size - 2.0f, size - 2.0f, GU_RGBA(214, 58, 38, 255));
 }
 
+struct PspDetectView
+{
+	const char* where;
+	float originX, originY;
+	float centerX, centerY;
+	float scaleX, scaleY;
+	float clipX, clipY, clipW, clipH;
+};
+
+// Detect Animal / Enchantment / Key (effects 64, 65, 66): nearby matching refs show the original 8x8 map marker
+// pictures (menu_map_dcreature / menu_map_dmagic / menu_map_dkey), or the 3DS coloured dots if art is absent.
+void pspDrawDetectedMarkers(World& world, const PspDetectView& view)
+{
+	const float animal = world.effectTotal(64) * 22.0f;
+	const float magic = world.effectTotal(65) * 22.0f;
+	const float keys = world.effectTotal(66) * 22.0f;
+	if (animal <= 0.0f && magic <= 0.0f && keys <= 0.0f)
+		return;
+	static const char* const markerKeys[3] = { "menu_map_dcreature", "menu_map_dmagic", "menu_map_dkey" };
+	static PlatformTexture markerTex[3];
+	static bool markerTried[3] = {}, markerOk[3] = {};
+	static const unsigned int fallbackColour[3] = {
+		static_cast<unsigned int>(GU_RGBA(230, 120, 60, 255)),
+		static_cast<unsigned int>(GU_RGBA(120, 150, 255, 255)),
+		static_cast<unsigned int>(GU_RGBA(250, 230, 90, 255))
+	};
+	auto isKey = [](const std::string& id) {
+		return id.compare(0, 4, "key_") == 0 || id.find("_key") != std::string::npos;
+	};
+	auto enchanted = [&](const std::string& id) {
+		const Object* object = world.game.object(id);
+		return object && !object->ench.empty();
+	};
+	int counts[3] = {};
+	world.forLoadedRefs([&](int i) {
+		const Ref& r = world.refs[i];
+		if (!r.visible() || r.pickedUp)
+			return;
+		const float dx = r.pos[0] - world.player.feet[0];
+		const float dy = r.pos[1] - world.player.feet[1];
+		const float distance = std::sqrt(dx * dx + dy * dy);
+		int kind = -1;
+		if (animal > 0.0f && distance < animal && r.actor >= 0 && !r.dead
+			&& world.game.actors[r.actor].creature)
+			kind = 0;
+		bool holdsMagic = r.obj && !r.obj->ench.empty();
+		bool holdsKey = isKey(r.idLower);
+		for (const auto& content : r.contents)
+		{
+			holdsMagic |= enchanted(content.second);
+			holdsKey |= isKey(content.second);
+		}
+		if (kind < 0 && magic > 0.0f && distance < magic && holdsMagic)
+			kind = 1;
+		if (kind < 0 && keys > 0.0f && distance < keys && holdsKey)
+			kind = 2;
+		if (kind < 0)
+			return;
+		const float sx = view.centerX + (r.pos[0] - view.originX) * view.scaleX;
+		const float sy = view.centerY - (r.pos[1] - view.originY) * view.scaleY;
+		if (sx < view.clipX || sx > view.clipX + view.clipW || sy < view.clipY
+			|| sy > view.clipY + view.clipH)
+			return;
+		++counts[kind];
+		if (pspLoadNamedUiTexture(markerKeys[kind], markerTex[kind], markerTried[kind], markerOk[kind])
+			&& markerTex[kind].data)
+		{
+			sceGuEnable(GU_BLEND);
+			sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+			UiPiece full = { 0, 0, markerTex[kind].width, markerTex[kind].height };
+			pspDrawUiPiece(markerTex[kind], full, sx - 4.0f, sy - 4.0f, 8.0f, 8.0f, 0xFFFFFFFFu);
+			sceGuDisable(GU_BLEND);
+		}
+		else
+		{
+			uiRect(sx - 2.0f, sy - 2.0f, 4.0f, 4.0f, GU_RGBA(0, 0, 0, 200));
+			uiRect(sx - 1.0f, sy - 1.0f, 2.0f, 2.0f, fallbackColour[kind]);
+		}
+	});
+#if defined(MWPSP_PROFILE)
+	static int lastCounts[3][3] = { { -1, -1, -1 }, { -1, -1, -1 }, { -1, -1, -1 } };
+	const int location = std::strcmp(view.where, "hud minimap") == 0 ? 0
+		: std::strcmp(view.where, "world map") == 0 ? 1 : 2;
+	const int total = counts[0] + counts[1] + counts[2];
+	if (total && (counts[0] != lastCounts[location][0] || counts[1] != lastCounts[location][1]
+		|| counts[2] != lastCounts[location][2]))
+	{
+		logf("map: detected markers %d (%s: creature %d, magic %d, key %d)", total,
+			view.where, counts[0], counts[1], counts[2]);
+		for (int k = 0; k < 3; ++k)
+			lastCounts[location][k] = counts[k];
+	}
+#endif
+}
+
 // Item icons: the original 32 px pictures packed 8 x 8 in 256 px pages. Each icon needed by the HUD or an item list is
 // extracted from its PTX page into a 32x32 RGBA4444 tile (2 KB) and kept in a small LRU cache (48 tiles = 96 KB).
 // Keeping whole 256x256 RGBA4444 pages (128 KB each) thrashed: a 3-slot page cache reloaded four pages every frame
@@ -2733,6 +2828,12 @@ void drawPspWorldMap(World& world)
 		}
 #endif
 	}
+	{
+		const float scale = 480.0f / s_mapExtent;
+		PspDetectView view = { "world map", s_mapCenterX, s_mapCenterY, 240.0f, 136.0f, scale, scale,
+			4.0f, 4.0f, 472.0f, 264.0f };
+		pspDrawDetectedMarkers(world, view);
+	}
 }
 
 void drawPspMap()
@@ -2823,6 +2924,12 @@ void drawPspMap()
 			loggedMapNotes = true;
 		}
 #endif
+	}
+	{
+		const float scale = 480.0f / s_mapExtent;
+		PspDetectView view = { "local map", s_mapCenterX, s_mapCenterY, 240.0f, 136.0f, scale, scale,
+			4.0f, 4.0f, 472.0f, 264.0f };
+		pspDrawDetectedMarkers(world, view);
 	}
 	uiRect(0.0f, 0.0f, 480.0f, 42.0f, GU_RGBA(20, 16, 12, 225));
 	uiRect(0.0f, 232.0f, 480.0f, 40.0f, GU_RGBA(20, 16, 12, 225));
@@ -6706,6 +6813,11 @@ void drawPspHud(World& world)
 		}
 #endif
 	}
+	{
+		PspDetectView view = { "hud minimap", world.player.feet[0], world.player.feet[1], mapCX, mapCY,
+			mmInW / mmExtent, mmInH / mmExtent, mmInX + 2.0f, mmInY + 2.0f, mmInW - 4.0f, mmInH - 4.0f };
+		pspDrawDetectedMarkers(world, view);
+	}
 	pspFrame("menu_thin_border", mmX, mmY, mmW, mmH);
 	if (pspLoadNamedUiTexture("compass", s_hudCompass, s_hudCompassTried, s_hudCompassOk))
 	{
@@ -7736,6 +7848,48 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			logf("psp runtime: force-nighteye magnitude %.0f", (double)magnitude);
 		}
 	}
+	// Verification route: host0:/mwpsp-force-detect.txt adds detection active effect(s) (creature, magic, key, or
+	// all; magnitude 0..100, default 100) so the PSP map/HUD detection markers can be captured (AUTOINPUT only).
+#if defined(MWPSP_AUTOINPUT)
+	static bool forceDetectTried = false;
+	if (!forceDetectTried)
+	{
+		forceDetectTried = true;
+		if (FILE* f = fopen("host0:/mwpsp-force-detect.txt", "r"))
+		{
+			char text[64] = {};
+			if (!fgets(text, sizeof(text), f))
+				text[0] = 0;
+			fclose(f);
+			for (char& c : text)
+				c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+			float magnitude = 100.0f;
+			char* number = std::strpbrk(text, "0123456789");
+			if (number)
+				magnitude = static_cast<float>(std::atof(number));
+			magnitude = std::max(0.0f, std::min(100.0f, magnitude));
+			const bool all = std::strstr(text, "all") != nullptr;
+			const struct { const char* name; int effect; bool on; } detects[3] = {
+				{ "creature", 64, all || std::strstr(text, "creature") || std::strstr(text, "animal") },
+				{ "magic", 65, all || std::strstr(text, "magic") || std::strstr(text, "enchant") },
+				{ "key", 66, all || std::strstr(text, "key") }
+			};
+			for (const auto& detect : detects)
+				if (detect.on)
+				{
+					ActiveEffect effect{};
+					effect.effect = detect.effect;
+					effect.attribute = -1;
+					effect.skill = -1;
+					effect.magnitude = magnitude;
+					effect.remaining = 3600.0f;
+					effect.source = "mwpsp verification";
+					s_session.w.effects.push_back(effect);
+					logf("psp runtime: force-detect %s magnitude %.0f", detect.name, (double)magnitude);
+				}
+		}
+	}
+#endif
 	// Verification route: a file in the run root makes the converted test save a finished character (the menus open
 	// and the hands are out), because those saves were made during character generation.
 	static int forcePlay = -1;

@@ -161,6 +161,11 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Detection map markers: Detect Animal/Enchantment/Key (effects 64/65/66, `effectTotal × 22` units) now draw the original
+  `menu_map_dcreature`/`menu_map_dmagic`/`menu_map_dkey` 8×8 markers on the world/local map and HUD minimap, with
+  fallback coloured dots and a once-per-change profile log. Verification hook `mwpsp-force-detect.txt` (`creature`,
+  `magic`, `key`, `all`, optional magnitude). PPSSPP Census Office + `all 100`: local map `detected markers 2 (magic 1,
+  key 1)` (`/tmp/ui-map-detect.png`), HUD minimap `detected markers 1 (magic 1)` (`/tmp/ui-hud-detect.png`), 59–60 fps.
 - Menu transparency option: Audio tab now includes `Menu Transparency` (0–100, default 57) saved as
   `menutransparency=` in `settings.txt` and applied to the paused game-menu backdrop alpha. PPSSPP forced Options,
   R to Audio, Down×2, Left: `settings.txt` wrote `menutransparency=47`, 59–60 fps, no allocation failures.
@@ -230,10 +235,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,674,828 bytes, sha256
-  `a038a43a79c528bae733b00a9693527cdc802954e155cec578857fba8042e6c3`
-- `EBOOT-profile.PBP`: 2,693,612 bytes, sha256
-  `516f4f425eb592d79edc69e47ac0706d240c3d734da3a388f00c966189960b73`
+- `EBOOT.PBP`: 2,677,884 bytes, sha256
+  `1e6be75da0ac35b1fc9e7e6c4fd31a8f260fde076d7c19001547b001391b3728`
+- `EBOOT-profile.PBP`: 2,697,244 bytes, sha256
+  `9aa2dfbd35529c71e3716cd69c3395cf10f9669a13b198f870209064c1c09065`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
