@@ -161,6 +161,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Verification snapshot (host, asset-free): `psp_texture_profile.py`, `psp_asset_manifest.py`, `psp_map_profile.py`,
+  `psp_weather_art.py`, `psp_runner_test.py` (3 tests), `psp_render_audit_test.py` (4 tests) and
+  `psp_render_audit.py --data out/world` all pass / report `RENDER AUDIT: NO ISSUES FOUND`; release EBOOT hook-string
+  scan is clean.
 - Credits screen framing: the Credits title sub-screen now draws an original thick frame panel with a Century Gothic
   Big heading and centered explicit unavailable notice (Bink credits movie is still not converted for PSP).
 - Skill description tooltip: on Stats skill pages (1–3), holding SELECT over the highlighted skill opens a framed panel

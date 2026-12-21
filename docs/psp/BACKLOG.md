@@ -84,10 +84,11 @@ over-budget/eviction log (PPSSPP `ext_m2_m10` → `ext_m2_m9`, 57–60 fps). Rem
 object/placement streaming belongs to P0-A.
 - **Acceptance:** no silent object drop; budget/eviction policy explicit and tested.
 
-### P2-C Far texture deferral and terrain texture-layer edges — OPEN
-Textures beyond ~400 units can remain deferred until approached (with fixed-residency policy) and converter terrain
-texture-layer seams still show on some cells. Decide documented budget/streaming behavior; improve conversion edge
-blending without modifying users' original data.
+### P2-C Far texture deferral and terrain texture-layer edges — PARTIAL
+Nearest-first cell texture budgeting already skips far textures when a cell exceeds the 6144 KB residency cap and logs
+`cell: ... near texture deferred: name (N units)` / `N deferred textures are within 400 units`; default cells load
+0 deferred / 0 missing. Converter terrain edge blending (chunk-local base layer and alpha layering) still needs a
+visual audit on representative exterior cells for seams.
 - **Acceptance:** visual audit on representative exterior cells; deferrals logged and bounded.
 
 ### P2-D Compressed cell inflate failure — DONE (PPSSPP)
