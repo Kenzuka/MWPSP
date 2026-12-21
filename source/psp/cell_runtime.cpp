@@ -2227,16 +2227,40 @@ void drawPspOptions()
 				checked = row == 2 ? hitIndicators : row == 3 ? bestAttack : on;
 			else
 				checked = invert;
-			const float bx = 392.0f, by = y + 1.0f, bs = 11.0f;
-			uiRect(bx, by, bs, bs, GU_RGBA(12, 10, 8, 255));
-			const unsigned int gold = GU_RGBA(185, 143, 78, 255);
-			uiRect(bx, by, bs, 1.0f, gold);
-			uiRect(bx, by + bs - 1.0f, bs, 1.0f, gold);
-			uiRect(bx, by, 1.0f, bs, gold);
-			uiRect(bx + bs - 1.0f, by, 1.0f, bs, gold);
-			if (checked)
-				uiRect(bx + 2.0f, by + 2.0f, bs - 4.0f, bs - 4.0f, GU_RGBA(239, 211, 157, 255));
-			uiText(value, bx - 6.0f - pspUiTextWidth(value), y, valueColor);
+			const float bx = 388.0f, by = y, bs = 14.0f;
+			static PlatformTexture onDot{}, offDot{};
+			static bool onDotTried = false, onDotOk = false, offDotTried = false, offDotOk = false;
+			const bool haveOn = pspLoadNamedUiTexture("menu_on_dot", onDot, onDotTried, onDotOk) && onDot.data;
+			const bool haveOff = pspLoadNamedUiTexture("menu_off_dot", offDot, offDotTried, offDotOk) && offDot.data;
+			if (haveOn && haveOff)
+			{
+				sceGuEnable(GU_BLEND);
+				sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+				const PlatformTexture& dot = checked ? onDot : offDot;
+				const UiPiece full = { 0, 0, dot.width, dot.height };
+				pspDrawUiPiece(dot, full, bx, by, bs, bs, 0xFFFFFFFFu);
+				sceGuDisable(GU_BLEND);
+#if defined(MWPSP_PROFILE)
+				static bool loggedDots;
+				if (!loggedDots)
+				{
+					logf("options: original checkbox dots %dx%d", onDot.width, onDot.height);
+					loggedDots = true;
+				}
+#endif
+			}
+			else
+			{
+				uiRect(bx, by, bs, bs, GU_RGBA(12, 10, 8, 255));
+				const unsigned int gold = GU_RGBA(185, 143, 78, 255);
+				uiRect(bx, by, bs, 1.0f, gold);
+				uiRect(bx, by + bs - 1.0f, bs, 1.0f, gold);
+				uiRect(bx, by, 1.0f, bs, gold);
+				uiRect(bx + bs - 1.0f, by, 1.0f, bs, gold);
+				if (checked)
+					uiRect(bx + 2.0f, by + 2.0f, bs - 4.0f, bs - 4.0f, GU_RGBA(239, 211, 157, 255));
+			}
+			uiText(value, bx - 8.0f - pspUiTextWidth(value), y, valueColor);
 		}
 		else
 			uiText(value, 408.0f - pspUiTextWidth(value), y, valueColor);

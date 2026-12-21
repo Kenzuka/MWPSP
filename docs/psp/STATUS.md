@@ -161,6 +161,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Options checkbox dots: boolean Options rows now draw the original `menu_on_dot`/`menu_off_dot` 16×16 art at 14×14
+  with blending (procedural bevel fallback if missing). PPSSPP forced Options: `options: original checkbox dots 16x16`,
+  `frames/s`, PASS.
 - Terrain chunk seam fix: converter `terrain.py` now precomputes one global `texture_order` per terrain and every
   chunk uses that shared base texture/layer order, so adjacent chunks composite identical boundary weights; added
   synthetic `tools/test/psp_terrain_seam.py` (1 test, passes) to CI host checks. Reconvert packages to take effect;
@@ -310,10 +313,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,687,116 bytes, sha256
-  `1650d2a096e883995bef44e4f4f9376e2758e2549006bb265bb1a539cf2c35f8`
-- `EBOOT-profile.PBP`: 2,707,676 bytes, sha256
-  `cbd78f2c6e91731ee9f6c7d40ddf620e6c2f6da422cc831fbcc970e771f1517a`
+- `EBOOT.PBP`: 2,687,548 bytes, sha256
+  `0b170c12c7b5b865b7d5b117f2816bbd441b731fc4d06d5a58b08a72a01a2d94`
+- `EBOOT-profile.PBP`: 2,708,124 bytes, sha256
+  `bb36c093b9d5de22761971568f9f2ff3668bcb0b954b112db6ee796ea23c1d7b`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
