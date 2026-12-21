@@ -1269,6 +1269,19 @@ bool pspThemeText(const char* text, float x, float y, unsigned int color)
 	return pspThemeTextScaled(text, x, y, 1.0f, color);
 }
 
+void pspLoadBookFont();
+
+// Journal and dialogue page text use the original Century Gothic face (the reading screens already do); fall back to
+// Magic Cards when the converted font is absent. Loaded lazily and freed with the book art/shutdown.
+void pspGothicTextScaled(const char* text, float x, float y, float scale, unsigned int color)
+{
+	pspLoadBookFont();
+	if (s_bookFontOk && s_bookFontDef && !s_bookFontDef->glyphs.empty())
+		pspThemeTextFont(s_bookFontTexture, s_bookFontDef->glyphs, text, x, y, scale, color);
+	else
+		uiTextScaled(text, x, y, scale, color);
+}
+
 // The original 9-slice window borders: menu_thin_border (MW_Box), menu_thick_border (MW_Dialog).
 void pspFrame(const char* style, float x, float y, float w, float h)
 {
@@ -3900,7 +3913,7 @@ void drawPspDialogue(Session& session)
 	pspFrame("menu_thin_border", 8.0f, 27.0f, 318.0f, 205.0f);
 	for (int i = s_dialogueScroll; i < static_cast<int>(textLines.size())
 		&& i < s_dialogueScroll + kPspDialogueTextRows; ++i)
-		uiTextScaled(textLines[i].c_str(), 16.0f, 34.0f + (i - s_dialogueScroll) * 12.0f, 0.62f,
+		pspGothicTextScaled(textLines[i].c_str(), 16.0f, 34.0f + (i - s_dialogueScroll) * 12.0f, 0.62f,
 			GU_RGBA(239, 232, 215, 255));
 	// The page's scrollbar (MW_VScroll): the original track and thumb, proportional to the text shown.
 	if (static_cast<int>(textLines.size()) > kPspDialogueTextRows)
@@ -5183,7 +5196,7 @@ void drawPspJournal(Session& session)
 		for (int i = s_journalScroll; i < static_cast<int>(s_journalLines.size()) && i < s_journalScroll + 10; ++i)
 		{
 			const float y = (entryLinks.empty() ? 81.0f : 88.0f) + (i - s_journalScroll) * 12.0f;
-			uiText(s_journalLines[i].c_str(), 46.0f, y, GU_RGBA(239, 232, 215, 255));
+			pspGothicTextScaled(s_journalLines[i].c_str(), 46.0f, y, 0.62f, GU_RGBA(239, 232, 215, 255));
 		}
 		char entryNo[32];
 			snprintf(entryNo, sizeof(entryNo), topics ? "TOPIC %d OF %d" : "ENTRY %d OF %d",
