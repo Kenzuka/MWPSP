@@ -78,6 +78,7 @@ int s_arrestFocus;
 int s_deathFocus;
 bool s_deathScreenActive;
 int s_statsPage;
+int s_statsSkillFocus;
 int s_magicFocus;
 float s_mapCenterX, s_mapCenterY, s_mapExtent, s_mapHomeExtent;
 bool s_mapGlobal;
@@ -2426,18 +2427,38 @@ void drawPspStats()
 	{
 		const int first = (s_statsPage - 1) * 9;
 		const int last = std::min(first + 9, 27);
+		s_statsSkillFocus = std::max(first, std::min(s_statsSkillFocus, last - 1));
 		std::snprintf(line, sizeof(line), "SKILLS %d/3  LEVEL %d", s_statsPage, stats.level);
 		uiText(line, 54.0f, 57.0f, GU_RGBA(255, 242, 211, 255));
+		if (s_statsSkillFocus >= 0 && s_statsSkillFocus < 27)
+		{
+			const SkillDef& skill = s_session.w.game.skills[s_statsSkillFocus];
+			const ClassDef* cls = s_session.w.playerClass();
+			bool major = false, minor = false;
+			if (cls)
+				for (int k = 0; k < 5; ++k)
+				{
+					major |= cls->major[k] == s_statsSkillFocus;
+					minor |= cls->minor[k] == s_statsSkillFocus;
+				}
+			std::string detail = attrName(s_session.w, skill.attribute);
+			detail += major ? "  MAJOR" : minor ? "  MINOR" : "  MISCELLANEOUS";
+			uiTextScaled(detail.c_str(), 430.0f - pspUiTextWidthScaled(detail.c_str(), 0.55f), 55.0f, 0.55f,
+				GU_RGBA(185, 143, 78, 255));
+		}
 		for (int i = first; i < last; ++i)
 		{
 			const float need = s_session.skillNeed(i);
 			const int progress = stats.skills[i] >= 100 || need <= 0.0f ? 100
 				: std::max(0, std::min(99, static_cast<int>(100.0f * stats.skillProgress[i] / need)));
 			const float y = 77.0f + (i - first) * 17.0f;
+			if (i == s_statsSkillFocus)
+				uiRect(48.0f, y - 2.0f, 384.0f, 16.0f, GU_RGBA(77, 59, 34, 255));
 			pspDrawStatIcon(8 + i, pspSkillIconKey(i), 54.0f, y - 1.0f, 14.0f);
 			std::snprintf(line, sizeof(line), "%-17.17s %3d %2d%%", skillName(s_session.w, i).c_str(),
 				stats.skills[i], progress);
-			uiText(line, 72.0f, y, GU_RGBA(205, 184, 145, 255));
+			uiText(line, 72.0f, y, i == s_statsSkillFocus
+				? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 		}
 	}
 	uiText("L/R PAGE", 54.0f, 230.0f, GU_RGBA(205, 184, 145, 255));
@@ -9973,10 +9994,22 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	}
 	else if (s_session.screen == SCR_STATS)
 	{
+		const int oldPage = s_statsPage;
 		if (pad->pressed & PSP_CTRL_LTRIGGER)
 			s_statsPage = (s_statsPage + 3) % 4;
 		if (pad->pressed & PSP_CTRL_RTRIGGER)
 			s_statsPage = (s_statsPage + 1) % 4;
+		if (s_statsPage != oldPage && s_statsPage > 0)
+			s_statsSkillFocus = (s_statsPage - 1) * 9;
+		else if (s_statsPage > 0)
+		{
+			const int first = (s_statsPage - 1) * 9;
+			const int last = std::min(first + 9, 27);
+			if (pad->pressed & PSP_CTRL_UP)
+				s_statsSkillFocus = s_statsSkillFocus > first ? s_statsSkillFocus - 1 : last - 1;
+			if (pad->pressed & PSP_CTRL_DOWN)
+				s_statsSkillFocus = s_statsSkillFocus + 1 < last ? s_statsSkillFocus + 1 : first;
+		}
 		else if (pad->released & PSP_CTRL_CIRCLE)
 		{
 			const bool back = s_hubBack;
