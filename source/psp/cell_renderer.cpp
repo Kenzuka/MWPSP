@@ -254,6 +254,7 @@ struct DoorCache
 	std::vector<CachedBatch> batches;
 	float offset[3], scale[3];
 	float model[12];
+	int interiorFloor = 0;
 };
 std::vector<DoorCache> s_doorCaches;
 
@@ -1034,6 +1035,7 @@ void buildStaticCache(const Cell* const* cells, unsigned int cellCount)
 				continue;
 			DoorCache dc;
 			dc.door = &door;
+			dc.interiorFloor = interiorFloor;
 			dc.batches.assign(door.batches.size(), CachedBatch{ nullptr, 0, { 1.0f, 1.0f }, { 0.0f, 0.0f } });
 			float inv[3];
 			for (int k = 0; k < 3; ++k)
@@ -4119,9 +4121,9 @@ bool batchIntersectsSphere(const CellBatch& batch, const float pos[3], float rad
 // Carried light and Night Eye update cached vertex colours without rebuilding positions/UVs. Only batches whose bounds
 // touch the current or previous light sphere are recomputed; the rest of the static cache is untouched. Base colours
 // come from the retained source vertices every time, so vertices leaving the radius are restored exactly.
-int applyCarriedLightToCache()
+int applyCarriedLightToCache(World* world)
 {
-	int touchedBatches = 0;
+	int touchedBatches = 0, touchedDoorBatches = 0;
 	if (!s_cacheLightValid || s_cellCacheCount == 0)
 		return 0;
 	const bool current = s_carriedRadius > 0.0f
@@ -4192,6 +4194,99 @@ int applyCarriedLightToCache()
 				platformWritebackDataCache(cv, static_cast<size_t>(batch.numVerts) * sizeof(CompactVertex));
 		}
 	}
+	// Swinging doors are cached separately (object-space boxes with the ref transform composed per frame). Relight
+	// their vertices in world space too so a carried light reaches nearby doors; the retained door batch is the base.
+	if (world)
+		for (DoorCache& dc : s_doorCaches)
+		{
+			const DoorMesh* door = dc.door;
+			if (!door || door->ref < 0 || static_cast<size_t>(door->ref) >= world->refs.size())
+				continue;
+			const Ref& ref = world->refs[door->ref];
+			// coarse sphere test around the door's placement before touching its compact vertices
+			auto nearSphere = [&](const float pos[3], float radius) {
+				if (!(radius > 0.0f))
+					return false;
+				const float dx = ref.pos[0] - pos[0], dy = ref.pos[1] - pos[1], dz = ref.pos[2] - pos[2];
+				const float reach = radius + 512.0f;
+				return dx * dx + dy * dy + dz * dz <= reach * reach;
+			};
+			if (!nearSphere(s_carriedPos, s_carriedRadius)
+				&& !(s_dynPrevValid && nearSphere(s_dynPrevPos, s_dynPrevRadius)))
+				continue;
+			float transform[12];
+			doorTransform(ref, transform);
+			for (size_t i = 0; i < dc.batches.size() && i < door->batches.size(); ++i)
+			{
+				CachedBatch& ce = dc.batches[i];
+				const CellBatch& batch = door->batches[i];
+				if (!ce.verts || ce.vertexOffset == 0 || !batch.verts || batch.stride != CELL_VERTEX_SIZE_PACKED
+					|| batch.numVerts == 0)
+					continue;
+				CompactVertex* cv = reinterpret_cast<CompactVertex*>(s_frameGeometry + ce.vertexOffset);
+				const unsigned char* src = static_cast<const unsigned char*>(batch.verts);
+				const bool haveNow = current;
+				const float nowR2 = s_carriedRadius * s_carriedRadius;
+				const float prevR2 = s_dynPrevRadius * s_dynPrevRadius;
+				bool touched = false, changed = false;
+				for (u32 v = 0; v < batch.numVerts; ++v)
+				{
+					const unsigned char* p = src + static_cast<size_t>(v) * batch.stride;
+					std::int16_t pos[4] = {};
+					std::memcpy(pos, p, sizeof(pos));
+					const float local[3] = {
+						batch.posOffset[0] + pos[0] * batch.posScale[0],
+						batch.posOffset[1] + pos[1] * batch.posScale[1],
+						batch.posOffset[2] + pos[2] * batch.posScale[2]
+					};
+					float worldPos[3];
+					transformPoint(transform, local, worldPos);
+					bool inside = false;
+					if (haveNow)
+					{
+						const float dx = worldPos[0] - s_carriedPos[0], dy = worldPos[1] - s_carriedPos[1];
+						const float dz = worldPos[2] - s_carriedPos[2];
+						inside = dx * dx + dy * dy + dz * dz < nowR2;
+					}
+					if (!inside && s_dynPrevValid && s_dynPrevRadius > 0.0f)
+					{
+						const float dx = worldPos[0] - s_dynPrevPos[0], dy = worldPos[1] - s_dynPrevPos[1];
+						const float dz = worldPos[2] - s_dynPrevPos[2];
+						inside = dx * dx + dy * dy + dz * dz < prevR2;
+					}
+					if (!inside)
+						continue;
+					unsigned char rgba[4];
+					std::memcpy(rgba, p + 12, 4);
+					const float lampBrightness = pos[3] * (1.0f / 16383.0f);
+					shadeColor(batch, rgba, lampBrightness, dc.interiorFloor, s_landNow);
+					addCarriedLight(rgba, worldPos[0], worldPos[1], worldPos[2]);
+					const u16 packed = packColor4444(rgba);
+					if (cv[v].color != packed)
+					{
+						cv[v].color = packed;
+						changed = true;
+					}
+					touched = true;
+				}
+				if (touched)
+				{
+					++touchedBatches;
+					++touchedDoorBatches;
+				}
+				if (changed)
+					platformWritebackDataCache(cv, static_cast<size_t>(batch.numVerts) * sizeof(CompactVertex));
+			}
+		}
+#if defined(MWPSP_PROFILE)
+	static int loggedDoorBatches = -1;
+	if (touchedDoorBatches != loggedDoorBatches)
+	{
+		loggedDoorBatches = touchedDoorBatches;
+		if (touchedDoorBatches)
+			logf("light: relit %d cached door batches", touchedDoorBatches);
+	}
+#endif
 	return touchedBatches;
 }
 }
@@ -4313,7 +4408,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	int litBatches = 0;
 	if (cacheRebuilt || lightMoved)
 	{
-		litBatches = applyCarriedLightToCache();
+		litBatches = applyCarriedLightToCache(world);
 #if defined(MWPSP_PROFILE)
 		static bool loggedCarried;
 		if (carriedActive && !loggedCarried)

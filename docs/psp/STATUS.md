@@ -98,7 +98,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (magnitude 100) adds a real active effect: midnight Clear logs `force-nighteye magnitude 100`,
   `light: Night Eye ambient add 0.70`, `light: actors relit 312 meshes, 39174 verts`, 480 KB free, 60 fps
   (`/tmp/nighteye.png`). Door/shared-model carried-light relighting, dressed-piece and first-person held-torch tints,
-  per-pixel torch falloff and hardware cost measurement remain open; see P0-C.
+  per-pixel torch falloff and hardware cost measurement remain open; see P0-C. Cached swinging-door batches also
+  relight through their composed door transform (`light: relit 1/2/4 cached door batches` walking to the Census office
+  door with the lantern; 60 fps).
 - Enchantment caustic shimmer: 32 converted `art/magicitem/caustNN.ptx` frames load before cell loading (66 KB; log
   `renderer: 32 enchantment shimmer frames`). Enchanted lying refs (`LoadedCell::glowRefs`), actor/player body meshes
   (`ActorMesh::glow`) and the first-person view model draw an additive, decal-depth second pass with vertex colour =
@@ -126,10 +128,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,640,924 bytes, sha256
-  `52d820e960f6fe731e6a633b111c7b21b30a9c4d2cb4d77198fc533bb3d330ce`
-- `EBOOT-profile.PBP`: 2,657,548 bytes, sha256
-  `9289b4e6cba6e4e0accae4c9537bceb30f7589f2e88c5e543ab998738d276523`
+- `EBOOT.PBP`: 2,642,764 bytes, sha256
+  `55f02f9b81946e254de20454399ee387e9b7e44ce26f8ed7ee9f61eb24391fa4`
+- `EBOOT-profile.PBP`: 2,659,644 bytes, sha256
+  `12d789f89b54b0cdb866dc3aa47fb0987df41222c5eccaac63657ef4179fd9f0`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
