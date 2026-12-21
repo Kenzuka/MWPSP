@@ -260,6 +260,25 @@ void uiRect(float x, float y, float w, float h, unsigned int color)
 	sceGuDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, 6, nullptr, v);
 }
 
+// Focused list/row selection: the port's dark gold fill with a thin bevel (bright top/left, dark bottom/right)
+// so selected service/journal/options rows match the original button bevels without a 9-slice frame on short rows.
+void pspFocusRect(float x, float y, float w, float h)
+{
+	if (w <= 0.0f || h <= 0.0f)
+		return;
+	uiRect(x, y, w, h, GU_RGBA(77, 59, 34, 255));
+	if (h >= 3.0f)
+	{
+		uiRect(x, y, w, 1.0f, GU_RGBA(185, 143, 78, 255));
+		uiRect(x, y + h - 1.0f, w, 1.0f, GU_RGBA(45, 35, 24, 255));
+	}
+	if (w >= 3.0f)
+	{
+		uiRect(x, y, 1.0f, h, GU_RGBA(239, 211, 157, 160));
+		uiRect(x + w - 1.0f, y, 1.0f, h, GU_RGBA(45, 35, 24, 255));
+	}
+}
+
 const unsigned char* uiGlyph(char c)
 {
 	static const unsigned char glyphs[26][5] = {
@@ -1911,7 +1930,7 @@ void pspDrawConfirm()
 	{
 		const float x = 140.0f + i * 110.0f;
 		if (i == s_confirmFocus)
-			uiRect(x - 6.0f, 130.0f, 80.0f, 24.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(x - 6.0f, 130.0f, 80.0f, 24.0f);
 		uiText(choices[i], x + 16.0f, 136.0f, GU_RGBA(255, 242, 211, 255));
 	}
 	uiHintScaled("CROSS OK   CIRCLE BACK", 140.0f, 178.0f, 0.68f, GU_RGBA(205, 184, 145, 255));
@@ -2056,7 +2075,7 @@ void drawPspOptions()
 	{
 		const float x = 78.0f + tab * 112.0f;
 		if (tab == s_optionsTab)
-			uiRect(x - 4.0f, 68.0f, 98.0f, 22.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(x - 4.0f, 68.0f, 98.0f, 22.0f);
 		uiText(tabs[tab], x, 72.0f, tab == s_optionsTab
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 	}
@@ -2064,7 +2083,7 @@ void drawPspOptions()
 	{
 		const float y = 104.0f + row * 24.0f;
 		if (row == s_optionsFocus)
-			uiRect(72.0f, y - 3.0f, 336.0f, 22.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(72.0f, y - 3.0f, 336.0f, 22.0f);
 		uiText(labels[s_optionsTab][row], 82.0f, y, row == s_optionsFocus
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 		bool numeric = false, toggle = false;
@@ -2217,7 +2236,7 @@ void drawPspArrest()
 		const int choice = canPay ? i : i + 1;
 		const float y = 145.0f + i * 22.0f;
 		if (i == s_arrestFocus)
-			uiRect(62.0f, y - 3.0f, 356.0f, 18.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(62.0f, y - 3.0f, 356.0f, 18.0f);
 		if (choice == 0)
 		{
 			char fine[40];
@@ -2295,7 +2314,7 @@ void drawPspDeath()
 		const char* label = choice == 0 ? "LOAD LAST SAVE" : choice == 1 ? "CHOOSE A SAVE" : "NEW GAME";
 		const float y = 139.0f + i * 26.0f;
 		if (i == s_deathFocus)
-			uiRect(64.0f, y - 3.0f, 352.0f, 20.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(64.0f, y - 3.0f, 352.0f, 20.0f);
 		uiText(label, 76.0f, y, i == s_deathFocus
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 	}
@@ -2453,7 +2472,7 @@ void drawPspStats()
 				: std::max(0, std::min(99, static_cast<int>(100.0f * stats.skillProgress[i] / need)));
 			const float y = 77.0f + (i - first) * 17.0f;
 			if (i == s_statsSkillFocus)
-				uiRect(48.0f, y - 2.0f, 384.0f, 16.0f, GU_RGBA(77, 59, 34, 255));
+				pspFocusRect(48.0f, y - 2.0f, 384.0f, 16.0f);
 			pspDrawStatIcon(8 + i, pspSkillIconKey(i), 54.0f, y - 1.0f, 14.0f);
 			std::snprintf(line, sizeof(line), "%-17.17s %3d %2d%%", skillName(s_session.w, i).c_str(),
 				stats.skills[i], progress);
@@ -2495,7 +2514,7 @@ void drawPspMagic()
 		{
 			const float y = 61.0f + (i - first) * 17.0f;
 			if (i == s_magicFocus)
-				uiRect(48.0f, y - 2.0f, 384.0f, 17.0f, GU_RGBA(77, 59, 34, 255));
+				pspFocusRect(48.0f, y - 2.0f, 384.0f, 17.0f);
 			const std::string& id = choices[i];
 			const bool item = id.compare(0, 5, "item:") == 0;
 			const std::string key = item ? id.substr(5) : id;
@@ -3099,7 +3118,7 @@ void drawPspLevelUp()
 		const bool selected = std::find(s_session.levelPicks.begin(), s_session.levelPicks.end(), i) != s_session.levelPicks.end();
 		const bool can = s_session.w.stats.attributes[i] < 100;
 		if (i == s_session.levelCursor)
-			uiRect(x - 4.0f, y - 3.0f, 168.0f, 24.0f, GU_RGBA(77,59,34,255));
+			pspFocusRect(x - 4.0f, y - 3.0f, 168.0f, 24.0f);
 		else if (selected)
 			uiRect(x - 4.0f, y - 3.0f, 168.0f, 24.0f, GU_RGBA(54,43,29,235));
 		pspFrame("menu_button_frame", x - 4.0f, y - 3.0f, 168.0f, 24.0f);
@@ -3573,7 +3592,7 @@ void drawPspRace(Session& session)
 	{
 		const float y = 42.0f + (i - first) * 22.0f;
 		if (i == s_chargenFocus)
-			uiRect(10.0f, y - 3.0f, listW - 12.0f, 19.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(10.0f, y - 3.0f, listW - 12.0f, 19.0f);
 		uiText(rows[i].c_str(), 14.0f, y, i == s_chargenFocus ? selectedColor : labelColor);
 	}
 	sceGuScissor(0, 0, 480, 272);
@@ -3980,7 +3999,7 @@ void drawPspClassCreate(Session& session)
 		{
 			const float y = 76.0f + (i - first) * 18.5f;
 			if (i == s_classOption)
-				uiRect(40.0f, y - 2.0f, 400.0f, 17.0f, GU_RGBA(77,59,34,255));
+				pspFocusRect(40.0f, y - 2.0f, 400.0f, 17.0f);
 			const bool attribute = s_classPicking == PSP_CF_ATTR0 || s_classPicking == PSP_CF_ATTR1;
 			const bool skill = s_classPicking >= PSP_CF_MAJOR0 && s_classPicking < PSP_CF_DESC;
 			if (attribute)
@@ -4028,7 +4047,7 @@ void drawPspClassCreate(Session& session)
 				pspDrawStatIcon(8 + skill, pspSkillIconKey(skill), x - 16.0f, y - 1.0f, 14.0f);
 			}
 			if (field == s_classField)
-				uiRect(x - 5.0f, y - 2.0f, field == PSP_CF_DESC ? 210.0f : field >= PSP_CF_BACK ? 86.0f : 202.0f, 14.0f, GU_RGBA(77,59,34,255));
+				pspFocusRect(x - 5.0f, y - 2.0f, field == PSP_CF_DESC ? 210.0f : field >= PSP_CF_BACK ? 86.0f : 202.0f, 14.0f);
 			std::string value;
 			if (field == PSP_CF_NAME) value = c.name;
 			else if (field == PSP_CF_SPEC) value = specName(session.w, c.specialization);
@@ -4357,7 +4376,7 @@ void drawPspBarter(Session& session)
 		const PspBarterItem& item = items[i];
 		const int y = 68 + (i - s_barterScroll) * 17;
 		if (i == s_barterFocus)
-			uiRect(40.0f, y - 2.0f, 400.0f, 16.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(40.0f, y - 2.0f, 400.0f, 16.0f);
 		const Object* object = session.w.game.object(item.id);
 		std::string label = object ? object->name.str() : item.id;
 		label += " x" + std::to_string(std::max(0, item.count - item.dealt));
@@ -4522,7 +4541,7 @@ void drawPspDialogue(Session& session)
 	{
 		const float y = 46.0f + (i - first) * 16.0f;
 		if (i == s_dialogueFocus)
-			uiRect(334.0f, y - 2.0f, 142.0f, 15.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(334.0f, y - 2.0f, 142.0f, 15.0f);
 		const bool service = i < serviceCount;
 		uiTextScaled(rows[i].c_str(), 338.0f, y, 0.6f, i == s_dialogueFocus
 			? GU_RGBA(255, 242, 211, 255)
@@ -4573,7 +4592,7 @@ void drawPspTravel(Session& session)
 	{
 		const float y = 69.0f + (i - s_travelScroll) * 24.0f;
 		if (i == s_travelFocus)
-			uiRect(42.0f, y - 3.0f, 396.0f, 21.0f, GU_RGBA(77,59,34,255));
+			pspFocusRect(42.0f, y - 3.0f, 396.0f, 21.0f);
 		std::string label = session.w.game.cellLabel(definition.travel[i].cell);
 		label += "   " + std::to_string(session.travelPrice(ref, definition.travel[i])) + "G";
 		if (label.size() > 40) label.resize(40);
@@ -4605,7 +4624,7 @@ void drawPspPersuade(Session& session)
 		const int y = 66 + i * 22;
 		const bool affordable = costs[i] <= gold;
 		if (i == s_persuadeFocus)
-			uiRect(40.0f, y - 2.0f, 400.0f, 20.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(40.0f, y - 2.0f, 400.0f, 20.0f);
 		const std::string label = session.w.game.gmst(gmst[i], fallback[i]);
 		uiText(label.c_str(), 48.0f, y, !affordable ? GU_RGBA(112, 100, 82, 255)
 			: i == s_persuadeFocus ? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
@@ -4641,7 +4660,7 @@ void drawPspSpellShop(Session& session)
 			continue;
 		const SpellDef& spell = session.w.game.spells.at(spells[i]);
 		if (i == s_spellShopFocus)
-			uiRect(40.0f, y - 2.0f, 400.0f, 16.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(40.0f, y - 2.0f, 400.0f, 16.0f);
 		std::string name = spell.name;
 		if (name.size() > 39)
 			name.resize(39);
@@ -4681,7 +4700,7 @@ void drawPspTraining(Session& session)
 	{
 		const int y = 81 + i * 31;
 		if (i == s_trainingFocus)
-			uiRect(40.0f, y - 3.0f, 400.0f, 24.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(40.0f, y - 3.0f, 400.0f, 24.0f);
 		if (best[i] < 0 || best[i] >= 27)
 		{
 			uiText("NO TRAINING AVAILABLE", 48.0f, y, GU_RGBA(205, 184, 145, 255));
@@ -4744,7 +4763,7 @@ void drawPspRepair(Session& session)
 		const Object* object = session.w.game.object(item.id);
 		const int y = 62 + row * 19;
 		if (index == s_repairFocus)
-			uiRect(40.0f, y - 2.0f, 400.0f, 18.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(40.0f, y - 2.0f, 400.0f, 18.0f);
 		std::string label = object->name;
 		if (label.size() > 25) label.resize(25);
 		label += "  " + std::to_string(session.itemCondition(item)) + "/" + std::to_string(object->health);
@@ -4824,7 +4843,7 @@ void drawPspEnchant(Session& session)
 	uiText(gold, 366.0f, 27.0f, GU_RGBA(205, 184, 145, 255));
 	auto row = [&](int focus, int y, const std::string& label, const std::string& value) {
 		if (s_enchantFocus == focus)
-			uiRect(31.0f, static_cast<float>(y - 2), 410.0f, 15.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(31.0f, static_cast<float>(y - 2), 410.0f, 15.0f);
 		uiText(label.c_str(), 38.0f, static_cast<float>(y), GU_RGBA(158, 143, 119, 255));
 		uiText(value.c_str(), 132.0f, static_cast<float>(y), s_enchantFocus == focus
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
@@ -4841,7 +4860,7 @@ void drawPspEnchant(Session& session)
 		const int index = s_enchantCatalogFocus + i;
 		const int y = 100 + i * 13;
 		if (s_enchantFocus == 3 && i == 0)
-			uiRect(34.0f, static_cast<float>(y - 2), 188.0f, 14.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(34.0f, static_cast<float>(y - 2), 188.0f, 14.0f);
 		std::string label = session.effectLabel(known[index].effect, -1, -1);
 		if (label.size() > 25) label.resize(25);
 		uiText(label.c_str(), 40.0f, static_cast<float>(y), s_enchantFocus == 3 && i == 0
@@ -4854,7 +4873,7 @@ void drawPspEnchant(Session& session)
 		static const char* const ranges[] = { "Self", "Touch", "Target" };
 		const int y = 100 + i * 13;
 		if (s_enchantFocus == 4 && i == s_enchantEffectFocus)
-			uiRect(244.0f, static_cast<float>(y - 2), 198.0f, 14.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(244.0f, static_cast<float>(y - 2), 198.0f, 14.0f);
 		std::string label = session.effectLabel(effect.effect, effect.skill, effect.attribute);
 		if (!(session.effectFlags(effect.effect) & 0x8))
 			label += " " + std::to_string(effect.min) + "-" + std::to_string(effect.max);
@@ -4898,7 +4917,7 @@ void drawPspEnchant(Session& session)
 			const int x = 90 + (i % 2) * 160;
 			const int y = 89 + (i / 2) * 27;
 			if (index == s_enchantPickerFocus)
-				uiRect(static_cast<float>(x - 3), static_cast<float>(y - 2), 145.0f, 20.0f, GU_RGBA(77, 59, 34, 255));
+				pspFocusRect(static_cast<float>(x - 3), static_cast<float>(y - 2), 145.0f, 20.0f);
 			uiText(label.c_str(), static_cast<float>(x), static_cast<float>(y), GU_RGBA(230, 215, 187, 255));
 		}
 		uiText("UP/DOWN CHOOSE  CROSS CONFIRM  CIRCLE CANCEL", 92.0f, 199.0f, GU_RGBA(205, 184, 145, 255));
@@ -4937,7 +4956,7 @@ void drawPspSpellmake(Session& session)
 		const int index = s_enchantCatalogFocus + i;
 		const int y = 64 + i * 14;
 		if (s_enchantFocus == 0 && i == 0)
-			uiRect(34.0f, static_cast<float>(y - 2), 188.0f, 14.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(34.0f, static_cast<float>(y - 2), 188.0f, 14.0f);
 		std::string label = session.effectLabel(known[index].effect, -1, -1);
 		if (label.size() > 25) label.resize(25);
 		uiText(label.c_str(), 40.0f, static_cast<float>(y), s_enchantFocus == 0 && i == 0
@@ -4948,7 +4967,7 @@ void drawPspSpellmake(Session& session)
 		const SpellEffect& effect = session.makeEffects[i];
 		const int y = 64 + i * 14;
 		if (s_enchantFocus == 1 && i == s_enchantEffectFocus)
-			uiRect(244.0f, static_cast<float>(y - 2), 198.0f, 14.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(244.0f, static_cast<float>(y - 2), 198.0f, 14.0f);
 		std::string label = session.effectLabel(effect.effect, effect.skill, effect.attribute);
 		if (!(session.effectFlags(effect.effect) & 0x8))
 			label += " " + std::to_string(effect.min) + "-" + std::to_string(effect.max);
@@ -4985,7 +5004,7 @@ void drawPspSpellmake(Session& session)
 			const int x = 90 + (i % 2) * 160;
 			const int y = 89 + (i / 2) * 27;
 			if (index == s_enchantPickerFocus)
-				uiRect(static_cast<float>(x - 3), static_cast<float>(y - 2), 145.0f, 20.0f, GU_RGBA(77, 59, 34, 255));
+				pspFocusRect(static_cast<float>(x - 3), static_cast<float>(y - 2), 145.0f, 20.0f);
 			uiText(label.c_str(), static_cast<float>(x), static_cast<float>(y), GU_RGBA(230, 215, 187, 255));
 		}
 		uiText("UP/DOWN CHOOSE  CROSS CONFIRM  CIRCLE CANCEL", 92.0f, 199.0f, GU_RGBA(205, 184, 145, 255));
@@ -5067,7 +5086,7 @@ void drawPspContainer(Session& session)
 			amount = stockCount(item.first);
 		}
 		if (row == s_containerFocus)
-			uiRect(40.0f, y - 2.0f, 400.0f, 15.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(40.0f, y - 2.0f, 400.0f, 15.0f);
 		std::string label = object ? object->name.str() : "Unknown item";
 		if (amount > 1)
 			label += " x" + std::to_string(amount);
@@ -5114,7 +5133,7 @@ void drawPspInventory(Session& session)
 		if (label.size() > 10)
 			label.resize(10);
 		if (t == tab)
-			uiRect(tx - 4.0f, 49.0f, 74.0f, 17.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(tx - 4.0f, 49.0f, 74.0f, 17.0f);
 		uiText(label.c_str(), tx, 52.0f, t == tab ? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 	}
 	// Gold and the encumbrance load, right-aligned as in the original's header.
@@ -5269,7 +5288,7 @@ void drawPspAlchemy(Session& session)
 		if (label.size() > 31) label.resize(31);
 		const int y = 72 + (row - first) * 17;
 		if (row == s_alchemyFocus && s_alchemyPane == 0)
-			uiRect(40.0f, y - 2.0f, 203.0f, 16.0f, GU_RGBA(77,59,34,255));
+			pspFocusRect(40.0f, y - 2.0f, 203.0f, 16.0f);
 		uiText(label.c_str(), 47.0f, y, row == s_alchemyFocus && s_alchemyPane == 0
 			? GU_RGBA(255,242,211,255) : GU_RGBA(205,184,145,255));
 	}
@@ -5284,7 +5303,7 @@ void drawPspAlchemy(Session& session)
 		if (label.size() > 25) label.resize(25);
 		const int y = 91 + static_cast<int>(i) * 18;
 		if (s_alchemyPane == 1 && static_cast<int>(i) == s_alchemyFocus)
-			uiRect(252.0f, y - 2.0f, 184.0f, 17.0f, GU_RGBA(77,59,34,255));
+			pspFocusRect(252.0f, y - 2.0f, 184.0f, 17.0f);
 		uiText(label.c_str(), 260.0f, y, s_alchemyPane == 1 && static_cast<int>(i) == s_alchemyFocus
 			? GU_RGBA(255,242,211,255) : GU_RGBA(205,184,145,255));
 	}
@@ -5353,7 +5372,7 @@ void drawPspRecharge(Session& session)
 		const int maxCharge = enchantment ? enchantment->charge : 0;
 		const int y = 78 + row * 18;
 		if (index == s_rechargeFocus)
-			uiRect(40.0f, static_cast<float>(y - 2), 400.0f, 17.0f, GU_RGBA(77, 59, 34, 255));
+			pspFocusRect(40.0f, static_cast<float>(y - 2), 400.0f, 17.0f);
 		std::string label = object ? object->name.str() : item.id;
 		if (label.size() > 30) label.resize(30);
 		uiText(label.c_str(), 48.0f, static_cast<float>(y), index == s_rechargeFocus
@@ -6094,7 +6113,7 @@ void drawPspJournal(Session& session)
 		{
 			const float y = 62.0f + (i - s_journalListScroll) * 17.0f;
 			if (i == s_journalFocus)
-				uiRect(40.0f, y - 2.0f, 400.0f, 16.0f, GU_RGBA(77,59,34,255));
+				pspFocusRect(40.0f, y - 2.0f, 400.0f, 16.0f);
 			std::string title = topicNames[i];
 			if (title.size() > 45) title.resize(45);
 			uiText(title.c_str(), 48.0f, y, i == s_journalFocus

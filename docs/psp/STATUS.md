@@ -161,6 +161,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Focused-row bevels: `pspFocusRect` replaces flat `77,59,34` selection fills across service screens, lists,
+  journal, inventory tabs and options with a thin gold bevel (bright top/left, dark bottom/right). PPSSPP runner forced
+  Inventory: `force-screen inventory`, frames rendering, `psp_runner: PASS`; no allocation failures.
 - Load timing baseline: profile builds log `loading: <start|restart|travel> finished in N ms (cell ...)` around
   `pspCellRuntimeBeginLoad`. PPSSPP runner `force-door=chargen door exit` (Census office → Seyda Neen):
   `loading: travel finished in 1929.4 ms (cell Seyda Neen)`, 60 fps after load; P2-A remains PARTIAL pending a
@@ -253,10 +256,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,679,788 bytes, sha256
-  `748d6063fec0298b27fe40b7f79d6a7fcefd97c90f5b871eba779a177cf69e76`
-- `EBOOT-profile.PBP`: 2,699,676 bytes, sha256
-  `87eb8acbf8f190a125d3b23ee550641f54adcdae452c361f612be277ed50367a`
+- `EBOOT.PBP`: 2,679,900 bytes, sha256
+  `2238ebe911b7c9588d52e6c4515ed6816fad405ceb6148b8f390c6b4631b5630`
+- `EBOOT-profile.PBP`: 2,699,804 bytes, sha256
+  `3eeb9448298a4a86006d36e7eb5b7fbf6ee12cc52f9d924e2adf47bd74717380`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
