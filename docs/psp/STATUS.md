@@ -1,4 +1,34 @@
-## 2026-12-21 faster texture loading (tex.pak) + audio-pending merge (PPSSPP verified; hardware pending)
+## 2026-12-21 content check: default 167-cell level package (PPSSPP verified)
+
+- Converted the documented default level with the current PSP profile (`MW3DS_PROFILE=psp MW3DS_OUT=out/world`,
+  max-tex 128, local original data, converter venv `/tmp/mwpsp-venv`) and added `tex.pak` (2,619 textures, 29,500,576
+  bytes, sha256 `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`; superset of the quick package).
+  Package size 616 MiB (cells 70 MiB, tex 36 MiB, tex.pak 29 MiB, snd 341 MiB, music 102 MiB, etc.).
+- **Contents converted:** 167 cells (63 interiors, 104 exteriors), **3,545 objects**, **274 NPCs/creatures**,
+  **632 scripts**, **581 dialogue topics / 7,544 responses**, **307 journal entries**, 4,029 voices; includes all
+  Seyda Neen and Balmora interiors, Arkngthand (6 halls including Weepingbell), Andrano Ancestral Tomb and the
+  `katana_goldbrand_unique` quest reward. This matches the default level's intended scope: opening + first main-quest
+  orders. **It is not the full 2,538-cell / 11,927-object / 2,675-NPC island**; full-world `--world` is not loaded by
+  the current heap model (default package already uses ~16 MiB of the ~18 MiB user heap after an exterior load).
+- **PPSSPP L3 checks (current EBOOT + tex.pak):**
+  - Seyda Neen exterior: both `ext_m2_m9` (233/233 textures, 0 missing/0 deferred) and `ext_m2_m10` (97/97); 60 fps
+    emulator standing.
+  - `balmora__caius_cosades__house`: 0 missing/0 deferred, 1 actor, 83 batches/10,284 tris, entered cleanly.
+  - `arkngthand__weepingbell_hall`: 0 missing/0 deferred, 3 actors, 84 batches/52,315 tris, 6 doors, entered cleanly.
+  - Package-only `tex.pak` test (no `tex/` files) loaded both Seyda Neen cells 0 missing/0 deferred; no-pack fallback
+    also loads cleanly. Synthetic short music tracks loop continuously with 0 underruns.
+- **Staged artifacts in `/tmp/mwpsp-psp-import/` (Memory Stick currently unmounted):**
+  - `EBOOT.PBP` 2,593,888 bytes, sha256 `6adbf1c6b843b4e89d9eacbd365f347279ff1908f9fb66a733e6b7051d6e7934`
+  - `EBOOT-profile.PBP` 2,610,144 bytes, sha256 `efec434cb78245a9f8ae2caa3bd4d6102c2a332686fc63014954670f12d440eb`
+  - `tex.pak` (default-level superset) sha256 `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`; the
+    new default package is at `out/world/` locally. Install EBOOTs + `out/world/*` data when the card is attached.
+- **Remaining (not 100% of Morrowind):** full-world cells/objects/NPCs and quests outside the default level need
+  larger-world conversion + ESM object/NPC streaming; weather precipitation, dynamic sun/moon/star/cloud sky,
+  carried/per-actor dynamic lights, enchantment caustics and Bloodmoon werewolf view are still explicit omissions
+  or unconverted art. UI fidelity polish (save/journal/service window chrome) remains. L4/L5 hardware set aside per
+  instruction; PPSSPP L3 is the current verification level.
+
+r texture loading (tex.pak) + audio-pending merge (PPSSPP verified; hardware pending)
 
 - **Transition latency root-** (hardware log: `travel: Seyda Neen in 18181 ms`): `cellLoadTextures` first called
   `stat()` on every texture for `textureFileBytes` (243+97 metadata lookups) and then opened each PTX file separately

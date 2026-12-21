@@ -1,4 +1,10 @@
 
+## 2026-12-21 default-level content check
+- Built/verified default 167-cell package (`out/world`): 3545 objects, 274 actors, all 632 scripts, 581 dialogue
+  topics/7544 responses, 307 journals; Caius house + Arkngthand + Seyda Neen exterior load 0 missing/0 deferred in
+  PPSSPP; tex.pak superset verified. Full-world `--world` (2538 cells/11927 objects/2675 NPCs) not converted and
+  exceeds current heap without ESM/cell streaming; weather sky/lights/caustics/werewolf remain omissions.
+
 ## 2026-12-21 texture loading pack / audio fix merged
 - DONE (L3 PPSSPP): music reader track-wrap starvation fixed (pumpMusic no longer gated on open fd; short synthetic
   tracks loop with underruns=0). DONE: optional `tex.pak` archive + converter tool + fallback + host test; removes 340

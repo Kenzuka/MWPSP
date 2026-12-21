@@ -76,7 +76,12 @@ A larger level area (the default level: Seyda Neen and Balmora and the land betw
 MW3DS_PROFILE=psp MW3DS_OUT=out/psp-data python3 tools/convert/level.py
 ```
 
-The converter always includes the character-creation ship and the census office. Use `--max-tex 128` (the default);
+The default level contains 167 cells (63 interiors including the Census and Excise Office, the Balmora houses and
+Arkngthand, plus the land corridor to Balmora), 3,545 objects, 274 NPCs/creatures and all 632 scripts / 581 dialogue
+topics (7,544 responses) / 307 journal entries; it covers the opening and the first main-quest orders. The full
+island (`--world`, 2,538 cells, 11,927 objects) is much larger than the current PSP heap can hold and is not a
+working-profile target yet. The converter always includes the character-creation ship and the census office. Use
+`--max-tex 128` (the default);
 raising it costs memory and the cell's textures may then be deferred. PSP world textures are written as 8-bit paletted
 PTX1 (the GE's T8 + CLUT), half the bytes of the 16-bit formats, so a town cell's full texture set fits; a package
 converted before that change can be re-encoded in place with `python3 tools/convert/palettize.py <data folder>`. The
@@ -116,7 +121,8 @@ Verification-only flags (`MWPSP_AUTOINPUT`, `MWPSP_CHARGEN_DONE`, `MWPSP_CAPTURE
 
 1. Copy `build/psp/EBOOT.PBP` to `ms0:/PSP/GAME/MWPSP/EBOOT.PBP`.
 2. Copy the converted package so the manifest sits at `ms0:/PSP/GAME/MWPSP/data/manifest.json` (the folder holds
-   `game.json`, `cells/`, `tex/`, `ui/`, `art/`, `music/`, `snd/`).
+   `game.json`, `cells/`, `tex/` (or optional `tex.pak`), `ui/`, `art/`, `music/`, `snd/`). PSP conversion emits
+   `tex.pak`; copy it beside the manifest for much faster cell loads (the runtime falls back to `tex/` if absent).
 3. Launch MWPSP from the Game menu. The boot log is `ms0:/PSP/GAME/MWPSP/logs/boot.log`.
 
 ### 6. Run in PPSSPP
