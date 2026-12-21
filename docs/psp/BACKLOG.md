@@ -66,10 +66,13 @@ Current native screens exist and are reachable, but several still use port layou
 
 ## P2 — memory, streaming, rendering performance and converter
 
-### P2-A Async cell streaming and transition latency — OPEN
+### P2-A Async cell streaming and transition latency — PARTIAL
 PSP cell loads are synchronous under the splash; default package transitions still read many files and first-visit
-cell geometry/actors load synchronously. Implement a bounded worker/preload path only after measuring current
-`tex.pak` times on target; preserve cancellability, ownership and main-thread GE safety.
+cell geometry/actors load synchronously. Profile builds now log `loading: <start|restart|travel> finished in N ms
+(cell ...)` around `pspCellRuntimeBeginLoad`. Baseline in PPSSPP (not hardware): Census and Excise Office →
+Seyda Neen door travel `loading: travel finished in 1929.4 ms (cell Seyda Neen)`, 60 fps after load. Implement a
+bounded worker/preload path after measuring current `tex.pak` times on target; preserve cancellability, ownership and
+main-thread GE safety.
 - **Acceptance:** transition latency measured before/after; no unbounded queue or memory growth; A→B→A reclamation.
 
 ### P2-B Object/shared-placement budget — PARTIAL

@@ -7475,12 +7475,21 @@ extern "C" void pspCellRuntimeBeginLoad(void)
 	s_pendingLoad = PSP_LOAD_NONE;
 	s_pendingLoadPath.clear();
 	pspFreeLoadingSplash();
+#if defined(MWPSP_PROFILE)
+	const uint32_t loadStart = sceKernelGetSystemTimeLow();
+#endif
 	if (load == PSP_LOAD_START)
 		pspStartGame(path.empty() ? nullptr : path.c_str());
 	else if (load == PSP_LOAD_RESTART)
 		restartSessionFromSave(path);
 	else if (load == PSP_LOAD_TRAVEL)
 		s_session.finishTravel();
+#if defined(MWPSP_PROFILE)
+	if (s_loaded && s_session.w.current >= 0 && static_cast<size_t>(s_session.w.current) < s_session.w.cells.size())
+		logf("loading: %s finished in %.1f ms (cell %s)",
+			load == PSP_LOAD_START ? "start" : load == PSP_LOAD_RESTART ? "restart" : "travel",
+			(double)(sceKernelGetSystemTimeLow() - loadStart) / 1000.0, s_session.w.cellName().c_str());
+#endif
 }
 
 // OpenMW focuses Load at the title when there is a save, New otherwise.

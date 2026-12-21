@@ -161,6 +161,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Load timing baseline: profile builds log `loading: <start|restart|travel> finished in N ms (cell ...)` around
+  `pspCellRuntimeBeginLoad`. PPSSPP runner `force-door=chargen door exit` (Census office → Seyda Neen):
+  `loading: travel finished in 1929.4 ms (cell Seyda Neen)`, 60 fps after load; P2-A remains PARTIAL pending a
+  bounded async worker and hardware timing.
 - PPSSPP runner tool: `tools/test/psp_runner.py` launches one EBOOT in a private PPSSPP root with read-only data
   symlink, writes `--hook NAME=VALUE` files / `--input`, waits for `--expect` regexes in `boot.log`, captures
   `--log-out`, and stops the emulator. Host tests `psp_runner_test.py` (3 tests) run in CI; verified against the real
@@ -250,9 +254,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
 - `EBOOT.PBP`: 2,679,788 bytes, sha256
-  `df71cdecae40d5eb4ca8e4d79c3a136e17010a026098ccd4b2ec846e114b73a0`
-- `EBOOT-profile.PBP`: 2,699,276 bytes, sha256
-  `1a40d8a86f90298a25997ea6ce171f618e2983ff290cdc88b11a67e5a1b4f230`
+  `748d6063fec0298b27fe40b7f79d6a7fcefd97c90f5b871eba779a177cf69e76`
+- `EBOOT-profile.PBP`: 2,699,676 bytes, sha256
+  `87eb8acbf8f190a125d3b23ee550641f54adcdae452c361f612be277ed50367a`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
