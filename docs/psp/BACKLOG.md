@@ -42,12 +42,15 @@ torch path (OpenMW per-vertex falloff is used on PSP) and hardware cost measurem
 - **Acceptance:** torch/equipped light visibly lights nearby world, actors and doors; Night Eye brightens world and
   actors consistently; PPSSPP capture/logs + profile cost; no release-only hooks.
 
-### P0-E Werewolf view and hand-to-hand icon — OPEN
-3DS has `Session::drawWerewolfView` (`source/mwgui/hud.cpp`) and `werewolf_hand` art. PSP has neither; PSP converter
-does not emit `werewolf_overlay` / `werewolf_hand`.
-- **Work:** convert Bloodmoon art only when the relevant profile/content is requested; draw first-person overlay/claw
-  from converted art when `stats.werewolf`; explicit fallback if art absent.
-- **Acceptance:** werewolf state screenshot in PPSSPP and fallback log without art; no regression for non-werewolf.
+### P0-E Werewolf view and hand-to-hand icon — DONE
+PSP draws the converted `werewolf_overlay` fur edges full-screen in first person (under the HUD/blind fader), the
+`werewolf_hand` claw in the weapon box when unarmed, and widens the world FOV to `firstPerson.werewolfFov` (the shared
+ViewModel already switches to the converted Bloodmoon werewolf first-person skeleton/skin when present); converter
+already gates these HUD assets on `bloodmoon()`. Missing art skips explicitly (`hud: werewolf_overlay art unavailable` /
+`hud: werewolf_hand art unavailable`). PPSSPP with real converter-generated Bloodmoon art (`MW3DS_BLOODMOON=1`):
+`hud: werewolf_overlay 256x256 loaded`, `hud: werewolf_hand 32x32 loaded`, wider FOV + fur/claw visible, 384 KB linear
+free, 56–60 fps (`/tmp/werewolf-view.png`); without art, forced werewolf logged both unavailable messages and ran 60 fps.
+Full Bloodmoon package conversion (first-person werewolf piece/skeleton) was not exercised in this package.
 
 ### P0-G Pickup/platter hardware crash diagnostics — PARTIAL / hardware dependent
 Hardware report: crash picking up Census Office platter. PPSSPP reproduced full pickup/theft/confiscation lifecycle

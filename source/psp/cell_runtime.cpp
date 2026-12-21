@@ -179,6 +179,9 @@ bool s_titleLogoOk;
 PlatformTexture s_hudTarget{}, s_hudBarRed{}, s_hudBarBlue{}, s_hudBarGreen{};
 PlatformTexture s_hudBarTop{}, s_hudBarBottom{}, s_hudBarVert{};
 PlatformTexture s_hudHealth{}, s_hudMagicka{}, s_hudFatigue{}, s_hudSneak{}, s_hudHand{};
+PlatformTexture s_hudWerewolfOverlay{}, s_hudWerewolfHand{};
+bool s_hudWerewolfOverlayTried, s_hudWerewolfOverlayOk;
+bool s_hudWerewolfHandTried, s_hudWerewolfHandOk;
 // The original icons\k attribute and skill pictures, for the stats and class screens (8 + 27).
 PlatformTexture s_statIcons[35]{};
 bool s_statIconTried[35]{}, s_statIconOk[35]{};
@@ -1095,6 +1098,29 @@ bool pspLoadKeyIcon(const char* key, PlatformTexture& texture, bool& tried, bool
 	return ok;
 }
 
+// HUD art entries in game.art.hud (werewolf_overlay / werewolf_hand when a Bloodmoon package provides them).
+bool pspLoadHudArt(World& world, const char* key, PlatformTexture& texture, bool& tried, bool& ok)
+{
+	if (tried)
+		return ok;
+	tried = true;
+	auto it = world.game.art.hud.find(key);
+	if (it == world.game.art.hud.end() || it->second.file.empty())
+	{
+		logf("hud: %s art unavailable", key);
+		return false;
+	}
+	const std::string path = s_dataRoot + "/" + it->second.file;
+	ok = texImportFile(&texture, path.c_str());
+#if defined(MWPSP_PROFILE)
+	if (ok)
+		logf("hud: %s %dx%d loaded", key, it->second.w, it->second.h);
+	else
+		logf("hud: %s art unavailable (load failed)", key);
+#endif
+	return ok;
+}
+
 void pspFreeBookArt()
 {
 	if (s_bookArtOk || s_bookArtTexture.data)
@@ -1141,6 +1167,8 @@ void pspFreeHudTextures()
 	if (s_hudFatigueOk || s_hudFatigue.data) deferredTexDelete(&s_hudFatigue);
 	if (s_hudSneakOk || s_hudSneak.data) deferredTexDelete(&s_hudSneak);
 	if (s_hudHandOk || s_hudHand.data) deferredTexDelete(&s_hudHand);
+	if (s_hudWerewolfOverlayOk || s_hudWerewolfOverlay.data) deferredTexDelete(&s_hudWerewolfOverlay);
+	if (s_hudWerewolfHandOk || s_hudWerewolfHand.data) deferredTexDelete(&s_hudWerewolfHand);
 	for (int i = 0; i < 35; ++i)
 		if (s_statIconOk[i] || s_statIcons[i].data)
 			deferredTexDelete(&s_statIcons[i]);
@@ -1161,6 +1189,8 @@ void pspFreeHudTextures()
 	s_hudBarTopTried = s_hudBarBottomTried = s_hudBarVertTried = false;
 	s_hudHealthTried = s_hudMagickaTried = s_hudFatigueTried = s_hudSneakTried = false;
 	s_hudHandTried = false;
+	s_hudWerewolfOverlayTried = s_hudWerewolfOverlayOk = false;
+	s_hudWerewolfHandTried = s_hudWerewolfHandOk = false;
 	s_hudCompassTried = false;
 }
 
@@ -5800,6 +5830,18 @@ void drawPspHud(World& world)
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
+	// The werewolf's view: the fur at the screen edges over the world, under the HUD and blind fader (OpenMW's
+	// setWerewolfOverlay / Session::drawWerewolfView), only in first person.
+	if (world.stats.werewolf && !s_session.thirdPerson
+		&& pspLoadHudArt(world, "werewolf_overlay", s_hudWerewolfOverlay, s_hudWerewolfOverlayTried,
+			s_hudWerewolfOverlayOk))
+	{
+		UiPiece full = { 0, 0, s_hudWerewolfOverlay.width, s_hudWerewolfOverlay.height };
+		sceGuEnable(GU_BLEND);
+		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+		pspDrawUiPiece(s_hudWerewolfOverlay, full, 0.0f, 0.0f, 480.0f, 272.0f, 0xFFFFFFFFu);
+		sceGuDisable(GU_BLEND);
+	}
 	// Blind: black over the world, under the HUD (OpenMW's black fader; MW3DS draws it at the head of its HUD too).
 	if (const int blind = s_session.blindView())
 	{
@@ -5935,6 +5977,17 @@ void drawPspHud(World& world)
 	hudBox(boxX, boxY, boxW, boxW);
 	if (weapon && weapon->iconIx >= 0)
 		pspDrawItemIcon(weapon->iconIx, boxX + designSize(2.0f), boxY + designSize(2.0f), designSize(32.0f));
+	else if (world.stats.werewolf
+		&& pspLoadHudArt(world, "werewolf_hand", s_hudWerewolfHand, s_hudWerewolfHandTried, s_hudWerewolfHandOk))
+	{
+		// A werewolf with no weapon: the original claw icon (Session::hudHandArt / tx_werewolf_hand).
+		UiPiece full = { 0, 0, s_hudWerewolfHand.width, s_hudWerewolfHand.height };
+		sceGuEnable(GU_BLEND);
+		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+		pspDrawUiPiece(s_hudWerewolfHand, full, boxX + designSize(2.0f), boxY + designSize(2.0f),
+			designSize(32.0f), designSize(32.0f), 0xFFFFFFFFu);
+		sceGuDisable(GU_BLEND);
+	}
 	else if (pspLoadKeyIcon("stealth_handtohand", s_hudHand, s_hudHandTried, s_hudHandOk))
 	{
 		UiPiece full = { 0, 0, s_hudHand.width, s_hudHand.height };
@@ -6943,6 +6996,22 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			}
 			else
 				logf("psp runtime: force-light %s unavailable", id);
+		}
+	}
+	// Verification route: host0:/mwpsp-force-werewolf.txt turns the player into a werewolf (or back with "0") so the
+	// werewolf view/claw/HUD path can be captured (AUTOINPUT builds only; never saved/released).
+	static bool forceWerewolfTried = false;
+	if (!forceWerewolfTried)
+	{
+		forceWerewolfTried = true;
+		if (FILE* f = fopen("host0:/mwpsp-force-werewolf.txt", "r"))
+		{
+			int on = 1;
+			if (fscanf(f, "%d", &on) != 1)
+				on = 1;
+			fclose(f);
+			s_session.w.setWerewolf(-1, on != 0);
+			logf("psp runtime: force-werewolf %s", on ? "on" : "off");
 		}
 	}
 	// Verification route: host0:/mwpsp-force-nighteye.txt adds a Night Eye active effect (magnitude 0..100, default
@@ -9407,9 +9476,18 @@ extern "C" int pspCellRuntimeDraw(void)
 	int draws = 0;
 	if (!s_session.wantName)
 	{
+		// Seen through a werewolf's eyes in first person, the world's vertical FOV widens (OpenMW's
+		// General_Werewolf_FOV / engine.cpp g_worldFovY); the first-person arms keep their own FOV.
+		float worldFov = 60.0f;
+		if (world.stats.werewolf && !s_session.thirdPerson && !s_session.previewFace)
+		{
+			const float wolfFov = world.game.firstPerson.werewolfFov;
+			if (wolfFov > 1.0f && wolfFov < 179.0f)
+				worldFov = wolfFov;
+		}
 		// (the inherited 5-unit near plane: a larger one clipped walls/clutter the camera can approach and cut
 		// through nearby textures; the PSP depth buffer is 16 bits)
-		draws = pspRenderCellBatches(world.here(), s_camera, 60.0f, 5.0f, 7168.0f, &world, preview, &s_session);
+		draws = pspRenderCellBatches(world.here(), s_camera, worldFov, 5.0f, 7168.0f, &world, preview, &s_session);
 		if (draws >= 0 && !s_session.thirdPerson && !s_session.previewFace)
 		{
 #if MWPSP_NO_VIEWMODEL

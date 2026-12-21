@@ -136,6 +136,14 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   rendered its inline map picture and Close button, 60 fps (`/tmp/book-scroll.png`); a lying `book` picked
   `bk_BriefHistoryEmpire1` and loaded `take_over`, 60 fps. Text pages remain paginated with the original parchment
   frames; scroll continuous scrolling and `_pressed` button states remain minor P1 gaps.
+- Werewolf view (P0-E): in first person `drawPspHud` overlays the converted `werewolf_overlay` fur art full screen
+  under the HUD/blind fader, the weapon box shows `werewolf_hand` when unarmed, and the world render call uses
+  `firstPerson.werewolfFov` (arms keep their own FOV); missing art is logged and skipped. PPSSPP with converter-generated
+  Bloodmoon art (`MW3DS_BLOODMOON=1`): `hud: werewolf_overlay 256x256 loaded`, `hud: werewolf_hand 32x32 loaded`,
+  wider FOV with fur/claw visible, 384 KB linear free, 56–60 fps (`/tmp/werewolf-view.png`); default package forced
+  werewolf logged `hud: werewolf_overlay art unavailable` + `hud: werewolf_hand art unavailable`, 60 fps. Verification
+  hook `mwpsp-force-werewolf.txt` (AUTOINPUT builds only). Full Bloodmoon first-person werewolf piece not converted in
+  the default package.
 - Original window chrome on service/menu panels: `pspDialogPanel()` draws the dark interior inside the converted
   `menu_thick_border` 9-slice (with thin-line fallback) for barter, persuasion, spell shop, training, repair,
   container, inventory, alchemy, recharge and journal. PPSSPP Census office forced Inventory shows the frame loaded,
@@ -146,10 +154,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,648,684 bytes, sha256
-  `6876ab487323a85a7236b57f9dc86540d6b9abc711d937abd7ffa35f3699a99f`
-- `EBOOT-profile.PBP`: 2,666,556 bytes, sha256
-  `d7f35e2ade3a8644f983d18ba3e6edf1b10ba0f37cbc9f577dcb014d72ef3554`
+- `EBOOT.PBP`: 2,650,204 bytes, sha256
+  `b583d2154c59a2a2fda2e160c5e10a078f0e5e6c0dbb55c4fedb678e7c575f43`
+- `EBOOT-profile.PBP`: 2,668,220 bytes, sha256
+  `1552371c64296fdc6d21cb7a3fee9e7129effbfca159965fcb30e555b2644d88`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

@@ -35,7 +35,8 @@ and blind fader are drawn.
 
 Open:
 - No effect hover tooltip; large `menu_compass_large` unused.
-- No werewolf overlay/claw art (tracked P0-E).
+- Werewolf first-person fur overlay, claw hand icon and wider werewolf FOV are wired from converted Bloodmoon HUD art
+  with explicit unavailable-art fallback.
 - Outdoor map fog uses per-cell dimming (matches reference: 32×32 fog grid is interior-only). No fog texture outdoors.
 - Some HUD labels scale to ~0.78–0.8 Magic Cards to fit long cell/target/weapon names; verify against original text.
 
