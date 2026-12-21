@@ -161,6 +161,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Journal parchment entry page: `drawPspJournal` loads the converted `scroll.ptx` art and draws its central unrolled
+  parchment crop behind entry/topic text with dark ink, keeping the Century Gothic Big title; dark-panel/light-text
+  fallback remains when art is absent. PPSSPP forced Journal with the new build: `force-screen journal`, frames
+  rendering, `psp_runner: PASS` (empty office journal does not hit the entry-detail branch).
 - Dialogue parchment page: `drawPspDialogue` loads the converted `scroll.ptx` art (`pspLoadBookArt`) and draws its
   central unrolled parchment crop behind the history text with dark ink, falling back to the dark panel/light text if
   the art is missing. PPSSPP forced dialogue (Ganciele Douar): `dialog: parchment history page (scroll 256x256)`,
@@ -276,10 +280,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,682,236 bytes, sha256
-  `1335b2be874d70230f6358c64c5ab21ebc5c33818f2a2841034047df16218020`
-- `EBOOT-profile.PBP`: 2,702,524 bytes, sha256
-  `3d203853cab7d8e310848fe524e18d810173c4d65bbec809e3818d36dc767824`
+- `EBOOT.PBP`: 2,682,476 bytes, sha256
+  `0343e2b4a68c1bf567be092846f29acd5f7cd6eb82e558b271a894ad4b3c1727`
+- `EBOOT-profile.PBP`: 2,702,972 bytes, sha256
+  `b8785f7995e39310cfff8fbeb2a953631bb1b888ed5ebcec29b4ee3ef94c1af2`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

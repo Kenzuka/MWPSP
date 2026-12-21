@@ -6213,10 +6213,34 @@ void drawPspJournal(Session& session)
 			if (link.size() > 41) link.resize(41);
 			uiText(link.c_str(), 46.0f, 72.0f, GU_RGBA(185,143,78,255));
 		}
+		// The entry/topic text sits on the original scroll parchment page when converted, dark ink on it; the old
+		// dark-panel/light-text layout remains the fallback.
+		bool parchment = false;
+		pspLoadBookArt(session, true);
+		if (s_bookArtOk && s_bookArtTexture.data)
+		{
+			const float pageY = entryLinks.empty() ? 77.0f : 84.0f;
+			sceGuEnable(GU_BLEND);
+			sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+			const UiPiece page = { 24, 32, 208, 132 };
+			pspDrawUiPiece(s_bookArtTexture, page, 38.0f, pageY, 398.0f, 134.0f, 0xFFFFFFFFu);
+			sceGuDisable(GU_BLEND);
+			parchment = true;
+#if defined(MWPSP_PROFILE)
+			static bool loggedJournalParchment;
+			if (!loggedJournalParchment)
+			{
+				logf("journal: parchment entry page (scroll %dx%d)", s_bookArtTexture.width,
+					s_bookArtTexture.height);
+				loggedJournalParchment = true;
+			}
+#endif
+		}
+		const unsigned int journalInk = parchment ? GU_RGBA(38, 27, 16, 255) : GU_RGBA(239, 232, 215, 255);
 		for (int i = s_journalScroll; i < static_cast<int>(s_journalLines.size()) && i < s_journalScroll + 10; ++i)
 		{
 			const float y = (entryLinks.empty() ? 81.0f : 88.0f) + (i - s_journalScroll) * 12.0f;
-			pspGothicTextScaled(s_journalLines[i].c_str(), 46.0f, y, 0.62f, GU_RGBA(239, 232, 215, 255));
+			pspGothicTextScaled(s_journalLines[i].c_str(), 46.0f, y, 0.62f, journalInk);
 		}
 		pspDrawListScrollbar(432.0f, entryLinks.empty() ? 79.0f : 86.0f, 120.0f, s_journalScroll, 10,
 			static_cast<int>(s_journalLines.size()), 6.0f);
