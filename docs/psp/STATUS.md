@@ -17,6 +17,8 @@
   - `arkngthand__weepingbell_hall`: 0 missing/0 deferred, 3 actors, 84 batches/52,315 tris, 6 doors, entered cleanly.
   - Package-only `tex.pak` test (no `tex/` files) loaded both Seyda Neen cells 0 missing/0 deferred; no-pack fallback
     also loads cleanly. Synthetic short music tracks loop continuously with 0 underruns.
+  - `python3 tools/test/psp_render_audit.py --data out/world` (all 167 cell files, textures, UI atlases/icons/fonts):
+    **RENDER AUDIT: NO ISSUES FOUND**.
 - **Staged artifacts in `/tmp/mwpsp-psp-import/` (Memory Stick currently unmounted):**
   - `EBOOT.PBP` 2,593,888 bytes, sha256 `6adbf1c6b843b4e89d9eacbd365f347279ff1908f9fb66a733e6b7051d6e7934`
   - `EBOOT-profile.PBP` 2,610,144 bytes, sha256 `efec434cb78245a9f8ae2caa3bd4d6102c2a332686fc63014954670f12d440eb`
