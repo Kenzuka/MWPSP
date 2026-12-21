@@ -88,9 +88,8 @@ unsigned int s_postedGeneration = 1;
 unsigned int s_takenGeneration = 0;
 volatile bool s_musicThreadRun = false;
 SceUID s_musicThread = -1;
-// The reader opens the next track from inside pumpMusic() when one ends: that path has two more frames than the
-// first open from musicTakeRequest(), and 16 KiB overflowed on hardware at the end of the first track (the thread
-// was killed and the music stream starved for the rest of the run). 32 KiB leaves room for stdio/string work.
+// The reader stack is 32 KiB for the track-wrap open path (the earlier 16 KiB assumption was disproved: the real
+// crossfade bug was the loop gate below requiring an open fd while the last blocks still drained from pending).
 constexpr int kMusicThreadStack = 0x8000;
 
 bool safeSoundName(const std::string& file);
@@ -257,8 +256,11 @@ int musicThread(SceSize, void*)
 	while (s_musicThreadRun)
 	{
 		musicTakeRequest();
-		// (hand the ring block after block while it has room; sleep when it is full or there is nothing to play)
-		if (s_musicFd >= 0 && pumpMusic())
+		// Hand the ring block after block while it has room; sleep when it is full or there is nothing to play.
+		// Do not require an open fd here: at a track's end closeMusicFile() clears it while the last pending blocks
+		// still need submitting, and pumpMusic() opens the next track once pending reaches zero. Gating on fd left the
+		// reader asleep forever with pending=8512, fd=-1 after the first track (the hardware underrun regression).
+		if (pumpMusic())
 			continue;
 		sceKernelDelayThread(4000);
 	}

@@ -1,4 +1,17 @@
-## 2026-12-18 tutorial controller-text alignment (merged to main)
+## 2026-12-21 music track-wrap starvation fix (PPSSPP verified; hardware pending)
+
+- **Root cause found:** `musicThread` only called `pumpMusic()` when `s_musicFd >= 0`; at track end `closeMusicFile()` clears
+  the fd while the last read chunk is still in `s_musicPending`. The gate then skipped `pumpMusic()` forever
+  (`fd=-1 left=0 pending=8512 state=0`), so pending blocks were never submitted and the next track was never opened;
+  the mixer underran repeatedly after the first track ended. The 32 KiB stack was not the cause (comment corrected).
+- **Fix:** call `pumpMusic()` unconditionally each reader iteration; it returns false only when the ring is full or
+  nothing is playable, and opens the next track once pending drains. Verified in PPSSPP with temporary 0.25 s synthetic
+  SND1 track overrides (all `music_explore_*.snd`): tracks looped continuously for 30 s (`music_explore_1..7` opened
+  repeatedly) with `audio: streamed playback underruns=0`; no short-read/missing logs. Hardware L4 pending.
+- Host checks expected unchanged; strict PSP release/profile validation follows. Memory Stick was unmounted during this
+  pass; new EBOOTs remain staged in `/tmp/mwpsp-psp-import/` until it is attached.
+
+ial controller-text alignment (merged to main)
 
 - Replaced the remaining 3DS/PC/Xbox controller instructions shown by Morrowind's script message boxes on PSP
   (`source/mwscript/interpretercontext.cpp`): hatch "A button" → Cross, movement thumbsticks → nub look + L/R walk,

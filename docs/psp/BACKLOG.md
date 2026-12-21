@@ -1,4 +1,8 @@
 
+## 2026-12-21 audio underrun fix
+- DONE (L3 PPSSPP): music reader no longer gates `pumpMusic()` on an open fd; track-end pending blocks drain and the
+  next playlist track opens. Verified with short synthetic tracks looping for 30 s at underruns=0. Hardware L4 pending.
+
 ## 2026-12-18 tutorial text pass
 - DONE: PSP tutorial message substitutions updated to the new nub/L/R/D-pad/Cross/Circle/Square/START mapping; full
   opening/journal/bed/weapon/magic/captain/dagger messages replaced; "UP/DOWN SELECT" action hint fixed.
