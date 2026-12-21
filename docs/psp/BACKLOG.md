@@ -61,7 +61,7 @@ Current native screens exist and are reachable, but several still use port layou
 | Options | `drawPspOptions` | Numeric options now draw sliders and booleans draw checkboxes; full original pages, key rebinding and menu transparency remain; keep settings persistence. |
 | Message/confirm boxes | `drawPspMessage` | Adaptive 3DS-derived layout done: left-aligned word wrap, bottom full-width original-frame buttons when text fits, right-hand button column + proportional scrollbar for long text; confirm boxes use thick frame. Original HUD_Box fill details remain minor styling. |
 | Widgets/fonts | UI | Scrollbars, sliders, checkboxes/dots, spinners, `_pressed`, cursors, map markers; Century Gothic big/Daedric routing. |
-| Tooltips/quick keys | UI | Four HUD quick-key slots left of the minimap now show direction letters and assigned item icons/spell initials (assignment stays SELECT+D-pad); effect/skill tooltips and a dedicated quick-key overview screen remain. |
+| Tooltips/quick keys | UI | Four HUD quick-key slots left of the minimap show direction letters and assigned item icons/spell initials (assignment stays SELECT+D-pad); holding SELECT opens a framed quick-key overview listing each direction's assigned item/spell name. Effect/skill tooltips remain. |
 | Movies/credits | `Session::playMovie` | Converted/decoded Bink frames + sound or explicit unavailable message; title menu video loop and credits. |
 
 ## P2 — memory, streaming, rendering performance and converter

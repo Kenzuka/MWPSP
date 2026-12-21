@@ -161,6 +161,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Quick-key overview: holding SELECT during normal play draws a framed `QUICK KEYS` panel listing UP/RIGHT/DOWN/LEFT
+  with each assigned item or spell name (or `(EMPTY)`), updating live while SELECT+D-pad assigns. PPSSPP scripted
+  inventory assignment then SELECT hold: `hud: quick key overview shown`, 59–60 fps (`/tmp/ui-quick-overview.png`).
 - Dropped/projectile item preload: the two common item meshes (`iron dagger`, `iron arrow`) are loaded once after
   the cell is ready (`viewmodel: preloaded 2 common item pieces (linear free 1168 -> 1104 KB)`), so the first dropped
   item/arrow draw does not read a piece. PPSSPP `force-worlditem`: no first-use `w_iron_dagger_item`/`w_iron_arrow_item`
@@ -209,10 +212,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,670,668 bytes, sha256
-  `e49f611c62c725be846693584c63bc0dc0437c71ac7951840846fdafd4daaa87`
-- `EBOOT-profile.PBP`: 2,689,388 bytes, sha256
-  `973497878e1510fcda08bd89a5234873fc4c61ae08d6ea71a68f8e54b8acbbec`
+- `EBOOT.PBP`: 2,671,676 bytes, sha256
+  `e333869055156da3c29de68d6acf37d55b80fe4965e97cd61c6c2ba375a010a0`
+- `EBOOT-profile.PBP`: 2,690,460 bytes, sha256
+  `9b951774a8a3e69ae9fb0f861d5860a8f8a60af475c6a347ee6b15deaa72d1ea`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

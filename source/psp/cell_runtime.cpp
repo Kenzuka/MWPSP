@@ -60,6 +60,7 @@ Session s_session;
 PspGameplayInputState s_inputState{};
 RenderCamera s_camera{};
 bool s_loaded;
+bool s_quickKeyOverview = false;
 #if defined(MWPSP_AUTOINPUT)
 bool s_forcePlay;
 int s_forceHudTarget = -1;
@@ -2872,6 +2873,58 @@ void drawPspLevelUp()
 	uiTextScaled("OK", 226.0f, 205.0f, 0.8f, GU_RGBA(255,242,211,255));
 	uiHintScaled("CROSS CHOOSE   UP/DOWN MOVE   LEFT/RIGHT COLUMN", 68.0f, 234.0f, 0.55f,
 		GU_RGBA(205,184,145,255));
+	sceGuEnable(GU_DEPTH_TEST);
+}
+
+void drawPspQuickKeyOverview(const World& world)
+{
+	if (!s_quickKeyOverview || s_session.screen != SCR_NONE)
+		return;
+	sceGuDisable(GU_TEXTURE_2D);
+	sceGuDisable(GU_DEPTH_TEST);
+	sceGuDisable(GU_CULL_FACE);
+	uiRect(84.0f, 64.0f, 312.0f, 150.0f, GU_RGBA(18, 15, 12, 242));
+	pspFrame("menu_thick_border", 84.0f, 64.0f, 312.0f, 150.0f);
+	uiTextScaled("QUICK KEYS", 102.0f, 76.0f, 0.72f, GU_RGBA(239, 211, 157, 255));
+	static const char* const dirs[4] = { "UP", "RIGHT", "DOWN", "LEFT" };
+	for (int k = 0; k < 4; ++k)
+	{
+		const float y = 102.0f + k * 24.0f;
+		if (k == 0)
+			uiRect(100.0f, y - 3.0f, 280.0f, 22.0f, GU_RGBA(38, 31, 22, 220));
+		uiTextScaled(dirs[k], 106.0f, y, 0.62f, GU_RGBA(205, 184, 145, 255));
+		const std::string& q = world.stats.quickKeys[k];
+		std::string name;
+		if (!q.empty())
+		{
+			const bool isSpell = q.compare(0, 6, "magic:") == 0 && q.compare(0, 11, "magic:item:") != 0;
+			const std::string id = q.compare(0, 4, "inv:") == 0 ? q.substr(4)
+				: q.compare(0, 11, "magic:item:") == 0 ? q.substr(11)
+				: q.compare(0, 6, "magic:") == 0 ? q.substr(6) : q;
+			if (isSpell)
+			{
+				auto it = world.game.spells.find(id);
+				name = it != world.game.spells.end() ? it->second.name : id;
+			}
+			else if (const Object* object = world.game.object(id))
+				name = object->name.str();
+			else
+				name = id;
+			if (name.size() > 28)
+				name.resize(27), name += '.';
+		}
+		uiTextScaled(name.empty() ? "(EMPTY)" : name.c_str(), 170.0f, y, 0.62f,
+			name.empty() ? GU_RGBA(120, 108, 88, 255) : GU_RGBA(255, 242, 211, 255));
+	}
+	uiHintScaled("SELECT + DPAD ASSIGN   RELEASE TO CLOSE", 102.0f, 193.0f, 0.48f, GU_RGBA(170, 154, 128, 255));
+#if defined(MWPSP_PROFILE)
+	static bool loggedQuickOverview;
+	if (!loggedQuickOverview)
+	{
+		logf("hud: quick key overview shown");
+		loggedQuickOverview = true;
+	}
+#endif
 	sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -7440,6 +7493,8 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		pspUiThemeTick();      // a sub-screen opened this frame gets its textures before the draw
 		return 1;
 	}
+	s_quickKeyOverview = (pad->held & PSP_CTRL_SELECT) != 0 && s_session.screen == SCR_NONE
+		&& s_session.messages.empty() && !s_session.menuOpen() && !s_session.wantName;
 	// Preload the few item meshes that dropped objects and ammo projectiles reach for first, so their first use
 	// does not read a piece during the draw. Bounded: missing ids are skipped and each piece stays in vm.pieces.
 	{
@@ -10194,7 +10249,10 @@ extern "C" int pspCellRuntimeDraw(void)
 		else if (!pspScreenImplemented(s_session.screen))
 			drawPspUnsupportedScreen(s_session.screen);
 		else
+		{
 			drawPspHud(world);
+			drawPspQuickKeyOverview(world);
+		}
 	}
 	return draws;
 }
