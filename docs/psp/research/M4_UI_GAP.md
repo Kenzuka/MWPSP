@@ -56,7 +56,7 @@ Open:
 - **Journal**: entries, filters, search, links, topic index, original thick frame and Century Gothic body text exist;
   original book skin/Daedric routing where appropriate incomplete.
 - **Book/scroll**: pages, inline pictures, original Take/Close/Prev/Next button art and `_pressed` button states on
-  controller press work; scroll's original continuous scrolling remains a minor gap.
+  controller press work; scrolls now scroll continuously line-by-line with a proportional scrollbar.
 - **Services** (barter, container, travel, training, repair, spellmaking, enchanting, recharge, persuasion,
   spell-buying): shared transactions and keyboard/D-pad operation exist; all use the original thick frame; barter,
   container, travel, spell shop, repair, alchemy, recharge and journal lists use the original vertical scrollbar art

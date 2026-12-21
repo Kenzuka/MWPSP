@@ -144,8 +144,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   rendered its inline map picture and Close button, 60 fps (`/tmp/book-scroll.png`); a lying `book` picked
   `bk_BriefHistoryEmpire1` and loaded `take_over`, 60 fps. Book/scroll buttons now switch to the original `_pressed`
   art while the corresponding controller button is held (PPSSPP `bk_abcs` with Circle held loaded
-  `book: button close_pressed 64x32`, 59 fps). Text pages remain paginated with the original parchment frames; scroll
-  continuous scrolling remains a minor P1 gap.
+  `book: button close_pressed 64x32`, 59 fps). Books remain paginated with the original parchment frames; scrolls now
+  scroll continuously line-by-line with a proportional scrollbar (PPSSPP `scroll bk_guide_to_vvardenfell` with Right
+  held: map picture/text scroll smoothly, scrollbar visible, 59–60 fps, `/tmp/ui-scroll-continuous.png`).
 - Werewolf view (P0-E): in first person `drawPspHud` overlays the converted `werewolf_overlay` fur art full screen
   under the HUD/blind fader, the weapon box shows `werewolf_hand` when unarmed, and the world render call uses
   `firstPerson.werewolfFov` (arms keep their own FOV); missing art is logged and skipped. PPSSPP with converter-generated
@@ -201,10 +202,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,666,924 bytes, sha256
-  `4dbd9db5c947811ba2ccf1c7a2ff9feda1e16107a24562df0fa32cc0bc16fdb5`
-- `EBOOT-profile.PBP`: 2,685,308 bytes, sha256
-  `30a55e20d33fc267b93aac5a70379bd73b07424e8dea727011df611e3af4c67e`
+- `EBOOT.PBP`: 2,669,996 bytes, sha256
+  `1c78a8e6f7f85d2670cca763932375f6393922c2fd8ca4cdac2f5359c390f643`
+- `EBOOT-profile.PBP`: 2,688,092 bytes, sha256
+  `d6e30bda63f621cd07783bcb7eed1875d2325244ce37b4f7f93c410132898b47`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

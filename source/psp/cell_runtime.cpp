@@ -150,6 +150,7 @@ std::vector<std::string> s_journalLinksCache;
 std::string s_bookText;
 std::string s_bookKey;
 std::vector<std::string> s_bookPages;
+std::vector<std::string> s_scrollLines;   // scrolls: all wrapped lines (including [[img:...]]), scrolled continuously
 int s_bookPressedButton = -1;      // 0 prev, 1 next, 2 take, 3 close (one frame while the button is pressed)
 std::string s_journalText;
 std::string s_journalTitle;
@@ -5107,8 +5108,10 @@ const Object* pspBookObject(const Session& session)
 int pspBookSpreadCount(const Session& session)
 {
 	const Object* object = pspBookObject(session);
+	if (object && object->scroll)
+		return std::max(1, static_cast<int>(s_scrollLines.size()));
 	const int pages = std::max(1, static_cast<int>(s_bookPages.size()));
-	return object && !object->scroll ? (pages + 1) / 2 : pages;
+	return (pages + 1) / 2;
 }
 
 void pspLoadBookArt(Session& session, bool scroll)
@@ -5278,6 +5281,30 @@ void pspDrawBookPage(Session& session, const std::string& page, float x, float y
 	}
 }
 
+int pspScrollMaxStart(const Session& session, float pageWidth, float pictureHeight, float visibleHeight)
+{
+	float used = 0.0f;
+	int start = 0;
+	for (int i = static_cast<int>(s_scrollLines.size()) - 1; i >= 0; --i)
+	{
+		std::string marker;
+		float cost = 11.5f;
+		if (pspBookMarkerKey(s_scrollLines[i], marker))
+		{
+			const float h = pspBookPictureHeight(session, marker, pageWidth, pictureHeight);
+			cost = h > 0.0f ? h + 2.0f : 0.0f;
+		}
+		if (used + cost > visibleHeight)
+		{
+			start = i + 1;
+			break;
+		}
+		used += cost;
+		start = i;
+	}
+	return s_scrollLines.empty() ? 0 : start;
+}
+
 const PlatformTexture* pspBookButtonTexture(Session& session, const char* key)
 {
 	for (PspBookButtonArt& button : s_bookButtonArt)
@@ -5334,46 +5361,57 @@ void drawPspBook(Session& session)
 		const float pageWidth = scroll ? 270.0f : 152.0f;
 		const float pictureHeight = scroll ? 90.0f : 82.0f;
 		s_bookPages.clear();
+		s_scrollLines.clear();
 		const std::vector<std::string> lines = pspBookLines(s_bookText, lineChars);
-		std::string page;
-		int used = 0;
-		for (const std::string& line : lines)
+		if (scroll)
+			s_scrollLines = lines;
+		else
 		{
-			std::string marker;
-			float cost = 1.0f;
-			if (pspBookMarkerKey(line, marker))
+			std::string page;
+			int used = 0;
+			for (const std::string& line : lines)
 			{
-				const float height = pspBookPictureHeight(session, marker, pageWidth, pictureHeight);
-				if (height <= 0.0f)
-					continue;
-				cost = std::ceil(height / 11.5f) + 1.0f;
-			}
-			if (used > 0 && used + static_cast<int>(cost) > pageLines)
-			{
-				s_bookPages.push_back(page);
-				page.clear();
-				used = 0;
+				std::string marker;
+				float cost = 1.0f;
+				if (pspBookMarkerKey(line, marker))
+				{
+					const float height = pspBookPictureHeight(session, marker, pageWidth, pictureHeight);
+					if (height <= 0.0f)
+						continue;
+					cost = std::ceil(height / 11.5f) + 1.0f;
+				}
+				if (used > 0 && used + static_cast<int>(cost) > pageLines)
+				{
+					s_bookPages.push_back(page);
+					page.clear();
+					used = 0;
+				}
+				if (!page.empty())
+					page.push_back('\n');
+				page += line;
+				used += static_cast<int>(cost);
+				if (used >= pageLines && !page.empty())
+				{
+					s_bookPages.push_back(page);
+					page.clear();
+					used = 0;
+				}
 			}
 			if (!page.empty())
-				page.push_back('\n');
-			page += line;
-			used += static_cast<int>(cost);
-			if (used >= pageLines && !page.empty())
-			{
 				s_bookPages.push_back(page);
-				page.clear();
-				used = 0;
-			}
 		}
-		if (!page.empty())
-			s_bookPages.push_back(page);
 		session.bookSpread = 0;
 	}
-	if (s_bookPages.empty())
+	if (!scroll && s_bookPages.empty())
 		s_bookPages.push_back("");
-	const int pages = static_cast<int>(s_bookPages.size());
+	if (scroll && s_scrollLines.empty())
+		s_scrollLines.push_back("");
+	const int pages = scroll ? static_cast<int>(s_scrollLines.size()) : static_cast<int>(s_bookPages.size());
 	const int spreads = pspBookSpreadCount(session);
 	session.bookSpread = std::max(0, std::min(session.bookSpread, spreads - 1));
+	const int scrollMaxStart = scroll ? pspScrollMaxStart(session, 270.0f, 90.0f, 160.0f) : 0;
+	if (scroll)
+		session.bookSpread = std::max(0, std::min(session.bookSpread, scrollMaxStart));
 	const std::string title = object->name.str();
 	pspLoadBookArt(session, scroll);
 	pspLoadBookFont();
@@ -5417,8 +5455,46 @@ void drawPspBook(Session& session)
 					pictureHeight, 0.62f, ink, true);
 		}
 		else
-			pspDrawBookPage(session, s_bookPages[session.bookSpread], ax + 34.0f, pageY, pageWidth,
-				pictureHeight, 0.62f, ink, true);
+		{
+			// Scrolls scroll line by line continuously (3DS uiTextBoxPictures): draw the lines from the top offset
+			// until the parchment text area is full, then the proportional scrollbar.
+			float lineY = pageY;
+			for (size_t i = static_cast<size_t>(session.bookSpread); i < s_scrollLines.size(); ++i)
+			{
+				const std::string& line = s_scrollLines[i];
+				std::string marker;
+				if (pspBookMarkerKey(line, marker))
+				{
+					ArtRef art{};
+					const PlatformTexture* picture = pspLoadBookPicture(session, marker, art);
+					if (picture && art.w > 0 && art.h > 0)
+					{
+						const float fit = std::min(pageWidth / art.w, pictureHeight / art.h);
+						const float drawW = art.w * fit, drawH = art.h * fit;
+						const float px = ax + 34.0f + (pageWidth - drawW) * 0.5f;
+						sceGuEnable(GU_BLEND);
+						sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+						UiPiece pic = { 0, 0, static_cast<unsigned short>(art.w), static_cast<unsigned short>(art.h) };
+						pspDrawUiPiece(*picture, pic, px, lineY, drawW, drawH, 0xFFFFFFFFu);
+						sceGuDisable(GU_BLEND);
+						lineY += drawH + 2.0f;
+					}
+				}
+				else if (!line.empty())
+				{
+					if (s_bookFontOk && s_bookFontDef && !s_bookFontDef->glyphs.empty())
+						pspThemeTextFont(s_bookFontTexture, s_bookFontDef->glyphs, line.c_str(), ax + 34.0f,
+							lineY, 0.62f, ink);
+					else
+						uiTextScaled(line.c_str(), ax + 34.0f, lineY, 0.62f, ink);
+					lineY += 11.5f;
+				}
+				if (lineY > pageY + 160.0f)
+					break;
+			}
+			pspDrawListScrollbar(ax + aw - 16.0f, pageY, 160.0f, session.bookSpread, 14,
+				static_cast<int>(s_scrollLines.size()), 7.0f);
+		}
 		const bool canTake = session.bookRef >= 0 && session.bookRef < static_cast<int>(session.w.refs.size())
 			&& session.w.refs[session.bookRef].visible();
 		if (twoPage)
@@ -5451,9 +5527,6 @@ void drawPspBook(Session& session)
 		}
 		else
 		{
-			char number[32];
-			std::snprintf(number, sizeof(number), "%d OF %d", session.bookSpread + 1, pages);
-			uiTextScaled(number, ax + 30.0f, ay + ah - 36.0f, 0.55f, ink);
 			const float bw = aw * 0.15f;
 			if (canTake)
 				pspDrawBookButton(session, s_bookPressedButton == 2 ? "take_pressed" : "take_over",
@@ -5469,26 +5542,41 @@ void drawPspBook(Session& session)
 		uiRect(38.0f, 30.0f, 404.0f, 204.0f, GU_RGBA(219, 199, 157, 255));
 		std::string shownTitle = title.size() > 32 ? title.substr(0, 32) : title;
 		uiText(shownTitle.c_str(), 52.0f, 43.0f, GU_RGBA(52, 40, 26, 255));
-		const int pageIndex = scroll ? session.bookSpread : session.bookSpread * 2;
-		const std::string& page = s_bookPages[std::min(pageIndex, pages - 1)];
 		float y = 67.0f;
-		for (size_t i = 0; i < page.size();)
+		if (scroll)
 		{
-			size_t end = page.find('\n', i);
-			if (end == std::string::npos)
-				end = page.size();
-			const std::string rawLine = page.substr(i, end - i);
-			std::string marker;
-			if (!pspBookMarkerKey(rawLine, marker) && !rawLine.empty())
+			for (size_t i = static_cast<size_t>(session.bookSpread); i < s_scrollLines.size() && y < 190.0f; ++i)
 			{
-				char line[64];
-				const size_t length = std::min(sizeof(line) - 1, rawLine.size());
-				std::memcpy(line, rawLine.data(), length);
-				line[length] = '\0';
-				uiText(line, 52.0f, y, GU_RGBA(39, 31, 23, 255));
-				y += 13.0f;
+				std::string marker;
+				if (!pspBookMarkerKey(s_scrollLines[i], marker) && !s_scrollLines[i].empty())
+				{
+					uiText(s_scrollLines[i].c_str(), 52.0f, y, GU_RGBA(39, 31, 23, 255));
+					y += 13.0f;
+				}
 			}
-			i = end + 1;
+		}
+		else
+		{
+			const int pageIndex = session.bookSpread * 2;
+			const std::string& page = s_bookPages[std::min(pageIndex, pages - 1)];
+			for (size_t i = 0; i < page.size();)
+			{
+				size_t end = page.find('\n', i);
+				if (end == std::string::npos)
+					end = page.size();
+				const std::string rawLine = page.substr(i, end - i);
+				std::string marker;
+				if (!pspBookMarkerKey(rawLine, marker) && !rawLine.empty())
+				{
+					char line[64];
+					const size_t length = std::min(sizeof(line) - 1, rawLine.size());
+					std::memcpy(line, rawLine.data(), length);
+					line[length] = '\0';
+					uiText(line, 52.0f, y, GU_RGBA(39, 31, 23, 255));
+					y += 13.0f;
+				}
+				i = end + 1;
+			}
 		}
 		char pageNumber[32];
 		std::snprintf(pageNumber, sizeof(pageNumber), "%d OF %d", session.bookSpread + 1, spreads);
@@ -5790,6 +5878,7 @@ void acceptPspInventoryChoice(Session& session, bool drop, bool enchant = false,
 		s_bookText.clear();
 		s_bookKey.clear();
 		s_bookPages.clear();
+	s_scrollLines.clear();
 		session.openScreen(SCR_BOOK);
 		session.bookFromItems = true;
 		session.playSound(-1, object->scroll ? "scroll" : "Book Open");
@@ -6835,6 +6924,7 @@ bool restartSessionFromSave(const std::string& path)
 	s_bookText.clear();
 	s_bookKey.clear();
 	s_bookPages.clear();
+	s_scrollLines.clear();
 	pspLogf("reload: free before shutdown %lu KB", (unsigned long)(pspHeapFreeBytes() / 1024));
 	s_session.shutdown();
 	pspLogf("reload: free after shutdown %lu KB", (unsigned long)(pspHeapFreeBytes() / 1024));
@@ -7252,6 +7342,7 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 	s_bookText.clear();
 	s_bookKey.clear();
 	s_bookPages.clear();
+	s_scrollLines.clear();
 	s_dataRoot = dataRoot;
 	s_startCell = cellFile;
 	s_nameBuffer.clear();
@@ -7708,6 +7799,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			s_bookText.clear();
 			s_bookKey.clear();
 			s_bookPages.clear();
+	s_scrollLines.clear();
 			s_session.openScreen(SCR_BOOK);
 			logf("force-book: %s ref %d", ref >= 0 ? s_session.w.refs[ref].obj->id.str().c_str() : item.c_str(), ref);
 		}
@@ -9017,6 +9109,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			s_bookText.clear();
 			s_bookKey.clear();
 			s_bookPages.clear();
+	s_scrollLines.clear();
 			pspFreeBookArt();
 			if (returnToInventory)
 				s_session.screen = SCR_INVENTORY;
