@@ -6628,6 +6628,43 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		return 1;
 	}
 #if defined(MWPSP_AUTOINPUT)
+	// Verification route: host0:/mwpsp-force-light.txt equips a light item (default light_com_lantern_01_128) so the
+	// carried-light path can be captured (AUTOINPUT builds only; never saved and never in a release build).
+	static bool forceLightTried = false;
+	if (!forceLightTried)
+	{
+		forceLightTried = true;
+		if (FILE* f = fopen("host0:/mwpsp-force-light.txt", "r"))
+		{
+			char id[64] = {};
+			if (!fgets(id, sizeof(id), f) || !id[0] || id[0] == '\n' || id[0] == '\r')
+				std::snprintf(id, sizeof(id), "light_com_lantern_01_128");
+			size_t len = std::strlen(id);
+			while (len && (id[len - 1] == '\n' || id[len - 1] == '\r' || id[len - 1] == ' '))
+				id[--len] = 0;
+			fclose(f);
+			const Object* object = s_session.w.game.object(std::string(id));
+			if (object && object->recType == REC_LIGH && object->lightRadius > 0)
+			{
+				for (InventoryItem& item : s_session.w.inventory)
+					if (item.equipped)
+					{
+						const Object* worn = s_session.w.game.object(item);
+						if (worn && worn->recType == REC_LIGH)
+							item.equipped = false;
+					}
+				InventoryItem item{};
+				item.id = id;
+				item.count = 1;
+				item.equipped = true;
+				s_session.w.inventory.push_back(item);
+				logf("psp runtime: force-light %s (radius %d, colour %u,%u,%u)", id, object->lightRadius,
+					(unsigned)object->lightColor[0], (unsigned)object->lightColor[1], (unsigned)object->lightColor[2]);
+			}
+			else
+				logf("psp runtime: force-light %s unavailable", id);
+		}
+	}
 	// Verification route: a file in the run root makes the converted test save a finished character (the menus open
 	// and the hands are out), because those saves were made during character generation.
 	static int forcePlay = -1;

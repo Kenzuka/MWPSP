@@ -468,6 +468,13 @@ void buildLightLut()
 
 float s_sideNow[4] = { 0.0f, 0.0f, 0.0f, 0.0f };   // rgb on a wall facing the sun, w +1 east / -1 west
 float s_landNow[3] = { 1.0f, 1.0f, 1.0f };          // daylight land tint (1: no lamps needed)
+float s_ambientAdd = 0.0f;                          // Night Eye (0..1), added to world vertex light
+float s_carriedPos[3] = { 0, 0, 0 }, s_carriedRgb[3] = { 0, 0, 0 }, s_carriedRadius = 0.0f;
+float s_dynPrevPos[3] = { 0, 0, 0 }, s_dynPrevRgb[3] = { 0, 0, 0 }, s_dynPrevRadius = 0.0f;
+bool s_dynPrevValid = false;
+float s_cachedAmbient = -1.0f;
+bool s_noDepthWrite;
+bool s_mapNoFlush;
 
 // The colour pipeline for one vertex (rgba already has its alpha scaled by the draw's alpha, if any): interior
 // floor, lift, hour tint, the low sun's side light, the lamps' share. Shared by the float expansion and the compact
@@ -503,6 +510,31 @@ void shadeColor(const CellBatch& batch, unsigned char* rgba, float lampBrightnes
 			if (lit > 0.0f)
 				rgba[c] = static_cast<unsigned char>(std::min(255.0f, rgba[c] + lit));
 		}
+	}
+	if (s_ambientAdd > 0.0f && !s_noDepthWrite)
+	{
+		const int add = static_cast<int>(s_ambientAdd * 255.0f + 0.5f);
+		for (int c = 0; c < 3; ++c)
+			rgba[c] = static_cast<unsigned char>(std::min(255, static_cast<int>(rgba[c]) + add));
+	}
+}
+
+void addCarriedLight(unsigned char* rgba, float wx, float wy, float wz)
+{
+	if (s_noDepthWrite || s_mapNoFlush || s_carriedRadius <= 0.0f)
+		return;
+	if (s_carriedRgb[0] <= 0.0f && s_carriedRgb[1] <= 0.0f && s_carriedRgb[2] <= 0.0f)
+		return;
+	const float dx = wx - s_carriedPos[0], dy = wy - s_carriedPos[1], dz = wz - s_carriedPos[2];
+	const float d2 = dx * dx + dy * dy + dz * dz;
+	const float r2 = s_carriedRadius * s_carriedRadius;
+	if (d2 >= r2)
+		return;
+	const float falloff = 1.0f - d2 / r2;
+	for (int c = 0; c < 3; ++c)
+	{
+		const float add = s_carriedRgb[c] * falloff * 255.0f;
+		rgba[c] = static_cast<unsigned char>(std::min(255.0f, rgba[c] + add));
 	}
 }
 
@@ -552,6 +584,7 @@ void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const flo
 		out.y = transform[4] * x + transform[5] * y + transform[6] * z + transform[7];
 		out.z = transform[8] * x + transform[9] * y + transform[10] * z + transform[11];
 	}
+	const float worldX = out.x, worldY = out.y, worldZ = out.z;
 	out.x -= s_eye.x;
 	out.y -= s_eye.y;
 	out.z -= s_eye.z;
@@ -559,23 +592,13 @@ void makeVertex(const CellBatch& batch, unsigned int i, GuVertex& out, const flo
 	if (alpha < 0.999f)
 		rgba[3] = static_cast<unsigned char>(rgba[3] * alpha);
 	shadeColor(batch, rgba, lampBrightness, s_interiorFloor, tint);
+	addCarriedLight(rgba, worldX, worldY, worldZ);
 }
-
-// (the sky dome is drawn with the depth test off, around the camera: it must not write depth either, or it fills the
-// buffer at its own (near) depth and the sea beyond it never passes the test - the water was drawn every frame and
-// never seen)
-bool s_noDepthWrite;
 
 inline size_t alignGeometry(size_t value, size_t alignment)
 {
 	return (value + alignment - 1) & ~(alignment - 1);
 }
-
-// While the HUD minimap renders into its off-screen VRAM target, a batch that does not fit the frame arena is
-// skipped instead of flushing the GE list mid-pass: splitting the list while that target is bound loses the map
-// pass's output from VRAM (seen on the emulator; the target read back zeroed). The next pass gets the space back.
-bool s_mapNoFlush;
-
 
 // The batches whose vertices (and UVs) never change: not a flipbook sheet, not scrolling water or lava.
 bool staticBatch(const CellBatch& batch)
@@ -743,6 +766,8 @@ void invalidateCellCaches()
 	s_cellCacheCount = 0;
 	s_cacheCellCount = 0;
 	s_doorCaches.clear();
+	s_dynPrevValid = false;
+	s_cachedAmbient = -1.0f;
 	s_cacheLightValid = false;
 	s_staticGeometryEnd = 0;
 }
@@ -1059,6 +1084,8 @@ void buildStaticCache(const Cell* const* cells, unsigned int cellCount)
 		s_cachedSide[c] = s_sideNow[c];
 	for (int c = 0; c < 3; ++c)
 		s_cachedLand[c] = s_landNow[c];
+	s_cachedAmbient = s_ambientAdd;
+	s_dynPrevValid = false;
 	s_cacheLightValid = true;
 	logf("psp renderer: cached %u of %u static batches from %u cells (%lu KB); %lu KB a frame left for animated draws",
 		cachedBatches, totalBatches, cachedCells, static_cast<unsigned long>(s_staticGeometryEnd / 1024),
@@ -3762,6 +3789,101 @@ void setupFog(const Cell& cell, const World* world, const RenderCamera& camera, 
 	sceGuFog(start, end, color);
 	sceGuEnable(GU_FOG);
 }
+
+
+bool batchIntersectsSphere(const CellBatch& batch, const float pos[3], float radius)
+{
+	if (!(radius > 0.0f))
+		return false;
+	const float r2 = radius * radius;
+	float d2 = 0.0f;
+	for (int k = 0; k < 3; ++k)
+	{
+		const float p = std::max(batch.bmin[k], std::min(pos[k], batch.bmax[k]));
+		const float d = pos[k] - p;
+		d2 += d * d;
+	}
+	return d2 <= r2;
+}
+
+// Carried light and Night Eye update cached vertex colours without rebuilding positions/UVs. Only batches whose bounds
+// touch the current or previous light sphere are recomputed; the rest of the static cache is untouched. Base colours
+// come from the retained source vertices every time, so vertices leaving the radius are restored exactly.
+int applyCarriedLightToCache()
+{
+	int touchedBatches = 0;
+	if (!s_cacheLightValid || s_cellCacheCount == 0)
+		return 0;
+	const bool current = s_carriedRadius > 0.0f
+		&& (s_carriedRgb[0] > 0.0f || s_carriedRgb[1] > 0.0f || s_carriedRgb[2] > 0.0f);
+	if (!current && !s_dynPrevValid)
+		return 0;
+	for (unsigned int c = 0; c < s_cellCacheCount; ++c)
+	{
+		CellCache& cc = s_cellCaches[c];
+		const Cell& cell = *cc.cell;
+		const int interiorFloor = (cell.flags & CELL_INTERIOR) && !(cell.flags & CELL_SKY)
+			? kPspInteriorMinVertexLight : 0;
+		for (size_t i = 0; i < cc.batches.size(); ++i)
+		{
+			CachedBatch& ce = cc.batches[i];
+			if (!ce.verts || ce.vertexOffset == 0)
+				continue;
+			const CellBatch& batch = cell.batches[i];
+			if (!batch.verts || batch.stride != CELL_VERTEX_SIZE_PACKED || batch.numVerts == 0)
+				continue;
+			const bool touch = (current && batchIntersectsSphere(batch, s_carriedPos, s_carriedRadius))
+				|| (s_dynPrevValid && batchIntersectsSphere(batch, s_dynPrevPos, s_dynPrevRadius));
+			if (!touch)
+				continue;
+			++touchedBatches;
+			CompactVertex* cv = reinterpret_cast<CompactVertex*>(s_frameGeometry + ce.vertexOffset);
+			const unsigned char* src = static_cast<const unsigned char*>(batch.verts);
+			bool changed = false;
+			const bool haveNow = current;
+			const float nowR2 = s_carriedRadius * s_carriedRadius;
+			const float prevR2 = s_dynPrevRadius * s_dynPrevRadius;
+			for (u32 v = 0; v < batch.numVerts; ++v)
+			{
+				// Compact cache positions are quantised around the cell box; only vertices inside the current or last
+				// applied light sphere need relighting (big terrain batches otherwise cost thousands of vertices).
+				const float wx = cc.offset[0] + cv[v].x * cc.scale[0];
+				const float wy = cc.offset[1] + cv[v].y * cc.scale[1];
+				const float wz = cc.offset[2] + cv[v].z * cc.scale[2];
+				bool inside = false;
+				if (haveNow)
+				{
+					const float dx = wx - s_carriedPos[0], dy = wy - s_carriedPos[1], dz = wz - s_carriedPos[2];
+					inside = dx * dx + dy * dy + dz * dz < nowR2;
+				}
+				if (!inside && s_dynPrevValid && s_dynPrevRadius > 0.0f)
+				{
+					const float dx = wx - s_dynPrevPos[0], dy = wy - s_dynPrevPos[1], dz = wz - s_dynPrevPos[2];
+					inside = dx * dx + dy * dy + dz * dz < prevR2;
+				}
+				if (!inside)
+					continue;
+				const unsigned char* p = src + static_cast<size_t>(v) * batch.stride;
+				std::int16_t pos[4] = {};
+				std::memcpy(pos, p, sizeof(pos));
+				unsigned char rgba[4];
+				std::memcpy(rgba, p + 12, 4);
+				const float lampBrightness = pos[3] * (1.0f / 16383.0f);
+				shadeColor(batch, rgba, lampBrightness, interiorFloor, s_landNow);
+				addCarriedLight(rgba, wx, wy, wz);
+				const u16 packed = packColor4444(rgba);
+				if (cv[v].color != packed)
+				{
+					cv[v].color = packed;
+					changed = true;
+				}
+			}
+			if (changed)
+				platformWritebackDataCache(cv, static_cast<size_t>(batch.numVerts) * sizeof(CompactVertex));
+		}
+	}
+	return touchedBatches;
+}
 }
 
 unsigned char pspLiftLightByte(unsigned char value)
@@ -3789,6 +3911,32 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 		float skyTint[3], fogTint[3];
 		world->daylight(s_landNow, skyTint, fogTint);
 	}
+	// Night Eye (shared engine.cpp) and the player's equipped light (shared lightmanager.cpp): applied per vertex in
+	// the baked/expanded colour path; dynamic carried light updates only cached batches near its sphere.
+	s_ambientAdd = session ? 0.7f * std::min(1.0f, session->w.effectTotal(43) / 100.0f) : 0.0f;
+	s_carriedRadius = 0.0f;
+	s_carriedRgb[0] = s_carriedRgb[1] = s_carriedRgb[2] = 0.0f;
+	s_carriedPos[0] = s_carriedPos[1] = s_carriedPos[2] = 0.0f;
+	if (session)
+	{
+		for (const InventoryItem& item : session->w.inventory)
+			if (item.equipped)
+			{
+				const Object* object = session->w.game.object(item);
+				if (object && object->recType == REC_LIGH && object->lightRadius > 0)
+				{
+					s_carriedRadius = static_cast<float>(object->lightRadius);
+					for (int k = 0; k < 3; ++k)
+						s_carriedRgb[k] = object->lightColor[k] / 255.0f * 0.8f;
+					const float yaw = session->w.player.yaw;
+					s_carriedPos[0] = session->w.player.feet[0] + std::sin(yaw) * 20.0f;
+					s_carriedPos[1] = session->w.player.feet[1] + std::cos(yaw) * 20.0f;
+					s_carriedPos[2] = session->w.player.feet[2] + 100.0f;
+					break;
+				}
+			}
+	}
+	const bool ambientChanged = std::fabs(s_ambientAdd - s_cachedAmbient) > 0.005f;
 #if defined(MWPSP_PROFILE)
 	static bool loggedSide;
 	if (!loggedSide && cell.underSky())
@@ -3806,6 +3954,8 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 			relight = true;
 	if (std::fabs(s_sideNow[3] - s_cachedSide[3]) > 0.0f)
 		relight = true;                 // east/west changes sign once a day
+	if (ambientChanged)
+		relight = true;
 	// Cache the current cell and, outdoors, its streamed neighbours (up to kMaxCachedCells, current first).
 	const Cell* cacheCells[kMaxCachedCells];
 	unsigned int cacheCellCount = 0;
@@ -3834,8 +3984,58 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 				cacheChanged = true;
 				break;
 			}
-	if (cacheChanged || relight || !s_cacheLightValid)
+	const bool cacheRebuilt = cacheChanged || relight || !s_cacheLightValid;
+	if (cacheRebuilt)
 		buildStaticCache(cacheCells, cacheCellCount);
+	const bool carriedActive = s_carriedRadius > 0.0f
+		&& (s_carriedRgb[0] > 0.0f || s_carriedRgb[1] > 0.0f || s_carriedRgb[2] > 0.0f);
+	bool lightMoved = carriedActive != s_dynPrevValid;
+	if (carriedActive && s_dynPrevValid)
+	{
+		const float dx = s_carriedPos[0] - s_dynPrevPos[0], dy = s_carriedPos[1] - s_dynPrevPos[1];
+		const float dz = s_carriedPos[2] - s_dynPrevPos[2];
+		lightMoved = lightMoved || dx * dx + dy * dy + dz * dz > 64.0f
+			|| std::fabs(s_carriedRadius - s_dynPrevRadius) > 0.5f
+			|| std::fabs(s_carriedRgb[0] - s_dynPrevRgb[0]) > 0.01f
+			|| std::fabs(s_carriedRgb[1] - s_dynPrevRgb[1]) > 0.01f
+			|| std::fabs(s_carriedRgb[2] - s_dynPrevRgb[2]) > 0.01f;
+	}
+	int litBatches = 0;
+	if (cacheRebuilt || lightMoved)
+	{
+		litBatches = applyCarriedLightToCache();
+#if defined(MWPSP_PROFILE)
+		static bool loggedCarried;
+		if (carriedActive && !loggedCarried)
+		{
+			loggedCarried = true;
+			logf("light: carried radius %.0f rgb %.2f %.2f %.2f at %.0f %.0f %.0f; %d cached batches relit",
+				(double)s_carriedRadius, (double)s_carriedRgb[0], (double)s_carriedRgb[1], (double)s_carriedRgb[2],
+				(double)s_carriedPos[0], (double)s_carriedPos[1], (double)s_carriedPos[2], litBatches);
+		}
+		if (!carriedActive)
+			loggedCarried = false;
+		if (s_ambientAdd > 0.0f)
+		{
+			static bool loggedAmbient;
+			if (!loggedAmbient)
+			{
+				loggedAmbient = true;
+				logf("light: Night Eye ambient add %.2f", (double)s_ambientAdd);
+			}
+		}
+#endif
+		s_dynPrevValid = carriedActive;
+		if (carriedActive)
+			for (int k = 0; k < 3; ++k)
+			{
+				s_dynPrevPos[k] = s_carriedPos[k];
+				s_dynPrevRgb[k] = s_carriedRgb[k];
+			}
+		s_dynPrevRadius = carriedActive ? s_carriedRadius : 0.0f;
+	}
+	else
+		(void)litBatches;
 	s_frameGeometryUsed = s_staticGeometryEnd;
 	s_worldTime = pspUV::sanitizeWorldTime(world ? world->time : 0.0f);
 	if (!s_waterFrames.empty() && world)

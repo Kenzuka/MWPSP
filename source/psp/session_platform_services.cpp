@@ -82,8 +82,11 @@ void Session::updateSky()
 
 void Session::updateLights()
 {
-	monitorOnce("psp-dynamic-lighting-unavailable",
-		"PSP renderer does not yet apply carried lights or per-actor dynamic light tints");
+	// The PSP renderer computes the player's carried light and Night Eye directly from World/Session state each frame
+	// (source/psp/cell_renderer.cpp) and relights nearby cached geometry. Per-actor lamp/torch tints on actor meshes are
+	// still not applied by the PSP fixed-function path.
+	monitorOnce("psp-actor-dynamic-lighting-unavailable",
+		"PSP renderer applies carried light and Night Eye to cell geometry; per-actor lamp/torch mesh tinting is not yet applied");
 }
 
 void DevConsole::print(const std::string& text, bool error)
