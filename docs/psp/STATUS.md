@@ -161,6 +161,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Object-budget clamp fix: PSP `refBudget()` no longer compares colored heap free to the impossible 6 MiB threshold
+  (which shrank 523 objects to a 392 budget and logged every exterior as over budget); it only shrinks when the object
+  count is already over budget and the heap is pressured. PPSSPP `ext_m2_m10` → `ext_m2_m9`: 523 objects retained,
+  zero over-budget/eviction logs, 57–60 fps.
 - Compressed cell inflate hardening: `zfile.cpp` uses a 4 KB per-stream input buffer (12 KB less per open compressed
   file) and both stream and whole-file inflate paths retry once after spending the memory reserve with an explicit
   `zfile: ... spending reserve and retrying` log. PPSSPP `ext_m2_m10` → `ext_m2_m9` neighbor load: both cells loaded
@@ -220,10 +224,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,673,836 bytes, sha256
-  `8dc352a55c8addd2c4562c1b02260e5e2422dafe2d1cfe708045854e7109bd68`
-- `EBOOT-profile.PBP`: 2,692,812 bytes, sha256
-  `be217f1b27d2e8fbe0c5ec6f777340c6afada0b781a466c430f13d7d5339f9f7`
+- `EBOOT.PBP`: 2,674,012 bytes, sha256
+  `feb758e31a06d6ecd1e4cb8dfa19e13a16adc3c35eddec21bf928b293b0290b1`
+- `EBOOT-profile.PBP`: 2,692,988 bytes, sha256
+  `2a07c7dd794b609f9172d568493b9cda9765ac60e8ea0cb36dce7c57ed519cd6`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

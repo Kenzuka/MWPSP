@@ -72,9 +72,13 @@ cell geometry/actors load synchronously. Implement a bounded worker/preload path
 `tex.pak` times on target; preserve cancellability, ownership and main-thread GE safety.
 - **Acceptance:** transition latency measured before/after; no unbounded queue or memory growth; A→B→A reclamation.
 
-### P2-B Object/shared-placement budget — OPEN
-`world: N objects in memory over the budget of 196` appears on exterior cells; expand/stream persistent object state
-with the full-world content work instead of silently truncating scripts/quests/NPCs.
+### P2-B Object/shared-placement budget — PARTIAL
+The PSP `refBudget()` compared free heap to an impossible 6 MiB threshold, shrinking the profile budget (5000) to
+3/4 of the current object count on every call; an exterior route logged `523 objects ... over the budget of 392`
+even though it was well under the profile budget. The shrink now happens only when the object count is already over
+budget and the heap is pressured (reserve spent or <128 KB free), so normal keys retain all 523 objects with no
+over-budget/eviction log (PPSSPP `ext_m2_m10` → `ext_m2_m9`, 57–60 fps). Remaining: full-world persistent
+object/placement streaming belongs to P0-A.
 - **Acceptance:** no silent object drop; budget/eviction policy explicit and tested.
 
 ### P2-C Far texture deferral and terrain texture-layer edges — OPEN
