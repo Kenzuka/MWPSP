@@ -5317,21 +5317,68 @@ void drawPspInventory(Session& session)
 			std::string selected = object->name.str();
 			if (selected.size() > 26)
 				selected = selected.substr(0, 23) + "...";
-			uiText(selected.c_str(), 48.0f, 202.0f, GU_RGBA(239, 211, 157, 255));
+			uiTextScaled(selected.c_str(), 48.0f, 198.0f, 0.68f, GU_RGBA(239, 211, 157, 255));
 			char details[96];
 			std::snprintf(details, sizeof(details), "WT %.1f  VAL %d", object->weight, object->value);
-			uiText(details, 436.0f - pspUiTextWidth(details), 202.0f, GU_RGBA(205, 184, 145, 255));
+			uiTextScaled(details, 436.0f - pspUiTextWidthScaled(details, 0.68f), 198.0f, 0.68f,
+				GU_RGBA(205, 184, 145, 255));
+			// The selected item's category stats, matching the 3DS item tooltip (weapon damage/condition, armor
+			// rating/condition, tool quality/uses, apparatus quality).
+			char stats[128] = {};
+			const int condition = item.condition >= 0 ? item.condition : object->health;
+			switch (object->recType)
+			{
+			case REC_WEAP:
+				if (object->subtype >= WEAP_BOW && object->subtype <= WEAP_BOLT)
+					std::snprintf(stats, sizeof(stats), "ATTACK %d-%d", object->chop[0], object->chop[1]);
+				else
+					std::snprintf(stats, sizeof(stats), "CHOP %d-%d  SLASH %d-%d  THRUST %d-%d",
+						object->chop[0], object->chop[1], object->slash[0], object->slash[1],
+						object->thrust[0], object->thrust[1]);
+				if (object->health > 0)
+				{
+					size_t len = std::strlen(stats);
+					std::snprintf(stats + len, sizeof(stats) - len, "  COND %d/%d", condition, object->health);
+				}
+				break;
+			case REC_ARMO:
+				std::snprintf(stats, sizeof(stats), "ARMOR %d", object->armor);
+				if (object->health > 0)
+				{
+					size_t len = std::strlen(stats);
+					std::snprintf(stats + len, sizeof(stats) - len, "  COND %d/%d", condition, object->health);
+				}
+				break;
+			case REC_LOCK:
+			case REC_PROB:
+			case REC_REPA:
+				std::snprintf(stats, sizeof(stats), "QUALITY %.2f  USES %d", object->quality,
+					item.condition >= 0 ? item.condition : object->uses);
+				break;
+			case REC_APPA:
+				std::snprintf(stats, sizeof(stats), "QUALITY %.2f", object->quality);
+				break;
+			default:
+				break;
+			}
+			if (stats[0])
+			{
+				if (std::strlen(stats) > 44)
+					stats[44] = 0;
+				uiTextScaled(stats, 48.0f, 211.0f, 0.5f, GU_RGBA(185, 143, 78, 255));
+			}
 			if (!item.soul.empty())
 			{
 				char soul[48];
 				std::snprintf(soul, sizeof(soul), "SOUL %d", session.w.soulValue(item));
-				uiText(soul, 436.0f - pspUiTextWidth(soul), 214.0f, GU_RGBA(205, 184, 145, 255));
+				uiTextScaled(soul, 436.0f - pspUiTextWidthScaled(soul, 0.55f), 211.0f, 0.55f,
+					GU_RGBA(205, 184, 145, 255));
 			}
 		}
 	}
-	uiHintScaled("DPAD CHOOSE  L/R TAB  CROSS USE  SQUARE DROP  TRI ENCHANT", 46.0f, 220.0f, 0.62f,
+	uiHintScaled("DPAD CHOOSE  L/R TAB  CROSS USE  SQUARE DROP  TRI ENCHANT", 46.0f, 226.0f, 0.62f,
 		GU_RGBA(205, 184, 145, 255));
-	uiHintScaled("SEL+DPAD QUICK  SEL+TRI RECHARGE  CIRCLE BACK", 36.0f, 238.0f, 0.62f,
+	uiHintScaled("SEL+DPAD QUICK  SEL+TRI RECHARGE  CIRCLE BACK", 36.0f, 242.0f, 0.62f,
 		GU_RGBA(205, 184, 145, 255));
 	if (session.dropCounting)
 	{

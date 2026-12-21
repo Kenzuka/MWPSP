@@ -161,6 +161,11 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Inventory item stats line: the selected-item panel now shows category stats in a compact gold line (weapons:
+  CHOP/SLASH/THRUST or ATTACK + COND; armor: ARMOR + COND; lockpick/probe/repair: QUALITY/USES; apparatus:
+  QUALITY), with selected name/WT/VAL rescaled and hints moved down so nothing overlaps. PPSSPP forced Inventory
+  (iron dagger): `CHOP 4-5 SLASH 4-5 THRUST 5-5 COND 400/400`, 59 fps
+  (`/tmp/ui-inventory-stats.png`).
 - Inventory equipped-gear strip: up to 8 equipped items show as icons on original `menu_icon_equip` backgrounds in the
   left margin (2 columns × 4 rows), keeping equipped gear visible across all tabs. PPSSPP forced Inventory:
   `inventory: equipped strip 4 items`, 59 fps (`/tmp/ui-inventory-equip-strip.png`).
@@ -286,10 +291,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,683,404 bytes, sha256
-  `154ebcac10510ab73a27f369bd3f048eb168670b04c839f06bfee013c827515d`
-- `EBOOT-profile.PBP`: 2,703,932 bytes, sha256
-  `d01ad14c61bd46ba50d298b7174e8298b91ff85c2f4ded2f5c2a99139b20dbad`
+- `EBOOT.PBP`: 2,684,380 bytes, sha256
+  `e186c4e828e970e781b8d4ca6f97af53c34014088fa604c6f37c37cdfcf5507b`
+- `EBOOT-profile.PBP`: 2,704,956 bytes, sha256
+  `b3323985c0f89009526d43960c5e96a2c22bd6b722e4527ff123d9c4cfc95cf1`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
