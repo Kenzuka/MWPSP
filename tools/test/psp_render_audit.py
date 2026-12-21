@@ -212,6 +212,7 @@ LOG_FAILURES = [
     (re.compile(r"out of memory", re.I), "out of memory"),
     (re.compile(r"(texture|cell|batch).*(truncated|invalid|failed)", re.I), "cell/texture failure"),
     (re.compile(r"ui: cannot load", re.I), "UI asset load failure"),
+    (re.compile(r"weather: .*unavailable", re.I), "weather art load failure"),
 ]
 LOG_REQUIRED = [
     (re.compile(r"cell: .*\(0 missing, \d+ deferred\)"), "a cell loaded with 0 missing textures"),
@@ -315,6 +316,13 @@ def audit_log_evidence(text):
             fail("no Tribunal map-note evidence (the note hook never ran)")
         if not re.search(r"(?:hud|map): note markers [1-9][0-9]*", text):
             fail("no drawn Tribunal map-note marker evidence")
+    if "weather" in EXPECT:
+        if not re.search(r"weather: precipitation (?:Rain|Thunderstorm|Ashstorm|Blight|Snow|Blizzard) "
+                         r"\(rain [0-9.]+ ash [0-9.]+ blight [0-9.]+ snow [0-9.]+ blizzard [0-9.]+\)", text):
+            fail("no weather precipitation evidence")
+        if not re.search(r"weather: (?:rain|ash_flake|ash_cloud|blight_cloud|rain_sheet|splash|snow_flake|blizzard_cloud) "
+                         r"texture loaded", text):
+            fail("no weather particle texture loaded evidence")
 
 
 def audit_screenshot(path):
@@ -365,6 +373,8 @@ def main():
                         help="require hit-indicator and hurt-flash log lines")
     parser.add_argument("--expect-dialogue", action="store_true",
                         help="require an opened dialogue window (chrome capture)")
+    parser.add_argument("--expect-weather", action="store_true",
+                        help="require precipitation and loaded weather particle art in a log")
     parser.add_argument("--allow-legacy-near-deferral", action="store_true",
                         help="accept near-texture deferrals for a 256-texel visual package; the PSP default remains strict")
     parser.add_argument("--allow-legacy-texture-cap", action="store_true",
@@ -373,7 +383,7 @@ def main():
     global ALLOW_LEGACY_NEAR
     ALLOW_LEGACY_NEAR = args.allow_legacy_near_deferral
     for key in ("guard", "inventory", "viewmodel", "animation", "icons", "hud", "minimap", "chargen", "book", "splash",
-                "door", "fog", "markers", "music", "hudfx", "dialogue"):
+                "door", "fog", "markers", "music", "hudfx", "dialogue", "weather"):
         if getattr(args, "expect_" + key):
             EXPECT.add(key)
     data_dir = args.data

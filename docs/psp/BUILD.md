@@ -119,7 +119,8 @@ Run the relevant checks after changes; commands assume repo root. `PASS`/`NO ISS
 python3 tools/test/psp_texture_profile.py
 python3 tools/test/psp_asset_manifest.py
 python3 tools/test/psp_map_profile.py
-python3 -m unittest psp_render_audit_test        # run in tools/test
+python3 tools/test/psp_weather_art.py
+python3 -m unittest psp_render_audit_test psp_weather_art   # run in tools/test
 g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_guard_band.cpp -o /tmp/psp-guard && /tmp/psp-guard
 g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_effect_render.cpp -o /tmp/psp-effect && /tmp/psp-effect
 g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_uv_animation.cpp -o /tmp/psp-uv && /tmp/psp-uv
@@ -133,7 +134,7 @@ gcc -Isource -c source/extern/cjson/cJSON.c -o /tmp/mwpsp-cjson.o
 g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_asset_manifest.cpp \
   source/platform/asset_manifest.cpp /tmp/mwpsp-cjson.o -o /tmp/mwpsp-asset-manifest
 /tmp/mwpsp-asset-manifest out/world
-g++ -std=c++11 -Wall -Wextra -Werror -I source tools/test/psp_save_replace.cpp \
+g++ -std=c++11 -Wall -Wextra -Werror -DPSP -I source tools/test/psp_save_replace.cpp \
   source/mwstate/savemeta.cpp -o /tmp/mwpsp-save-replace && /tmp/mwpsp-save-replace
 g++ -std=c++11 -Wall -Wextra -Werror -I source tools/test/data_path_safety.cpp -lz \
   -o /tmp/mwpsp-data-path-safety && /tmp/mwpsp-data-path-safety

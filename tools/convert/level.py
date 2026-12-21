@@ -50,7 +50,7 @@ from terrain import CELL_SIZE
 from terrain import Terrain
 from worldmap import build_map, town_labels
 from uiassets import build_ui, build_ui_psp
-from artassets import build_art
+from artassets import build_art, weather_art
 from movies import build_movies
 from textures import OUT, PROFILE, TextureSet, migrate_flat, shard_dir
 from waterframes import write_water_frames
@@ -940,6 +940,7 @@ def main():
                                               list(game["magic_effects"].values()) + schools)
         game["school_icons"] = [s.get("ic", -1) for s in schools]
         game["art"] = build_art(arch, DATA_FILES.parent if DATA_FILES.suffix else DATA_FILES, game["birthsigns"], world=False)
+        weather_art(arch)             # art/weather/*.ptx (rain, ash, blight, rain sheet, splash; snow/blizzard with Bloodmoon)
         water_frames, source_frames, water_fps = write_water_frames(arch, ini_section(ini, "Water"), OUT)
         game["water_fps"] = water_fps
         game["water_source_frames"] = source_frames

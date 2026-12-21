@@ -77,6 +77,8 @@ void consoleProfileInit(bool new3ds, size_t heapBytes)
 	p.actorViewLimit = 3000.0f;
 	p.actorDetailScale = 0.45f;
 	p.capSteps = false;           // the PSP loop waits vblank; no extra 30/20 frame cap is applied by main.c
+	// Weather precipitation is bounded (same particle caps as the New 3DS reference); rainExtras and snowFlakes are
+	// enabled for PSP after the generic slowCpu assignment below. Weather art loads lazily on first precipitation.
 #endif
 	p.cleanAtDoors = p.smallHeap;
 	p.streamWaitsForBlock = p.smallHeap;
@@ -105,4 +107,10 @@ void consoleProfileInit(bool new3ds, size_t heapBytes)
 	p.rainExtras = !p.slowCpu;
 	// (snow as ash's flakes on a New 3DS, half on an Old one: spec/performance-tradeoffs.md)
 	p.snowFlakes = p.slowCpu ? 120 : 240;
+#if defined(PSP)
+	// PSP runs the same bounded precipitation feature set as the New 3DS reference (streaks, flakes, dust clouds,
+	// far-rain ring, landing splashes and a flake sheet); art is loaded on first use to leave room for weather loops.
+	p.rainExtras = true;
+	p.snowFlakes = 240;
+#endif
 }

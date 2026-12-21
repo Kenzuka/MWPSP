@@ -135,11 +135,11 @@ def weather_art(arch):
             encode(img, OUT / "art" / "weather" / f"{key}{ART_EXT}", True)
     if bloodmoon() and arch.exists(r"textures\tx_bm_snowflakes_01.dds"):
         sheet = Image.open(io.BytesIO(arch.read(r"textures\tx_bm_snowflakes_01.dds"))).convert("RGBA")
-        encode(snow_sheet(sheet), OUT / "art" / "weather" / "snow_flake" + ART_EXT, True)
+        encode(snow_sheet(sheet), OUT / "art" / "weather" / ("snow_flake" + ART_EXT), True)
     if arch.exists(r"textures\tx_raindrop_01.dds"):
         drop = Image.open(io.BytesIO(arch.read(r"textures\tx_raindrop_01.dds"))).convert("RGBA")
-        encode(rain_sheet(drop), OUT / "art" / "weather" / "rain_sheet" + ART_EXT, True)
-        encode(splash_ring(), OUT / "art" / "weather" / "splash" + ART_EXT, True)
+        encode(rain_sheet(drop), OUT / "art" / "weather" / ("rain_sheet" + ART_EXT), True)
+        encode(splash_ring(), OUT / "art" / "weather" / ("splash" + ART_EXT), True)
 
 
 def build_art(arch, data_files, birthsigns=(), world=True):

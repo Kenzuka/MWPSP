@@ -18,6 +18,8 @@
 #include "mwbase/session.hpp"
 #include "mwworld/cellstore.hpp"
 #include "mwworld/livecellref.hpp"
+#include "mwphysics/physicssystem.hpp"
+#include "components/esm3/loadregn.hpp"
 #include "components/debug/log.hpp"
 #include "platform/cache.hpp"
 #include "platform/linear.hpp"
@@ -43,6 +45,16 @@ namespace
 std::vector<PlatformTexture> s_waterFrames;
 const PlatformTexture* s_waterFrameNow;
 bool s_waterTried;
+
+// The weather particle pictures (art/weather/*.ptx), loaded once before a cell like the water frames. rain/ash
+// flakes are tiny; the cloud sheets and the far-rain/ripple art cost ~133 KB together for the base game.
+enum WeatherTexId { WT_RAIN, WT_FLAKE, WT_ASH, WT_BLIGHT, WT_SHEET, WT_SPLASH, WT_SNOW, WT_BLIZZARD, WT_COUNT };
+const char* const kWeatherTexNames[WT_COUNT] = { "rain", "ash_flake", "ash_cloud", "blight_cloud", "rain_sheet",
+	"splash", "snow_flake", "blizzard_cloud" };
+PlatformTexture s_weatherTex[WT_COUNT];
+bool s_weatherTexOk[WT_COUNT];
+bool s_weatherTexTried[WT_COUNT];
+std::string s_weatherDataDir;
 }
 
 // Morrowind's water surface frames, read once before the first cell (while the heap still has room for them: after a cell
@@ -72,6 +84,26 @@ void pspRendererFreeWaterFrames()
 	s_waterFrames.clear();
 	s_waterFrameNow = nullptr;
 	s_waterTried = false;
+}
+
+void pspRendererLoadWeatherTextures(const char* dataDir)
+{
+	// Weather pictures are loaded lazily, like the 3DS reference's drawPrecipitation first-use path: keeping the
+	// ~133 KB of rain/ash/blight sheets out of the initial load leaves room for the weather ambient loop sounds.
+	s_weatherDataDir = std::string(dataDir ? dataDir : "") + "/art/weather/";
+}
+
+void pspRendererFreeWeatherTextures()
+{
+	for (int i = 0; i < WT_COUNT; ++i)
+	{
+		if (s_weatherTexOk[i])
+			deferredTexDelete(&s_weatherTex[i]);
+		s_weatherTex[i] = PlatformTexture{};
+		s_weatherTexOk[i] = false;
+		s_weatherTexTried[i] = false;
+	}
+	s_weatherDataDir.clear();
 }
 
 
@@ -183,6 +215,12 @@ alignas(64) unsigned short s_spriteIndices[kMaxParticleSprites * 6];
 alignas(64) SpriteSource s_sortedSpriteVertices[100 * 4];
 alignas(64) unsigned short s_sortedSpriteIndices[100 * 6];
 unsigned int s_spriteCount;
+// The weather's quads are built into one bounded scratch batch (the largest group is the 450 rain streaks) and
+// expanded by drawBatch straight into the frame arena; the GE reads the expanded copy, so this is reused per draw.
+constexpr unsigned int kPrecipQuadsPerDraw = 64;
+using PrecipVertex = SpriteSource;
+alignas(64) PrecipVertex s_precipVerts[kPrecipQuadsPerDraw * 4];
+alignas(64) unsigned short s_precipIndices[kPrecipQuadsPerDraw * 6];
 // The exterior sea fallback draws one persistent camera-relative patch (see drawExteriorFallback) with a model
 // matrix per cell, so its vertices never expand every frame. Its vertices and indices live in the helper's statics.
 
@@ -199,7 +237,8 @@ bool isSpriteVertices(const void* verts)
 		return p >= b && p - b < bytes;
 	};
 	return in(s_spriteVertices, sizeof(s_spriteVertices))
-		|| in(s_sortedSpriteVertices, sizeof(s_sortedSpriteVertices));
+		|| in(s_sortedSpriteVertices, sizeof(s_sortedSpriteVertices))
+		|| in(s_precipVerts, sizeof(s_precipVerts));
 }
 
 struct TransparentDraw
@@ -1265,7 +1304,8 @@ bool drawBatch(const Cell& cell, const CellBatch& batch, const float* transform 
 	const size_t vertexBytes = static_cast<size_t>(batch.numVerts) * sizeof(GuVertex);
 	const size_t indexBytes = static_cast<size_t>(batch.numIndices) * sizeof(unsigned short);
 	const bool flipVNow = flipV || !isSpriteVertices(batch.verts);
-	const bool copyIndices = batch.indices == s_sortedSpriteIndices || batch.indices == s_spriteIndices;
+	const bool copyIndices = batch.indices == s_sortedSpriteIndices || batch.indices == s_spriteIndices
+		|| batch.indices == s_precipIndices;
 	const unsigned short* indices = batch.indices;
 	size_t vertexOffset = alignGeometry(s_frameGeometryUsed, 64);
 	std::uint32_t since = profNow();
@@ -2613,6 +2653,398 @@ bool drawEffectMeshes(const Cell& cell, Session& session, const RenderCamera& ca
 	return true;
 }
 
+
+// ---- Rain, ash and snow in the world (OpenMW's SkyManager / 3DS sky.cpp) ----
+// Each kind is a set of particles in a box around the eye, each moving on its own and wrapping to the box's far side.
+// The PSP profile keeps the same boxes, densities, wind/storm rules, fall speeds, far-rain sheet and splashes as the
+// 3DS reference, but builds each texture group into one bounded scratch batch which drawBatch expands into the frame
+// arena. No per-frame heap allocation and no extra GE state beyond the shared blend/depth/texture path.
+namespace
+{
+enum { PRECIP_RAIN, PRECIP_FLAKES, PRECIP_DUST, PRECIP_LAYERS };
+constexpr int kPrecipMax[PRECIP_LAYERS] = { 450, 240, 24 };
+const float kPrecipBox[PRECIP_LAYERS][3] = { { 420, 420, 380 }, { 600, 600, 450 }, { 1100, 1100, 400 } };
+const float kPrecipLift[PRECIP_LAYERS] = { 40, 100, 120 };
+const int kPrecipRingSides = 16, kPrecipRings = 2;
+const float kPrecipRingRadius[kPrecipRings] = { 900.0f, 450.0f };
+const int kPrecipRingRepeats[kPrecipRings] = { 32, 16 };
+const float kPrecipRingRows[kPrecipRings][3] = { { -60.0f, 40.0f, 140.0f }, { -60.0f, 30.0f, 130.0f } };
+const float kPrecipRingStrength[kPrecipRings] = { 0.45f, 0.7f };
+const int kPrecipSplashes = 40;
+const float kPrecipSplashLife = 0.35f;
+
+constexpr int kPrecipParticles = kPrecipMax[0] + kPrecipMax[1] + kPrecipMax[2];
+constexpr int kPrecipPosBase[PRECIP_LAYERS] = { 0, kPrecipMax[0] * 3, (kPrecipMax[0] + kPrecipMax[1]) * 3 };
+constexpr int kPrecipPaceBase[PRECIP_LAYERS] = { 0, kPrecipMax[0], kPrecipMax[0] + kPrecipMax[1] };
+struct PrecipLayerState { bool seeded = false; };
+struct PrecipSplash { float pos[3]; float age; };
+PrecipLayerState s_precipLayers[PRECIP_LAYERS];
+float s_precipPos[kPrecipParticles * 3];
+float s_precipPace[kPrecipParticles];
+PrecipSplash s_precipSplash[kPrecipSplashes];
+float s_splashDue;
+bool s_splashInit;
+float s_precipClock;
+std::uint32_t s_precipSeed = 12345u;
+int s_precipLoggedWeather = -2;
+
+bool loadWeatherTexture(int texId)
+{
+	if (texId < 0 || texId >= WT_COUNT)
+		return false;
+	if (s_weatherTexOk[texId])
+		return true;
+	if (s_weatherTexTried[texId])
+		return false;
+	s_weatherTexTried[texId] = true;
+	const std::string path = s_weatherDataDir + kWeatherTexNames[texId] + ".ptx";
+	PlatformTexture& texture = s_weatherTex[texId];
+	texture = PlatformTexture{};
+	s_weatherTexOk[texId] = texImportFile(&texture, path.c_str());
+	if (s_weatherTexOk[texId])
+		logf("weather: %s texture loaded", kWeatherTexNames[texId]);
+	else
+		logf("weather: %s texture unavailable (skipping its particles)", kWeatherTexNames[texId]);
+	return s_weatherTexOk[texId];
+}
+
+float precipRand()
+{
+	s_precipSeed = s_precipSeed * 1664525u + 1013904223u;
+	return (s_precipSeed >> 8) / 16777216.0f;
+}
+
+// drawBatch's shadeColor gamma-lifts RGB bytes through s_lightLut before drawing. Precip colours are authored in
+// display space like the 3DS renderer's, so pass the inverse value through the lift; alpha is untouched. Snow's
+// own light tint is then applied by drawBatch just as setTint does on the 3DS.
+std::uint32_t precipColour(int r, int g, int b, float a)
+{
+	auto source = [](int value) {
+		if (value <= 0) return 0;
+		if (value >= 255) return 255;
+		const float v = value / 255.0f;
+		return static_cast<int>(v * v * 255.0f + 0.5f);
+	};
+	const int sr = source(r), sg = source(g), sb = source(b);
+	const int aa = static_cast<int>(fminf(1.0f, fmaxf(0.0f, a)) * 255.0f + 0.5f);
+	return static_cast<std::uint32_t>(sr) | (static_cast<std::uint32_t>(sg) << 8)
+		| (static_cast<std::uint32_t>(sb) << 16) | (static_cast<std::uint32_t>(aa) << 24);
+}
+
+void precipQuad(PrecipVertex* out, const float c[3], const float a[3], const float b[3],
+	std::uint32_t color, bool thin)
+{
+	static const float corner[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
+	for (int i = 0; i < 4; ++i)
+	{
+		out[i].x = c[0] + a[0] * corner[i][0] + b[0] * corner[i][1];
+		out[i].y = c[1] + a[1] * corner[i][0] + b[1] * corner[i][1];
+		out[i].z = c[2] + a[2] * corner[i][0] + b[2] * corner[i][1];
+		out[i].u = thin ? 0.5f : corner[i][0] * 0.5f + 0.5f;
+		out[i].v = corner[i][1] * 0.5f + 0.5f;
+		out[i].color = color;
+	}
+}
+
+// Build the quad index list and draw one texture group through the common bounded batch path. Returns -1 only when
+// the frame arena/display list could not accept it; a missing converted texture skips its group with one log line.
+int drawPrecipGroup(const Cell& cell, int quads, int texId, bool repeat, const float* tint)
+{
+	if (quads <= 0)
+		return 0;
+	if (quads > static_cast<int>(kPrecipQuadsPerDraw))
+		quads = static_cast<int>(kPrecipQuadsPerDraw);
+	if (!loadWeatherTexture(texId) || !s_weatherTex[texId].data)
+		return 0;
+	for (int q = 0; q < quads; ++q)
+	{
+		const unsigned short v = static_cast<unsigned short>(q * 4);
+		s_precipIndices[q * 6 + 0] = v;
+		s_precipIndices[q * 6 + 1] = static_cast<unsigned short>(v + 1);
+		s_precipIndices[q * 6 + 2] = static_cast<unsigned short>(v + 2);
+		s_precipIndices[q * 6 + 3] = v;
+		s_precipIndices[q * 6 + 4] = static_cast<unsigned short>(v + 2);
+		s_precipIndices[q * 6 + 5] = static_cast<unsigned short>(v + 3);
+	}
+	CellBatch batch{};
+	batch.tex = -1;
+	batch.flags = static_cast<u8>(BATCH_BLEND | BATCH_TWO_SIDED | (repeat ? 0 : BATCH_CLAMP));
+	batch.alphaRef = 0;
+	batch.numVerts = static_cast<u32>(quads) * 4;
+	batch.numIndices = static_cast<u32>(quads) * 6;
+	batch.verts = s_precipVerts;
+	batch.indices = s_precipIndices;
+	batch.stride = 24;
+	batch.uvScale[0] = batch.uvScale[1] = 1.0f;
+	if (!drawBatch(cell, batch, nullptr, nullptr, 1.0f, tint, &s_weatherTex[texId], true, 0.0f, 0.0f,
+		false, -1, false))
+		return -1;
+	return 1;
+}
+
+int drawPrecipitation(const Cell& cell, World& world, Session& session, const RenderCamera& camera)
+{
+	const float dt = session.precipDt;
+	session.precipDt = 0.0f;
+	if (world.current < 0 || !cell.underSky() || world.game.weatherTypes.empty())
+		return 0;
+	if (cell.hasWater() && camera.pos[2] < cell.waterZ)
+		return 0;
+	const int typeCount = static_cast<int>(world.game.weatherTypes.size());
+	const int nextWeather = std::max(0, std::min(world.weatherNext, typeCount - 1));
+	const int nowWeather = std::max(0, std::min(world.weatherNow, typeCount - 1));
+	float threshold = world.game.weatherTypes[nextWeather].rainThreshold;
+	threshold = threshold > 0.0f ? threshold : 0.5f;
+	auto amount = [&](int kind) {
+		if (world.weatherNow == world.weatherNext)
+			return world.weatherNow == kind ? 1.0f : 0.0f;
+		const float out = std::max(0.0f, 1.0f - world.weatherBlend / threshold);
+		const float in = std::max(0.0f, (world.weatherBlend - threshold) / (1.0f - threshold));
+		return (world.weatherNow == kind ? out : 0.0f) + (world.weatherNext == kind ? in : 0.0f);
+	};
+	// A thunderstorm's Max Raindrops 650 against the rain's 450 (OpenMW's weather values).
+	const float rain = amount(WEATHER_RAIN) * (450.0f / 650.0f) + amount(WEATHER_THUNDER);
+	const float ash = amount(WEATHER_ASH), blight = amount(WEATHER_BLIGHT);
+	const float snow = amount(WEATHER_SNOW), blizzard = amount(WEATHER_BLIZZARD);
+	const bool active = rain >= 0.02f || ash + blight >= 0.02f || snow + blizzard >= 0.02f;
+	if (!active)
+	{
+		s_precipLoggedWeather = -1;
+		return 0;
+	}
+	if (s_precipLoggedWeather != nowWeather)
+	{
+		s_precipLoggedWeather = nowWeather;
+		logf("weather: precipitation %s (rain %.2f ash %.2f blight %.2f snow %.2f blizzard %.2f)",
+			world.game.weatherTypes[nowWeather].name.c_str(), (double)rain, (double)ash, (double)blight,
+			(double)snow, (double)blizzard);
+	}
+	// stormDirection: wind for the storm weather, bearing in world XY; flakes/dust are blown along it.
+	float wind[2];
+	world.stormDirection(world.weatherShown(), camera.pos, wind);
+	const bool snowy = snow + blizzard > ash + blight;
+	const float ashy = ash + blight;
+	const float snowAll = fmaxf(0.001f, snow + blizzard), bz = blizzard / snowAll;
+	float flakeVel[3] = { wind[0] * 360.0f, wind[1] * 360.0f, -220.0f };
+	if (snowy)
+	{
+		flakeVel[0] = wind[0] * (8.0f + 242.0f * bz);
+		flakeVel[1] = wind[1] * (8.0f + 242.0f * bz);
+		flakeVel[2] = -57.5f - 92.5f * bz;
+	}
+	const bool blizzardDust = blizzard > ashy;
+	const float dustVel[3] = { wind[0] * (blizzardDust ? 300.0f : 225.0f),
+		wind[1] * (blizzardDust ? 300.0f : 225.0f), blizzardDust ? -40.0f : 40.0f };
+	const float vel[PRECIP_LAYERS][3] = { { 0, 0, -575.0f },
+		{ flakeVel[0], flakeVel[1], flakeVel[2] }, { dustVel[0], dustVel[1], dustVel[2] } };
+	const int flakes = snowy
+		? static_cast<int>(std::min(g_profile.snowFlakes, kPrecipMax[PRECIP_FLAKES]) * fminf(1.0f, snow + blizzard))
+		: static_cast<int>(kPrecipMax[PRECIP_FLAKES] * fminf(1.0f, ashy));
+	const int want[PRECIP_LAYERS] = { static_cast<int>(kPrecipMax[PRECIP_RAIN] * fminf(1.0f, rain)), flakes,
+		static_cast<int>(kPrecipMax[PRECIP_DUST] * fminf(1.0f, fmaxf(ashy, blizzard))) };
+	const float sy = std::sin(camera.yaw), cy = std::cos(camera.yaw);
+	const float sp = std::sin(camera.pitch), cp = std::cos(camera.pitch);
+	const float right[3] = { cy, -sy, 0.0f };
+	const float up[3] = { -sy * sp, -cy * sp, cp };
+	const float forward[3] = { sy * cp, cy * cp, sp };
+	const float eye[3] = { camera.pos[0], camera.pos[1], camera.pos[2] };
+	int draws = 0;
+	// The far rain's rings, drawn first (behind the streaks), the farther first: bands round the horizon, faded at
+	// both ends. The farther one leaves while frame time is high (same threshold as sky.cpp).
+	if (rain >= 0.02f && g_profile.rainExtras && loadWeatherTexture(WT_SHEET))
+	{
+		if (session.frameCost > 33.4f)
+			session.farRainOff = true;
+		else if (session.frameCost > 0.0f && session.frameCost < 30.0f)
+			session.farRainOff = false;
+		s_precipClock = fmodf(s_precipClock + dt, 600.0f);
+		for (int r = 0; r < kPrecipRings; ++r)
+		{
+			const float rad = kPrecipRingRadius[r];
+			if (rad > 600.0f && session.farRainOff)
+				continue;
+			const float across = 2.0f * 3.14159265f * rad / kPrecipRingRepeats[r], tall = across * 2.0f;
+			const float slide = s_precipClock * 575.0f / tall + r * 0.37f;
+			const float* rowZ = kPrecipRingRows[r];
+			static const float rowA[3] = { 0.0f, 1.0f, 0.0f };
+			const float strength = fminf(1.0f, rain) * kPrecipRingStrength[r];
+			for (int k = 0; k < kPrecipRingSides; ++k)
+				for (int h = 0; h < 2; ++h)
+				{
+					PrecipVertex* f = &s_precipVerts[(k * 2 + h) * 4];
+					for (int i = 0; i < 4; ++i)
+					{
+						const int side = k + (i == 1 || i == 2), row = h + (i >= 2);
+						const float ang = side * 2.0f * 3.14159265f / kPrecipRingSides;
+						PrecipVertex& p = f[i];
+						p.x = eye[0] + sinf(ang) * rad;
+						p.y = eye[1] + cosf(ang) * rad;
+						p.z = eye[2] + rowZ[row];
+						p.u = static_cast<float>(side) * kPrecipRingRepeats[r] / kPrecipRingSides;
+						p.v = (rowZ[row] - rowZ[0]) / tall + slide;
+						p.color = precipColour(210, 220, 235, rowA[row] * strength);
+					}
+				}
+			const int n = drawPrecipGroup(cell, kPrecipRingSides * 2, WT_SHEET, true, nullptr);
+			if (n < 0) return -1;
+			draws += n;
+		}
+	}
+	for (int L = 0; L < PRECIP_LAYERS; ++L)
+	{
+		PrecipLayerState& P = s_precipLayers[L];
+		const float* box = kPrecipBox[L];
+		const float c[3] = { eye[0], eye[1], eye[2] + kPrecipLift[L] };
+		float* pos = s_precipPos + kPrecipPosBase[L];
+		float* pace = s_precipPace + kPrecipPaceBase[L];
+		if (!P.seeded)
+		{
+			for (int i = 0; i < kPrecipMax[L]; ++i)
+			{
+				for (int k = 0; k < 3; ++k)
+					pos[i * 3 + k] = c[k] + (precipRand() - 0.5f) * box[k];
+				pace[i] = 0.75f + precipRand() * 0.5f;
+			}
+			P.seeded = true;
+		}
+		const int n = std::min(want[L], kPrecipMax[L]);
+		if (n <= 0)
+			continue;
+		for (int i = 0; i < n; ++i)
+			for (int k = 0; k < 3; ++k)
+			{
+				float q = pos[i * 3 + k] + vel[L][k] * pace[i] * dt - c[k];
+				const float half = box[k] * 0.5f;
+				if (q > half || q < -half)
+					q -= box[k] * floorf(q / box[k] + 0.5f);
+				pos[i * 3 + k] = c[k] + q;
+			}
+		const int tex = L == PRECIP_RAIN ? WT_RAIN : L == PRECIP_FLAKES ? (snowy ? WT_SNOW : WT_FLAKE)
+			: blizzardDust ? WT_BLIZZARD : blight > ash ? WT_BLIGHT : WT_ASH;
+		const float vlen = sqrtf(vel[L][0] * vel[L][0] + vel[L][1] * vel[L][1] + vel[L][2] * vel[L][2]);
+		const float axis[3] = { vel[L][0] / vlen, vel[L][1] / vlen, vel[L][2] / vlen };
+		float snowLight[3];
+		const float* tint = nullptr;
+		if (snowy && (L == PRECIP_FLAKES))
+		{
+			for (int k = 0; k < 3; ++k)
+				snowLight[k] = fminf(1.0f, 0.3f + world.weatherColour(2, k) + 0.5f * world.weatherColour(3, k));
+			tint = snowLight;
+		}
+		for (int start = 0; start < n; start += static_cast<int>(kPrecipQuadsPerDraw))
+		{
+			const int count = std::min(static_cast<int>(kPrecipQuadsPerDraw), n - start);
+			for (int j = 0; j < count; ++j)
+			{
+				const int i = start + j;
+				const float* p = pos + i * 3;
+				const float e[3] = { p[0] - eye[0], p[1] - eye[1], p[2] - eye[2] };
+				const float d = sqrtf(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]);
+				const float edge = fmaxf(fabsf(p[0] - c[0]) / box[0], fabsf(p[1] - c[1]) / box[1]) * 2.0f;
+				float fade = fminf(1.0f, (1.0f - edge) * 4.0f);
+				PrecipVertex* out = &s_precipVerts[j * 4];
+				if (L == PRECIP_DUST)
+				{
+					const float a = fade * fminf(1.0f, fmaxf(0.0f, (d - 150.0f) / 250.0f)) * (blizzardDust ? 0.5f : 1.0f);
+					const float half = 200.0f;
+					const float ar[3] = { right[0] * half, right[1] * half, right[2] * half };
+					const float au[3] = { up[0] * half, up[1] * half, up[2] * half };
+					precipQuad(out, p, ar, au, precipColour(255, 255, 255, a), false);
+				}
+				else if (snowy && L == PRECIP_FLAKES)
+				{
+					const float a = fade * fminf(1.0f, fmaxf(0.0f, (d - 40.0f) / 60.0f));
+					const float half = 30.0f;
+					const float ar[3] = { right[0] * half, right[1] * half, right[2] * half };
+					const float au[3] = { up[0] * half, up[1] * half, up[2] * half };
+					precipQuad(out, p, ar, au, precipColour(255, 255, 255, a), false);
+				}
+				else
+				{
+					float sdir[3] = { axis[1] * e[2] - axis[2] * e[1], axis[2] * e[0] - axis[0] * e[2],
+						axis[0] * e[1] - axis[1] * e[0] };
+					float sl2 = sqrtf(sdir[0] * sdir[0] + sdir[1] * sdir[1] + sdir[2] * sdir[2]);
+					if (sl2 < 1e-3f)
+					{
+						sdir[0] = right[0]; sdir[1] = right[1]; sdir[2] = right[2];
+						sl2 = 1.0f;
+					}
+					const float width = L == PRECIP_RAIN ? fmaxf(0.05f, d * 0.0028f)
+						: fminf(2.25f, fmaxf(0.4f, d * 0.0075f));
+					const float len = L == PRECIP_RAIN ? 15.0f * pace[i] : width * 1.6f;
+					if (L == PRECIP_RAIN)
+						fade *= fminf(1.0f, (d - 8.0f) / 50.0f) * (0.55f + 0.45f * ((i * 37) % 11) / 10.0f);
+					else
+						fade *= fminf(1.0f, fmaxf(0.0f, (d - 20.0f) / 80.0f));
+					const float sa[3] = { sdir[0] / sl2 * width, sdir[1] / sl2 * width, sdir[2] / sl2 * width };
+					const float la[3] = { axis[0] * len, axis[1] * len, axis[2] * len };
+					const std::uint32_t col = L == PRECIP_RAIN ? precipColour(210, 220, 235, fade)
+						: precipColour(255, 255, 255, fade);
+					precipQuad(out, p, sa, la, col, L == PRECIP_RAIN);
+				}
+			}
+			const int d = drawPrecipGroup(cell, count, tex, false, tint);
+			if (d < 0) return -1;
+			draws += d;
+		}
+	}
+	// Splashes where drops land: new ones in view, 30 to 180 out, on the floor found there (or the water surface).
+	if (rain >= 0.02f && g_profile.rainExtras && loadWeatherTexture(WT_SPLASH))
+	{
+		if (!s_splashInit)
+		{
+			for (auto& sp : s_precipSplash)
+				sp.age = kPrecipSplashLife;
+			s_splashInit = true;
+		}
+		const float fwd = atan2f(forward[0], forward[1]);
+		const float splashDt = fminf(dt, 0.1f);
+		s_splashDue += splashDt * 70.0f * fminf(1.0f, rain);
+		for (; s_splashDue >= 1.0f; s_splashDue -= 1.0f)
+		{
+			PrecipSplash* sp = nullptr;
+			for (auto& c : s_precipSplash)
+				if (c.age >= kPrecipSplashLife) { sp = &c; break; }
+			if (!sp)
+				break;
+			const float ang = fwd + (precipRand() - 0.5f) * 1.8f, dist = 30.0f + precipRand() * 150.0f;
+			const float x = eye[0] + sinf(ang) * dist, y = eye[1] + cosf(ang) * dist;
+			float floorZ = -1e9f;
+			for (LoadedCell* l : world.loaded)
+			{
+				float z;
+				if (l && collisionReaches(l->cell.collision, x, y, 0.0f)
+					&& collisionFloor(l->cell.collision, x, y, eye[2] + 200.0f, eye[2] - 600.0f, &z) && z > floorZ)
+					floorZ = z;
+			}
+			if (cell.hasWater() && cell.waterZ > floorZ)
+				floorZ = cell.waterZ;
+			if (floorZ < -1e8f)
+				continue;
+			sp->pos[0] = x; sp->pos[1] = y; sp->pos[2] = floorZ + 1.0f; sp->age = 0.0f;
+		}
+		int n = 0;
+		for (auto& sp : s_precipSplash)
+		{
+			if (sp.age >= kPrecipSplashLife || n >= static_cast<int>(kPrecipQuadsPerDraw))
+				continue;
+			sp.age += splashDt;
+			const float f = fminf(1.0f, sp.age / kPrecipSplashLife), half = 3.0f + 11.0f * f;
+			const float ax[3] = { half, 0, 0 }, ay[3] = { 0, half, 0 };
+			precipQuad(&s_precipVerts[n * 4], sp.pos, ax, ay, precipColour(230, 236, 245, 1.0f - f * f), false);
+			++n;
+		}
+		if (n > 0)
+		{
+			const int d = drawPrecipGroup(cell, n, WT_SPLASH, false, nullptr);
+			if (d < 0) return -1;
+			draws += d;
+		}
+	}
+	return draws;
+}
+}
+
 void setupFog(const Cell& cell, const World* world, const RenderCamera& camera, float farPlane, float fogScale)
 {
 	sceGuDisable(GU_FOG);
@@ -2905,6 +3337,14 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	if (!drawTransparentQueue())
 		return -1;
 #endif
+	if (world && session && cell.underSky())
+	{
+		g_pspProfilePass = PSP_PASS_TRANSPARENT;
+		const int weatherDraws = drawPrecipitation(cell, *world, *session, camera);
+		if (weatherDraws < 0)
+			return -1;
+		draws += weatherDraws;
+	}
 	profAdd(PSP_RP_TRANSPARENT, since);
 	pspReserveDrawList(256);
 	setModelIdentity();

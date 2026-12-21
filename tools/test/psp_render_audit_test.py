@@ -12,6 +12,13 @@ profile guard triangles per frame: checked 100 clipped 4 culled 25
 """
 
 
+WEATHER_LOG = """weather: precipitation Rain (rain 0.69 ash 0.00 blight 0.00 snow 0.00 blizzard 0.00)
+weather: rain_sheet texture loaded
+weather: rain texture loaded
+weather: splash texture loaded
+"""
+
+
 class TestRenderAudit(unittest.TestCase):
     def setUp(self):
         audit.EXPECT.update(("guard", "animation"))
@@ -21,6 +28,17 @@ class TestRenderAudit(unittest.TestCase):
     def test_fixed_residency(self):
         audit.audit_log_evidence(LOG)
         self.assertEqual(audit.findings, [])
+
+    def test_weather_evidence(self):
+        audit.EXPECT.add("weather")
+        audit.audit_log_evidence(LOG + WEATHER_LOG)
+        self.assertEqual(audit.findings, [])
+        for log in (LOG, LOG + WEATHER_LOG.replace(" texture loaded", " texture unavailable"),
+                    LOG + WEATHER_LOG.replace("weather: precipitation Rain", "weather: clear")):
+            with self.subTest(log=log):
+                audit.findings.clear()
+                audit.audit_log_evidence(log)
+                self.assertTrue(audit.findings)
 
     def test_missing_evidence(self):
         for log in (LOG.replace("clipped 4", "clipped 0"), LOG.replace("culled 25", "culled 0"),

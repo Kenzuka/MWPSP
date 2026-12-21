@@ -25,6 +25,7 @@
 #include "mwgui/savegamedialog.hpp"
 #include "mwgui/windowmanagerimp.hpp"
 #include "components/debug/log.hpp"
+#include "components/esm3/loadregn.hpp"
 #include "components/debug/profile.hpp"
 #include "psp/input_game.h"
 #include "psp/gu_list.h"
@@ -6454,6 +6455,7 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 	cellArenaInit(1536u << 10);
 	// (before the cell: the water surface's frames need 164 KB and after a cell there are tens of KB free)
 	pspRendererLoadWaterFrames(dataRoot);
+	pspRendererLoadWeatherTextures(dataRoot);
 	consoleProfileInit(false, pspHeapFreeBytes());
 	if (!audioInit(dataRoot))
 	{
@@ -6482,6 +6484,7 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 		s_session.shutdown();
 		audioExit();
 		pspRendererFreeWaterFrames();
+		pspRendererFreeWeatherTextures();
 		distantFree();
 		linearRetire();
 		s_runtimeInitialized = false;
@@ -6529,6 +6532,40 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	}
 	// Verification route: a screen named in host0:/mwpsp-force-screen.txt opens once, so a screen whose controller
 	// shortcut is not wired yet can still be rendered and captured (AUTOINPUT builds only).
+	// Verification route: host0:/mwpsp-force-weather.txt forces one converted weather by name or REGN index
+	// (AUTOINPUT builds only; never saved and never in a release build).
+	static int forceWeather = -2;
+	if (forceWeather == -2)
+	{
+		forceWeather = -1;
+		if (FILE* f = fopen("host0:/mwpsp-force-weather.txt", "r"))
+		{
+			char name[32] = {};
+			if (fgets(name, sizeof(name), f))
+			{
+				for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+				int index = -1;
+				if (name[0] >= '0' && name[0] <= '9')
+					index = std::atoi(name);
+				else if (std::strstr(name, "thunder")) index = WEATHER_THUNDER;
+				else if (std::strstr(name, "ash")) index = WEATHER_ASH;
+				else if (std::strstr(name, "blight")) index = WEATHER_BLIGHT;
+				else if (std::strstr(name, "blizzard")) index = WEATHER_BLIZZARD;
+				else if (std::strstr(name, "snow")) index = WEATHER_SNOW;
+				else if (std::strstr(name, "rain")) index = WEATHER_RAIN;
+				else if (std::strstr(name, "overcast")) index = WEATHER_OVERCAST;
+				else if (std::strstr(name, "fog")) index = WEATHER_FOGGY;
+				else if (std::strstr(name, "cloud")) index = WEATHER_CLOUDY;
+				else if (std::strstr(name, "clear")) index = WEATHER_CLEAR;
+				if (index >= 0 && index <= WEATHER_BLIZZARD)
+				{
+					forceWeather = index;
+					logf("psp runtime: force-weather %s -> %d", name[0] ? name : "?", index);
+				}
+			}
+			fclose(f);
+		}
+	}
 	static int forceScreen = -1;
 	static bool forceDialogue = false;
 	static bool forceBook = false;
@@ -8657,6 +8694,10 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	}
 #endif
 	s_session.update(actions, s_session.worldPaused() ? 0.0f : step);
+#if defined(MWPSP_AUTOINPUT)
+	if (forceWeather >= 0)
+		s_session.w.forceWeather(forceWeather);
+#endif
 	// Hit indicators rise and fade like the world: their clock moves here once a frame (the HUD has no time of its own,
 	// and the 3DS ticks them while drawing its two eyes).
 	{
@@ -9000,6 +9041,7 @@ extern "C" void pspCellRuntimeShutdown(void)
 	{
 		audioExit();
 		pspRendererFreeWaterFrames();
+		pspRendererFreeWeatherTextures();
 		distantFree();
 		deferredTexDelete(&s_worldMapTexture);
 		for (PlatformTexture& texture : s_worldMapDetailTextures)
