@@ -83,10 +83,12 @@ texture-layer seams still show on some cells. Decide documented budget/streaming
 blending without modifying users' original data.
 - **Acceptance:** visual audit on representative exterior cells; deferrals logged and bounded.
 
-### P2-D Compressed cell inflate failure — OPEN
-`zfile: inflate failed (-4)` (`Z_MEM_ERROR`) seen on exterior neighbor streaming (`ext_m2_m10`). Reproduce, measure
-scratch requirement, reserve/retry clearly instead of silently skipping a neighbor.
-- **Acceptance:** repeated exterior transition logs no inflate failure; malformed input still reports explicit error.
+### P2-D Compressed cell inflate failure — DONE (PPSSPP)
+`zfile: inflate failed (-4)` (`Z_MEM_ERROR`) seen on exterior neighbor streaming (`ext_m2_m10`). `ZStream`'s input
+buffer is now 4 KB (was 16 KB, saving 12 KB per open compressed file), and both stream and whole-file inflate paths
+retry once after spending the memory reserve, logging `spending reserve and retrying`; malformed input still reports
+the existing explicit error. PPSSPP `ext_m2_m10` → neighbor `ext_m2_m9` load: both cells loaded with 0 missing/0
+deferred, no zfile failure, 57–60 fps after load; reserve-retry path is defensive (not hit in the passing run).
 
 ### P2-G Default package heap headroom — PARTIAL
 Streaming long ambient loops freed ~822 KB: default `out/world` now reports ~864 KB linear free after two cells on

@@ -161,6 +161,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Compressed cell inflate hardening: `zfile.cpp` uses a 4 KB per-stream input buffer (12 KB less per open compressed
+  file) and both stream and whole-file inflate paths retry once after spending the memory reserve with an explicit
+  `zfile: ... spending reserve and retrying` log. PPSSPP `ext_m2_m10` → `ext_m2_m9` neighbor load: both cells loaded
+  with 0 missing/0 deferred textures, no inflate failure, 57–60 fps after load.
 - Magic screen framing and effect summary: Stats and Magic use the original thick frame; Magic lists 8 rows and shows
   the selected spell/enchantment effect line (name, magnitude range, duration) above the cost/power line; bottom action
   hints were rescaled to fit inside the frame. PPSSPP forced Magic: `Star of the West` shows `Absorb Fatigue 200`,
@@ -216,10 +220,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,672,956 bytes, sha256
-  `dc28bd201eb480b962259dae49611edf1d6da77cab3f680a7c8df9621e71e33e`
-- `EBOOT-profile.PBP`: 2,691,948 bytes, sha256
-  `9d71d372eb55135be8176feb24867bb7f74f9ed2c678fb0ba9de737beeec5ee8`
+- `EBOOT.PBP`: 2,673,836 bytes, sha256
+  `8dc352a55c8addd2c4562c1b02260e5e2422dafe2d1cfe708045854e7109bd68`
+- `EBOOT-profile.PBP`: 2,692,812 bytes, sha256
+  `be217f1b27d2e8fbe0c5ec6f777340c6afada0b781a466c430f13d7d5339f9f7`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

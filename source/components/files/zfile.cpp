@@ -84,6 +84,7 @@ char* zreadAll(const char* path, size_t* sizeOut)
 	unsigned char overflow = 0;
 	size_t produced = 0;
 	bool tooMuchOutput = false;
+	bool retriedReserve = false;
 	while (initialized && rc == Z_OK)
 	{
 		if (z.avail_in == 0)
@@ -104,6 +105,14 @@ char* zreadAll(const char* path, size_t* sizeOut)
 		z.avail_out = outputCapacity;
 		const uInt inputBefore = z.avail_in;
 		rc = inflate(&z, Z_NO_FLUSH);
+		if (rc == Z_MEM_ERROR && !retriedReserve)
+		{
+			retriedReserve = true;
+			logf("zfile: %s: inflate out of memory at %lu of %lu bytes, spending reserve and retrying", path,
+				(unsigned long)produced, (unsigned long)size);
+			if (memoryReserveSpend())
+				rc = inflate(&z, Z_NO_FLUSH);
+		}
 		const size_t written = outputCapacity - z.avail_out;
 		if (full)
 			tooMuchOutput = tooMuchOutput || written != 0;
@@ -164,7 +173,8 @@ struct ZStream
 	u32 size, pos;            // inflated size, bytes handed out
 	bool end;
 	bool error;
-	unsigned char in[16 * 1024];
+	bool reserveTried;
+	unsigned char in[4 * 1024];
 };
 
 volatile int s_streams = 0;
@@ -190,7 +200,15 @@ static bool zstreamValidateEnd(ZStream* s)
 		s->z.next_out = &extra;
 		s->z.avail_out = 1;
 		const uInt inputBefore = s->z.avail_in;
-		const int rc = inflate(&s->z, Z_NO_FLUSH);
+		int rc = inflate(&s->z, Z_NO_FLUSH);
+		if (rc == Z_MEM_ERROR && !s->reserveTried)
+		{
+			s->reserveTried = true;
+			logf("zfile: compressed stream terminator out of memory at %lu, spending reserve and retrying",
+				(unsigned long)s->pos);
+			if (memoryReserveSpend())
+				rc = inflate(&s->z, Z_NO_FLUSH);
+		}
 		if (s->z.avail_out == 0)
 		{
 			logf("zfile: compressed stream exceeds declared size %lu", (unsigned long)s->size);
@@ -241,6 +259,14 @@ ssize_t zstreamRead(void* cookie, char* buf, size_t n)
 			s->z.avail_in = got;
 		}
 		int rc = inflate(&s->z, Z_NO_FLUSH);
+		if (rc == Z_MEM_ERROR && !s->reserveTried)
+		{
+			s->reserveTried = true;
+			logf("zfile: compressed stream out of memory at %lu of %lu bytes, spending reserve and retrying",
+				(unsigned long)s->pos, (unsigned long)s->size);
+			if (memoryReserveSpend())
+				rc = inflate(&s->z, Z_NO_FLUSH);
+		}
 		if (rc == Z_STREAM_END)
 		{
 			s->end = true;
@@ -348,6 +374,7 @@ FILE* zopen(const char* path, size_t* inflatedSize)
 			s->pos = 0;
 			s->end = false;
 			s->error = false;
+			s->reserveTried = false;
 			if (inflateInit(&s->z) != Z_OK)
 			{
 				fclose(raw);
