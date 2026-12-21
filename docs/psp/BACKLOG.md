@@ -122,4 +122,6 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   persuasion/barter/services, crime/theft, escort, pathfinding, quest chains); do not weaken assertions.
 - Add/complete main-quest and Faction quest scenario coverage using local converted data; record findings in
   `docs/psp/`.
-- CI: reproducible pinned PSPDEV cross-build + host tests + asset-free audit; public CI never uses game data.
+- CI: reproducible PSPDEV cross-build + host tests + asset-free audit; public CI never uses game data. PSP host tests
+  now include the render-audit regression and synthetic weather-art suite alongside texture/profile and manifest checks;
+  pinning the container image/revision and emulator smoke coverage remain open.

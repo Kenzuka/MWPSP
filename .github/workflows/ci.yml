@@ -101,6 +101,8 @@ jobs:
           # no game data needed: PTX1 encoders and the PSP package manifest parser
           python tools/test/psp_texture_profile.py
           python tools/test/psp_asset_manifest.py
+          python tools/test/psp_render_audit_test.py
+          python tools/test/psp_weather_art.py
 
   build-psp:
     runs-on: ubuntu-latest
