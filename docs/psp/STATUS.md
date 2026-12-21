@@ -96,7 +96,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `mwpsp-force-light.txt` (`light_com_lantern_01_128`, radius 128):
   `light: carried radius 128 rgb 0.77 0.44 0.13 ...; 28 cached batches relit`; walking holds **57–58 fps** with
   draw ~6 ms (vs no relight 60). World library actor meshes (GE layout) keep a copy of their loaded GE colours
-  (171 KB for Seyda Neen's 42,078 verts) and relight at 15 Hz from day/night actor tint, nearby lamps/other torches
+  (RGB565, ~84 KB for Seyda Neen's 42,078 verts) and relight at 15 Hz from day/night actor tint, nearby lamps/other torches
   (`Session::updateLights` computes `Actor::lampNow` every 4th frame), Night Eye ambient and the player's carried
   light; no writes when tint/ambient/carried state is unchanged, fine grain >8-unit carried refresh, 343 input meshes
   relit once (`light: actors relit 343 meshes, 42078 verts`). PPSSPP night lantern: 464 KB linear free, 60 fps steady
@@ -111,7 +111,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   male, 15 meshes` then `light: piece meshes tinted 56 (dressed/player pieces, per-frame expansion)`, 60 fps.
   `npcDress`'s mesh cleanup now frees library `baseColors`. The first-person `ViewModel` receives the same tint
   (day/night + Night Eye/carried light per vertex): PPSSPP midnight Clear with the forced lantern logged
-  `light: piece meshes tinted 32 (dressed/player pieces, per-frame expansion)`, 432 KB linear free, 60 fps steady /
+  `light: piece meshes tinted 32 (dressed/player pieces, per-frame expansion)`, 496 KB linear free (RGB565 actor bases), 60 fps steady /
   57–58 walking (`/tmp/nightlantern-viewmodel.png`).
 - Enchantment caustic shimmer: 32 converted `art/magicitem/caustNN.ptx` frames load before cell loading (66 KB; log
   `renderer: 32 enchantment shimmer frames`). Enchanted lying refs (`LoadedCell::glowRefs`), actor/player body meshes
@@ -189,10 +189,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,660,156 bytes, sha256
-  `236a5c635d86327c02149c5a01e7280a8c633631c3ebeb3f780cf30f0980d49d`
-- `EBOOT-profile.PBP`: 2,678,636 bytes, sha256
-  `b5e5d6daf88728a9bbe380634e419bac344c9c0b1df7c9433fcba98529e36af6`
+- `EBOOT.PBP`: 2,660,220 bytes, sha256
+  `7d810a24995a54dc22ed42a300e71c8b35f58a53d2e45e5cfe4b7d2acf4f2a98`
+- `EBOOT-profile.PBP`: 2,678,700 bytes, sha256
+  `648e5d37c4baf870623b5f88c76c635a67759fd11f523e4689cf025bf86182ad`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

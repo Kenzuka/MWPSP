@@ -2475,11 +2475,10 @@ void updateActorLighting(World& world)
 				bool changed = false;
 				for (u32 i = 0; i < mesh.numVerts; ++i)
 				{
-					const u32 base = mesh.baseColors[i];
-					const unsigned char* b = reinterpret_cast<const unsigned char*>(&base);
-					float r = b[0] * tint[0] + s_ambientAdd * 255.0f;
-					float g = b[1] * tint[1] + s_ambientAdd * 255.0f;
-					float bl = b[2] * tint[2] + s_ambientAdd * 255.0f;
+					const u16 base = mesh.baseColors[i];
+					float r = ((base >> 11) & 0x1F) * (255.0f / 31.0f) * tint[0] + s_ambientAdd * 255.0f;
+					float g = ((base >> 5) & 0x3F) * (255.0f / 63.0f) * tint[1] + s_ambientAdd * 255.0f;
+					float bl = (base & 0x1F) * (255.0f / 31.0f) * tint[2] + s_ambientAdd * 255.0f;
 					if (carryNow)
 					{
 						float local[3];

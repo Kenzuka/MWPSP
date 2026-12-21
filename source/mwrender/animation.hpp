@@ -75,7 +75,7 @@ struct ActorMesh
 #if defined(PSP)
 	bool geLayout = false;             // PSP: verts are in the GE's own 24-byte order (u,v,colour,x,y,z), UV V flipped,
 	                                   // baked light lifted/interior-clamped, drawn directly with a model matrix
-	u32* baseColors = nullptr;         // PSP library actors: original GE-layout RGBA colours (4 B a vertex) for dynamic
+	u16* baseColors = nullptr;         // PSP library actors: original GE-layout RGB565 colours (2 B a vertex) for dynamic
 	                                   // day/night/lamp/carried/NightEye relighting; null for copied fp meshes
 #endif
 	int bone;                          // rigid: skeleton bone (-1 = actor root)

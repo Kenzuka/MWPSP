@@ -24,7 +24,7 @@ Implemented on PSP for world/cell geometry: equipped light contribution (per-ver
 and Night Eye (`0.7 × min(1, effectTotal(43)/100)`) baked into expanded/cached vertex colours. Carried light relights
 only cached batches/vertices inside the current/previous sphere and refreshes on ≥8-unit movement (57–58 fps PPSSPP
 with a 128-radius lantern). World library actor meshes also relight dynamically at 15 Hz from their stored GE-layout
-base colours (171 KB for Seyda Neen): `Session::updateLights` collects nearby lamps/other torches into `Actor::lampNow`
+base colours (RGB565, ~84 KB for Seyda Neen's 42,078 verts): `Session::updateLights` collects nearby lamps/other torches into `Actor::lampNow`
 and the renderer applies day/night actor tint, ambient/Night Eye, `heldLight`, owner lamps and carried light; updates
 are skipped when tint/ambient/carried state is unchanged, far actors skip per-vertex carried-light transforms, and
 only visible-state changes write back. PPSSPP night lantern: `light: actors relit 343 meshes, 42078 verts`, 464 KB
@@ -36,7 +36,7 @@ placement sphere test per door first), verified in the Census office walking wit
 `light: relit 1/2/4 cached door batches` near the door, 60 fps. Per-frame expanded piece meshes (race-preview/player
 body and `npcDress` dressed actors) and the first-person `ViewModel` now receive `dynamicActorTint` through the
 tinted `drawBatch`/`drawOrDefer` path; race preview relit 56 piece meshes (`light: piece meshes tinted 56`) at 60 fps,
-first-person night lantern tinted 32 viewmodel meshes (`light: piece meshes tinted 32`, 432 KB linear free, 60 fps
+first-person night lantern tinted 32 viewmodel meshes (`light: piece meshes tinted 32`, 496 KB linear free with RGB565 actor bases, 60 fps
 steady / 57–58 walking), and `npcDress` frees library `baseColors` with its old meshes. Remaining: the 3DS per-pixel
 torch path (OpenMW per-vertex falloff is used on PSP) and hardware cost measurement.
 - **Acceptance:** torch/equipped light visibly lights nearby world, actors and doors; Night Eye brightens world and

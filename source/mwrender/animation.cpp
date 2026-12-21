@@ -119,10 +119,16 @@ static bool readBatchBuffers(FILE* f, ActorMesh& m, ActorSet& set, const u8* tin
 #if defined(PSP)
 	if (m.geLayout && m.numVerts)
 	{
-		m.baseColors = (u32*)lockedLinearAlloc(static_cast<size_t>(m.numVerts) * sizeof(u32));
+		// RGB565 is half the bytes of RGBA8888 and enough precision for vertex light scales (freed ~84 KB on Seyda Neen).
+		m.baseColors = (u16*)lockedLinearAlloc(static_cast<size_t>(m.numVerts) * sizeof(u16));
 		if (m.baseColors)
 			for (u32 i = 0; i < m.numVerts; ++i)
-				std::memcpy(&m.baseColors[i], (u8*)m.verts + i * 24 + 8, sizeof(u32));
+			{
+				u32 color = 0;
+				std::memcpy(&color, (u8*)m.verts + i * 24 + 8, sizeof(u32));
+				const u8* b = reinterpret_cast<const u8*>(&color);
+				m.baseColors[i] = static_cast<u16>(((b[0] >> 3) << 11) | ((b[1] >> 2) << 5) | (b[2] >> 3));
+			}
 	}
 #endif
 	return true;
