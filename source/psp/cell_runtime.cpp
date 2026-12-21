@@ -6628,6 +6628,34 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		return 1;
 	}
 #if defined(MWPSP_AUTOINPUT)
+	// Verification route: host0:/mwpsp-force-worlditem.txt drops an item at the player's feet and launches an arrow
+	// ahead, exercising dropped-item/projectile mesh drawing (AUTOINPUT builds only; never saved/released).
+	static bool forceWorldItemTried = false;
+	if (!forceWorldItemTried)
+	{
+		forceWorldItemTried = true;
+		if (FILE* f = fopen("host0:/mwpsp-force-worlditem.txt", "r"))
+		{
+			fclose(f);
+			const World& cw = s_session.w;
+			InventoryItem dropped{};
+			dropped.id = "iron dagger";
+			dropped.count = 1;
+			const int dropRef = s_session.w.dropItemAt(dropped, cw.player.feet, cw.player.yaw, 180.0f);
+			Projectile shot{};
+			shot.item = "iron arrow";
+			shot.pos[0] = cw.player.feet[0] + std::sin(cw.player.yaw) * 160.0f;
+			shot.pos[1] = cw.player.feet[1] + std::cos(cw.player.yaw) * 160.0f;
+			shot.pos[2] = cw.player.feet[2] + 80.0f;
+			shot.vel[0] = std::sin(cw.player.yaw) * 600.0f;
+			shot.vel[1] = std::cos(cw.player.yaw) * 600.0f;
+			shot.vel[2] = 40.0f;
+			shot.life = 6.0f;
+			s_session.projectiles.push_back(shot);
+			logf("psp runtime: force-worlditem dropped ref %d, projectile %s at %.0f %.0f %.0f", dropRef,
+				shot.item.c_str(), (double)shot.pos[0], (double)shot.pos[1], (double)shot.pos[2]);
+		}
+	}
 	// Verification route: host0:/mwpsp-force-light.txt equips a light item (default light_com_lantern_01_128) so the
 	// carried-light path can be captured (AUTOINPUT builds only; never saved and never in a release build).
 	static bool forceLightTried = false;

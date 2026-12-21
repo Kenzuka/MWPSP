@@ -2396,6 +2396,128 @@ bool drawShimmerPackedTransformed(const CellBatch& batch, const float transform[
 		batch.numIndices, (batch.flags & BATCH_TWO_SIDED) != 0, true);
 }
 
+bool drawFpPieceItems(Session& session, World& world, const Cell& textureCell, const FpPiece& piece,
+	const float transform[12], u32 glow)
+{
+	for (const ActorMesh& mesh : piece.meshes)
+	{
+		if (!mesh.verts || !mesh.indices || mesh.numIndices < 3 || mesh.numVerts == 0 || mesh.numVerts > 65536)
+			continue;
+		if (!mesh.sprites.empty())
+			continue;
+		const PlatformTexture* texture = mesh.tex >= 0 && static_cast<size_t>(mesh.tex) < piece.textures.size()
+			? piece.textures[mesh.tex] : nullptr;
+		CellBatch batch{};
+		batch.tex = mesh.tex;
+		batch.flags = mesh.flags & (BATCH_BLEND | BATCH_TEST | BATCH_TWO_SIDED | BATCH_CLAMP | BATCH_ADDITIVE);
+		batch.alphaRef = mesh.alphaRef;
+		batch.numVerts = mesh.numVerts;
+		batch.numIndices = mesh.numIndices;
+		batch.verts = mesh.verts;
+		batch.indices = mesh.indices;
+		batch.stride = 24;
+		batch.uvScale[0] = batch.uvScale[1] = 1.0f;
+		if (!drawBatch(textureCell, batch, transform, nullptr, 1.0f, nullptr, texture, true, 0.0f, 0.0f,
+			false, -1, false))
+			return false;
+		if (glow && !(mesh.flags & BATCH_BLEND))
+			if (!drawShimmerActorMesh(textureCell, mesh, transform, glow, true))
+				return false;
+	}
+	(void)session;
+	(void)world;
+	return true;
+}
+
+// Dropped items and in-flight projectiles (3DS effectmanager.cpp): first-person item pieces placed in the world.
+bool drawDroppedAndProjectiles(Session& session, World& world, const RenderCamera& camera)
+{
+	if (!session.vm.ready)
+		return true;
+	const Cell& textureCell = world.here();
+	for (int i : world.spawned)
+	{
+		if (i < 0 || static_cast<size_t>(i) >= world.refs.size())
+			continue;
+		const Ref& r = world.refs[i];
+		if (!r.dropped || !r.visible() || r.cell < 0 || static_cast<size_t>(r.cell) >= world.cells.size()
+			|| !world.cells[r.cell].live)
+			continue;
+		const float dx = r.pos[0] - camera.pos[0], dy = r.pos[1] - camera.pos[1];
+		if (dx * dx + dy * dy > 3000.0f * 3000.0f)
+			continue;
+		auto it = world.game.firstPerson.items.find(world.game.modelId(std::string(r.idLower.c_str())));
+		if (it == world.game.firstPerson.items.end())
+			continue;
+		FpPiece* piece = session.vm.piece(world, std::string(it->second.model.c_str()));
+		if (!piece)
+			continue;
+		float off[3];
+		dropDrawOffset(*piece, off);
+		const float ca = std::cos(r.rot[2]), sa = std::sin(r.rot[2]);
+		const float rz[12] = { ca, sa, 0.0f, 0.0f, -sa, ca, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f };
+		const float ox = off[0] * rz[0] + off[1] * rz[4];
+		const float oy = off[0] * rz[1] + off[1] * rz[5];
+		const float transform[12] = {
+			rz[0], rz[1], rz[2], r.pos[0] + ox,
+			rz[4], rz[5], rz[6], r.pos[1] + oy,
+			rz[8], rz[9], rz[10], r.pos[2] + off[2]
+		};
+		const u32 glow = world.game.enchantGlow(std::string(r.idLower.c_str()));
+		if (!drawFpPieceItems(session, world, textureCell, *piece, transform, glow))
+			return false;
+	}
+	for (const Projectile& p : session.projectiles)
+	{
+		const float dx = p.pos[0] - camera.pos[0], dy = p.pos[1] - camera.pos[1], dz = p.pos[2] - camera.pos[2];
+		if (dx * dx + dy * dy + dz * dz > 4096.0f * 4096.0f)
+			continue;
+		FpPiece* piece = nullptr;
+		u32 glow = 0;
+		if (!p.bolt.empty())
+		{
+			piece = session.vm.piece(world, p.bolt);
+		}
+		else if (!p.item.empty())
+		{
+			auto it = world.game.firstPerson.items.find(world.game.modelId(p.item));
+			if (it != world.game.firstPerson.items.end())
+				piece = session.vm.piece(world, std::string(it->second.model.c_str()));
+			glow = world.game.enchantGlow(p.item);
+		}
+		if (!piece)
+			continue;
+		const float l2 = p.vel[0] * p.vel[0] + p.vel[1] * p.vel[1] + p.vel[2] * p.vel[2];
+		if (l2 < 1e-4f)
+			continue;
+		const float inv = 1.0f / std::sqrt(l2);
+		const float fx = p.vel[0] * inv, fy = p.vel[1] * inv, fz = p.vel[2] * inv;
+		// local +Y follows the velocity; build an orthonormal basis (row-vector transform: rows are world axes)
+		float right[3];
+		if (std::fabs(fz) > 0.99f)
+		{
+			right[0] = 1.0f; right[1] = 0.0f; right[2] = 0.0f;
+		}
+		else
+		{
+			right[0] = fy; right[1] = -fx; right[2] = 0.0f;
+			const float rl = std::sqrt(right[0] * right[0] + right[1] * right[1]);
+			right[0] /= rl; right[1] /= rl;
+		}
+		const float upx = right[1] * fz - right[2] * fy;
+		const float upy = right[2] * fx - right[0] * fz;
+		const float upz = right[0] * fy - right[1] * fx;
+		const float transform[12] = {
+			right[0], right[1], right[2], p.pos[0],
+			fx, fy, fz, p.pos[1],
+			upx, upy, upz, p.pos[2]
+		};
+		if (!drawFpPieceItems(session, world, textureCell, *piece, transform, glow))
+			return false;
+	}
+	return true;
+}
+
 bool drawGlowRefShimmers(World& world)
 {
 	for (LoadedCell* loaded : world.loaded)
@@ -4222,6 +4344,8 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 	if (world && !drawDoors(*world, camera, std::min(7168.0f, worldFogLimit)))
 		return -1;
 	profAdd(PSP_RP_DOORS, since);
+	if (session && world && !drawDroppedAndProjectiles(*session, *world, camera))
+		return -1;
 	if (world && !drawGlowRefShimmers(*world))
 		return -1;
 	g_pspProfilePass = PSP_PASS_EFFECTS;
