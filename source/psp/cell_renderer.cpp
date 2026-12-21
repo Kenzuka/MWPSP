@@ -2237,11 +2237,18 @@ bool beginShimmerVertices(u32 count, GuVertex*& out)
 bool drawShimmerState(GuVertex* out, size_t vertexBytes, const u16* indices, u32 numIndices, bool twoSided,
 	bool worldPass)
 {
-	if (s_causticFrames.empty() || !out || !indices || numIndices < 3)
+	if (!out || !indices || numIndices < 3)
 		return true;
 	const PlatformTexture* tex = causticTexture(1);
 	if (!tex)
-		return true;
+	{
+		// 3DS fallback when caustic frames are absent: pulse the enchantment colour flat over the lit item.
+		const float pulse = 0.30f + 0.12f * std::sin(s_worldTime * 4.0f);
+		const unsigned char alpha = static_cast<unsigned char>(std::max(0.0f, std::min(1.0f, pulse)) * 255.0f);
+		const u32 count = static_cast<u32>(vertexBytes / sizeof(GuVertex));
+		for (u32 i = 0; i < count; ++i)
+			reinterpret_cast<unsigned char*>(&out[i].color)[3] = alpha;
+	}
 	platformWritebackDataCache(out, vertexBytes);
 	CellBatch sb{};
 	sb.tex = -1;
@@ -2257,9 +2264,13 @@ bool drawShimmerState(GuVertex* out, size_t vertexBytes, const u16* indices, u32
 	if (!loggedShimmer)
 	{
 		loggedShimmer = true;
-		logf("shimmer: enchanted caustic pass (%u verts, %u indices, frame %d/%d)", (unsigned)sb.numVerts,
-			(unsigned)numIndices, static_cast<int>(s_worldTime * 20.0f) % static_cast<int>(s_causticFrames.size()),
-			(int)s_causticFrames.size());
+		if (tex)
+			logf("shimmer: enchanted caustic pass (%u verts, %u indices, frame %d/%d)", (unsigned)sb.numVerts,
+				(unsigned)numIndices, static_cast<int>(s_worldTime * 20.0f) % static_cast<int>(s_causticFrames.size()),
+				(int)s_causticFrames.size());
+		else
+			logf("shimmer: flat pulse fallback (%u verts, %u indices; caustic frames absent)",
+				(unsigned)sb.numVerts, (unsigned)numIndices);
 	}
 #endif
 	pspReserveDrawList(1024);
@@ -2276,7 +2287,7 @@ bool drawShimmerState(GuVertex* out, size_t vertexBytes, const u16* indices, u32
 bool drawShimmerCellRange(const Cell& cell, const CellBatch& batch, const u16* indices, u32 numIndices, u32 glow)
 {
 	(void)cell;
-	if (!glow || s_causticFrames.empty() || !indices || numIndices < 3 || !batch.verts)
+	if (!glow || !indices || numIndices < 3 || !batch.verts)
 		return true;
 	if (batch.stride != CELL_VERTEX_SIZE_PACKED)
 		return true;                // shared/legacy layouts keep their plain shader-colour path
@@ -2307,7 +2318,7 @@ bool drawShimmerActorMesh(const Cell& cell, const ActorMesh& mesh, const float t
 	bool worldPass)
 {
 	(void)cell;
-	if (!glow || s_causticFrames.empty() || !mesh.verts || !mesh.indices || mesh.numIndices < 3 || mesh.numVerts == 0)
+	if (!glow || !mesh.verts || !mesh.indices || mesh.numIndices < 3 || mesh.numVerts == 0)
 		return true;
 	if (mesh.numVerts > 65536)
 		return false;
@@ -2349,10 +2360,44 @@ bool drawShimmerActorMesh(const Cell& cell, const ActorMesh& mesh, const float t
 		(mesh.flags & BATCH_TWO_SIDED) != 0, worldPass);
 }
 
+bool drawShimmerPackedTransformed(const CellBatch& batch, const float transform[12], u32 glow)
+{
+	if (!glow || !batch.verts || !batch.indices || batch.numIndices < 3 || batch.numVerts == 0)
+		return true;
+	if (batch.stride != CELL_VERTEX_SIZE_PACKED)
+		return true;
+	GuVertex* out = nullptr;
+	if (!beginShimmerVertices(batch.numVerts, out))
+		return true;
+	const u32 color = causticPackedColour(glow);
+	const unsigned char* src = static_cast<const unsigned char*>(batch.verts);
+	for (u32 i = 0; i < batch.numVerts; ++i)
+	{
+		const unsigned char* v = src + static_cast<size_t>(i) * batch.stride;
+		std::int16_t pos[4] = {}, uv[2] = {};
+		std::memcpy(pos, v, sizeof(pos));
+		std::memcpy(uv, v + 8, sizeof(uv));
+		const float local[3] = {
+			batch.posOffset[0] + pos[0] * batch.posScale[0],
+			batch.posOffset[1] + pos[1] * batch.posScale[1],
+			batch.posOffset[2] + pos[2] * batch.posScale[2]
+		};
+		float world[3];
+		transformPoint(transform, local, world);
+		GuVertex& o = out[i];
+		o.x = world[0] - s_eye.x;
+		o.y = world[1] - s_eye.y;
+		o.z = world[2] - s_eye.z;
+		o.u = uv[0] * batch.uvScale[0] * 2.0f;
+		o.v = (1.0f - uv[1] * batch.uvScale[1]) * 2.0f;
+		o.color = color;
+	}
+	return drawShimmerState(out, static_cast<size_t>(batch.numVerts) * sizeof(GuVertex), batch.indices,
+		batch.numIndices, (batch.flags & BATCH_TWO_SIDED) != 0, true);
+}
+
 bool drawGlowRefShimmers(World& world)
 {
-	if (s_causticFrames.empty())
-		return true;
 	for (LoadedCell* loaded : world.loaded)
 	{
 		if (!loaded)
@@ -2609,7 +2654,7 @@ bool drawDoors(World& world, const RenderCamera& camera, float maxDistance = 716
 	{
 		if (!loaded)
 			continue;
-		for (const DoorMesh& door : loaded->cell.doors)
+		for (DoorMesh& door : loaded->cell.doors)
 		{
 			if (door.ref < 0 || static_cast<size_t>(door.ref) >= world.refs.size())
 				continue;
@@ -2623,6 +2668,8 @@ bool drawDoors(World& world, const RenderCamera& camera, float maxDistance = 716
 				continue;
 			float transform[12];
 			doorTransform(ref, transform);
+			if (door.glow == ~0u)
+				door.glow = ref.obj && !ref.obj->ench.empty() ? world.game.enchantGlow(ref.idLower) : 0;
 			const DoorCache* dcache = nullptr;
 			for (const DoorCache& dc : s_doorCaches)
 				if (dc.door == &door)
@@ -2678,6 +2725,10 @@ bool drawDoors(World& world, const RenderCamera& camera, float maxDistance = 716
 					pspReserveDrawList(256);
 					setModelIdentity();
 				}
+				if (door.glow)
+					for (const CellBatch& batch : door.batches)
+						if (!drawShimmerPackedTransformed(batch, transform, door.glow))
+							return false;
 				continue;
 			}
 			for (const CellBatch& batch : door.batches)
@@ -2689,6 +2740,10 @@ bool drawDoors(World& world, const RenderCamera& camera, float maxDistance = 716
 				if (!drawOrDefer(loaded->cell, batch, camera, center, transform, nullptr, 1.0f, s_landNow))
 					return false;
 			}
+			if (door.glow)
+				for (const CellBatch& batch : door.batches)
+					if (!drawShimmerPackedTransformed(batch, transform, door.glow))
+						return false;
 		}
 	}
 	return true;
