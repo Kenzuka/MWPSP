@@ -1387,6 +1387,28 @@ void pspDialogPanel()
 	pspFrame("menu_thick_border", 28.0f, 18.0f, 424.0f, 242.0f);
 }
 
+// A converted UI atlas piece (e.g. Morrowind's equipped / magic item cell backgrounds). The item backgrounds keep
+// the original 44x44 top-left crop of their 64x64 pictures, as the 3DS inventory grid does.
+bool pspDrawAtlasPiece(const char* name, float x, float y, float w, float h, float crop = 0.0f)
+{
+	if (!s_atlasTextureOk || !name || !pspEnsureUiTheme())
+		return false;
+	auto it = s_uiTheme.pieces.find(name);
+	if (it == s_uiTheme.pieces.end() || !it->second.w || !it->second.h)
+		return false;
+	UiPiece piece = it->second;
+	if (crop > 0.0f)
+	{
+		if (piece.w > crop) piece.w = static_cast<unsigned short>(crop);
+		if (piece.h > crop) piece.h = static_cast<unsigned short>(crop);
+	}
+	sceGuEnable(GU_BLEND);
+	sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+	pspDrawUiPiece(s_atlasTexture, piece, x, y, w, h, 0xFFFFFFFFu);
+	sceGuDisable(GU_BLEND);
+	return true;
+}
+
 // Keep the original font/frame textures only while a menu or message is up: the town cell needs the bytes back
 // the moment play resumes.
 void pspUiThemeTick()
@@ -4731,27 +4753,60 @@ void drawPspInventory(Session& session)
 	std::snprintf(header, sizeof(header), "WEIGHT %d/%d   GOLD %d",
 		static_cast<int>(std::ceil(loadWeight - 0.001f)), static_cast<int>(carryMax),
 		session.w.itemCount("gold_001"));
-	uiText(header, 452.0f - pspUiTextWidth(header), 35.0f,
+	uiText(header, 436.0f - pspUiTextWidth(header), 35.0f,
 		loadWeight > carryMax ? GU_RGBA(232, 150, 100, 255) : GU_RGBA(205, 184, 145, 255));
 	if (rows.empty())
-		uiText("NO ITEMS", 48.0f, 76.0f, GU_RGBA(205, 184, 145, 255));
-	const int first = std::max(0, s_inventoryFocus - 4);
-	const int last = std::min(static_cast<int>(rows.size()), first + 8);
-	for (int i = first; i < last; ++i)
+		uiText("NO ITEMS", 48.0f, 80.0f, GU_RGBA(205, 184, 145, 255));
+	// The original 8-column icon grid with equipped/magic cell backgrounds, selection outline and stack counts.
+	constexpr int kCols = 8;
+	constexpr float kCell = 40.0f;
+	constexpr float kGridX = 80.0f, kGridY = 76.0f;
+	static int s_inventoryRowScroll;
+	const int totalRows = static_cast<int>((rows.size() + kCols - 1) / kCols);
+	int focusRow = rows.empty() ? 0 : s_inventoryFocus / kCols;
+	if (focusRow < s_inventoryRowScroll)
+		s_inventoryRowScroll = focusRow;
+	if (focusRow >= s_inventoryRowScroll + 3)
+		s_inventoryRowScroll = focusRow - 2;
+	s_inventoryRowScroll = std::max(0, std::min(s_inventoryRowScroll, std::max(0, totalRows - 3)));
+	for (int i = 0; i < static_cast<int>(rows.size()); ++i)
 	{
+		const int row = i / kCols, col = i % kCols;
+		if (row < s_inventoryRowScroll || row >= s_inventoryRowScroll + 3)
+			continue;
+		const float cx = kGridX + col * kCell;
+		const float cy = kGridY + (row - s_inventoryRowScroll) * kCell;
 		const InventoryItem& item = session.w.inventory[rows[i]];
 		const Object* object = session.w.game.object(item.id);
-		std::string label = object ? object->name.str() : item.id;
+		const bool equipped = item.equipped;
+		const bool magic = object && object->magic;
+		const char* bg = magic && equipped ? "menu_icon_magic_equip"
+			: magic ? "menu_icon_magic" : equipped ? "menu_icon_equip" : nullptr;
+		uiRect(cx + 2.0f, cy + 2.0f, kCell - 4.0f, kCell - 4.0f, GU_RGBA(20, 17, 13, 255));
+		if (bg)
+			pspDrawAtlasPiece(bg, cx + 1.0f, cy + 1.0f, kCell - 2.0f, kCell - 2.0f, 44.0f);
+		if (object && object->iconIx >= 0)
+			pspDrawItemIcon(object->iconIx, cx + 5.0f, cy + 5.0f, kCell - 10.0f);
+		else if (object)
+		{
+			std::string shortName = object->name.str().substr(0, 3);
+			uiTextScaled(shortName.c_str(), cx + 8.0f, cy + 12.0f, 0.6f, GU_RGBA(205, 184, 145, 255));
+		}
 		if (item.count > 1)
-			label += " X " + std::to_string(item.count);
-		if (item.equipped)
-			label = "* " + label;
-		const float y = 74.0f + (i - first) * 16.0f;
+		{
+			char count[20];
+			std::snprintf(count, sizeof(count), "%d", item.count);
+			uiTextScaled(count, cx + kCell - 4.0f - pspUiTextWidthScaled(count, 0.45f), cy + kCell - 11.0f,
+				0.45f, GU_RGBA(239, 211, 157, 255));
+		}
 		if (i == s_inventoryFocus)
-			uiRect(40.0f, y - 2.0f, 400.0f, 16.0f, GU_RGBA(77, 59, 34, 255));
-		const bool icon = object && object->iconIx >= 0 && pspDrawItemIcon(object->iconIx, 46.0f, y, 14.0f);
-		uiText(label.c_str(), icon ? 64.0f : 48.0f, y, i == s_inventoryFocus
-			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
+		{
+			const unsigned int gold = GU_RGBA(255, 242, 211, 255);
+			uiRect(cx + 2.0f, cy + 2.0f, kCell - 4.0f, 2.0f, gold);
+			uiRect(cx + 2.0f, cy + kCell - 4.0f, kCell - 4.0f, 2.0f, gold);
+			uiRect(cx + 2.0f, cy + 4.0f, 2.0f, kCell - 8.0f, gold);
+			uiRect(cx + kCell - 4.0f, cy + 4.0f, 2.0f, kCell - 8.0f, gold);
+		}
 	}
 	if (!rows.empty() && s_inventoryFocus >= 0 && s_inventoryFocus < static_cast<int>(rows.size()))
 	{
@@ -4759,19 +4814,25 @@ void drawPspInventory(Session& session)
 		const Object* object = session.w.game.object(item.id);
 		if (object)
 		{
+			std::string selected = object->name.str();
+			if (selected.size() > 26)
+				selected = selected.substr(0, 23) + "...";
+			uiText(selected.c_str(), 48.0f, 202.0f, GU_RGBA(239, 211, 157, 255));
 			char details[96];
 			std::snprintf(details, sizeof(details), "WT %.1f  VAL %d", object->weight, object->value);
-			uiText(details, 48.0f, 204.0f, GU_RGBA(205, 184, 145, 255));
+			uiText(details, 436.0f - pspUiTextWidth(details), 202.0f, GU_RGBA(205, 184, 145, 255));
 			if (!item.soul.empty())
 			{
 				char soul[48];
 				std::snprintf(soul, sizeof(soul), "SOUL %d", session.w.soulValue(item));
-				uiText(soul, 452.0f - pspUiTextWidth(soul), 204.0f, GU_RGBA(205, 184, 145, 255));
+				uiText(soul, 436.0f - pspUiTextWidth(soul), 214.0f, GU_RGBA(205, 184, 145, 255));
 			}
 		}
 	}
-	uiText("CROSS USE  SQUARE DROP  TRI ENCHANT", 46.0f, 218.0f, GU_RGBA(205,184,145,255));
-	uiText("SELECT+DPAD QUICK  SELECT+TRI RECHARGE  CIRCLE BACK", 36.0f, 236.0f, GU_RGBA(205, 184, 145, 255));
+	uiHintScaled("DPAD CHOOSE  L/R TAB  CROSS USE  SQUARE DROP  TRI ENCHANT", 46.0f, 220.0f, 0.62f,
+		GU_RGBA(205, 184, 145, 255));
+	uiHintScaled("SEL+DPAD QUICK  SEL+TRI RECHARGE  CIRCLE BACK", 36.0f, 238.0f, 0.62f,
+		GU_RGBA(205, 184, 145, 255));
 	if (session.dropCounting)
 	{
 		const bool hasSelection = !rows.empty() && s_inventoryFocus >= 0 && s_inventoryFocus < static_cast<int>(rows.size());
@@ -8528,17 +8589,25 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 						break;
 					}
 			}
-			if (!quickAssigned && (pad->pressed & (PSP_CTRL_LEFT | PSP_CTRL_RIGHT)))
+			if (!quickAssigned && (pad->pressed & (PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER)))
 			{
-				const int direction = (pad->pressed & PSP_CTRL_RIGHT) ? 1 : -1;
+				const int direction = (pad->pressed & PSP_CTRL_RTRIGGER) ? 1 : -1;
 				s_session.invTab = (s_session.invTab + direction + 5) % 5;
 				s_inventoryFocus = 0;
 				rows = pspInventoryRows(s_session);
 			}
-			if (!quickAssigned && !rows.empty() && (pad->pressed & PSP_CTRL_UP))
-				s_inventoryFocus = (s_inventoryFocus + static_cast<int>(rows.size()) - 1) % static_cast<int>(rows.size());
-			if (!quickAssigned && !rows.empty() && (pad->pressed & PSP_CTRL_DOWN))
-				s_inventoryFocus = (s_inventoryFocus + 1) % static_cast<int>(rows.size());
+			if (!quickAssigned && !rows.empty())
+			{
+				const int cols = 8, count = static_cast<int>(rows.size());
+				if (pad->pressed & PSP_CTRL_UP)
+					s_inventoryFocus = s_inventoryFocus >= cols ? s_inventoryFocus - cols : s_inventoryFocus;
+				else if (pad->pressed & PSP_CTRL_DOWN)
+					s_inventoryFocus = std::min(count - 1, s_inventoryFocus + cols);
+				else if (pad->pressed & PSP_CTRL_LEFT)
+					s_inventoryFocus = std::max(0, s_inventoryFocus - 1);
+				else if (pad->pressed & PSP_CTRL_RIGHT)
+					s_inventoryFocus = std::min(count - 1, s_inventoryFocus + 1);
+			}
 			if (!quickAssigned && (pad->released & PSP_CTRL_CIRCLE))
 			{
 				const bool back = s_hubBack;

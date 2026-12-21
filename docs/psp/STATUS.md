@@ -148,10 +148,12 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   werewolf logged `hud: werewolf_overlay art unavailable` + `hud: werewolf_hand art unavailable`, 60 fps. Verification
   hook `mwpsp-force-werewolf.txt` (AUTOINPUT builds only). Full Bloodmoon first-person werewolf piece not converted in
   the default package.
-- Inventory chrome: `drawPspInventory` now shows all five GMST tabs (All / Weapon / Apparel / Magic / Misc) with
-  the active tab highlighted, right-aligned encumbrance load + gold in the header, and the selected item's WT/VAL
-  (plus soul value) below the list. PPSSPP forced Inventory in the Census office: 60 fps,
-  `/tmp/ui-inventory-tabs.png`; the original icon grid/equipment-doll layout remains open (P1).
+- Inventory chrome: `drawPspInventory` shows all five GMST tabs (All / Weapon / Apparel / Magic / Misc; L/R switches
+  tabs), right-aligned encumbrance load + gold header, an 8-column icon grid using the converted equipped/magic cell
+  backgrounds (`menu_icon_equip`, `menu_icon_magic`, `menu_icon_magic_equip`), selection outline, stack counts and the
+  selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
+  `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
+  equipment-doll layout/icon styling remain open (P1).
 - Options widgets: `drawPspOptions` now draws a dark/gold slider with a bright thumb and value for numeric rows
   (difficulty, volumes, look sensitivity, dead zone) and a bordered checkbox (filled gold when on) for boolean rows
   (hit numbers, best attack, subtitles, invert look). PPSSPP forced Options: 60 fps,
@@ -175,10 +177,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,653,100 bytes, sha256
-  `23d405ae06641f0b616cf826ee687b389a16be913646607294f5f66f6b1612e0`
-- `EBOOT-profile.PBP`: 2,671,292 bytes, sha256
-  `7175e06111413ffe1094bbeff1651421ac564b610005b1aedfd5735669f956c6`
+- `EBOOT.PBP`: 2,654,412 bytes, sha256
+  `f1eae25012c09019b1328c57d418f6e8412765eddda3ba11f0f8aabedaa623ac`
+- `EBOOT-profile.PBP`: 2,672,348 bytes, sha256
+  `c59a37673140425532a6c887b1f04a1527df4955a2207f552ed4c69e3c5f6eb5`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
