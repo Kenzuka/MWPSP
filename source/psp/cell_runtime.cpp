@@ -225,6 +225,9 @@ bool s_bookFontTried, s_bookFontOk;
 PlatformTexture s_bookFontBigTexture{};
 const UiFontDef* s_bookFontBigDef = nullptr;
 bool s_bookFontBigTried, s_bookFontBigOk;
+PlatformTexture s_daedricFontTexture{};
+const UiFontDef* s_daedricFontDef = nullptr;
+bool s_daedricFontTried, s_daedricFontOk;
 PlatformTexture s_hudCompass{};
 bool s_hudCompassTried, s_hudCompassOk;
 bool s_hudHealthTried, s_hudHealthOk;
@@ -1303,6 +1306,11 @@ void pspFreeBookArt()
 	s_bookFontBigOk = false;
 	s_bookFontBigTried = false;
 	s_bookFontBigDef = nullptr;
+	if (s_daedricFontOk || s_daedricFontTexture.data)
+		deferredTexDelete(&s_daedricFontTexture);
+	s_daedricFontOk = false;
+	s_daedricFontTried = false;
+	s_daedricFontDef = nullptr;
 }
 
 void pspFreeHudTextures()
@@ -1505,6 +1513,17 @@ void pspGothicBigTextScaled(const char* text, float x, float y, float scale, uns
 		pspThemeTextFont(s_bookFontBigTexture, s_bookFontBigDef->glyphs, text, x, y, scale, color);
 	else
 		uiTextScaled(text, x, y, scale, color);
+}
+
+// The original Daedric face, for the otherwise-port-drawn Credits placeholder heading; falls back to Gothic Big /
+// Magic Cards when the converted font is absent.
+void pspDaedricTextScaled(const char* text, float x, float y, float scale, unsigned int color)
+{
+	pspLoadBookFont();
+	if (s_daedricFontOk && s_daedricFontDef && !s_daedricFontDef->glyphs.empty())
+		pspThemeTextFont(s_daedricFontTexture, s_daedricFontDef->glyphs, text, x, y, scale, color);
+	else
+		pspGothicBigTextScaled(text, x, y, scale, color);
 }
 
 // The original 9-slice window borders: menu_thin_border (MW_Box), menu_thick_border (MW_Dialog).
@@ -1927,7 +1946,7 @@ void pspDrawTitleCredits()
 	uiRect(46.0f, 44.0f, 388.0f, 184.0f, GU_RGBA(37, 30, 22, 255));
 	pspFrame("menu_thick_border", 46.0f, 44.0f, 388.0f, 184.0f);
 	const char* heading = "CREDITS";
-	pspGothicBigTextScaled(heading, 240.0f - pspUiTextWidthScaled(heading, 0.9f) * 0.5f, 62.0f, 0.9f,
+	pspDaedricTextScaled(heading, 240.0f - pspUiTextWidthScaled(heading, 0.9f) * 0.5f, 62.0f, 0.9f,
 		GU_RGBA(239, 211, 157, 255));
 	const char* line1 = "THE ORIGINAL CREDITS MOVIE IS NOT CONVERTED FOR PSP.";
 	uiTextScaled(line1, 240.0f - pspUiTextWidthScaled(line1, 0.5f) * 0.5f, 112.0f, 0.5f,
@@ -5815,6 +5834,21 @@ void pspLoadBookFont()
 #if defined(MWPSP_PROFILE)
 			if (s_bookFontBigOk)
 				logf("book: font gothic_big %dx%d", s_bookFontBigTexture.width, s_bookFontBigTexture.height);
+#endif
+		}
+	}
+	if (!s_daedricFontTried)
+	{
+		s_daedricFontTried = true;
+		auto daedric = s_uiTheme.fonts.find("daedric");
+		if (daedric != s_uiTheme.fonts.end() && !daedric->second.file.empty())
+		{
+			s_daedricFontDef = &daedric->second;
+			s_daedricFontOk = texImportFile(&s_daedricFontTexture,
+				(s_dataRoot + "/" + daedric->second.file).c_str());
+#if defined(MWPSP_PROFILE)
+			if (s_daedricFontOk)
+				logf("book: font daedric %dx%d", s_daedricFontTexture.width, s_daedricFontTexture.height);
 #endif
 		}
 	}

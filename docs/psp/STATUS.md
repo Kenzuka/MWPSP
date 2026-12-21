@@ -161,6 +161,11 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Daedric font routing: `pspLoadBookFont` lazily loads the converted `daedric` face with Century Gothic Big as fallback;
+  `pspDaedricTextScaled` draws the Credits placeholder heading, so Gothic regular, Gothic Big and Daedric are all routed
+  and freed with reading art. PPSSPP boot-menu runner (3 Downs + Cross → Credits):
+  `book: font gothic/gothic_big/daedric`, `menu: title action 5`, `menu: the original credits movie is not converted
+  for PSP`, PASS.
 - Bevel consistency: remaining flat selection fills in character creation lists, name-entry keyboard and class
   keyboard now use `pspFocusRect`, matching service/journal/inventory/options selections.
 - Options checkbox dots: boolean Options rows now draw the original `menu_on_dot`/`menu_off_dot` 16×16 art at 14×14
@@ -315,10 +320,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,687,580 bytes, sha256
-  `c204da2901129fb7157f709ebb675f6eac725ee691cb9b5bd010a956584932be`
-- `EBOOT-profile.PBP`: 2,708,252 bytes, sha256
-  `52cdce4a910745c394730b47ad19559f96d32bfbdeda3f467fbc5312eab8b246`
+- `EBOOT.PBP`: 2,688,300 bytes, sha256
+  `dc5d10e7fed41f93614264f0e4cebfa009ebabd50b31e4b90360595a65bb51dc`
+- `EBOOT-profile.PBP`: 2,709,116 bytes, sha256
+  `62a96521fcaa60cab33b8d2ac48be958dc3894e2f13bfa59ec421c0cf79d68cd`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
