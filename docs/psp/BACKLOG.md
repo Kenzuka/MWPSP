@@ -44,12 +44,6 @@ does not emit `werewolf_overlay` / `werewolf_hand`.
   from converted art when `stats.werewolf`; explicit fallback if art absent.
 - **Acceptance:** werewolf state screenshot in PPSSPP and fallback log without art; no regression for non-werewolf.
 
-### P0-F Save/load window fidelity — OPEN
-`drawPspSaveList` / save UI in `source/psp/cell_runtime.cpp` uses port layout. Reference
-`openmw_savegamedialog.layout`: original frame, rows with save time/level/location, selection highlight, scrollbar,
-confirmation. Preserve `.tmp`/`.bak` commit semantics and recovery.
-- **Acceptance:** original-style save/load screen with navigation and safe write verified in PPSSPP.
-
 ### P0-G Pickup/platter hardware crash diagnostics — PARTIAL / hardware dependent
 Hardware report: crash picking up Census Office platter. PPSSPP reproduced full pickup/theft/confiscation lifecycle
 with no crash. 256 KiB default log cap, breadcrumb flushes (`pickup:`, `theft:`, `hide:`, `show:`, `confiscate:`),
@@ -108,6 +102,18 @@ when linear free is tiny are unmeasured. Snow/blizzard flake-sheet and cloud pat
 Bloodmoon conversion to verify. Preserve the explicit missing-art log/skip behavior.
 - **Acceptance:** measure first-rain latency on target; preload/cache strategy keeps reserve >= 64 KB with all
   precipitation layers; rain/thunder/ash/blight clear-run + snow/blizzard (Bloodmoon) screenshots/audit.
+
+### P2-G Default package heap headroom and menu atlas — OPEN
+The 167-cell default package (`out/world`) leaves only ~0-64 KB linear free after two exterior cells (32 KB observed
+during rain; a reload frees back to ~800 KB before the cell reloads). Opening the game menu under this pressure
+previously crashed copying `UiThemeDef`; fixed by referencing the parsed theme. The 131 KB `ui/menu.ptx` atlas still
+cannot load under the current headroom, so the game menu falls back to text buttons (explicit log:
+`ui: could not load the menu button atlas ...; text buttons instead`). Save now succeeds via streaming + arena zlib.
+- **Work:** reclaim/stream enough resident data (cell/object caches, distant stats, adaptive load policies) to keep a
+  safe reserve so the original menu/UI chrome, weather art, save images and future dynamic sky/caustics load without
+  OOM; measure on target. Do not silently drop gameplay/quest state.
+- **Acceptance:** repeatable two-cell town route with reserve >= the agreed memory budget; menu atlas loads; save/load,
+  weather and repeated A→B→A transitions have zero allocation failures; measured in `state:`/`cellmem` logs.
 
 ### P2-E PSP renderer/audio architecture follow-ups — OPEN
 Remaining measured levers: 16-bit indexed draws/vertex format choices if profiling justifies; mipmaps if memory/cost

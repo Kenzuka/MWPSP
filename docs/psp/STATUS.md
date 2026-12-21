@@ -46,16 +46,28 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   - Ashstorm: 240 ash flakes and 24 dust clouds (`ash_cloud`) drawn/captured (`/tmp/weather-ash3.png`),
     `weather: precipitation Ashstorm ...`, 53–60 fps, no OOM.
   - `psp_render_audit.py --data out/world --log ... --screenshot ... --expect-weather`: `NO ISSUES FOUND`.
+- Save/load dialog and low-memory save (PPSSPP `mwpsp-force-play` scripted route on `ext_m2_m9`):
+  - Game menu → Save opens a modal confirmation (`Save game?` / Yes-No, original thick frame + button badges); Yes writes
+    a save through the PSP streaming path with zlib state from the arena when the heap is fragmented. Evidence:
+    `save: ms0:/PSP/GAME/MWPSP/saves/save_001.json written (Seyda Neen): 12 KB ... 27 refs changed` (file 3903 B).
+  - Load list renders thick frame/header, `saveRow` left column (`Autosave:`, `Starting point:`, name/place) and right
+    column (level and date/time), scrollbar when >5 saves, and `CROSS LOAD / CIRCLE BACK` badges; captured at
+    `/tmp/save-confirm3.png`, `/tmp/save-list3.png`. Loading the written save restored Seyda Neen at
+    `-12104 -74572 273`, logged `save: loaded ...`, `Game loaded.` and freed memory (800 KB linear free after reload).
+  - Fixed a hard crash when opening the game menu under the tight default package: `pspLoadMenuTexture` and
+    `pspEnsureUiTheme` copied the whole `UiThemeDef` (maps/strings) at near-zero linear memory; they now reuse the
+    parsed theme by reference once loaded. The 131 KB menu atlas itself still fails to load under the current default
+    package headroom (text-button fallback is used and safe); tracked in BACKLOG P2-G.
 - Opening route verified with controller/scripted input: title → ship → race preview → office → Seyda Neen; opening
   `duties` topic grants journal/package/directions entries and 87 gold; platter pickup/theft lifecycle exercised
   (unwitnessed and witnessed/confiscation) without emulator crash.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,606,640 bytes, sha256
-  `cbff2327c069bdcc419b86bf09580ccc738dc73eeac6121829dc4b530f09b35b`
-- `EBOOT-profile.PBP`: 2,622,192 bytes, sha256
-  `08d6fa93f1b3fcb6fd9693117cfec6b14639fa0224f24cb2f3f63a6ab6354b79`
+- `EBOOT.PBP`: 2,604,956 bytes, sha256
+  `cd1c784f6b3a11f1eb431feaf91ec4280f420d0d3c7f8a7fbeb47676cf9e6ce9`
+- `EBOOT-profile.PBP`: 2,620,636 bytes, sha256
+  `5800c4224cb42430525a0117f5c0c982c1d2013127fb46230baf6f49d6756fb0`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
@@ -92,6 +104,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   measured); see BACKLOG P2-E.
 - **Saves:** writes `<save>.tmp`, prefers atomic rename, falls back to `.bak` recovery if PSP FAT overwrite rename fails;
   preserves previous save until success. Host-tested; Memory Stick power-loss/rename remains unverified physically.
+  PSP writes synchronously via the streaming save path (`SaveImage` skipped; zlib allocations fall back from malloc to
+  the cell/script arenas), avoiding a whole-file image copy when linear memory is nearly exhausted. Save/load dialog
+  uses `pspSaveRow` (same row semantics as the shared `saveRow`), original thick frame, column headers, scrollbar and
+  Save confirmation.
 - **Controls:** analog nub = look; L/R = forward/back; D-pad = quick keys 1–4 in play; Cross tap = activate / hold =
   attack; Circle tap = cast / hold = sneak; Square = ready; Triangle = jump; Select tap/hold = POV/orbit; START =
   menu; Select+D-pad assigns quick keys in Inventory/Magic. UI badges: `STA`, `SEL`, `NUB`, button glyphs.

@@ -25,8 +25,11 @@ after an exterior load, which is why full-world ESM/cell streaming is required.
 - Weather precipitation scratch: one 64-quad batch = 6,144 B vertices + 768 B indices static `.bss`; particle state
   ~11.4 KB; weather particle textures are lazy (base set total ~131 KB; active Rain 68 KB, Ashstorm 33 KB; Bloodmoon
   adds snow/blizzard). Weather ambient loop sounds are cached by `soundCacheBytes = 1024 KiB` (rain 244 KB,
-  ashstorm 207 KB). Default package linear free after two cells measured 64 KB clear and 32 KB during rain in PPSSPP;
-  this is very tight (the 6,144 KiB cell budget and full-world streaming work are required before claiming reserve).
+  ashstorm 207 KB). Default package linear free after two cells measured 0–64 KB in PPSSPP (32 KB during rain;
+  800 KB after a save reload drains the old session before the new cell loads); this is very tight. Opening the menu
+  under that pressure cannot load the 131 KB `ui/menu.ptx` atlas and uses text-button fallback; saves stream with zlib
+  state allocated from arenas. The 6,144 KiB cell budget and full-world/object streaming work are required before
+  claiming reserve.
 - Static framebuffer/depth/GE reservations are source-derived; current PPSSPP presentation uses PSP framebuffers and
   scratch buffers. Measure actual PSP VRAM/GE offsets before claiming capacity.
 
