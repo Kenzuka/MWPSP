@@ -161,6 +161,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Message HUD_Box fill edge: message panels add a dim top/left inset highlight and dark bottom/right inset shadow
+  inside the original thin frame, matching the HUD_Box fill detail noted in M4_UI_GAP.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
@@ -262,10 +264,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,679,964 bytes, sha256
-  `b4d324e435cc00c40a36361231f796ee215d062b2ba3e13271fc85400b57eba9`
-- `EBOOT-profile.PBP`: 2,699,804 bytes, sha256
-  `09f92ddc7a6907caca6fb6714c550f0192f1279797eb3e45b52348229dd96e22`
+- `EBOOT.PBP`: 2,680,284 bytes, sha256
+  `b5b7e92f4da721dc75c19ce8923b496d9e52f6fe662d6a5375eb466b4048bee7`
+- `EBOOT-profile.PBP`: 2,700,060 bytes, sha256
+  `4c94d2aef6ed3d7e27e955f2b4cd2c4a42be0751021b923b9d1633be13e61328`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

@@ -7185,6 +7185,12 @@ void drawPspMessage(Session& session)
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
 	uiRect(panelX, panelY, panelW, panelH, GU_RGBA(26, 22, 18, 248));
+	// HUD_Box's inset fill edge: a dim highlight along the top/left and a darker shadow along the bottom/right inside
+	// the original 9-slice frame.
+	uiRect(panelX + 4.0f, panelY + 4.0f, panelW - 8.0f, 1.0f, GU_RGBA(58, 48, 35, 255));
+	uiRect(panelX + 4.0f, panelY + 5.0f, 1.0f, panelH - 10.0f, GU_RGBA(50, 42, 31, 255));
+	uiRect(panelX + 4.0f, panelY + panelH - 5.0f, panelW - 8.0f, 1.0f, GU_RGBA(12, 10, 8, 255));
+	uiRect(panelX + panelW - 5.0f, panelY + 5.0f, 1.0f, panelH - 10.0f, GU_RGBA(14, 12, 9, 255));
 	pspFrame("menu_thin_border", panelX, panelY, panelW, panelH);
 	for (int i = s_messageScroll; i < total && i < s_messageScroll + rows; ++i)
 		uiText(lines[i].c_str(), textX, textY + (i - s_messageScroll) * lineH,
