@@ -48,6 +48,9 @@ static inline std::uint64_t saveWallClockNow() { return osGetTime(); }
 // Both load; a build that knows only 1 refuses a 2 rather than lose those cells
 static const int kSaveVersion = 2;
 
+static void* saveAlloc(size_t bytes);
+static void saveFree(void* p);
+
 // A save file: 'MWZ1', the JSON's length, then the JSON zlib-compressed (a save is mostly repetitive JSON, about a
 // tenth of the size). Printed and compressed a piece at a time straight to the file: the whole text and its packed
 // copy were two blocks of 150 KB and more on the main thread at every door, which an Old 3DS's heap late in a session
@@ -115,6 +118,18 @@ void saveImageFree(SaveImage* img)
 		blk = next;
 	}
 	delete img;
+}
+
+static voidpf saveZalloc(voidpf, uInt items, uInt size)
+{
+	if (items && size > static_cast<uInt>(~static_cast<size_t>(0)) / items)
+		return nullptr;
+	return saveAlloc(static_cast<size_t>(items) * size);
+}
+
+static void saveZfree(voidpf, voidpf address)
+{
+	saveFree(address);
 }
 
 struct SaveSink
@@ -229,6 +244,9 @@ static bool putSaveBody(SaveSink& s, const cJSON* root,
 	u32 head[2];
 	memcpy(head, "MWZ1", 4);
 	head[1] = 0;                       // (the length, once known)
+	s.z.zalloc = saveZalloc;
+	s.z.zfree = saveZfree;
+	s.z.opaque = nullptr;
 	s.ok = s.emit(head, 8) && deflateInit2(&s.z, 1, Z_DEFLATED, 12, 5, Z_DEFAULT_STRATEGY) == Z_OK;
 	// (level 1: half the time of 6 for a quarter more bytes; every door's autosave pays it, and the ARM11 is slow)
 	if (s.ok)
@@ -281,7 +299,11 @@ static bool writeSaveFile(const cJSON* root, const char* path, u32* rawOut,
 	if (rawOut)
 		*rawOut = (u32)s.raw;
 	if (fileOut)
-		*fileOut = (u32)ftell(s.f);
+	{
+		std::fflush(s.f);
+		std::fseek(s.f, 0, SEEK_END);
+		*fileOut = static_cast<u32>(std::ftell(s.f));
+	}
 	if (fclose(s.f) != 0)
 		s.ok = false;
 	return s.ok;
@@ -289,6 +311,7 @@ static bool writeSaveFile(const cJSON* root, const char* path, u32* rawOut,
 
 // The save as an image in memory, ready to be written as it is; null when a block's malloc failed (an Old 3DS late
 // in a session: the caller writes the old streaming way, which holds no more than a block of 16 KB at once)
+#if !defined(PSP)
 static SaveImage* buildSaveImage(const cJSON* root, const std::unordered_map<std::string, World::StoredCell>* kept)
 {
 	SaveImage* img = new (std::nothrow) SaveImage();
@@ -304,6 +327,7 @@ static SaveImage* buildSaveImage(const cJSON* root, const std::unordered_map<std
 	img->rawBytes = (u32)s.raw;
 	return img;
 }
+#endif
 
 // The image onto the card: into <path>.tmp, then replaced with the completed image. PSP keeps a recoverable
 // backup across the FAT rename window so a failed replacement cannot destroy the last good save. Run on the
@@ -863,7 +887,13 @@ SaveOutcome World::saveGame(const char* path, bool legacy, bool background) cons
 	// The whole file as an image in memory first: a background save (the door's autosave) hands it to the writer
 	// thread and play goes on; a synchronous one writes it in one pass. No heap for the image (an Old 3DS late in a
 	// session): the old streaming write, a block at a time straight to the card
+#if defined(PSP)
+	// (the PSP save writer is synchronous and writes straight to the card: skip the whole-file image copy and use the
+	// small streaming deflate path, which only needs one zlib state from the arenas when the heap is fragmented)
+	SaveImage* img = nullptr;
+#else
 	SaveImage* img = buildSaveImage(root, legacy ? nullptr : &cellStates);
+#endif
 	u64 t2 = saveNow();
 	if (img && background)
 	{

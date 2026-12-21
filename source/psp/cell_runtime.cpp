@@ -651,6 +651,8 @@ bool pspSavingAllowed()
 	return !s_loaded || (it != s_session.w.globals.end() && it->second == -1.0f);
 }
 
+bool pspEnsureUiTheme();
+
 bool pspLoadMenuTexture()
 {
 	if (s_menuTextureTried)
@@ -658,21 +660,18 @@ bool pspLoadMenuTexture()
 	s_menuTextureTried = true;
 	if (s_dataRoot.empty())
 		return false;
-	const std::string gameJson = s_dataRoot + "/game.json";
-	UiThemeDef theme;
-	if (s_loaded)
-		theme = s_session.w.game.ui;      // already parsed with the game; no second card read
-	else if (!gameLoadUiTheme(gameJson.c_str(), theme))
+	// (use the already parsed theme by reference: copying the map/string theme here at 0 free linear bytes crashed)
+	if (!pspEnsureUiTheme())
 	{
-		logf("ui: no UI theme in %s; the original menu uses text buttons", gameJson.c_str());
+		logf("ui: no UI theme in %s; the original menu uses text buttons", s_dataRoot.c_str());
 		return false;
 	}
+	const UiThemeDef& theme = s_uiTheme;
 	if (theme.menuFile.empty())
 	{
-		logf("ui: no menu button atlas in %s; the original menu uses text buttons", gameJson.c_str());
+		logf("ui: no menu button atlas in %s; the original menu uses text buttons", s_dataRoot.c_str());
 		return false;
 	}
-	s_uiTheme = theme;
 	const std::string path = s_dataRoot + "/" + theme.menuFile;
 	s_menuTextureOk = texImportFile(&s_menuTexture, path.c_str());
 	if (!s_menuTextureOk)
@@ -695,8 +694,6 @@ void pspFreeMenuTexture()
 	s_menuTextureTried = false;
 	pspFreeMenuOver();
 }
-
-bool pspEnsureUiTheme();
 
 bool pspLoadMenuOver(const char* name)
 {
@@ -733,15 +730,20 @@ bool pspEnsureUiTheme()
 {
 	if (!s_uiTheme.fontFile.empty() || !s_uiTheme.atlasFile.empty() || !s_uiTheme.menuFile.empty())
 		return true;
-	const std::string gameJson = s_dataRoot + "/game.json";
-	UiThemeDef theme;
 	if (s_loaded)
-		theme = s_session.w.game.ui;
-	else if (!gameLoadUiTheme(gameJson.c_str(), theme))
+	{
+		// (only once, before the cell's memory is gone: pspUiThemeTick calls this on the first frame)
+		if (s_session.w.game.ui.fontFile.empty() && s_session.w.game.ui.atlasFile.empty()
+			&& s_session.w.game.ui.menuFile.empty())
+			return false;
+		s_uiTheme = s_session.w.game.ui;
+		return true;
+	}
+	const std::string gameJson = s_dataRoot + "/game.json";
+	if (!gameLoadUiTheme(gameJson.c_str(), s_uiTheme))
 		return false;
-	if (theme.fontFile.empty() && theme.atlasFile.empty() && theme.menuFile.empty())
+	if (s_uiTheme.fontFile.empty() && s_uiTheme.atlasFile.empty() && s_uiTheme.menuFile.empty())
 		return false;
-	s_uiTheme = theme;
 	return true;
 }
 
@@ -1515,35 +1517,132 @@ void pspDrawTitleMenu()
 		uiText("No saves to load", (480.0f - pspUiTextWidth("No saves to load")) * 0.5f, 6.0f, GU_RGBA(232, 104, 84, 255));
 }
 
-void pspDrawTitleLoad()
+void pspSaveRow(const std::vector<SaveInfo>& saves, size_t i, std::string& left, std::string& right)
+{
+	const SaveInfo& s = saves[i];
+	bool names = false;
+	for (const SaveInfo& o : saves)
+		names = names || (!o.name.empty() && !s.name.empty() && o.name != s.name);
+	left = s.place.empty() ? s.title : names ? s.name + " - " + s.place : s.place;
+	if (s.autosave)
+		left = "Autosave: " + left;
+	else if (s.bundled)
+		left = "Starting point: " + left;
+	right.clear();
+	if (s.level > 0)
+		right = "Lv " + std::to_string(s.level);
+	if (s.time && !s.bundled)
+	{
+		const time_t t = static_cast<time_t>(s.time / 1000 - 2208988800ULL);
+		const struct tm* tm = gmtime(&t);
+		char buf[32] = {};
+		if (tm)
+			snprintf(buf, sizeof(buf), "%d/%d %02d:%02d", tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min);
+		right += (right.empty() ? "" : "  ") + std::string(buf);
+	}
+}
+
+std::string pspFitTextScaled(const std::string& text, float maxWidth, float scale)
+{
+	if (pspUiTextWidthScaled(text.c_str(), scale) <= maxWidth)
+		return text;
+	std::string out;
+	const unsigned char* p = reinterpret_cast<const unsigned char*>(text.c_str());
+	const unsigned char* end = p + text.size();
+	while (p < end)
+	{
+		int len = 1;
+		if ((*p & 0xE0) == 0xC0) len = 2;
+		else if ((*p & 0xF0) == 0xE0) len = 3;
+		else if ((*p & 0xF8) == 0xF0) len = 4;
+		if (p + len > end) len = 1;
+		std::string next = out + std::string(reinterpret_cast<const char*>(p), len);
+		if (pspUiTextWidthScaled((next + "...").c_str(), scale) > maxWidth)
+			break;
+		out = next;
+		p += len;
+	}
+	return out.empty() ? std::string() : out + "...";
+}
+
+// The Save/Load dialog: original thick frame, header band, two columns (save row/title on the left, level and date
+// on the right from saveRow), a vertical scrollbar from the original theme pieces and button-badge hints. Used by the
+// title Load screen and the in-game Load / death Choose Save screens (same list and selection).
+void pspDrawSaveDialog(const char* heading)
 {
 	sceGuDisable(GU_TEXTURE_2D);
 	sceGuDisable(GU_DEPTH_TEST);
 	sceGuDisable(GU_CULL_FACE);
-	uiRect(0.0f, 0.0f, 480.0f, 272.0f, GU_RGBA(18, 15, 12, 255));
-	uiText("Load Game", 192.0f, 34.0f, GU_RGBA(223, 201, 159, 255));
-	if (s_saveChoices.empty())
-		uiText("No saves", 204.0f, 130.0f, GU_RGBA(205, 184, 145, 255));
+	uiRect(0.0f, 0.0f, 480.0f, 272.0f, GU_RGBA(12, 10, 8, 238));
+	uiRect(34.0f, 14.0f, 412.0f, 244.0f, GU_RGBA(27, 22, 17, 252));
+	pspFrame("menu_thick_border", 34.0f, 14.0f, 412.0f, 244.0f);
+	uiRect(44.0f, 24.0f, 392.0f, 24.0f, GU_RGBA(48, 37, 25, 238));
+	uiRect(44.0f, 49.0f, 392.0f, 1.0f, GU_RGBA(185, 143, 78, 255));
+	uiTextScaled(heading, 54.0f, 28.0f, 0.78f, GU_RGBA(239, 211, 157, 255));
+	uiTextScaled("SAVE / PLACE", 54.0f, 57.0f, 0.52f, GU_RGBA(150, 128, 92, 255));
+	uiTextScaled("LEVEL / DATE", 324.0f, 57.0f, 0.52f, GU_RGBA(150, 128, 92, 255));
+	const int count = static_cast<int>(s_saveChoices.size());
+	static constexpr int kVisible = 5;
+	const int first = count > kVisible ? std::max(0, std::min(s_saveFocus - kVisible / 2, count - kVisible)) : 0;
+	if (count == 0)
+	{
+		const char* empty = "NO SAVES";
+		uiTextScaled(empty, 240.0f - pspUiTextWidthScaled(empty, 0.72f) * 0.5f, 128.0f, 0.72f,
+			GU_RGBA(205, 184, 145, 255));
+	}
 	else
 	{
-		const int first = std::max(0, s_saveFocus - 5);
-		const int last = std::min((int)s_saveChoices.size(), first + 7);
-		for (int i = first; i < last; ++i)
+		for (int i = first; i < count && i < first + kVisible; ++i)
 		{
-			const float y = 80.0f + (i - first) * 22.0f;
-			if (i == s_saveFocus)
-				uiRect(60.0f, y - 3.0f, 360.0f, 20.0f, GU_RGBA(77, 59, 34, 255));
-			std::string title = s_saveChoices[i].title.empty() ? "SAVE SLOT" : s_saveChoices[i].title;
-			for (char& ch : title)
+			const float y = 76.0f + (i - first) * 25.0f;
+			const bool selected = i == s_saveFocus;
+			if (selected)
 			{
-				const unsigned char c = (unsigned char)ch;
-				ch = std::isalnum(c) ? (char)std::toupper(c) : ' ';
+				uiRect(46.0f, y - 3.0f, 380.0f, 22.0f, GU_RGBA(77, 59, 34, 245));
+				uiRect(46.0f, y - 3.0f, 380.0f, 1.0f, GU_RGBA(239, 211, 157, 255));
+				uiRect(46.0f, y + 18.0f, 380.0f, 1.0f, GU_RGBA(120, 100, 68, 255));
 			}
-			uiText(title.c_str(), 70.0f, y, i == s_saveFocus ? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
+			std::string left, right;
+			pspSaveRow(s_saveChoices, static_cast<size_t>(i), left, right);
+			if (left.empty())
+				left = "SAVE SLOT";
+			left = pspFitTextScaled(left, 240.0f, 0.67f);
+			right = pspFitTextScaled(right, 116.0f, 0.58f);
+			uiTextScaled(left.c_str(), 54.0f, y, 0.67f, selected
+				? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
+			const float rw = pspUiTextWidthScaled(right.c_str(), 0.58f);
+			uiTextScaled(right.c_str(), 424.0f - rw, y + 1.0f, 0.58f, selected
+				? GU_RGBA(239, 211, 157, 255) : GU_RGBA(170, 150, 118, 255));
+		}
+		if (count > kVisible)
+		{
+			static PlatformTexture track{}, thumb{};
+			static bool trackTried = false, trackOk = false, thumbTried = false, thumbOk = false;
+			sceGuEnable(GU_BLEND);
+			sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+			if (pspLoadNamedUiTexture("menu_scroll_bar_vert", track, trackTried, trackOk))
+			{
+				UiPiece full = { 0, 0, track.width, track.height };
+				pspDrawUiPiece(track, full, 432.0f, 74.0f, 8.0f, 126.0f, 0xFFFFFFFFu);
+			}
+			if (pspLoadNamedUiTexture("menu_scroll_button_vert", thumb, thumbTried, thumbOk))
+			{
+				const float thumbH = std::max(14.0f, 126.0f * static_cast<float>(kVisible) / static_cast<float>(count));
+				const float thumbY = 74.0f + (126.0f - thumbH) * static_cast<float>(first) / static_cast<float>(count - kVisible);
+				UiPiece full = { 0, 0, thumb.width, thumb.height };
+				pspDrawUiPiece(thumb, full, 432.0f, thumbY, 8.0f, thumbH, 0xFFFFFFFFu);
+			}
+			sceGuDisable(GU_BLEND);
 		}
 	}
-	uiText("CROSS LOAD", 70.0f, 244.0f, GU_RGBA(205, 184, 145, 255));
-	uiText("CIRCLE BACK", 300.0f, 244.0f, GU_RGBA(205, 184, 145, 255));
+	uiRect(44.0f, 218.0f, 392.0f, 1.0f, GU_RGBA(185, 143, 78, 255));
+	uiHintScaled("CROSS LOAD   CIRCLE BACK", 54.0f, 230.0f, 0.68f, GU_RGBA(205, 184, 145, 255));
+	sceGuEnable(GU_DEPTH_TEST);
+}
+
+void pspDrawTitleLoad()
+{
+	pspDrawSaveDialog("LOAD GAME");
 }
 
 void pspDrawTitleCredits()
@@ -1560,22 +1659,56 @@ void pspDrawTitleCredits()
 
 void pspDrawConfirm()
 {
-	uiRect(40.0f, 70.0f, 400.0f, 140.0f, GU_RGBA(26, 22, 18, 250));
-	pspFrame("menu_thick_border", 40.0f, 70.0f, 400.0f, 140.0f);
-	const char* text = s_confirmAction == PSP_MENU_NEW ? "Start a new game?" : "Quit to the main menu?";
-	uiText(text, 240.0f - (float)std::strlen(text) * 6.0f, 100.0f, GU_RGBA(255, 242, 211, 255));
+	sceGuEnable(GU_BLEND);
+	sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+	uiRect(0.0f, 0.0f, 480.0f, 272.0f, GU_RGBA(0, 0, 0, 120));
+	sceGuDisable(GU_BLEND);
+	uiRect(40.0f, 60.0f, 400.0f, 154.0f, GU_RGBA(26, 22, 18, 252));
+	pspFrame("menu_thick_border", 40.0f, 60.0f, 400.0f, 154.0f);
+	const char* text = s_confirmAction == PSP_MENU_NEW ? "Start a new game?"
+		: s_confirmAction == PSP_MENU_SAVE ? "Save game?" : "Quit to the main menu?";
+	uiTextScaled(text, 240.0f - pspUiTextWidthScaled(text, 0.76f) * 0.5f, 84.0f, 0.76f, GU_RGBA(255, 242, 211, 255));
 	if (s_confirmAction == PSP_MENU_NEW)
-		uiText("Unsaved progress will be lost.", 240.0f - (float)std::strlen("UNSAVED PROGRESS WILL BE LOST.") * 6.0f, 120.0f,
+	{
+		const char* sub = "UNSAVED PROGRESS WILL BE LOST.";
+		uiTextScaled(sub, 240.0f - pspUiTextWidthScaled(sub, 0.58f) * 0.5f, 106.0f, 0.58f,
 			GU_RGBA(205, 184, 145, 255));
+	}
+	else if (s_confirmAction == PSP_MENU_SAVE)
+	{
+		const char* sub = "WRITE YOUR CURRENT PROGRESS.";
+		uiTextScaled(sub, 240.0f - pspUiTextWidthScaled(sub, 0.58f) * 0.5f, 106.0f, 0.58f,
+			GU_RGBA(205, 184, 145, 255));
+	}
 	const char* choices[2] = { "No", "Yes" };
 	for (int i = 0; i < 2; ++i)
 	{
 		const float x = 140.0f + i * 110.0f;
 		if (i == s_confirmFocus)
-			uiRect(x - 6.0f, 158.0f, 80.0f, 24.0f, GU_RGBA(77, 59, 34, 255));
-		uiText(choices[i], x + 16.0f, 164.0f, GU_RGBA(255, 242, 211, 255));
+			uiRect(x - 6.0f, 130.0f, 80.0f, 24.0f, GU_RGBA(77, 59, 34, 255));
+		uiText(choices[i], x + 16.0f, 136.0f, GU_RGBA(255, 242, 211, 255));
 	}
-	uiText("CROSS OK   CIRCLE BACK", 114.0f, 198.0f, GU_RGBA(205, 184, 145, 255));
+	uiHintScaled("CROSS OK   CIRCLE BACK", 140.0f, 178.0f, 0.68f, GU_RGBA(205, 184, 145, 255));
+}
+
+bool pspPerformSave()
+{
+	if (!s_session.savePath || !*s_session.savePath)
+	{
+		s_ownedSavePath = saveNewPath();
+		if (!s_ownedSavePath.empty())
+			s_session.savePath = s_ownedSavePath.c_str();
+	}
+	const bool saved = s_session.savePath && *s_session.savePath && s_session.save();
+	s_menuNotice = !saved;
+	if (saved)
+	{
+		logf("menu: saved %s", s_session.savePath);
+		pspMenuShareSaves();
+	}
+	else
+		logf("menu: save failed");
+	return saved;
 }
 
 void drawPspMenu()
@@ -1585,33 +1718,7 @@ void drawPspMenu()
 	sceGuDisable(GU_CULL_FACE);
 	if (s_menuMode == 1 || s_menuMode == 2)
 	{
-		uiRect(0.0f, 0.0f, 480.0f, 272.0f, GU_RGBA(18, 15, 12, 255));
-		uiRect(58.0f, 30.0f, 364.0f, 222.0f, GU_RGBA(37, 30, 22, 255));
-		pspFrame("menu_thin_border", 58.0f, 30.0f, 364.0f, 222.0f);
-		uiText(s_menuMode == 2 ? "Choose Save" : "Load Game", 84.0f, 50.0f, GU_RGBA(239, 211, 157, 255));
-		if (s_saveChoices.empty())
-			uiText("No saves", 88.0f, 94.0f, GU_RGBA(205, 184, 145, 255));
-		else
-		{
-			const int first = std::max(0, s_saveFocus - 4);
-			const int last = std::min(static_cast<int>(s_saveChoices.size()), first + 5);
-			for (int i = first; i < last; ++i)
-			{
-				const float y = 83.0f + (i - first) * 29.0f;
-				if (i == s_saveFocus)
-					uiRect(76.0f, y - 4.0f, 326.0f, 25.0f, GU_RGBA(77, 59, 34, 255));
-				std::string title = s_saveChoices[i].title.empty() ? "SAVE SLOT" : s_saveChoices[i].title;
-				for (char& ch : title)
-				{
-					const unsigned char c = static_cast<unsigned char>(ch);
-					ch = std::isalnum(c) ? static_cast<char>(std::toupper(c)) : ' ';
-				}
-				uiText(title.c_str(), 88.0f, y, i == s_saveFocus
-					? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
-			}
-		}
-		uiText("CROSS LOAD", 88.0f, 229.0f, GU_RGBA(205, 184, 145, 255));
-		uiText("CIRCLE BACK", 270.0f, 229.0f, GU_RGBA(205, 184, 145, 255));
+		pspDrawSaveDialog(s_menuMode == 2 ? "CHOOSE SAVE" : "LOAD GAME");
 	}
 	else
 	{
@@ -8322,6 +8429,11 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 					s_confirmAction = -1;
 				else if (s_confirmAction == PSP_MENU_NEW)
 					pspRequestStartGame(nullptr);
+				else if (s_confirmAction == PSP_MENU_SAVE)
+				{
+					s_confirmAction = -1;
+					pspPerformSave();
+				}
 				else if (s_confirmAction == PSP_MENU_EXIT)
 					pspBackToTitle();
 			}
@@ -8373,17 +8485,10 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 					s_confirmFocus = 0;
 					break;
 				case PSP_MENU_SAVE:
-				{
-					if (!s_session.savePath || !*s_session.savePath)
-					{
-						s_ownedSavePath = saveNewPath();
-						if (!s_ownedSavePath.empty())
-							s_session.savePath = s_ownedSavePath.c_str();
-					}
-					const bool saved = s_session.savePath && *s_session.savePath && s_session.save();
-					s_menuNotice = !saved;
+					s_menuNotice = false;
+					s_confirmAction = PSP_MENU_SAVE;
+					s_confirmFocus = 0;
 					break;
-				}
 				case PSP_MENU_LOAD:
 					s_saveChoices = savesList(s_dataRoot.c_str());
 					s_saveFocus = 0;
