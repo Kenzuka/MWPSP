@@ -85,10 +85,12 @@ object/placement streaming belongs to P0-A.
 - **Acceptance:** no silent object drop; budget/eviction policy explicit and tested.
 
 ### P2-C Far texture deferral and terrain texture-layer edges — PARTIAL
-Nearest-first cell texture budgeting already skips far textures when a cell exceeds the 6144 KB residency cap and logs
+Nearest-first cell texture budgeting skips far textures when a cell exceeds the 6144 KB residency cap and logs
 `cell: ... near texture deferred: name (N units)` / `N deferred textures are within 400 units`; default cells load
-0 deferred / 0 missing. Converter terrain edge blending (chunk-local base layer and alpha layering) still needs a
-visual audit on representative exterior cells for seams.
+0 deferred / 0 missing. Converter terrain chunks now use one global texture order/base texture for the whole terrain
+(`Terrain.texture_order`) instead of per-chunk base choices, so adjacent chunks composite identical weights on their
+shared edge; synthetic seam test `tools/test/psp_terrain_seam.py` passes and is in CI. Representative exterior-cell
+visual audit of converted seams remains.
 - **Acceptance:** visual audit on representative exterior cells; deferrals logged and bounded.
 
 ### P2-D Compressed cell inflate failure — DONE (PPSSPP)

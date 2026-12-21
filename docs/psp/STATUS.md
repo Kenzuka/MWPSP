@@ -161,6 +161,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Terrain chunk seam fix: converter `terrain.py` now precomputes one global `texture_order` per terrain and every
+  chunk uses that shared base texture/layer order, so adjacent chunks composite identical boundary weights; added
+  synthetic `tools/test/psp_terrain_seam.py` (1 test, passes) to CI host checks. Reconvert packages to take effect;
+  visual audit on representative exteriors remains.
 - Verification snapshot (host, asset-free): `psp_texture_profile.py`, `psp_asset_manifest.py`, `psp_map_profile.py`,
   `psp_weather_art.py`, `psp_runner_test.py` (3 tests), `psp_render_audit_test.py` (4 tests) and
   `psp_render_audit.py --data out/world` all pass / report `RENDER AUDIT: NO ISSUES FOUND`; release EBOOT hook-string

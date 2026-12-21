@@ -104,6 +104,11 @@ class Terrain:
                 self.tiles[cy * TILES:(cy + 1) * TILES, cx * TILES:(cx + 1) * TILES] = land_textures(rec)
                 self.has_land[cy, cx] = rec is not None and rec.get("VHGT") is not None
         self.origin = np.array([x0 * CELL_SIZE, y0 * CELL_SIZE])
+        # One global texture order for the whole terrain: every chunk keeps the same base texture and layer order, so
+        # adjacent chunks composite the same weights on their shared boundary (per-chunk base choices could show a
+        # seam where the interpolated layer alphas differed).
+        values, counts = np.unique(self.tiles, return_counts=True)
+        self.texture_order = [int(v) for v in values[np.lexsort((values, -counts))]]
 
     def texture_weights(self, vx, vy, tex_ids):
         """{texture value: weights} at global vertex coordinates (arrays of equal shape)."""
@@ -143,8 +148,16 @@ class Terrain:
         # Textures touching this chunk (tiles one past its edges bleed in)
         t0y, t0x = max(cy * q // 4 - 1, 0), max(cx * q // 4 - 1, 0)
         used, counts = np.unique(self.tiles[t0y:(cy + 1) * q // 4 + 1, t0x:(cx + 1) * q // 4 + 1], return_counts=True)
-        weights = self.texture_weights(gx.astype(float), gy.astype(float), list(used))
-        order = sorted(used, key=lambda t: -weights[t].sum())
+        global_order = getattr(self, "texture_order", False)
+        if not global_order:
+            values, counts_all = np.unique(self.tiles, return_counts=True)
+            global_order = [int(v) for v in values[np.lexsort((values, -counts_all))]]
+            self.texture_order = global_order
+        base_texture = global_order[0] if global_order else int(used[0] if len(used) else 0)
+        ids = [base_texture] + [int(v) for v in used if int(v) != base_texture]
+        weights = self.texture_weights(gx.astype(float), gy.astype(float), ids)
+        rank = {int(t): i for i, t in enumerate(global_order)}
+        order = sorted(ids, key=lambda t: (rank.get(t, len(global_order)), t))
 
         # Two triangles per quad
         i = np.arange(n - 1)
