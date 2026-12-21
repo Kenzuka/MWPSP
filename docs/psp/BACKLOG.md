@@ -104,7 +104,9 @@ save/load/weather work, and open-menu theme-copy crash is gone. Still short of a
 short of full-world ESM/NPC streaming (~6 MB game tables + cells/textures).
 - **Work:** reclaim/stream enough resident data (cell/object caches, distant stats, adaptive load policies) for a safe
   reserve on physical PSP; do not silently drop gameplay/quest state. Weather art lazy-load first-frame hitch and
-  dynamic sky/caustics still need headroom budgeting.
+  dynamic sky/caustics still need headroom budgeting. Reading-screen art and the Century Gothic font are now released
+  when leaving a book, journal or dialogue and when opening the paused menu (lazily reloaded next use), so they no
+  longer sit resident during normal exploration.
 - **Acceptance:** repeatable two-cell town route with reserve >= the agreed target; save/load, weather, menu/UI and
   repeated A→B→A transitions have zero allocation failures in PPSSPP; physical hardware validation is deferred.
 

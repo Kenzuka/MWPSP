@@ -161,6 +161,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
+  paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
+  to the heap during play; they reload lazily the next time a reading screen needs them.
 - PSP smoke matrix: `tools/test/psp_smoke.py` runs eight hook/screen scenarios through `psp_runner` and asserts
   force-screen/detection/marker/frame log lines; verified against a real verification EBOOT (`map`, `detect` PASS,
   2/2). Usage documented in BUILD.md; CI checks `--help`.
@@ -259,10 +262,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,679,900 bytes, sha256
-  `2238ebe911b7c9588d52e6c4515ed6816fad405ceb6148b8f390c6b4631b5630`
+- `EBOOT.PBP`: 2,679,964 bytes, sha256
+  `b4d324e435cc00c40a36361231f796ee215d062b2ba3e13271fc85400b57eba9`
 - `EBOOT-profile.PBP`: 2,699,804 bytes, sha256
-  `3eeb9448298a4a86006d36e7eb5b7fbf6ee12cc52f9d924e2adf47bd74717380`
+  `09f92ddc7a6907caca6fb6714c550f0192f1279797eb3e45b52348229dd96e22`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

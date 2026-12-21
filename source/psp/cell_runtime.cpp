@@ -8392,6 +8392,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			// they are all lazily loaded again when play resumes or a screen needs them)
 			pspFreeHudTextures();
 			pspFreeIconPages();
+			pspFreeBookArt();
 			logf("menu: freed HUD/audio textures (audio %u -> %u KB)", cacheBefore / 1024, audioCacheBytes() / 1024);
 			pspMenuShareSaves();
 			pspLoadMenuTexture();
@@ -8539,7 +8540,10 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		if (!rows.empty() && (pad->pressed & PSP_CTRL_DOWN))
 			s_dialogueFocus = (s_dialogueFocus + 1) % static_cast<int>(rows.size());
 		if (pad->released & PSP_CTRL_CIRCLE)
+		{
 			s_session.closeScreen();
+			pspFreeBookArt();
+		}
 		else if ((pad->released & PSP_CTRL_CROSS) && !rows.empty()
 			&& s_dialogueFocus >= 0 && s_dialogueFocus < static_cast<int>(rows.size()))
 		{
@@ -9653,6 +9657,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 				const bool back = s_hubBack;
 				s_hubBack = false;
 				s_session.closeScreen();
+				pspFreeBookArt();
 				if (back)
 				{
 					s_session.openScreen(SCR_GAMEMENU);
