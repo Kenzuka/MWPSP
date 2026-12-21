@@ -4153,8 +4153,10 @@ void drawPspDialogue(Session& session)
 		uiTextScaled(label, 470.0f - pspUiTextWidthScaled(label, 0.55f), 27.0f, 0.55f,
 			GU_RGBA(255, 242, 211, 255));
 	}
-	// The topic list (MW_SimpleList): ten rows, focus kept in view.
+	// The topic list (MW_SimpleList): ten rows, focus kept in view. Service rows lead the list (3DS uiWrapList's
+	// lead): slightly brighter labels and the divider between services and topics.
 	const int listRows = 10;
+	const int serviceCount = pspDialogueServiceCount(session);
 	const int first = std::max(0, std::min(s_dialogueFocus - listRows / 2,
 		std::max(0, static_cast<int>(rows.size()) - listRows)));
 	// (a long topic is clipped by the list column, as the original list clips its items)
@@ -4165,8 +4167,16 @@ void drawPspDialogue(Session& session)
 		const float y = 46.0f + (i - first) * 16.0f;
 		if (i == s_dialogueFocus)
 			uiRect(334.0f, y - 2.0f, 142.0f, 15.0f, GU_RGBA(77, 59, 34, 255));
+		const bool service = i < serviceCount;
 		uiTextScaled(rows[i].c_str(), 338.0f, y, 0.6f, i == s_dialogueFocus
-			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
+			? GU_RGBA(255, 242, 211, 255)
+			: service ? GU_RGBA(239, 211, 157, 255) : GU_RGBA(205, 184, 145, 255));
+	}
+	if (serviceCount > 0 && serviceCount < static_cast<int>(rows.size())
+		&& serviceCount >= first && serviceCount < first + listRows)
+	{
+		const float lineY = 46.0f + (serviceCount - first) * 16.0f - 3.0f;
+		uiRect(338.0f, lineY, 128.0f, 1.0f, GU_RGBA(185, 143, 78, 255));
 	}
 	sceGuScissor(0, 0, 480, 272);
 	// The Goodbye button (MW_Button) with the game's own sGoodbye caption; Circle is the PSP's Goodbye.

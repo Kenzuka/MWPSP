@@ -53,7 +53,7 @@ Current native screens exist and are reachable, but several still use port layou
 |---|---|---|
 | Inventory | `drawPspInventory` | Original thick frame, five-tab row, gold + encumbrance load header, selected-item WT/VAL and original 8-column icon grid with equipped/magic cell backgrounds now used (L/R tabs, D-pad grid navigation, selection outline, stack counts); equipment-doll/icon styling remain; keep filters/actions. |
 | Journal | `drawPspJournal` | Original thick frame and Century Gothic body text now used; book skin/Daedric where appropriate remains; preserve filters/search/links. |
-| Dialogue | `drawPspDialogue` | Parchment history page art and persuasion/barter inline rows; Century Gothic history text is now routed; topic/service semantics stay. |
+| Dialogue | `drawPspDialogue` | Century Gothic history text, bright service-row lead list and divider between services/topics now done; parchment history page art remains; topic/service semantics stay. |
 | Map | `drawPspMap`/`drawPspWorldMap` | Original thick frame and original `menu_compass_large` player arrow marker now used (fallback triangle if missing); compass/scroll-zoom chrome and converted map marker icons remain; keep panning/discovery/fog. |
 | Book/scroll | `drawPspBook` | Original art, inline pictures, Take(lit)/Close/Prev/Next button art and `_pressed` states on controller press now done; continuous scroll remains. |
 | Services | barter/container/travel/training/repair/spellmaking/enchanting/recharge/persuasion/spell-buying | Shared transactions/rules stay; barter/persuade/spellshop/training/repair/container/alchemy/recharge/inventory/journal/travel/spellmaking/enchanting now use original thick frame; headers/rows/scrollbars still port styling. |

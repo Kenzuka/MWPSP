@@ -168,6 +168,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   icon (or spell/ name initials), matching the 3DS `drawQuickStrip`; assignment remains SELECT+D-pad in Inventory/Magic.
   PPSSPP scripted Inventory assignment (`SELECT+UP` then close) logged `hud: quick key slots 1 assigned (U R D L)`,
   57–60 fps (`/tmp/hud-quickkeys.png`). Effect/skill tooltips and a dedicated quick-key overview screen remain open.
+- Dialogue service rows: the topic list now marks service rows (Persuasion/Barter/Travel/Spells/Spellmaking/Enchanting/
+  Training/Repair/Share) with brighter gold labels and draws the 3DS `uiWrapList` divider between the service lead and
+  topics. PPSSPP forced dialogue (`chargen door guard`): 59–60 fps, `/tmp/ui-dialogue-services.png`. Parchment history
+  page art remains open.
 - Message boxes: `drawPspMessage` now follows the 3DS/OpenMW sidebar rule: left-aligned word wrap; buttons
   stack full width along the bottom with the original `menu_button_frame` when the text fits, otherwise buttons move to
   a right-hand column and the text scrolls in the left column with a proportional `menu_scroll_bar_vert` /
@@ -193,10 +197,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,664,748 bytes, sha256
-  `2c0e2340c3399adbaf1f1311305452d933c274ab4e63ce9abf24e9358b94662c`
-- `EBOOT-profile.PBP`: 2,683,340 bytes, sha256
-  `40d47ea7d093a9cabeb5ee801290e083bd4b4112db0001e81ad82fe3e19f87ed`
+- `EBOOT.PBP`: 2,665,196 bytes, sha256
+  `80abb76cceec1bd11390465441c135dfa6781e0ecaf2cc221ea37613ec143c39`
+- `EBOOT-profile.PBP`: 2,683,804 bytes, sha256
+  `24737ebd90d0bc8a357a9c636bba09e4e969c9df1b64a27e6e7901fbe4a76f39`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

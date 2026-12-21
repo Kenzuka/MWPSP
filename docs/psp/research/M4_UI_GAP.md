@@ -42,8 +42,8 @@ Open:
 - Some HUD labels scale to ~0.78–0.8 Magic Cards to fit long cell/target/weapon names; verify against original text.
 
 ### Windows and screens still using port layouts
-- **Dialogue**: framed window, page + scrollbar, disposition bar, topic list and Goodbye exist; parchment page art,
-  Century Gothic history text and inline persuasion/barter rows are incomplete.
+- **Dialogue**: framed window, page + scrollbar, disposition bar, topic list, Goodbye, Century Gothic history text,
+  bright service rows leading the topic list and a services/topics divider exist; parchment page art remains incomplete.
 - **Inventory**: functional actions/filters/icons, original thick border frame, five-tab row, right-aligned
   weight/load + gold header, selected-item WT/VAL line and original 8-column icon grid (equipped/magic cell
   backgrounds, selection outline, stack counts; L/R tabs, D-pad grid navigation) exist; equipment-doll layout and icon
