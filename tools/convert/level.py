@@ -1124,6 +1124,11 @@ def main():
     for p in packed:
         compress_file(p)
     write_manifest(OUT, PROFILE, args.max_tex)
+    if PROFILE == "psp":
+        from pack_textures import build_pack
+        pack, pack_count, pack_size = build_pack(OUT / "tex")
+        (OUT / "tex.pak").write_bytes(pack)
+        print(f"tex.pak: {pack_count} textures, {pack_size // 1024} KB")
     after = sum(p.stat().st_size for p in packed)
     print(f"zlib: cells + fp + game.json {before // 1024} KB -> {after // 1024} KB")
     size = lambda p: sum(x.stat().st_size for x in p.rglob("*") if x.is_file()) // 1024 if p.exists() else 0

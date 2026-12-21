@@ -13,6 +13,12 @@ size_t linearSpaceFree();
 void deferredTexDelete(PlatformTexture* tex);
 bool texImportFile(PlatformTexture* tex, const char* path);
 bool texImportMemory(PlatformTexture* tex, const void* bytes, size_t size);
+// Optional packed texture archive (<dataDir>/tex.pak, format in platform/psp_texture_pack.hpp).
+// texImportPacked returns false when the pack is absent or lacks the name (caller falls back to the sharded file);
+// texPackedSize returns the PTX payload byte count without reading pixels. pspTexturePackRelease closes the index/file.
+bool texImportPacked(PlatformTexture* tex, const char* dataDir, const char* name);
+bool texPackedSize(size_t* payloadBytes, const char* dataDir, const char* name);
+void pspTexturePackRelease();
 #else
 #include <3ds.h>
 #include <citro3d.h>

@@ -365,20 +365,6 @@ static size_t platformTextureBytes(const PlatformTexture& tex)
 		? ptx1::paletteOffset(tex.stride, tex.height) + ptx1::kPaletteBytes
 		: static_cast<size_t>(tex.stride) * tex.height * 2;
 }
-
-// A texture's exact bytes from its sharded PTX file: the importer accepts only header + payload (texImportFile checks
-// for EOF after the payload), so the file length less the header is what it will hold. 0 when it cannot be measured:
-// acquiring it then reports the missing file, and the caller falls back to its size estimate
-static size_t textureFileBytes(const char* dataDir, const std::string& name)
-{
-	if (name.empty())
-		return 0;
-	struct stat st;
-	const std::string path = shardedPath(dataDir, "tex", name);
-	if (stat(path.c_str(), &st) != 0 || st.st_size < static_cast<off_t>(ptx1::kHeaderBytes))
-		return 0;
-	return static_cast<size_t>(st.st_size) - ptx1::kHeaderBytes;
-}
 #endif
 
 struct TextureCache::Entry
@@ -416,15 +402,22 @@ static void tryLoad(TextureCache& c, TextureCache::Entry* e, const char* dataDir
 	// hardware after the save, on a screen that looked frozen)
 	if (g_streamCancel && !platformIsMainThread())
 		return;
-	char path[256];
-	snprintf(path, sizeof(path), "%s", shardedPath(dataDir, "tex", name).c_str());
+	char path[256] = {};
 	TextureHandle tex = {};
 	#if !defined(PSP)
+	snprintf(path, sizeof(path), "%s", shardedPath(dataDir, "tex", name).c_str());
 	c.lock.unlock();
 	bool ok = loadTexture(&tex, path);
 	c.lock.lock();
 	#else
-	bool ok = texImportFile(&tex, path);
+	// The optional tex.pak holds every PTX in one file: 243 separate opens cost ~15-18 ms each on the Memory Stick.
+	// Fall back to the sharded file for packages converted before the pack existed (or names absent from it).
+	bool ok = texImportPacked(&tex, dataDir, name.c_str());
+	if (!ok)
+	{
+		snprintf(path, sizeof(path), "%s", shardedPath(dataDir, "tex", name).c_str());
+		ok = texImportFile(&tex, path);
+	}
 	#endif
 	if (e->ok)
 	{
@@ -445,6 +438,8 @@ static void tryLoad(TextureCache& c, TextureCache::Entry* e, const char* dataDir
 	else
 	{
 		// (no such file, the converter wrote none: not worth a read every few seconds while a cell holds it)
+		if (!path[0])
+			snprintf(path, sizeof(path), "%s", shardedPath(dataDir, "tex", name).c_str());
 		struct stat st;
 		e->missing = stat(path, &st) != 0;
 		if (e->fails++ == 0)
@@ -511,6 +506,9 @@ size_t TextureCache::averageBytes()
 
 TextureCache::~TextureCache()
 {
+#if defined(PSP)
+	pspTexturePackRelease();
+#endif
 	for (auto& entry : entries)
 	{
 		if (entry.second->ok)
@@ -797,12 +795,15 @@ bool cellLoadTextures(Cell& cell, const char* dataDir, const char* cellFile, Tex
 			(unsigned long)(available / 1024), (unsigned long)(largest / 1024), (unsigned long)(totalFree / 1024));
 	}
 #if defined(PSP)
-	// Each texture's exact payload bytes (the importer accepts only header + payload, so the file length less the
-	// header is what the GE holds). The cap uses these real sizes, shared handles included, and the streaming pass
-	// reuses them instead of touching the card. 0 when the file cannot be measured: the read reports it
+	// Exact payload sizes from the optional tex.pak index (one file/seek, no per-texture stat): the 243 stat calls
+	// before the 243 opens were half the travel pause. Without a pack the values stay 0 and the loop below measures
+	// each acquired texture instead.
 	for (u32 i = 0; i < numTextures; ++i)
-		cell.textureSizes[i] = static_cast<u32>(std::min<size_t>(textureFileBytes(dataDir, cell.textureNames[i]),
-			0xffffffffu));
+	{
+		size_t payload = 0;
+		if (!cell.textureNames[i].empty() && texPackedSize(&payload, dataDir, cell.textureNames[i].c_str()))
+			cell.textureSizes[i] = static_cast<u32>(std::min<size_t>(payload, 0xffffffffu));
+	}
 #endif
 	if (cell.textureBudgeted && numTextures)
 	{
@@ -830,26 +831,49 @@ bool cellLoadTextures(Cell& cell, const char* dataDir, const char* cellFile, Tex
 			const float da = best[a] < 0.0f ? 0.0f : best[a], db = best[b] < 0.0f ? 0.0f : best[b];
 			return da != db ? da < db : a < b;
 		});
-		// A size for a texture whose file could not be measured (0): the cache's loaded average, else the largest
-		// measured texture. The exact per-slot sizes above are what the cap normally uses
+		// Plan the set nearest-first. With tex.pak each slot's exact payload bytes are known without opening the
+		// texture: skip a too-large one but keep trying smaller later. Without a pack (older package) acquire the
+		// next texture and measure it, stopping once a read tells us the budget is full (average estimate avoids
+		// reading every remaining texture on a tight heap).
 		const size_t average = cache.averageBytes();
 		const size_t estimate = average ? average : (64u << 10);
 		size_t planned = 0;
 		u32 deferred = 0;
+		bool budgetFull = false;
 		for (u32 k = 0; k < numTextures; ++k)
 		{
 			const u32 i = order[k];
 			const std::string& name = cell.textureNames[i];
-			// (the planned set starts from zero and adds the slots it keeps, nearest first: the real bytes, no sum
-			// that can overflow, and shared handles counted towards the cell's cap too)
-			const size_t size = (i < cell.textureSizes.size() && cell.textureSizes[i]) ? cell.textureSizes[i] : estimate;
-			if (planned > budget || size > budget - planned)
+			if (name.empty())
+			{
+				cell.textures[i] = nullptr;
+				continue;
+			}
+			if (budgetFull)
 			{
 				cell.textures[i] = nullptr;
 				++deferred;
 				continue;
 			}
-			cell.textures[i] = name.empty() ? nullptr : cache.acquire(dataDir, name);
+			const size_t known = i < cell.textureSizes.size() ? cell.textureSizes[i] : 0;
+			if (known)
+			{
+				if (planned > budget || known > budget - planned)
+				{
+					cell.textures[i] = nullptr;
+					++deferred;
+					continue;
+				}
+			}
+			else if (planned > budget || estimate > budget - planned)
+			{
+				cell.textures[i] = nullptr;
+				++deferred;
+				if (planned > 0)
+					budgetFull = true;
+				continue;
+			}
+			cell.textures[i] = cache.acquire(dataDir, name);
 			if (cell.textures[i])
 			{
 				const size_t got = cache.handleBytes(cell.textures[i]);
@@ -858,11 +882,13 @@ bool cellLoadTextures(Cell& cell, const char* dataDir, const char* cellFile, Tex
 					cache.release(name);
 					cell.textures[i] = nullptr;
 					++deferred;
+					if (!known && planned > 0)
+						budgetFull = true;
 					continue;
 				}
 				planned += got;
 			}
-			else if (!name.empty())
+			else
 			{
 				// (a cancelled read skips them: not missing)
 				if (g_streamCancel && !platformIsMainThread())

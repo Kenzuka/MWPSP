@@ -1,4 +1,30 @@
-## 2026-12-21 music track-wrap starvation fix (PPSSPP verified; hardware pending)
+## 2026-12-21 faster texture loading (tex.pak) + audio-pending merge (PPSSPP verified; hardware pending)
+
+- **Transition latency root-** (hardware log: `travel: Seyda Neen in 18181 ms`): `cellLoadTextures` first called
+  `stat()` on every texture for `textureFileBytes` (243+97 metadata lookups) and then opened each PTX file separately
+  (`243 + 97` opens), each 15–50 ms on the Memory Stick. Also `cellLoadTextures` planning used exact sizes.
+- **Changes:**
+  - `tex.pak` optional archive (`tools/convert/pack_textures.py`, format in `platform/psp_texture_pack.hpp` and
+    `ASSET_FORMAT.md`): one open + 16-byte index lookups + aligned PTX payload reads; runtime `TextureCache::tryLoad`
+    uses it when present and falls back to the sharded `tex/` files for old packages. `cellLoadTextures` fills
+    `cell.textureSizes` from the pack (no `stat`), and the no-pack path acquires/measures while respecting the budget
+    and nearest-first order instead of stat-ing every file. `TextureCache` destructor closes/releases the pack index.
+  - Converter emits `tex.pak` at the end of PSP level conversion; standalone tool handles existing packages.
+  - Host tests: `psp_texture_pack` (pack import, indexed/565 payloads, size lookup, corrupt/missing fallback) PASS;
+    existing `psp_texture_import` PASS. PPSSPP: pack-only package with **no `tex/` files** loads ext_m2_m9 233/233
+    textures (`0 missing, 0 deferred`, 2,655 KB) and ext_m2_m10 97/97 (`0 missing`, 1,210 KB); texture-load phase
+    ~1.95 s vs ~30 s without pack (host/emulator comparison; hardware measurement required). No-pack fallback loaded
+    both cells 0 missing/0 deferred as well. Temporary sythetic 0.25 s music tracks looped continuously with 0
+    underruns in PPSSPP (track-wrap fix on this branch).
+- **Staged build** (Memory Stick unmounted; copy EBOOTs and `tex.pak` together):
+  - `EBOOT.PBP` 2,593,888 bytes, sha256 `6adbf1c6b843b4e89d9eacbd365f347279ff1908f9fb66a733e6b7051d6e7934`
+  - `EBOOT-profile.PBP` 2,610,144 bytes, sha256 `efec434cb78245a9f8ae2caa3bd4d6102c2a332686fc63014954670f12d440eb`
+  - `tex.pak` 22337664 bytes (21,814 KB), sha256 `c7f868a54812208e42cba35e9339708faa6978d2d03412c944c7ae1fda879104`
+- Existing package manifest sha256 `fef5525d70466277961012cb62ad08351fdc8bfd2e46e8debef003c77807dbaa` (2073 PTX files).
+- **Still open:** hardware L4/L5 measurement of music wrap/underruns and transition time; first-visit cell geometry/
+  actors + loading still synchronous (~1.8 s), playability beyond opening/main quest on hardware requires test logs.
+
+ track-wrap starvation fix (PPSSPP verified; hardware pending)
 
 - **Root cause found:** `musicThread` only called `pumpMusic()` when `s_musicFd >= 0`; at track end `closeMusicFile()` clears
   the fd while the last read chunk is still in `s_musicPending`. The gate then skipped `pumpMusic()` forever

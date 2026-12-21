@@ -249,3 +249,20 @@ SDL_VIDEODRIVER=wayland XDG_CONFIG_HOME=/tmp/mwpsp-ppsspp-config XDG_DATA_HOME=/
 ```
 
 `/tmp/mwpsp-host0` holds `EBOOT.PBP`, `mwpsp-input.txt` and a `data` link to the converted package. The runtime's own log lands in `$XDG_CONFIG_HOME/ppsspp/PSP/GAME/MWPSP/logs/boot.log`. One instance per verification run; kill it by PID (`pgrep -x PPSSPPSDL`) rather than by pattern, and check it has exited afterwards.
+
+
+### Texture pack (faster Memory Stick cell loads)
+
+For a converted PSP package, build the optional `tex.pak` (one file, ~21 MB for the 2,073-texture opening package):
+
+```sh
+python3 tools/convert/pack_textures.py out/guard128          # writes out/guard128/tex.pak
+```
+
+Copy `tex.pak` beside `manifest.json` in the package `data/` directory on the Memory Stick; the runtime uses it when
+present and falls back to individual `tex/<shard>/*.ptx` files otherwise. Host test:
+
+```sh
+g++ -std=c++11 -Wall -Wextra -Werror -DPSP -Itools/test/psp_texture/stub -Isource \
+  tools/test/psp_texture_pack.cpp source/platform/psp_texture.cpp -o /tmp/psp-texpack && /tmp/psp-texpack
+```

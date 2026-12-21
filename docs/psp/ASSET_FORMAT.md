@@ -31,3 +31,14 @@ The inherited sound reader accepts `SND1` mono PCM16, `SND2` IMA-ADPCM and `SND3
 `source/platform/psp_texture.cpp` reads PTX1 files for the shared cell texture cache and also exposes a bounded in-memory decoder. Both paths validate magic/version, reserved fields, dimensions, format, stride and payload size; file loads reject trailing bytes. The decoder allocates aligned storage and writes it back from the CPU cache. The PSP EBOOT requires a valid PSP package manifest before attempting to load a configured MWC1 cell and falls back to an in-memory synthetic PTX1 checker cell if package loading fails. A converted original Imperial Prison Ship mesh and actor data have run in PPSSPP with PTX1 v3; the user confirmed the lower hull, Jiub's red eyes and upright face. Texture parity elsewhere and physical PSP rendering remain unverified.
 
 The local opening-area conversion produced a version-10 `imperial_prison_ship.cel` with 117 main batches; its largest batch has 9,583 vertices and 25,023 indices. The PSP renderer's fixed scratch array is 16,384 vertices, enough for that batch. The largest main batch among the 57 converted cells was also the ship's. This bound has not been measured across all Morrowind cells or plugin content.
+
+
+## Optional packed texture archive (`tex.pak`)
+
+`tools/convert/pack_textures.py` (and PSP level conversion) packs every `tex/**/*.ptx` into `<data>/tex.pak`, sorted by
+the 64-bit FNV-1a hash of the PTX filename. Header 16 bytes: magic `MWPK`, u32 version 1, u32 entry count, u32 reserved;
+entries 16 bytes each: u64 hash, u32 absolute file offset, u32 file size; payloads are complete PTX1 files aligned to 16
+bytes. The runtime (`source/platform/psp_texture.cpp`) opens this once, binary-searches the index, reads the PTX header and
+payload directly, and falls back to the individual `tex/<shard>/<name>.ptx` files when the pack is absent or a name is not
+present. A pack must be generated from the same converted package as the rest of `data/`; older EBOOTs ignore it.
+`tools/test/psp_texture_pack.cpp` and `python3 tools/convert/pack_textures.py <package>` are the host checks.

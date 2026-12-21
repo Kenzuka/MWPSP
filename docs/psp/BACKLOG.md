@@ -1,4 +1,10 @@
 
+## 2026-12-21 texture loading pack / audio fix merged
+- DONE (L3 PPSSPP): music reader track-wrap starvation fixed (pumpMusic no longer gated on open fd; short synthetic
+  tracks loop with underruns=0). DONE: optional `tex.pak` archive + converter tool + fallback + host test; removes 340
+  per-texture `stat()` calls and per-texture PTX opens for cell loads. Pack-only PPSSPP package loaded both cells
+  with 0 missing/0 deferred. Hardware L4 pending; staged EBOOT/tex.pak in /tmp/mwpsp-psp-import/.
+
 ## 2026-12-21 audio underrun fix
 - DONE (L3 PPSSPP): music reader no longer gates `pumpMusic()` on an open fd; track-end pending blocks drain and the
   next playlist track opens. Verified with short synthetic tracks looping for 30 s at underruns=0. Hardware L4 pending.

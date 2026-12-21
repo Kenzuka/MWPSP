@@ -9,9 +9,26 @@
 #include <malloc.h>
 
 #include "platform/ptx1_format.hpp"
+#include "platform/psp_texture_pack.hpp"
+
+#include <algorithm>
+#include <vector>
 
 namespace
 {
+constexpr std::size_t kPackHeaderBytes = 16, kPackEntryBytes = 16;
+struct PackEntry
+{
+	std::uint64_t hash;
+	std::uint32_t offset;
+	std::uint32_t size;
+};
+std::FILE* s_packFile = nullptr;
+std::vector<PackEntry> s_packEntries;
+bool s_packTried = false;
+
+bool openTexturePack(const char* dataDir);
+bool lookupTexturePack(const char* dataDir, const char* name, PackEntry* out);
 // The GE samples a swizzled texture as 16-byte chunks in 8-row blocks. A linear texture in main RAM is valid but
 // very slow on hardware (the 512x256 title logo took 18.4 ms for one full-screen quad on a PSP-3000; PSPSDK: "Textures
 // may reside in main RAM, but it has a huge speed-penalty. Swizzle textures to get maximum speed"). The layout is the
@@ -83,6 +100,146 @@ bool allocateTexture(PlatformTexture* texture, unsigned int format, unsigned int
 	setTexture(texture, format, width, height, stride, payload, data);
 	return true;
 }
+bool openTexturePack(const char* dataDir)
+{
+	if (s_packTried)
+		return s_packFile != nullptr;
+	s_packTried = true;
+	if (!dataDir || !*dataDir)
+		return false;
+	char path[512];
+	std::snprintf(path, sizeof(path), "%s/tex.pak", dataDir);
+	std::FILE* file = std::fopen(path, "rb");
+	if (!file)
+		return false;
+	unsigned char header[kPackHeaderBytes];
+	if (std::fread(header, 1, sizeof(header), file) != sizeof(header)
+		|| std::memcmp(header, "MWPK", 4) != 0 || ptx1::read32(header + 4) != kPspTexturePackVersion)
+	{
+		std::fclose(file);
+		return false;
+	}
+	const unsigned int count = ptx1::read32(header + 8);
+	if (!count || count > 200000)
+	{
+		std::fclose(file);
+		return false;
+	}
+	if (std::fseek(file, 0, SEEK_END) != 0)
+	{
+		std::fclose(file);
+		return false;
+	}
+	const long end = std::ftell(file);
+	const std::uint64_t tableEnd = kPackHeaderBytes + static_cast<std::uint64_t>(count) * kPackEntryBytes;
+	if (end < 0 || static_cast<std::uint64_t>(end) < tableEnd
+		|| std::fseek(file, kPackHeaderBytes, SEEK_SET) != 0)
+	{
+		std::fclose(file);
+		return false;
+	}
+	std::vector<PackEntry> entries(count);
+	unsigned char entryBytes[kPackEntryBytes];
+	std::uint64_t previous = 0;
+	for (unsigned int i = 0; i < count; ++i)
+	{
+		if (std::fread(entryBytes, 1, sizeof(entryBytes), file) != sizeof(entryBytes))
+		{
+			std::fclose(file);
+			return false;
+		}
+		PackEntry& e = entries[i];
+		e.hash = static_cast<std::uint64_t>(ptx1::read32(entryBytes))
+			| (static_cast<std::uint64_t>(ptx1::read32(entryBytes + 4)) << 32);
+		e.offset = ptx1::read32(entryBytes + 8);
+		e.size = ptx1::read32(entryBytes + 12);
+		if (i && e.hash <= previous)
+		{
+			std::fclose(file);
+			return false;
+		}
+		if (e.size < ptx1::kHeaderBytes || e.offset < tableEnd
+			|| static_cast<std::uint64_t>(e.offset) + e.size > static_cast<std::uint64_t>(end))
+		{
+			std::fclose(file);
+			return false;
+		}
+		previous = e.hash;
+	}
+	s_packFile = file;
+	s_packEntries.swap(entries);
+	std::setvbuf(s_packFile, nullptr, _IOFBF, 64 * 1024);
+	return true;
+}
+
+bool lookupTexturePack(const char* dataDir, const char* name, PackEntry* out)
+{
+	if (!name || !*name || !openTexturePack(dataDir))
+		return false;
+	const std::uint64_t hash = pspTexturePackHash(name);
+	std::size_t lo = 0, hi = s_packEntries.size();
+	while (lo < hi)
+	{
+		const std::size_t mid = lo + (hi - lo) / 2;
+		if (s_packEntries[mid].hash < hash)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	if (lo >= s_packEntries.size() || s_packEntries[lo].hash != hash)
+		return false;
+	if (out)
+		*out = s_packEntries[lo];
+	return true;
+}
+}
+
+bool texImportPacked(PlatformTexture* texture, const char* dataDir, const char* name)
+{
+	if (!texture || !dataDir || !name)
+		return false;
+	PackEntry entry{};
+	if (!lookupTexturePack(dataDir, name, &entry))
+		return false;
+	if (std::fseek(s_packFile, static_cast<long>(entry.offset), SEEK_SET) != 0)
+		return false;
+	unsigned char headerBytes[ptx1::kHeaderBytes];
+	ptx1::Header header;
+	if (std::fread(headerBytes, 1, sizeof(headerBytes), s_packFile) != sizeof(headerBytes)
+		|| !ptx1::decodeHeader(headerBytes, sizeof(headerBytes), header)
+		|| entry.size != ptx1::kHeaderBytes + header.payload)
+		return false;
+	void* pixels = memalign(16, header.payload);
+	if (!pixels)
+		return false;
+	if (std::fseek(s_packFile, static_cast<long>(entry.offset + ptx1::kHeaderBytes), SEEK_SET) != 0
+		|| std::fread(pixels, 1, header.payload, s_packFile) != header.payload)
+	{
+		std::free(pixels);
+		return false;
+	}
+	setTexture(texture, header.format, header.width, header.height, header.stride, header.payload, pixels);
+	return true;
+}
+
+bool texPackedSize(size_t* payloadBytes, const char* dataDir, const char* name)
+{
+	if (!payloadBytes || !dataDir || !name)
+		return false;
+	PackEntry entry{};
+	if (!lookupTexturePack(dataDir, name, &entry) || entry.size < ptx1::kHeaderBytes)
+		return false;
+	*payloadBytes = entry.size - ptx1::kHeaderBytes;
+	return true;
+}
+
+void pspTexturePackRelease()
+{
+	if (s_packFile)
+		std::fclose(s_packFile);
+	s_packFile = nullptr;
+	s_packEntries.clear();
+	s_packTried = false;
 }
 
 bool texImportMemory(PlatformTexture* texture, const void* bytes, size_t size)
