@@ -150,6 +150,7 @@ std::vector<std::string> s_journalLinksCache;
 std::string s_bookText;
 std::string s_bookKey;
 std::vector<std::string> s_bookPages;
+int s_bookPressedButton = -1;      // 0 prev, 1 next, 2 take, 3 close (one frame while the button is pressed)
 std::string s_journalText;
 std::string s_journalTitle;
 std::vector<std::string> s_journalLines;
@@ -5389,12 +5390,16 @@ void drawPspBook(Session& session)
 			const float by = ay + ah * (374.0f / 398.0f);
 			const float bw = aw * 0.15f;
 			if (canTake)
-				pspDrawBookButton(session, "take_over", ax + aw * (72.0f / 584.0f), by, bw);
-			pspDrawBookButton(session, "close_idle", ax + aw * (512.0f / 584.0f), by, bw);
+				pspDrawBookButton(session, s_bookPressedButton == 2 ? "take_pressed" : "take_over",
+					ax + aw * (72.0f / 584.0f), by, bw);
+			pspDrawBookButton(session, s_bookPressedButton == 3 ? "close_pressed" : "close_idle",
+				ax + aw * (512.0f / 584.0f), by, bw);
 			if (session.bookSpread > 0)
-				pspDrawBookButton(session, "prev_idle", ax + aw * (229.0f / 584.0f), by, bw);
+				pspDrawBookButton(session, s_bookPressedButton == 0 ? "prev_pressed" : "prev_idle",
+					ax + aw * (229.0f / 584.0f), by, bw);
 			if ((session.bookSpread + 1) * 2 < pages)
-				pspDrawBookButton(session, "next_idle", ax + aw * (354.0f / 584.0f), by, bw);
+				pspDrawBookButton(session, s_bookPressedButton == 1 ? "next_pressed" : "next_idle",
+					ax + aw * (354.0f / 584.0f), by, bw);
 		}
 		else
 		{
@@ -5403,10 +5408,10 @@ void drawPspBook(Session& session)
 			uiTextScaled(number, ax + 30.0f, ay + ah - 36.0f, 0.55f, ink);
 			const float bw = aw * 0.15f;
 			if (canTake)
-				pspDrawBookButton(session, "take_over", ax + aw * (47.5f / 320.0f),
-					ay + ah * (30.0f / 372.0f), bw);
-			pspDrawBookButton(session, "close_idle", ax + aw * (290.0f / 320.0f),
-				ay + ah * (36.0f / 372.0f), bw);
+				pspDrawBookButton(session, s_bookPressedButton == 2 ? "take_pressed" : "take_over",
+					ax + aw * (47.5f / 320.0f), ay + ah * (30.0f / 372.0f), bw);
+			pspDrawBookButton(session, s_bookPressedButton == 3 ? "close_pressed" : "close_idle",
+				ax + aw * (290.0f / 320.0f), ay + ah * (36.0f / 372.0f), bw);
 		}
 	}
 	else
@@ -8929,17 +8934,30 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	}
 	else if (s_session.screen == SCR_BOOK)
 	{
+		s_bookPressedButton = -1;
 		const int pageCount = pspBookSpreadCount(s_session);
-		if ((pad->pressed & (PSP_CTRL_LEFT | PSP_CTRL_LTRIGGER)) && s_session.bookSpread > 0)
+		if (pad->pressed & (PSP_CTRL_LEFT | PSP_CTRL_LTRIGGER))
 		{
-			--s_session.bookSpread;
-			s_session.playSound(-1, "book page");
+			s_bookPressedButton = 0;
+			if (s_session.bookSpread > 0)
+			{
+				--s_session.bookSpread;
+				s_session.playSound(-1, "book page");
+			}
 		}
-		if ((pad->pressed & (PSP_CTRL_RIGHT | PSP_CTRL_RTRIGGER)) && s_session.bookSpread + 1 < pageCount)
+		if (pad->pressed & (PSP_CTRL_RIGHT | PSP_CTRL_RTRIGGER))
 		{
-			++s_session.bookSpread;
-			s_session.playSound(-1, "book page2");
+			s_bookPressedButton = 1;
+			if (s_session.bookSpread + 1 < pageCount)
+			{
+				++s_session.bookSpread;
+				s_session.playSound(-1, "book page2");
+			}
 		}
+		if (pad->pressed & PSP_CTRL_CROSS)
+			s_bookPressedButton = 2;
+		if (pad->pressed & PSP_CTRL_CIRCLE)
+			s_bookPressedButton = 3;
 		if (pad->released & PSP_CTRL_CIRCLE)
 		{
 			const bool returnToInventory = s_session.bookFromItems && s_session.bookRef < 0;

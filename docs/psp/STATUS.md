@@ -142,8 +142,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   source ratio; Take lit when the book lies in the world). PPSSPP Census office `mwpsp-force-screen.txt`:
   `book bk_abcs` loaded both page pictures once, 60 fps (`/tmp/book-abcs.png`); `scroll bk_guide_to_vvardenfell`
   rendered its inline map picture and Close button, 60 fps (`/tmp/book-scroll.png`); a lying `book` picked
-  `bk_BriefHistoryEmpire1` and loaded `take_over`, 60 fps. Text pages remain paginated with the original parchment
-  frames; scroll continuous scrolling and `_pressed` button states remain minor P1 gaps.
+  `bk_BriefHistoryEmpire1` and loaded `take_over`, 60 fps. Book/scroll buttons now switch to the original `_pressed`
+  art while the corresponding controller button is held (PPSSPP `bk_abcs` with Circle held loaded
+  `book: button close_pressed 64x32`, 59 fps). Text pages remain paginated with the original parchment frames; scroll
+  continuous scrolling remains a minor P1 gap.
 - Werewolf view (P0-E): in first person `drawPspHud` overlays the converted `werewolf_overlay` fur art full screen
   under the HUD/blind fader, the weapon box shows `werewolf_hand` when unarmed, and the world render call uses
   `firstPerson.werewolfFov` (arms keep their own FOV); missing art is logged and skipped. PPSSPP with converter-generated
@@ -191,10 +193,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,664,476 bytes, sha256
-  `d50328ce22ff63b70bdf9f949dcc22e799ec1ae3cbf0c1737946b75eaf829d0a`
-- `EBOOT-profile.PBP`: 2,683,084 bytes, sha256
-  `848a2d30c55abfc5114df650df495fa10a57d8f73c8fc6650206b045055b0dad`
+- `EBOOT.PBP`: 2,664,748 bytes, sha256
+  `2c0e2340c3399adbaf1f1311305452d933c274ab4e63ce9abf24e9358b94662c`
+- `EBOOT-profile.PBP`: 2,683,340 bytes, sha256
+  `40d47ea7d093a9cabeb5ee801290e083bd4b4112db0001e81ad82fe3e19f87ed`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

@@ -55,8 +55,8 @@ Open:
   incomplete.
 - **Journal**: entries, filters, search, links, topic index, original thick frame and Century Gothic body text exist;
   original book skin/Daedric routing where appropriate incomplete.
-- **Book/scroll**: pages, inline pictures and original Take/Close/Prev/Next button art work; `_pressed` button
-  states (no touch on PSP) and scroll's original continuous scrolling remain minor gaps.
+- **Book/scroll**: pages, inline pictures, original Take/Close/Prev/Next button art and `_pressed` button states on
+  controller press work; scroll's original continuous scrolling remains a minor gap.
 - **Services** (barter, container, travel, training, repair, spellmaking, enchanting, recharge, persuasion,
   spell-buying): shared transactions and keyboard/D-pad operation exist; barter, persuasion, spell shop, training,
   repair, container, alchemy, recharge, travel, spellmaking and enchanting use the original thick frame; headers/rows/
