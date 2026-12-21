@@ -261,6 +261,11 @@ std::vector<DoorCache> s_doorCaches;
 struct SpriteSource { float x, y, z, u, v; std::uint32_t color; };
 alignas(64) SpriteSource s_spriteVertices[kMaxParticleSprites * 4];
 alignas(64) unsigned short s_spriteIndices[kMaxParticleSprites * 6];
+// Spell-bolt fallback/glow trail quads (untextured additive billboards, bounded per frame).
+constexpr unsigned int kMaxProjectileGlows = 64;
+alignas(64) SpriteSource s_projectileGlowVertices[kMaxProjectileGlows * 4];
+alignas(64) unsigned short s_projectileGlowIndices[kMaxProjectileGlows * 6];
+unsigned int s_projectileGlowCount;
 alignas(64) SpriteSource s_sortedSpriteVertices[100 * 4];
 alignas(64) unsigned short s_sortedSpriteIndices[100 * 6];
 unsigned int s_spriteCount;
@@ -2574,6 +2579,57 @@ bool drawFpPieceItems(Session& session, World& world, const Cell& textureCell, c
 	return true;
 }
 
+// Additive camera-facing glow quad for a spell projectile or bolt whose model is missing (3DS effectmanager's glow).
+bool drawProjectileGlow(const Cell& textureCell, const RenderCamera& camera, const float pos[3], u32 glow,
+	float half, unsigned int alpha)
+{
+	if (!(half > 0.0f) || !alpha || s_projectileGlowCount >= kMaxProjectileGlows)
+		return true;
+	const unsigned int quad = s_projectileGlowCount++;
+	const float cr = static_cast<float>(glow & 0xFFu);
+	const float cg = static_cast<float>((glow >> 8) & 0xFFu);
+	const float cb = static_cast<float>((glow >> 16) & 0xFFu);
+	const unsigned int color = static_cast<unsigned int>(std::min(255.0f, cr + 48.0f))
+		| (static_cast<unsigned int>(std::min(255.0f, cg + 48.0f)) << 8)
+		| (static_cast<unsigned int>(std::min(255.0f, cb + 48.0f)) << 16)
+		| (alpha << 24);
+	const float right[3] = { std::cos(camera.yaw), -std::sin(camera.yaw), 0.0f };
+	const float up[3] = { std::sin(camera.yaw) * std::sin(camera.pitch),
+		std::cos(camera.yaw) * std::sin(camera.pitch), std::cos(camera.pitch) };
+	const float signs[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
+	SpriteSource* out = &s_projectileGlowVertices[quad * 4];
+	for (int c = 0; c < 4; ++c)
+	{
+		out[c].x = pos[0] + half * (right[0] * signs[c][0] + up[0] * signs[c][1]);
+		out[c].y = pos[1] + half * (right[1] * signs[c][0] + up[1] * signs[c][1]);
+		out[c].z = pos[2] + half * (right[2] * signs[c][0] + up[2] * signs[c][1]);
+		out[c].u = 0.0f; out[c].v = 0.0f; out[c].color = color;
+	}
+	const unsigned short base = static_cast<unsigned short>(quad * 4);
+	const unsigned short inds[6] = { base, static_cast<unsigned short>(base + 1), static_cast<unsigned short>(base + 2),
+		base, static_cast<unsigned short>(base + 2), static_cast<unsigned short>(base + 3) };
+	std::memcpy(&s_projectileGlowIndices[quad * 6], inds, sizeof(inds));
+	CellBatch batch{};
+	batch.tex = -1;
+	batch.flags = BATCH_BLEND | BATCH_ADDITIVE | BATCH_TWO_SIDED;
+	batch.numVerts = 4;
+	batch.numIndices = 6;
+	batch.verts = out;
+	batch.indices = &s_projectileGlowIndices[quad * 6];
+	batch.stride = 24;
+	batch.uvScale[0] = batch.uvScale[1] = 1.0f;
+#if defined(MWPSP_PROFILE)
+	static bool loggedGlow;
+	if (!loggedGlow)
+	{
+		loggedGlow = true;
+		logf("projectile: additive glow fallback (0x%08X)", (unsigned)glow);
+	}
+#endif
+	return drawOrDefer(textureCell, batch, camera, pos, nullptr, nullptr, 1.0f, nullptr, nullptr, false,
+		0.0f, 0.0f, false, false, -1, false);
+}
+
 // Dropped items and in-flight projectiles (3DS effectmanager.cpp): first-person item pieces placed in the world.
 bool drawDroppedAndProjectiles(Session& session, World& world, const RenderCamera& camera)
 {
@@ -2630,13 +2686,26 @@ bool drawDroppedAndProjectiles(Session& session, World& world, const RenderCamer
 				piece = session.vm.piece(world, std::string(it->second.model.c_str()));
 			glow = world.game.enchantGlow(p.item);
 		}
-		if (!piece)
-			continue;
 		const float l2 = p.vel[0] * p.vel[0] + p.vel[1] * p.vel[1] + p.vel[2] * p.vel[2];
 		if (l2 < 1e-4f)
 			continue;
 		const float inv = 1.0f / std::sqrt(l2);
 		const float fx = p.vel[0] * inv, fy = p.vel[1] * inv, fz = p.vel[2] * inv;
+		if (!piece)
+		{
+			// Spell bolts without a model (or a failed piece load): additive glow orb + short tail.
+			if (!p.glow)
+				continue;
+			for (int k = 0; k < 3; ++k)
+			{
+				const float pos[3] = { p.pos[0] - fx * (k * 12.0f), p.pos[1] - fy * (k * 12.0f),
+					p.pos[2] - fz * (k * 12.0f) };
+				if (!drawProjectileGlow(textureCell, camera, pos, p.glow, k == 0 ? 12.0f : k == 1 ? 8.0f : 5.0f,
+					k == 0 ? 220u : k == 1 ? 130u : 70u))
+					return false;
+			}
+			continue;
+		}
 		// local +Y follows the velocity; build an orthonormal basis (row-vector transform: rows are world axes)
 		float right[3];
 		if (std::fabs(fz) > 0.99f)
@@ -2659,6 +2728,17 @@ bool drawDroppedAndProjectiles(Session& session, World& world, const RenderCamer
 		};
 		if (!drawFpPieceItems(session, world, textureCell, *piece, transform, glow))
 			return false;
+		if (p.glow)
+		{
+			for (int k = 1; k <= 2; ++k)
+			{
+				const float pos[3] = { p.pos[0] - fx * (k * 12.0f), p.pos[1] - fy * (k * 12.0f),
+					p.pos[2] - fz * (k * 12.0f) };
+				if (!drawProjectileGlow(textureCell, camera, pos, p.glow, k == 1 ? 7.0f : 4.5f,
+					k == 1 ? 120u : 65u))
+					return false;
+			}
+		}
 	}
 	return true;
 }
@@ -4477,6 +4557,7 @@ int pspRenderCellBatches(const Cell& cell, const RenderCamera& camera, float fov
 		s_waterFrameNow = nullptr;
 	s_transparentCount = 0;
 	s_spriteCount = 0;
+	s_projectileGlowCount = 0;
 	s_eye = { camera.pos[0], camera.pos[1], camera.pos[2] };
 	s_view.setup(camera.yaw, camera.pitch, std::tan(fovDegrees * (GU_PI / 360.0f)), nearPlane);
 	s_worldPass = true;

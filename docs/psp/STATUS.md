@@ -76,7 +76,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `Session::projectiles` (arrow/bolt/thrown item fp pieces with velocity-oriented basis + enchant glow; spell bolt
   pieces when present). PPSSPP `ext_m2_m9` with `mwpsp-force-worlditem.txt` logged dropped `iron dagger` ref 523,
   loaded `w_iron_dagger_item` / `w_iron_arrow_item`, and ran 57 fps (`effects` ~0.6 ms steady; first piece read ~29 ms
-  modelled as effects time). GLOW shimmer and base draw share `drawFpPieceItems`; projectile particles/spell-bolt glow
+  modelled as effects time). GLOW shimmer and base draw share `drawFpPieceItems`; spell-bolt glow fallback/trail is
+  drawn as bounded untextured additive billboards (`projectile: additive glow fallback (0xFF4080FF)`, 57–60 fps in PPSSPP
+  forced run); projectile particles
   sprite fallback and fp piece track animation remain open.
 - GUI fonts: dialogue history text and journal entry/element text now use the converted original Century Gothic face
   (`ui/font_gothic.ptx`) via `pspGothicTextScaled`, with Magic Cards fallback when absent; reading screens already used
@@ -187,10 +189,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,658,668 bytes, sha256
-  `2455a79eb7c5273599483a8f9ee63bca80908c645b4146575eaf3d771f2cf404`
-- `EBOOT-profile.PBP`: 2,677,020 bytes, sha256
-  `aa527c3b6ccc19dcf7d5dbbef019889cfa81a9612238bbc1ce2c7b3190a6472b`
+- `EBOOT.PBP`: 2,660,156 bytes, sha256
+  `236a5c635d86327c02149c5a01e7280a8c633631c3ebeb3f780cf30f0980d49d`
+- `EBOOT-profile.PBP`: 2,678,636 bytes, sha256
+  `b5e5d6daf88728a9bbe380634e419bac344c9c0b1df7c9433fcba98529e36af6`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

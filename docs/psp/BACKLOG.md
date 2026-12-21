@@ -134,9 +134,10 @@ heavy spell scenes; sound cache pressure only if measured; hardware GPU/VRAM/cac
 
 ### P2-H Dropped items / projectiles residual — PARTIAL
 Base dropped-item and arrow/bolt/thrown-item fp-piece drawing is implemented and verified in PPSSPP
-(`force-worlditem`). Remaining: projectile particle sprays shed along flight, spell-bolt glow fallback when no bolt
-piece, fp piece `track`/billboard animation for bolts, and preloading frequently used item pieces to avoid first-draw
-read hitch.
+(`force-worlditem`). Spell bolts with no model now draw a bounded untextured additive glow fallback with a short fading
+trail (`projectile: additive glow fallback`), PPSSPP forced run logged it and stayed 57–60 fps; modelled bolts also get
+the trail. Remaining: projectile particle sprays shed along flight, fp piece `track`/billboard animation for bolts, and
+preloading frequently used item pieces to avoid first-draw read hitch.
 
 ## P3 — verification and release
 

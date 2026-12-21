@@ -7298,7 +7298,17 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			shot.vel[2] = 40.0f;
 			shot.life = 6.0f;
 			s_session.projectiles.push_back(shot);
-			logf("psp runtime: force-worlditem dropped ref %d, projectile %s at %.0f %.0f %.0f", dropRef,
+			Projectile spellShot{};
+			spellShot.pos[0] = cw.player.feet[0] + std::sin(cw.player.yaw) * 200.0f;
+			spellShot.pos[1] = cw.player.feet[1] + std::cos(cw.player.yaw) * 200.0f;
+			spellShot.pos[2] = cw.player.feet[2] + 110.0f;
+			spellShot.vel[0] = std::sin(cw.player.yaw) * 600.0f;
+			spellShot.vel[1] = std::cos(cw.player.yaw) * 600.0f;
+			spellShot.vel[2] = 40.0f;
+			spellShot.life = 6.0f;
+			spellShot.glow = 0xFF4080FFu;
+			s_session.projectiles.push_back(spellShot);
+			logf("psp runtime: force-worlditem dropped ref %d, projectile %s and glow bolt at %.0f %.0f %.0f", dropRef,
 				shot.item.c_str(), (double)shot.pos[0], (double)shot.pos[1], (double)shot.pos[2]);
 		}
 	}
