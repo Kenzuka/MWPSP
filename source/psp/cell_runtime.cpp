@@ -4485,6 +4485,8 @@ std::vector<std::string> pspDialogueTextLines(const Session& session)
 	return lines;
 }
 
+void pspLoadBookArt(Session& session, bool scroll);
+
 void drawPspDialogue(Session& session)
 {
 	const std::vector<std::string> textLines = pspDialogueTextLines(session);
@@ -4517,12 +4519,36 @@ void drawPspDialogue(Session& session)
 	}
 	uiRect(10.0f, 23.0f, 460.0f, 1.0f, GU_RGBA(185, 143, 78, 255));
 	// The history page (MW_Box around MW_BookPage), 318 x 204 like the original's 381 x 381 in its 588-wide window.
-	uiRect(8.0f, 27.0f, 318.0f, 205.0f, GU_RGBA(20, 17, 13, 255));
+	// Use the converted original scroll parchment (central unrolled page) when available; dark ink on it, light text on
+	// the plain dark panel fallback.
+	bool parchment = false;
+	pspLoadBookArt(session, true);
+	if (s_bookArtOk && s_bookArtTexture.data)
+	{
+		sceGuEnable(GU_BLEND);
+		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+		const UiPiece page = { 24, 32, 208, 132 };
+		pspDrawUiPiece(s_bookArtTexture, page, 8.0f, 27.0f, 318.0f, 205.0f, 0xFFFFFFFFu);
+		sceGuDisable(GU_BLEND);
+		parchment = true;
+#if defined(MWPSP_PROFILE)
+		static bool loggedParchment;
+		if (!loggedParchment)
+		{
+			logf("dialog: parchment history page (scroll %dx%d)", s_bookArtTexture.width,
+				s_bookArtTexture.height);
+			loggedParchment = true;
+		}
+#endif
+	}
+	else
+		uiRect(8.0f, 27.0f, 318.0f, 205.0f, GU_RGBA(20, 17, 13, 255));
 	pspFrame("menu_thin_border", 8.0f, 27.0f, 318.0f, 205.0f);
+	const unsigned int dialogueInk = parchment ? GU_RGBA(38, 27, 16, 255) : GU_RGBA(239, 232, 215, 255);
 	for (int i = s_dialogueScroll; i < static_cast<int>(textLines.size())
 		&& i < s_dialogueScroll + kPspDialogueTextRows; ++i)
 		pspGothicTextScaled(textLines[i].c_str(), 16.0f, 34.0f + (i - s_dialogueScroll) * 12.0f, 0.62f,
-			GU_RGBA(239, 232, 215, 255));
+			dialogueInk);
 	// The page's scrollbar (MW_VScroll): the original track and thumb, proportional to the text shown.
 	if (static_cast<int>(textLines.size()) > kPspDialogueTextRows)
 	{

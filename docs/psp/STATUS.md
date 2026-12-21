@@ -161,6 +161,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Dialogue parchment page: `drawPspDialogue` loads the converted `scroll.ptx` art (`pspLoadBookArt`) and draws its
+  central unrolled parchment crop behind the history text with dark ink, falling back to the dark panel/light text if
+  the art is missing. PPSSPP forced dialogue (Ganciele Douar): `dialog: parchment history page (scroll 256x256)`,
+  `book: font gothic 256x256`/`gothic_big 256x256`, 59–60 fps (`/tmp/ui-dialogue-parchment.png`).
 - Options four-tab layout: PSP options now match the original tabs (`Prefs`, `Audio`, `Video`, `Controls`) with
   compact scaled tab labels; Video owns the persisted `View Distance` choice (Auto/Max/Mid/Min → `view=`) and
   `Menu Transparency` slider, Audio keeps the two volume sliders, Controls keeps sensitivity/dead-zone/invert. PPSSPP
@@ -272,10 +276,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,681,452 bytes, sha256
-  `c74ce2127d26a82658440dc8bef95feb3e50514ba5071b5c6c807c8eef04bbfb`
-- `EBOOT-profile.PBP`: 2,701,724 bytes, sha256
-  `6f5f003051cd95862e7c24675219f2f6dfe27d84ad063f475696153c5cbd16c9`
+- `EBOOT.PBP`: 2,682,236 bytes, sha256
+  `1335b2be874d70230f6358c64c5ab21ebc5c33818f2a2841034047df16218020`
+- `EBOOT-profile.PBP`: 2,702,524 bytes, sha256
+  `3d203853cab7d8e310848fe524e18d810173c4d65bbec809e3818d36dc767824`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
