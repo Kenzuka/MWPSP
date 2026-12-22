@@ -289,6 +289,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `psp_smoke.py`. Auto-input gained a `topic <name>`
   step and multi-word ids for `talk`/`topic`/`goto npc`/`face npc`
   (`persuasion` confirms `face npc chargen door guard`). Usage documented in BUILD.md; CI checks `--help`.
+- Full default smoke matrix on a fresh office verification EBOOT: **46/46 scenarios PASS** (`psp_smoke.py
+  --data out/world`, 2026-12-22; location-specific scenarios verified individually on their required start-cell
+  EBOOTs).
 - Focused-row bevels: `pspFocusRect` replaces flat `77,59,34` selection fills across service screens, lists,
   journal, inventory tabs and options with a thin gold bevel (bright top/left, dark bottom/right). PPSSPP runner forced
   Inventory: `force-screen inventory`, frames rendering, `psp_runner: PASS`; no allocation failures.
