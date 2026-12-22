@@ -263,14 +263,14 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 61 default hook/screen scenarios plus 29 location-specific ones
-  (90 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 62 default hook/screen scenarios plus 29 location-specific ones
+  (91 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
   parchment history), `worlditem` (dropped iron dagger + arrow/bolt projectile path), `opening-duties` (`talk
   chargen captain` + `topic duties`, response + journal + 187 gold), `theft-crime` (take the owned limeware platter
-  with the guard watching -> pickup/theft/bounty 650/crime greeting), `persuasion`/`persuasion-intimidate` (open dialogue with the guard,
+  with the guard watching -> pickup/theft/bounty 650/crime greeting), `persuasion`/`persuasion-intimidate`/`persuasion-bribe` (open dialogue with the guard,
   enter Persuade, attempt Admire -> roll/disposition log + response), `nighteye` (Night Eye active effect -> ambient
   add + actor relight), `light` (equipped lantern -> carried radius relight) and `werewolf` (forced change ->
   transformation + witnessed/reported state), `combat-swing` (held Cross attack -> `combat: swing hits nothing`),

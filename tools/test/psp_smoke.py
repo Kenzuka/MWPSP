@@ -109,6 +109,13 @@ SCENARIOS = {
          r"persuade: 1 on chargen door guard, roll \d+, (success|fail), disposition \d+ -> \d+",
          r"dialogue: \[Intimidate (Fail|Success)\]", r"frames/s \d+;"],
     ),
+    "persuasion-bribe": (
+        [],
+        "600\nface npc chargen door guard\n1500\ntalk chargen door guard\n800\n80 cross\n800\n80 down\n100\n80 down\n100\n80 down\n150\n80 cross\n2000\n30000\n",
+        [r"autoinput: facing \d+ \d+", r"autoinput: talk to chargen door guard",
+         r"persuade: 3 on chargen door guard, roll \d+, (success|fail), disposition \d+ -> \d+",
+         r"dialogue: \[Bribe (Fail|Success)\]", r"frames/s \d+;"],
+    ),
     "nighteye": (
         [("nighteye", "100")],
         None,
