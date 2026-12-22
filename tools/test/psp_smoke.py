@@ -460,6 +460,11 @@ SCENARIOS = {
         "1400\n80 cross\n1500\n30000\n",
         [r"force-screen rest", r"rest: 1 of 1 hours waiting", r"frames/s \d+;"],
     ),
+    "rest-wait-hours": (
+        [("screen", "rest")],
+        "1200\n80 right\n80 cross\n1500\n30000\n",
+        [r"force-screen rest", r"rest: 2 of 2 hours waiting", r"frames/s \d+;"],
+    ),
     "arrest": (
         [("screen", "arrest")],
         None,
