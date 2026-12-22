@@ -232,6 +232,12 @@ SCENARIOS = {
          r"barter: deal of \d+ lines, the player (pays|gets) \d+",
          r"frames/s \d+;"],
     ),
+    "barter-sell": (
+        [],
+        "600\ntalk arrille\n800\n80 down\n150\n80 cross\n1000\n80 l\n500\n80 cross\n500\n80 triangle\n1200\n30000\n",
+        [r"autoinput: talk to arrille", r"barter: deal of 1 lines, the player gets 1 \(balance 1\)",
+         r"frames/s \d+;"],
+    ),
     "weather-rain": (
         [("weather", "Rain")],
         None,
@@ -471,6 +477,7 @@ SCENARIOS = {
 # (the EBOOT must be built with MWPSP_START_CELL matching the scenario's cell).
 LOCATION_SCENARIOS = {
     "barter": "seyda_neen__arrille_s_tradehouse",
+    "barter-sell": "seyda_neen__arrille_s_tradehouse",
     "weather-rain": "exterior cell (e.g. ext_m2_m3)",
     "sky-noon": "exterior cell (e.g. ext_m2_m3)",
     "caius-orders": "balmora__caius_cosades__house",
