@@ -26,8 +26,9 @@ eye-relative transforms, cached doors/sea/distant terrain, depth-state correctne
 ## M3 — Shared runtime and world exploration
 **L3 PASS in default level; L4 deferred.** Shared scripts/AI/weather/collision/movement/Session update run through
 native PSP runtime. Opening ship → Census Office → Seyda Neen transitions, doors, saves/loads, cell borders, minimap
-and dialogue/services work in PPSSPP with fixed-residency textures and bounded memory. Known open items: async cell
-streaming/transition latency, compressed-neighbor inflate failure, object budget, and full-world ESM/NPC streaming.
+and dialogue/services work in PPSSPP with fixed-residency textures and bounded memory. Async neighbour streaming,
+transition latency, compressed-neighbour inflate retry, object-budget policy, and terrain-seam conversion are
+implemented and PPSSPP-verified (P2-A/B/C/D); full-world ESM/NPC object+actor streaming (P0-A) remains.
 
 ## M4 — Playable opening
 **L3 PASS for controller/scripted opening; L4 deferred.** Character creation (name/race/stats/class/birthsign/review),
@@ -38,10 +39,13 @@ companion share), save/load and title/game menus are wired and exercised in PPSS
 [research/M4_UI_GAP.md](research/M4_UI_GAP.md) and P1 backlog.
 
 ## M5 — Vanilla gameplay and full quests
-**PARTIAL.** Shared mechanics/scripts link and opening/main-quest start works. Still required: full-world content
-conversion/streaming (all 2,538 cells, 11,927 objects, 2,675 NPCs, 2,358 dialogue topics), complete quest/main-quest
-validation on representative chains, and behavioral scenario adapter reusing inherited `tools/test/cases/`.
-Weather precipitation, dynamic sky, carried/dynamic lights, enchantment caustics and werewolf view are open (P0).
+**PARTIAL.** Shared mechanics/scripts link and opening/main-quest start works. Full-island conversion completes
+locally (`out/full`: all 2,538 ESM cells + generated terrain tiles, 1.5 GiB, audit clean) but PSP cannot load its
+exteriors yet; bounded object/actor streaming and headroom (P0-A/P2-G) are required. Dynamic sky/clouds, weather
+precipitation, carried/actor/door/viewmodel lights, enchantment caustics and werewolf view/claw are implemented and
+PPSSPP-verified (P0-C closed with PSP fixed-function per-vertex falloff compromise). Still required: PSP streaming
+for full-world content and representative quest/main-quest/faction playthrough validation with a scenario adapter
+over inherited `tools/test/cases/` semantics.
 
 ## M6 — Performance and release candidate
 **PARTIAL / hardware blocked.** Default package runs 56–60 fps standing/walking in PPSSPP, release EBOOTs reproducible,
@@ -51,9 +55,9 @@ suspend/resume, 30-minute soak and document supported/unsupported scope. Physica
 device is available; never treat PPSSPP numbers as hardware results.
 
 ## Immediate sequence
-1. Fix/convert weather precipitation art and implement P0-B.
-2. Implement dynamic sky bodies/clouds and dynamic carried/actor lights (P0-C).
-3. Implement enchantment caustics and werewolf overlay/claw (P0-D/E).
-4. Implement save/load window fidelity (P0-F) and remaining GUI layouts/widgets/fonts.
-5. Design/implement bounded ESM+cell object/NPC streaming for full-world content and full quests (P0-A).
-6. Extend PPSSPP behavioral/quest validation and CI; return to hardware L4/L5 when available.
+1. Design/implement bounded ESM+cell object/actor streaming and texture budgeting so the full-island package can load
+   and travel through exteriors/quests on PSP without OOM (P0-A), together with the headroom reserve target (P2-G).
+2. Extend PPSSPP behavioral/quest validation toward the inherited case semantics (escort/pathfinding, full quest/
+   faction chains, remaining service flows) and add reproducible emulator smoke coverage in CI (P3).
+3. Return to hardware L4/L5 timing, memory/VRAM and soak when a physical PSP is available; keep PPSSPP numbers
+   distinct from hardware results.
