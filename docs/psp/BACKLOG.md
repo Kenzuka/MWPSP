@@ -168,7 +168,9 @@ short of full-world ESM/NPC streaming (~6 MB game tables + cells/textures).
   longer sit resident during normal exploration. World-map textures (`map.ptx`, 257 KB, and loaded detail tiles up to
   513 KB each) are also released when the map screen closes and reloaded on the next open. Enchantment caustic frames
   (~66 KB) are now loaded lazily on the update after a glow first requests them instead of before every cell, so cells
-  without enchanted objects keep that memory free.
+  without enchanted objects keep that memory free. Re-measured 2026-12-22 on the current `out/world`, `ext_m2_m9` ->
+  `ext_m2_m10` at noon Clear: `cellmem: Seyda Neen entered, 528 KB linear free (visit 1): textures 3303, cells 3057,
+  actors 1341, distant 1, sounds 44 KB`, steady `heap free 29–106 KB` — still well below the provisional 4 MiB target.
 - **Acceptance:** repeatable two-cell town route with reserve >= the agreed target; save/load, weather, menu/UI and
   repeated A→B→A transitions have zero allocation failures in PPSSPP; physical hardware validation is deferred.
 
