@@ -260,7 +260,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 38 default hook/screen scenarios plus 6 location-specific ones
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 39 default hook/screen scenarios plus 6 location-specific ones
   (44 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
@@ -271,7 +271,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   enter Persuade, attempt Admire -> roll/disposition log + response), `nighteye` (Night Eye active effect -> ambient
   add + actor relight), `light` (equipped lantern -> carried radius relight) and `werewolf` (forced change ->
   transformation + witnessed/reported state), `combat-swing` (held Cross attack -> `combat: swing hits nothing`),
-  `message-long`, `hudfx`, and the character-creation/service screens `race`, `birth`, `classlist`, `method`, `quiz`,
+  `message-long`, `hudfx`, and the character-creation/service screens `race`, `birth`, `classcreate`, `classlist`, `method`, `quiz`,
   `review`, `spellmake`, `enchant` and the location-specific `barter` (Arrille tradehouse offer -> `barter: deal`),
   `weather-rain` (exterior rain precipitation), `sky-noon` (exterior Clear noon sky texture), `door-travel`
   (Census office exit door -> Seyda Neen cell entry), `caius-orders` (Caius Cosades Orders topic response) and

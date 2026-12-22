@@ -138,6 +138,11 @@ SCENARIOS = {
         None,
         [r"force-screen birth", r"frames/s \d+;"],
     ),
+    "classcreate": (
+        [("screen", "classcreate")],
+        None,
+        [r"force-screen classcreate", r"frames/s \d+;"],
+    ),
     "classlist": (
         [("screen", "classlist")],
         None,

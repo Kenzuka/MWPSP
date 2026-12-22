@@ -202,7 +202,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   `tools/test/psp_smoke.py` screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`, `map-zoom`, `detect`,
   `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`, `nighteye`, `light`,
   `werewolf`, `combat-swing`, `message-long`, `hudfx`, `race`, `birth`, `classlist`, `method`, `quiz`, `review`,
-  `spellmake`, `enchant`, `door-travel`, `barter`, `weather-rain`, `sky-noon`, `caius-orders`, `join-mages`,
+  `spellmake`, `enchant`, `classcreate`, `door-travel`, `barter`, `weather-rain`, `sky-noon`, `caius-orders`, `join-mages`,
   `mages-quest`, `magic-tooltip`, `skill-tooltip`, `options-video`, `book`, `scroll`, `levelup`, `rest`, `arrest`,
   `death`, `end`; local
   package only) now exist; all 10 original scenarios passed on a fresh verification EBOOT and the 7 added screen
