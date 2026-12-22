@@ -29,6 +29,7 @@ const int kSkirtHides[] = { 4, 21, 22 };
 
 const std::vector<std::pair<Atom, Atom>>* playerHeadChoices(const World& w, bool hair)
 {
+	w.game.ensureThirdPerson();
 	const ThirdPersonDef& t = w.game.firstPerson.third;
 	int female = w.stats.female ? 1 : 0;
 	auto& map = (hair ? t.hairs : t.heads)[female];
@@ -72,6 +73,7 @@ void PlayerBody::rebuild(World& w, bool weaponOut, bool previewOnly)
 	}
 	if (wolf)
 		free(w);                                // (back to the human body below)
+	w.game.ensureThirdPerson();
 	const ThirdPersonDef& t = w.game.firstPerson.third;
 	std::string race = lower(w.stats.race);
 	int female = w.stats.female ? 1 : 0;
@@ -542,6 +544,7 @@ static void freeMesh(ActorMesh& m)
 
 bool npcDress(World& w, LoadedCell& l, Actor& a, const ActorDef& d, const std::vector<std::string>& items)
 {
+	w.game.ensureThirdPerson();
 	const ThirdPersonDef& t = w.game.firstPerson.third;
 	std::string race = lower(d.race.str());
 	int female = d.female ? 1 : 0;
@@ -669,6 +672,7 @@ static const std::vector<Atom>& libraryWorn(const ActorDef& d, const Ref& r)
 
 std::vector<std::string> npcWornItems(const World& w, const Ref& r, const ActorDef& d, u32* maskOut)
 {
+	w.game.ensureThirdPerson();
 	u32 mask = 0;
 	std::vector<std::string> left;
 	const std::vector<Atom>& worn = libraryWorn(d, r);
@@ -761,6 +765,7 @@ void npcGear(World& w, LoadedCell& l, Actor& a, const Ref& r)
 	}
 	if (shield && !r.shield.empty())
 	{
+		w.game.ensureThirdPerson();
 		auto fit = w.game.firstPerson.third.items.find(w.game.modelId(r.shield.str()));
 		if (fit != w.game.firstPerson.third.items.end())
 		{

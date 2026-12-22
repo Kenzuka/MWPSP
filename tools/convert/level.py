@@ -74,7 +74,7 @@ RATE = 22050
 VOICE_RATE = 16000          # speech has next to nothing above 8 kHz; the 3DS speakers roll off there too
 # game.json sections written to game_<name>.json (source/mwworld/esmstore.cpp reads them one at a time)
 SPLIT_SECTIONS = ["actors", "objects", "scripts", "dialogue", "journal", "gmst", "classes", "races",
-                  "birthsigns", "spells", "voices", "ref_cells", "ui", "firstperson", "factions"]
+                  "birthsigns", "spells", "voices", "ref_cells", "ui", "firstperson", "thirdperson", "factions"]
 ROOT = Path(__file__).resolve().parents[2]
 PART_BYTES = 400 * 1024                   # game_<section>_<k>.json parts of big sections
 LINEAR_BUDGET_MB = 24                     # of the 32 MB linear heap, leaving room for frame buffers and audio
@@ -925,6 +925,8 @@ def main():
     game["firstperson"] = fp.build(game["objects"])
     # Particle sprays drawn as sprites: spell visuals, bolts, world objects, creatures (particles.py)
     build_pieces(db, arch, textures, fp, game["firstperson"])
+    if "third" in game["firstperson"]:
+        game["thirdperson"] = game["firstperson"].pop("third")
     print(f"first person: {len(game['firstperson']['items'])} items, {fp.write() // 1024} KB")
     game["quiz"] = class_quiz(ini)
     game["levelup"] = ini_section(ini, "Level Up")      # Level2 .. Level20, Default: the level-up texts

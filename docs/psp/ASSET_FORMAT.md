@@ -57,7 +57,8 @@ Absent block keeps the legacy all-JSON loading path; present block must name saf
 profile `psp`, and the runtime rejects missing/corrupt stores explicitly. Optional `firstperson_items` (absent means
 the in-memory JSON items path) streams first-person item records on demand. Runtime loads object records on demand and
 keeps actor records behind compact id placeholders (`ActorCollection`), materializing refs/spawn actors as needed.
-`actor` JSON order is preserved as the original actor-record index.
+`actor` JSON order is preserved as the original actor-record index. Converter splits third-person body parts into
+optional `game_thirdperson.json`; old packages keep them in `game_firstperson.json` and runtime falls back to that.
 
 ## Audio (`tools/convert/level.py::convert_sound`)
 

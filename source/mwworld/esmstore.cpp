@@ -838,6 +838,59 @@ static void parseUiTheme(const cJSON* ui, UiThemeDef& t)
 	}
 }
 
+static void parseThirdPerson(GameData& g, const cJSON* tp)
+{
+	ThirdPersonDef& t = g.firstPerson.third;
+	const cJSON* race;
+	cJSON_ArrayForEach(race, cJSON_GetObjectItem(tp, "races"))
+		for (int female = 0; female < 2; female++)
+		{
+			const cJSON* slot;
+			cJSON_ArrayForEach(slot, cJSON_GetObjectItem(race, female ? "f" : "m"))
+				t.races[female][race->string][atoi(slot->string)] = slot->valuestring;
+		}
+	for (int hair = 0; hair < 2; hair++)
+		cJSON_ArrayForEach(race, cJSON_GetObjectItem(tp, hair ? "hairs" : "heads"))
+			for (int female = 0; female < 2; female++)
+			{
+				const cJSON* e;
+				auto& list = (hair ? t.hairs : t.heads)[female][race->string];
+				cJSON_ArrayForEach(e, cJSON_GetObjectItem(race, female ? "f" : "m"))
+					list.emplace_back(cJSON_GetArrayItem(e, 0)->valuestring, cJSON_GetArrayItem(e, 1)->valuestring);
+			}
+	const cJSON* ti;
+	cJSON_ArrayForEach(ti, cJSON_GetObjectItem(tp, "items"))
+	{
+		auto& slots = t.items[lower(ti->string)];
+		const cJSON* slot;
+		cJSON_ArrayForEach(slot, ti)
+			slots[atoi(slot->string)] = { cJSON_GetArrayItem(slot, 0)->valuestring, cJSON_GetArrayItem(slot, 1)->valuestring };
+	}
+	(void)race;
+}
+
+void GameData::ensureThirdPerson() const
+{
+	if (thirdPersonLoaded)
+		return;
+	thirdPersonLoaded = true;
+	std::string path = s_dataDir + "/game_thirdperson.json";
+	size_t size = 0;
+	char* text = readFile(path.c_str(), &size);
+	if (!text)
+		return;
+	cJSON* root = cJSON_Parse(text);
+	free(text);
+	if (!root)
+	{
+		logf("game: %s: JSON parse error", path.c_str());
+		return;
+	}
+	if (const cJSON* tp = cJSON_GetObjectItemCaseSensitive(root, "thirdperson"))
+		parseThirdPerson(const_cast<GameData&>(*this), tp);
+	cJSON_Delete(root);
+}
+
 bool gameLoad(GameData& g, const char* path)
 {
 	g_gameGeneration++;
@@ -1515,31 +1568,8 @@ bool gameLoad(GameData& g, const char* path)
 				g.firstPerson.vfxLength[vf->string] = (float)vf->valuedouble;
 		if (const cJSON* tp = cJSON_GetObjectItem(fp, "third"))
 		{
-			ThirdPersonDef& t = g.firstPerson.third;
-			cJSON_ArrayForEach(race, cJSON_GetObjectItem(tp, "races"))
-				for (int female = 0; female < 2; female++)
-				{
-					const cJSON* slot;
-					cJSON_ArrayForEach(slot, cJSON_GetObjectItem(race, female ? "f" : "m"))
-						t.races[female][race->string][atoi(slot->string)] = slot->valuestring;
-				}
-			for (int hair = 0; hair < 2; hair++)
-				cJSON_ArrayForEach(race, cJSON_GetObjectItem(tp, hair ? "hairs" : "heads"))
-					for (int female = 0; female < 2; female++)
-					{
-						const cJSON* e;
-						auto& list = (hair ? t.hairs : t.heads)[female][race->string];
-						cJSON_ArrayForEach(e, cJSON_GetObjectItem(race, female ? "f" : "m"))
-							list.emplace_back(cJSON_GetArrayItem(e, 0)->valuestring, cJSON_GetArrayItem(e, 1)->valuestring);
-					}
-			const cJSON* ti;
-			cJSON_ArrayForEach(ti, cJSON_GetObjectItem(tp, "items"))
-			{
-				auto& slots = t.items[lower(ti->string)];
-				const cJSON* slot;
-				cJSON_ArrayForEach(slot, ti)
-					slots[atoi(slot->string)] = { cJSON_GetArrayItem(slot, 0)->valuestring, cJSON_GetArrayItem(slot, 1)->valuestring };
-			}
+			parseThirdPerson(g, tp);
+			g.thirdPersonLoaded = true;
 		}
 		if (!g.fpItemsStreaming)
 		{

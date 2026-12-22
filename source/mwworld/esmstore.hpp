@@ -278,7 +278,9 @@ struct GameData
 	MapDef map;
 	UiThemeDef ui;
 	std::unordered_map<std::string, std::vector<int>> refCells;   // object id scripts name -> cells holding it
-	FirstPersonDef firstPerson;
+	mutable FirstPersonDef firstPerson;
+	mutable bool thirdPersonLoaded = false;
+	void ensureThirdPerson() const;
 	SkyBodiesDef skyBodies;
 	ArtDef art;
 	// A translation's own files beside its Morrowind.esm (OpenMW's Translation::Storage), keys as the files spell them:
