@@ -9,11 +9,11 @@ cover the same semantics without weakening assertions.
 
 - `tools/test/psp_runner.py`: private-root PPSSPP launcher with hook files, AUTOINPUT scripts, regex log expectations,
   log capture and process-group cleanup. Host-tested by `psp_runner_test.py`.
-- `tools/test/psp_smoke.py`: 48 default scenarios for the Census-office verification EBOOT plus 25 location-specific
-  scenarios (73 total), covering:
+- `tools/test/psp_smoke.py`: 49 default scenarios for the Census-office verification EBOOT plus 25 location-specific
+  scenarios (74 total), covering:
   - screens/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, detect-hud,
     dialogue, dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long,
-    message-short, hudfx, quick-keys, quick-key-assign, menu-pause;
+    message-short, hudfx, quick-keys, quick-key-assign, quick-key-empty, menu-pause;
   - character creation: race, birth, classcreate, classlist, method, quiz, review;
   - services: persuasion (Admire roll), spellmake, enchant, options tabs, location-specific barter (Arrille deal),
     spell-shop (Masalinie Merian spell purchase), training (Caius training), silt-strider (Darvame Hleran travel),
