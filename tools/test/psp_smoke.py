@@ -299,6 +299,11 @@ SCENARIOS = {
         "600\ntalk galbedir\n800\n80 down\n150\n80 down\n150\n80 cross\n1000\n30000\n",
         [r"autoinput: talk to galbedir", r"profile state: .* screen 31 ", r"frames/s \d+;"],
     ),
+    "spellmake-service": (
+        [],
+        "600\ntalk estirdalin\n800\n80 down\n150\n80 down\n150\n80 cross\n1000\n30000\n",
+        [r"autoinput: talk to estirdalin", r"profile state: .* screen 30 ", r"frames/s \d+;"],
+    ),
     "silt-strider": (
         [],
         "600\ntalk darvame hleran\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1500\n30000\n",
@@ -384,6 +389,7 @@ LOCATION_SCENARIOS = {
     "walkto": "ext_m2_m3",
     "repair-service": "balmora__meldor__armorer",
     "enchant-service": "balmora__guild_of_mages",
+    "spellmake-service": "balmora__guild_of_mages",
 }
 
 

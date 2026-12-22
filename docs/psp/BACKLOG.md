@@ -223,7 +223,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   (Nileno Dorvayn -> `join House Hlaalu` -> `faction: joined hlaalu`), `join-temple` (Feldrelo Sadri ->
   `join the Temple` -> `faction: temple rank 0`), `join-thieves` (Habasi -> `join the Thieves Guild` ->
   `faction: joined thieves guild`), `morag-join` (Ethasi Rilvayn -> `join the Morag Tong` redirect to Eno Hlaalu), `walkto` (autoinput `goto`
-  walk to a world point -> `autoinput: arrived`), `repair-service` (Meldor repair screen opens), `enchant-service` (Galbedir enchanting screen),
+  walk to a world point -> `autoinput: arrived`), `repair-service` (Meldor repair screen opens), `enchant-service` (Galbedir enchanting screen), `spellmake-service` (Estirdalin spellmaking screen),
   `mages-quest`
   (join then Ajira `duties` response), `save-load` (real save write + reload of `save_001.json`) and `spell-shop`
   (Masalinie Merian spells service -> `spells: bought ... for ...`), `silt-strider` (Darvame Hleran travel service
