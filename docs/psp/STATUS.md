@@ -390,6 +390,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `duties` topic grants journal/package/directions entries and 87 gold; platter pickup/theft lifecycle exercised
   (unwitnessed and witnessed/confiscation) without emulator crash.
 
+- Inherited-case mapping: [research/CASE_COVERAGE.md](research/CASE_COVERAGE.md) records the 1,237 `tools/test/cases/`
+  suite composition, the 44 current PSP smoke scenarios, and remaining semantic gaps (escort/pathfinding, full
+  quest chapters, spell-cast/combat-hit exchanges, menu save/load round-trips, emulator smoke in CI).
+
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
 - `EBOOT.PBP`: 2,691,740 bytes, sha256
