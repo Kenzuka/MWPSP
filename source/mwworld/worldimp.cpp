@@ -644,6 +644,9 @@ bool World::load(const char* dir, const std::string& startCell, const float* res
 		if (!gameLoad(game, path))
 			return false;
 	}
+#if defined(PSP)
+	game.dropStreamedCaches();
+#endif
 	// (the horizon every start: the same package is file-backed and its index is reused, so a save's reload keeps it)
 	distantLoad(dir);
 	if (g_sharedSkeletons.empty())

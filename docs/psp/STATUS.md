@@ -371,7 +371,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   them to 5896 KB; compacting the runtime record-store index reduced retained tables to 5584 KB; streaming
   enchantment definitions (`records_enchantments.mwrs`) reduced them to 5471 KB; streaming leveled lists
   (`records_leveled.mwrs`) reduced them to 5260 KB. A non-default full-island interior (`vivec__arena_hidden_area`)
-  loads with 274 refs / 6 actors, `0 missing, 0 deferred`, 5664 KB linear free after entry, 60 fps. On
+  loads with 274 refs / 6 actors, `0 missing, 0 deferred`, 5664 KB linear free after entry, 60 fps. Full-package
+  exterior save/load reloads `ext_m2_m10` + `ext_m2_m9` at 60 fps after `dropStreamedCaches()` (reload first frame is
+  tight at 16 KB linear free with one non-fatal 190 KB allocation miss). On
   `out/full` interior start `imperial_prison_ship`: `world: entered
   Imperial Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; its
   `chargen_shipdoor` enters `ext_m2_m9` with 2750 KB textures and 0 missing/0 deferred, 60 fps; full-package ship
@@ -456,10 +458,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,739,300 bytes, sha256
-  `00b1b041111eca0ee754a48a380ec842170570e348ac66d5f545092adb8b7cff`
-- `EBOOT-profile.PBP`: 2,760,292 bytes, sha256
-  `362eed7b5bf8e5bfd6ed3d6493bdd3a5dda7ea45cab72c9b2dde7f305ed1cbbe`
+- `EBOOT.PBP`: 2,741,908 bytes, sha256
+  `37b5d857ebde95d6cc1e0e6a650a5294720511e784b0fb8444660ba8618649a4`
+- `EBOOT-profile.PBP`: 2,763,156 bytes, sha256
+  `7a41710b77c07a32e8b83e4eee6418321008e0b444052014b4b96796e94278b7`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

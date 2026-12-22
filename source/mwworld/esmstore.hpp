@@ -131,6 +131,11 @@ class ActorCollection
 {
 public:
 	void bind(GameData* owner) { owner_ = owner; }
+	void clearLoaded()
+	{
+		std::unordered_map<int, ActorDef>().swap(loaded_);
+		state_.assign(ids_.size(), 0);
+	}
 	void useStreaming() { streaming_ = true; }
 	bool streaming() const { return streaming_; }
 	void reserve(size_t) {}
@@ -247,6 +252,7 @@ struct GameData
 	bool ensureActor(int index) const;
 	const ActorDef* actor(const std::string& id) const;
 	const FpItem* firstPersonItem(const std::string& id) const;
+	void dropStreamedCaches();
 #endif
 	std::unordered_map<std::string, Script> scripts;       // lowercase name
 	std::vector<Topic> topics;

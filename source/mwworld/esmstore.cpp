@@ -591,6 +591,23 @@ static const Object* findStreamedObject(const GameData& g, const std::string& lo
 	return &inserted.first->second;
 }
 
+void GameData::dropStreamedCaches()
+{
+	if (!objectStreaming && !actorStreaming && !fpItemsStreaming && !enchantmentsStreaming && !leveledStreaming)
+		return;
+	std::lock_guard<std::mutex> lock(recordLock());
+	std::unordered_map<Atom, Object, AtomKeyHash, AtomKeyEq>().swap(objects);
+	actors.clearLoaded();
+	std::unordered_map<std::string, FpItem>().swap(fpItemsCache);
+	for (auto it = spells.begin(); it != spells.end();)
+		if (it->second.type >= ENCH_ONCE)
+			it = spells.erase(it);
+		else
+			++it;
+	std::unordered_map<std::string, LeveledList>().swap(leveled);
+	carriedLights.clear();
+}
+
 const ActorDef* GameData::actor(const std::string& id) const
 {
 	const std::string lowerId = lower(id);
