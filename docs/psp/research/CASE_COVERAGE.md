@@ -9,11 +9,11 @@ cover the same semantics without weakening assertions.
 
 - `tools/test/psp_runner.py`: private-root PPSSPP launcher with hook files, AUTOINPUT scripts, regex log expectations,
   log capture and process-group cleanup. Host-tested by `psp_runner_test.py`.
-- `tools/test/psp_smoke.py`: 45 default scenarios for the Census-office verification EBOOT plus 24 location-specific
-  scenarios (69 total), covering:
-  - screens/HUD: inventory, stats, journal, options, options-video, options-controls, map, map-zoom, detect,
+- `tools/test/psp_smoke.py`: 48 default scenarios for the Census-office verification EBOOT plus 25 location-specific
+  scenarios (73 total), covering:
+  - screens/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, detect-hud,
     dialogue, dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long,
-    hudfx, quick-keys, menu-pause;
+    message-short, hudfx, quick-keys, quick-key-assign, menu-pause;
   - character creation: race, birth, classcreate, classlist, method, quiz, review;
   - services: persuasion (Admire roll), spellmake, enchant, options tabs, location-specific barter (Arrille deal),
     spell-shop (Masalinie Merian spell purchase), training (Caius training), silt-strider (Darvame Hleran travel),
@@ -24,7 +24,7 @@ cover the same semantics without weakening assertions.
   - location-specific quest/faction dialogue: caius-orders, join-mages, mages-quest, join-fighters, fighters-quest,
     join-hlaalu, join-temple, temple-quest, join-thieves, thieves-quest, morag-join;
   - movement/path: walkto (L-trigger autoinput `goto` steering to a world coordinate -> `autoinput: arrived`);
-  - weather/sky: weather-rain, weather-ash, sky-noon, sky-midnight, sky-cloudy.
+  - weather/sky: weather-rain, weather-ash, weather-thunder, sky-noon, sky-midnight, sky-cloudy.
 - AUTOINPUT gained scripted `talk <id>`, `topic <name>` and multi-word ids for `talk`/`topic`/`goto npc`/`face npc`.
 
 ## Inherited suite composition (filename prefixes)
