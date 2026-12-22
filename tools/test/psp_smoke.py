@@ -175,6 +175,17 @@ SCENARIOS = {
          r"barter: deal of \d+ lines, the player (pays|gets) \d+",
          r"frames/s \d+;"],
     ),
+    "weather-rain": (
+        [("weather", "Rain")],
+        None,
+        [r"force-weather rain -> 4", r"weather: precipitation Rain", r"frames/s \d+;"],
+    ),
+    "sky-noon": (
+        [("hour", "12"), ("weather", "Clear")],
+        None,
+        [r"force-hour 12\.00", r"force-weather clear -> 0",
+         r"sky: texture tx_sky_clear\.ptx loaded", r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",
@@ -232,6 +243,8 @@ SCENARIOS = {
 # (the EBOOT must be built with MWPSP_START_CELL matching the scenario's cell).
 LOCATION_SCENARIOS = {
     "barter": "seyda_neen__arrille_s_tradehouse",
+    "weather-rain": "exterior cell (e.g. ext_m2_m3)",
+    "sky-noon": "exterior cell (e.g. ext_m2_m3)",
 }
 
 
