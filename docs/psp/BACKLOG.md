@@ -59,9 +59,11 @@ default level.
   632 journal, 28 greeting/persuasion/service) and 23,693 `INFO`; the package exports 1,721 runtime dialogue topics /
   20,883 speaker-filtered responses and 620 journal quests (5 placeholder/`Alarm` topics and 12 journal quests with no
   script or dialogue reference are unreachable and omitted). `psp_render_audit.py --data out/full` reports
-  `NO ISSUES FOUND`. Remaining blocker is unchanged: the full package is far over the PSP heap and needs ESM/cell
-  object+actor streaming before it can load/travel on PSP; quest-chain playthrough coverage is still open.
-- **Runtime blocker measured (2026-12-22, PPSSPP profile build, `MWPSP_DATA_ROOT=host0:/data`, `out/full`):** the
+  `NO ISSUES FOUND`. Object/actor streaming (ADR 0001 Option A) now lets `out/full` load the ship interior, ship
+  door → `ext_m2_m9` and direct `ext_m2_m10` with 0 missing/0 deferred textures and 60 fps in PPSSPP; remaining
+  blockers are full-package neighbour memory/cache eviction and quest-chain coverage.
+- **Pre-streaming runtime measurement (2026-12-22, PPSSPP profile build, `MWPSP_DATA_ROOT=host0:/data`, `out/full`,
+  historical baseline):** the
   interior start cell `imperial_prison_ship` now loads and renders at **57–60 fps** (`world: 3290 cells, game data in
   11373 ms`, `game: 9972 objects, 632 scripts, 1721 topics, 620 journals ... heap used 11161 KB`, cell entered with
   262 refs / 1196 KB textures / linear free 720 KB, steady `heap free 74–127 KB`). Under that pressure several

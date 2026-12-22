@@ -29,7 +29,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Package size ~616 MiB (cells 70 MiB, `tex/` 36 MiB, `tex.pak` 29 MiB, `snd/` 341 MiB, `music/` 102 MiB).
 - `python3 tools/test/psp_render_audit.py --data out/world`: **RENDER AUDIT: NO ISSUES FOUND**.
 
-### Full-island conversion package (local only, not loadable on PSP yet)
+### Full-island conversion package (local only; streaming runtime landed, neighbour/cache pending)
 
 - `out/full` (converted local-only, not staged, no game data in git): `--world --max-tex 128 --jobs 8` completed in
   956 s, 1.5 GiB on disk. Contains 3,290 cell files: every one of the **2,538** ESM `CELL` records (1,134 interiors +
@@ -40,18 +40,20 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   runtime dialogue topics / 20,883 speaker-filtered responses and 620 journal quests; unreachable data omitted (5
   placeholder/`Alarm` topics; 12 journal quests with no script or dialogue reference).
 - `python3 tools/test/psp_render_audit.py --data out/full`: `NO ISSUES FOUND`.
-- PPSSPP profile run on `out/full`: interior `imperial_prison_ship` loads (3290 cells, game data 11,373 ms, 262
-  refs, 1196 KB textures, heap used 11,161 KB after tables) and runs **57–60 fps** with only 74–127 KB heap free;
-  some viewmodel/hand compressed reads hit `zfile: ... out of memory` and the viewmodel assembles 0 meshes. Door
-  `chargen_shipdoor` -> `ext_m2_m9` fails to load: `world: failed to load ext_m2_m9`, `17871 KB heap used, biggest free
-  block 32 KB`, `travel: failed to load Seyda Neen (linear free 32 KB)`, `notify: Could not load Seyda Neen (out of
-  memory?)`. So full-island exteriors require streaming/evicting the ~11 MB object/actor/dialogue/journal tables
-  (P0-A); interior start cell boot is already possible in PPSSPP. Diagnostic build skipping dialogue/journal (~1.2 MB
-  saved, reverted) let the door enter `ext_m2_m9` in 989 ms (352 batches, 13 actors) but with only 384 KB texture
-  budget / 200 deferred textures and 160 KB biggest free block, confirming object/actor streaming is also required.
-  Direct exterior start on the unmodified full package (`ext_m2_m9`) still loads only 191 KB textures (216 deferred),
-  leaves 64 KB linear free, fails neighbour `ext_m2_m10` (`cannot read ...ext_m2_m10.json`) and holds the player in
-  Seyda Neen; P0-A remains blocked.
+- **Current streaming runtime (ADR 0001 Option A, slice 2 landed):** PPSSPP `out/full` with `record_store` manifest
+  loads both interiors and exteriors:
+  - `imperial_prison_ship`: `world: entered Imperial Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`;
+    `chargen_shipdoor` → `ext_m2_m9`: `textures 2750 KB (0 missing, 0 deferred)`, 60 fps; ship save/load round-trip
+    succeeds (`Imperial Prison Ship at 61 -135 -105`).
+  - direct exterior start in matching spawn cell `ext_m2_m10`: `0 missing, 0 deferred`, `5024 KB linear free`, 60 fps.
+  - door travel into `ext_m2_m9`: `0 missing, 0 deferred`, `560 KB linear free`, 60 fps.
+  - `out/world` on `ms0:/PSP/GAME/MWPSP/data`: background worker loaded `ext_m2_m9` + neighbour `ext_m2_m10` with
+    `0 missing, 0 deferred`, 1792 KB linear free, 60 fps.
+  Remaining P0-A/P2-G limits: full-package neighbour load beside the current cell still exhausts heap (lowering
+  `streamMinFree` 8 MB → 4 MB gave 992 KB textures / 138 deferred and OOM, reverted); loaded object/actor records are
+  not yet evicted. Pre-streaming measurements were: interior 57–60 fps with 74–127 KB heap free and 0-mesh viewmodel;
+  ship door failed `world: failed to load ext_m2_m9` at 32 KB free. Those failures are resolved by the streaming
+  slice above; the neighbour/cache limits remain open.
 
 ### PPSSPP L3 checks on the current code
 
