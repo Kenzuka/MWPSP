@@ -202,7 +202,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   `tools/test/psp_smoke.py` screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`, `map-zoom`, `detect`,
   `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`, `nighteye`, `light`,
   `werewolf`, `combat-swing`, `message-long`, `hudfx`, `quick-keys`, `menu-pause`, `race`, `birth`, `classlist`, `method`, `quiz`, `review`,
-  `spellmake`, `enchant`, `classcreate`, `door-travel`, `save-load`, `barter`, `weather-rain`, `sky-noon`, `caius-orders`, `join-mages`, `join-fighters`, `join-hlaalu`,
+  `spellmake`, `enchant`, `classcreate`, `door-travel`, `save-load`, `barter`, `weather-rain`, `sky-noon`, `caius-orders`, `join-mages`, `join-fighters`, `join-hlaalu`, `join-temple`,
   `mages-quest`, `magic-tooltip`, `skill-tooltip`, `options-video`, `options-controls`, `book`, `scroll`, `levelup`, `rest`, `arrest`,
   `death`, `end`; local
   package only) now exist; all 10 original scenarios passed on a fresh verification EBOOT and the 7 added screen
@@ -220,7 +220,8 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   `caius-orders` (Caius Cosades main-quest NPC -> `dialogue: [Orders]` response/history), `join-mages`
   (Ranis Athrys -> `join the Mages Guild` topic + choice -> `faction: joined mages guild`), `join-fighters`
   (Eydis Fire-Eye -> `join the Fighters Guild` -> `faction: fighters guild rank 0`), `join-hlaalu`
-  (Nileno Dorvayn -> `join House Hlaalu` -> `faction: joined hlaalu`), `mages-quest`
+  (Nileno Dorvayn -> `join House Hlaalu` -> `faction: joined hlaalu`), `join-temple` (Feldrelo Sadri ->
+  `join the Temple` -> `faction: temple rank 0`), `mages-quest`
   (join then Ajira `duties` response), `save-load` (real save write + reload of `save_001.json`) and `spell-shop`
   (Masalinie Merian spells service -> `spells: bought ... for ...`), `silt-strider` (Darvame Hleran travel service
   -> `travel: Balmora in ... ms`) and `training` (Caius Cosades training service -> `training: skill ... for ... gold`)

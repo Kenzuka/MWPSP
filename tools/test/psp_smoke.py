@@ -242,6 +242,13 @@ SCENARIOS = {
          r"You are now a member of House Hlaalu", r"faction: joined hlaalu",
          r"frames/s \d+;"],
     ),
+    "join-temple": (
+        [],
+        "600\ntalk feldrelo sadri\n1000\ntopic join the Temple\n1000\n80 cross\n1000\n30000\n",
+        [r"autoinput: talk to feldrelo sadri", r"dialogue: \[join the Temple\]",
+         r"You are now a Layman in the Temple", r"faction: temple rank 0",
+         r"frames/s \d+;"],
+    ),
     "mages-quest": (
         [],
         "600\ntalk ranis athrys\n1000\ntopic join the Mages Guild\n1000\n80 cross\n1000\n80 circle\n800\n"
@@ -341,6 +348,7 @@ LOCATION_SCENARIOS = {
     "training": "balmora__caius_cosades__house",
     "join-fighters": "balmora__guild_of_fighters",
     "join-hlaalu": "balmora__hlaalu_council_manor",
+    "join-temple": "balmora__temple",
 }
 
 
