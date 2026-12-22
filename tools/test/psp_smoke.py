@@ -59,6 +59,18 @@ SCENARIOS = {
         None,
         [r"force-screen dialog", r"frames/s \d+;"],
     ),
+    "dialogue-topic": (
+        [("screen", "dialog")],
+        "600\n80 down\n200\n80 cross\n800\n80 cross\n30000\n",
+        [r"force-dialogue", r"(?s)dialogue: \[.*dialogue: \[", r"dialog: parchment history page",
+         r"frames/s \d+;"],
+    ),
+    "worlditem": (
+        [("worlditem", "")],
+        None,
+        [r"psp runtime: force-worlditem", r"viewmodel: preloaded 2 common item pieces",
+         r"projectile: (additive glow fallback|modelled bolt)", r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",
