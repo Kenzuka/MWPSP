@@ -78,7 +78,9 @@ manifest yet, and nothing in this note is claimed implemented.
    bytes + ~308 KB entries (~0.8 MB), not the 11.2 MB JSON tables, while record payloads stay on card (~2.4 MB objects
    + 1.4 MB actors). A bounded LRU cache prototype (`source/platform/record_cache.{hpp,cpp}` +
    `psp_record_cache.cpp` host test) tests pin/unpin, byte budget and eviction; both are PSP-cross-compile clean and
-   not wired into GameData/World yet. Not wired into `manifest.json` or runtime yet.
+   not wired into GameData/World yet. Cross-language interoperability was checked locally: a store written by
+   `tools/convert/recordstore.py` was opened/validated by the C++ `RecordStore` reader (`iron_dagger` returned the
+   expected JSON). Not wired into `manifest.json` or runtime yet.
 2. PSP runtime loads only index/metadata at boot; implement bounded record cache + pin set; unit/host tests for
    eviction/pinning and save identity; measure boot heap delta on `out/full` (target: reduce resident game tables from
    ~11 MB toward base ~5.6 MB + index).
