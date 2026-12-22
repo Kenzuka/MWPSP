@@ -223,7 +223,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - AUTOINPUT supports `<ms> [buttons...]`, `nub`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`,
   `topic <name>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
   from the old nub-move axis) and logs `autoinput: arrived`.
-- `tools/test/psp_smoke.py` has 64 default scenarios plus 29 location-specific ones (93 total; definitions checked by
+- `tools/test/psp_smoke.py` has 67 default scenarios plus 29 location-specific ones (96 total; definitions checked by
   `psp_smoke_test.py` in CI, 3 tests):
   - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
     dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, message-short, hudfx,
