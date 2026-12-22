@@ -294,6 +294,14 @@ SCENARIOS = {
          r"dialogue: \[duties\] Yes, Ajira has duties for you",
          r"autoinput: topic duties -> response", r"frames/s \d+;"],
     ),
+    "fighters-quest": (
+        [],
+        "600\ntalk eydis fire-eye\n1000\ntopic join the Fighters Guild\n1000\n80 cross\n1000\n80 circle\n800\n"
+        "talk eydis fire-eye\n1000\ntopic orders\n1000\n80 cross\n1000\n30000\n",
+        [r"faction: fighters guild rank 0", r"autoinput: talk to eydis fire-eye",
+         r"dialogue: \[Orders\] I have a very simple contract", r"autoinput: topic orders -> response",
+         r"frames/s \d+;"],
+    ),
     "spell-shop": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n30000\n",
@@ -409,6 +417,7 @@ LOCATION_SCENARIOS = {
     "silt-strider": "ext_m2_m9",
     "training": "balmora__caius_cosades__house",
     "join-fighters": "balmora__guild_of_fighters",
+    "fighters-quest": "balmora__guild_of_fighters",
     "join-hlaalu": "balmora__hlaalu_council_manor",
     "join-temple": "balmora__temple",
     "join-thieves": "balmora__south_wall_cornerclub",
