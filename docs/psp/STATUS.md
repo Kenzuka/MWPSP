@@ -354,9 +354,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   store reader`) and a bounded LRU cache pair `source/platform/record_cache.{hpp,cpp}` +
   `tools/test/psp_record_cache.cpp` passes (`PASS: PSP record cache pinning and eviction`); both cross-compile for
   PSP and are not in the manifest/runtime contract yet. CI also has a `psp-emulator-smoke` job: pinned PPSSPP v2.0.1 AppImage
-  (sha256 `410bb04b598ff084a469d9cd77885c1c03f190510e9b6875e6a4d9fecc534a78`) under Xvfb/software GL running the
-  release EBOOT against an empty data root (synthetic fixture). Locally verified with the same AppImage under Wayland
-  (`frames/s 48`, `PSP asset manifest absent`), but the GitHub Actions job itself is NOT RUN yet. Public API check
+  (sha256 `410bb04b598ff084a469d9cd77885c1c03f190510e9b6875e6a4d9fecc534a78`) under `SDL_VIDEODRIVER=offscreen`
+  running the release EBOOT against an empty data root (synthetic fixture). Locally verified with the same pinned
+  AppImage under offscreen (`frames/s 48`, `PSP asset manifest absent`); PPSSPP flatpak verification also works under
+  offscreen when the desktop has no active outputs. The GitHub Actions job itself is NOT RUN yet. Public API check
   `GET /repos/Kenzuka/MWPSP/actions/runs` returned `total_count: 0` on 2026-12-22 — no runs have executed on this
   fork yet; enabling Actions is a maintainer step.
 - Compressed cell inflate hardening: `zfile.cpp` uses a 4 KB per-stream input buffer (12 KB less per open compressed
