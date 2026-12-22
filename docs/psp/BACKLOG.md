@@ -211,7 +211,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - `tools/test/psp_smoke.py` has 45 default scenarios plus 19 location-specific ones (64 total; definitions checked by
   `psp_smoke_test.py` in CI, 3 tests):
   - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
-    dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, hudfx,
+    dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, message-short, hudfx,
     quick-keys, menu-pause, race, birth, classcreate, classlist, method, quiz, review, spellmake, enchant;
   - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, werewolf, nighteye, light, opening-duties,
     theft-crime (guard witness/bounty/crime greeting), persuasion, door-travel, save-load (real save + reload),

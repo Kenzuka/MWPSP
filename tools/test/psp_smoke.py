@@ -123,6 +123,11 @@ SCENARIOS = {
         None,
         [r"force-message long", r"frames/s \d+;"],
     ),
+    "message-short": (
+        [("message", "short")],
+        None,
+        [r"force-message short", r"frames/s \d+;"],
+    ),
     "hudfx": (
         [("hudfx", "")],
         None,
