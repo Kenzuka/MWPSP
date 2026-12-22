@@ -62,6 +62,12 @@ bool recordStoreManifestValid(const cJSON* root)
 		|| std::strcmp(fp->valuestring, objects->valuestring) == 0
 		|| std::strcmp(fp->valuestring, actors->valuestring) == 0))
 		return false;
+	const cJSON* ench = cJSON_GetObjectItemCaseSensitive(block, "enchantments");
+	if (ench && (!recordStoreName(block, "enchantments")
+		|| std::strcmp(ench->valuestring, objects->valuestring) == 0
+		|| std::strcmp(ench->valuestring, actors->valuestring) == 0
+		|| (fp && std::strcmp(ench->valuestring, fp->valuestring) == 0)))
+		return false;
 	return true;
 }
 }
@@ -112,7 +118,7 @@ cJSON* readManifest(const char* dataDir, std::string& path, bool logErrors)
 }
 
 bool pspRecordStoreConfig(const char* dataDir, std::string& objectsPath, std::string& actorsPath,
-	std::string& fpItemsPath)
+	std::string& fpItemsPath, std::string& enchantmentsPath)
 {
 	std::string manifestPath;
 	cJSON* root = readManifest(dataDir, manifestPath, false);
@@ -127,6 +133,8 @@ bool pspRecordStoreConfig(const char* dataDir, std::string& objectsPath, std::st
 		actorsPath = base + recordStoreNameValue(block, "actors");
 		const cJSON* fp = cJSON_GetObjectItemCaseSensitive(block, "firstperson_items");
 		fpItemsPath = fp ? base + recordStoreNameValue(block, "firstperson_items") : std::string();
+		const cJSON* ench = cJSON_GetObjectItemCaseSensitive(block, "enchantments");
+		enchantmentsPath = ench ? base + recordStoreNameValue(block, "enchantments") : std::string();
 	}
 	else
 		ok = false;

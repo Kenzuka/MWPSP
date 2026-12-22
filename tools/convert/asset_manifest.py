@@ -16,6 +16,7 @@ def record_store_entry():
         "objects": "records_objects.mwrs",
         "actors": "records_actors.mwrs",
         "firstperson_items": "records_fp_items.mwrs",
+        "enchantments": "records_enchantments.mwrs",
     }
 
 
@@ -38,7 +39,7 @@ def manifest(profile, max_texture_edge, record_store=None):
     if record_store is not None:
         if record_store.get("version") != 1 or record_store.get("profile") != "psp":
             raise ValueError("unsupported PSP record store manifest entry")
-        for key in ("objects", "actors", "firstperson_items"):
+        for key in ("objects", "actors", "firstperson_items", "enchantments"):
             name = record_store.get(key, "")
             if (not isinstance(name, str) or not name.endswith(".mwrs") or "/" in name or "\\" in name
                     or ".." in name):

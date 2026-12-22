@@ -492,6 +492,17 @@ static FpItem parseFpItem(const cJSON* item)
 	return fi;
 }
 
+static SpellDef parseEnchantmentRecord(const cJSON* it, const std::string& id)
+{
+	SpellDef s;
+	s.id = id;
+	s.type = ENCH_ONCE + (int)num(it, "type");
+	s.cost = num(it, "cost");
+	s.charge = num(it, "charge");
+	s.effects = readEffects(arr(it, "effects"));
+	return s;
+}
+
 #if defined(PSP)
 static void applyAutoCalc(const GameData& g, ActorDef& a)
 {
@@ -517,6 +528,28 @@ static void applyAutoCalc(const GameData& g, ActorDef& a)
 	}
 }
 
+static void loadStreamedEnchantment(const GameData& g, const std::string& id)
+{
+	if (!g.enchantmentsStreaming || id.empty())
+		return;
+	const std::string key = lower(id);
+	GameData& mutableGame = const_cast<GameData&>(g);
+	if (mutableGame.spells.count(key))
+		return;
+	std::string json;
+	if (!g.enchantmentsStore.read(key, json))
+		return;
+	cJSON* rec = cJSON_Parse(json.c_str());
+	if (!rec)
+	{
+		logf("game: enchantment record %s is not valid JSON", key.c_str());
+		return;
+	}
+	SpellDef spell = parseEnchantmentRecord(rec, key);
+	cJSON_Delete(rec);
+	mutableGame.spells[key] = std::move(spell);
+}
+
 static const Object* findStreamedObject(const GameData& g, const std::string& lowerId)
 {
 	std::lock_guard<std::mutex> lock(const_cast<GameData&>(g).recordLock());
@@ -539,6 +572,8 @@ static const Object* findStreamedObject(const GameData& g, const std::string& lo
 		textRaw = text->second;
 	Object object = parseObjectRecord(rec, CardText::fromRaw(textRaw));
 	cJSON_Delete(rec);
+	if (!object.ench.empty())
+		loadStreamedEnchantment(g, object.ench.str());
 	auto inserted = g.objects.emplace(atom, std::move(object));
 	return &inserted.first->second;
 }
@@ -976,24 +1011,27 @@ bool gameLoad(GameData& g, const char* path)
 	const cJSON* it;
 #if defined(PSP)
 	{
-		std::string objectPath, actorPath, fpItemsPath;
-		if (pspRecordStoreConfig(s_dataDir.c_str(), objectPath, actorPath, fpItemsPath))
+		std::string objectPath, actorPath, fpItemsPath, enchantmentsPath;
+		if (pspRecordStoreConfig(s_dataDir.c_str(), objectPath, actorPath, fpItemsPath, enchantmentsPath))
 		{
 			if (!g.objectStore.open(objectPath) || !g.actorStore.open(actorPath)
-				|| (!fpItemsPath.empty() && !g.fpItemsStore.open(fpItemsPath)))
+				|| (!fpItemsPath.empty() && !g.fpItemsStore.open(fpItemsPath))
+				|| (!enchantmentsPath.empty() && !g.enchantmentsStore.open(enchantmentsPath)))
 			{
-				logf("game: cannot open record stores %s / %s / %s", objectPath.c_str(), actorPath.c_str(),
-					fpItemsPath.c_str());
+				logf("game: cannot open record stores %s / %s / %s / %s", objectPath.c_str(), actorPath.c_str(),
+					fpItemsPath.c_str(), enchantmentsPath.c_str());
 				cJSON_Delete(root);
 				return false;
 			}
 			g.objectStreaming = g.objectStore.count() > 0;
 			g.actorStreaming = g.actorStore.count() > 0;
 			g.fpItemsStreaming = !fpItemsPath.empty() && g.fpItemsStore.count() > 0;
+			g.enchantmentsStreaming = !enchantmentsPath.empty() && g.enchantmentsStore.count() > 0;
 			g.recordLock();
-			logf("game: record stores objects %s (%u), actors %s (%u), fp items %s (%u)", objectPath.c_str(),
-				(unsigned)g.objectStore.count(), actorPath.c_str(), (unsigned)g.actorStore.count(),
-				fpItemsPath.empty() ? "-" : fpItemsPath.c_str(), (unsigned)g.fpItemsStore.count());
+			logf("game: record stores objects %s (%u), actors %s (%u), fp items %s (%u), enchantments %s (%u)",
+				objectPath.c_str(), (unsigned)g.objectStore.count(), actorPath.c_str(), (unsigned)g.actorStore.count(),
+				fpItemsPath.empty() ? "-" : fpItemsPath.c_str(), (unsigned)g.fpItemsStore.count(),
+				enchantmentsPath.empty() ? "-" : enchantmentsPath.c_str(), (unsigned)g.enchantmentsStore.count());
 		}
 	}
 #endif
@@ -1181,15 +1219,12 @@ bool gameLoad(GameData& g, const char* path)
 		s.effects = readEffects(arr(it, "effects"));
 		g.spells[it->string] = s;
 	});
-	forSection(root, "enchantments", [&](const cJSON* it) {
-		SpellDef s;
-		s.id = it->string;
-		s.type = ENCH_ONCE + (int)num(it, "type");
-		s.cost = num(it, "cost");
-		s.charge = num(it, "charge");
-		s.effects = readEffects(arr(it, "effects"));
-		g.spells[it->string] = s;
-	});
+	if (!g.enchantmentsStreaming)
+	{
+		forSection(root, "enchantments", [&](const cJSON* it) {
+			g.spells[it->string] = parseEnchantmentRecord(it, it->string);
+		});
+	}
 	cJSON_ArrayForEach(it, arr(root, "magic_effects"))
 	{
 		MagicEffectDef& me = g.magicEffects[atoi(it->string)];

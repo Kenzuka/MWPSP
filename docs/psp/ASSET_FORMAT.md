@@ -50,12 +50,13 @@ profile additionally writes `records_objects.mwrs` and `records_actors.mwrs` (MW
 sorted lowercase ids) and a bounded `record_store` manifest block:
 
 ```json
-"record_store":{"version":1,"profile":"psp","objects":"records_objects.mwrs","actors":"records_actors.mwrs","firstperson_items":"records_fp_items.mwrs"}
+"record_store":{"version":1,"profile":"psp","objects":"records_objects.mwrs","actors":"records_actors.mwrs","firstperson_items":"records_fp_items.mwrs","enchantments":"records_enchantments.mwrs"}
 ```
 
 Absent block keeps the legacy all-JSON loading path; present block must name safe `.mwrs` basenames, version 1 and
 profile `psp`, and the runtime rejects missing/corrupt stores explicitly. Optional `firstperson_items` (absent means
-the in-memory JSON items path) streams first-person item records on demand. Runtime loads object records on demand and
+the in-memory JSON items path) streams first-person item records on demand; optional `enchantments` loads enchantment
+definitions when an object referencing one is materialized (absent means the JSON enchantments map stays loaded). Runtime loads object records on demand and
 keeps actor records behind compact id placeholders (`ActorCollection`), materializing refs/spawn actors as needed.
 `actor` JSON order is preserved as the original actor-record index. Converter splits third-person body parts into
 optional `game_thirdperson.json`; old packages keep them in `game_firstperson.json` and runtime falls back to that.

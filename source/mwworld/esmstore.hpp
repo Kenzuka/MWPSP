@@ -232,7 +232,8 @@ struct GameData
 #if defined(PSP)
 	// P0-A record streaming (ADR 0001), enabled only by a manifest record_store block.
 	mutable bool objectStreaming = false, actorStreaming = false, fpItemsStreaming = false;
-	mutable RecordStore objectStore, actorStore, fpItemsStore;
+	mutable bool enchantmentsStreaming = false;
+	mutable RecordStore objectStore, actorStore, fpItemsStore, enchantmentsStore;
 	mutable std::unordered_map<std::string, FpItem> fpItemsCache;
 	mutable std::unique_ptr<std::mutex> recordStreamLock;
 	std::mutex& recordLock() const
