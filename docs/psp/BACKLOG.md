@@ -41,7 +41,8 @@ default level.
   threshold was restored to 8 MB. On `out/full` interior start `imperial_prison_ship`: `world: entered Imperial
   Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; the ship door
   (`chargen_shipdoor`) then enters `ext_m2_m9` on `out/full` with `textures 2750 KB (0 missing, 0 deferred)` and
-  60 fps. On the `out/world`
+  60 fps. Full-package ship save/load round-trip also succeeds (`save: ...save_001.json written (Imperial Prison
+  Ship)`, `save: loaded ...save_001.json, Imperial Prison Ship at 61 -135 -105`, 60 fps). On the `out/world`
   package with `MWPSP_DATA_ROOT=ms0:/PSP/GAME/MWPSP/data`,
   record stores opened from `ms0:` and the background worker loaded two cells (`ext_m2_m9` + neighbour
   `ext_m2_m10`) with `0 missing, 0 deferred`, 1792 KB linear free and 60 fps, confirming the ms0/background record

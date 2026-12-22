@@ -358,7 +358,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   4 MB `streamMinFree` probe loaded `ext_m2_m9` beside `ext_m2_m10` with only 992 KB textures/138 deferred and OOM at
   start, so the 8 MB threshold was restored. On `out/full` interior start `imperial_prison_ship`: `world: entered
   Imperial Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; its
-  `chargen_shipdoor` enters `ext_m2_m9` with 2750 KB textures and 0 missing/0 deferred, 60 fps. On `out/world`
+  `chargen_shipdoor` enters `ext_m2_m9` with 2750 KB textures and 0 missing/0 deferred, 60 fps; full-package ship
+  save/load also succeeds (`save: loaded ...save_001.json, Imperial Prison Ship at 61 -135 -105`, 60 fps). On `out/world`
   with `MWPSP_DATA_ROOT=ms0:/PSP/GAME/MWPSP/data`, record
   stores opened from `ms0:` and two cells (`ext_m2_m9` + neighbour `ext_m2_m10`) loaded through the background
   worker with `0 missing, 0 deferred`, 1792 KB linear free and 60 fps. Loaded records are not yet evicted. Standalone C++
