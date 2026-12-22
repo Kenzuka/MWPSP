@@ -236,7 +236,9 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 
 ### P3-C CI and reproducible release — PARTIAL
 - CI builds strict release/profile PSP EBOOTs and the 3DS target; container images are pinned to index digests
-  (`pspdev/pspdev@sha256:197b0f4e...`, `devkitpro/devkitarm@sha256:116afba8...`, resolved 2026-12-22). Public CI runs
+  (`pspdev/pspdev@sha256:197b0f4e...`, `devkitpro/devkitarm@sha256:116afba8...`, resolved 2026-12-22) and GitHub
+  Actions (`checkout`/`setup-python`/`upload-artifact`/`download-artifact`/`codeql-action`) are pinned by commit SHA.
+  Public CI runs
   the asset-free host tests (Python and C++ including `psp_smoke_test.py`, asset manifest, PTX1 pack/import and
   object-budget policy). No game data is used in public CI.
 - A `psp-emulator-smoke` job downloads pinned PPSSPP v2.0.1 AppImage (`sha256:410bb04b598ff084a469d9cd77885c1c03f190510e9b6875e6a4d9fecc534a78`),
