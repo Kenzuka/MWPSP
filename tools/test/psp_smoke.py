@@ -320,9 +320,11 @@ SCENARIOS = {
     ),
     "spell-shop": (
         [],
-        "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n30000\n",
-        [r"autoinput: talk to masalinie merian",
-         r"spells: bought .* from masalinie merian for \d+", r"frames/s \d+;"],
+        "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n"
+        "80 circle\n800\n80 circle\n1500\n30000\n",
+        [r"autoinput: talk to masalinie merian", r"notify: You learned Bound Dagger\.",
+         r"spells: bought .* from masalinie merian for \d+",
+         r"notify: Choose a spell on the Magic screen first\.", r"frames/s \d+;"],
     ),
     "training": (
         [],

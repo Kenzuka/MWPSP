@@ -281,7 +281,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
    `join-thieves` (Habasi -> `faction: joined
   thieves guild`), `thieves-quest` (Habasi `jobs` diamond request), `morag-join` (Ethasi Rilvayn redirect dialogue), `walkto` (L-trigger autoinput `goto` walk -> arrival), `repair-service` (Meldor repair screen), `enchant-service` (Galbedir enchanting screen), `spellmake-service` (Estirdalin spellmaking screen), `mages-quest` (join
   then Ajira `duties` response), `save-load` (real save write + `save: loaded` reload) and `spell-shop` (Masalinie
-  Merian spell purchase -> `spells: bought ... for ...`), `silt-strider` (Darvame Hleran travel to Balmora) and
+  Merian spell purchase -> learned Bound Dagger, `spells: bought ... for ...`, cast-without-selection notice), `silt-strider` (Darvame Hleran travel to Balmora) and
   `training` (Caius Cosades training -> `training: skill ... for ... gold`) were added; all passed through
   `psp_smoke.py`. Auto-input gained a `topic <name>`
   step and multi-word ids for `talk`/`topic`/`goto npc`/`face npc`

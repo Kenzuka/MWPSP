@@ -211,7 +211,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, werewolf, nighteye, light, opening-duties,
     theft-crime (guard witness/bounty/crime greeting), persuasion, door-travel, save-load (real save + reload),
     weather-rain, weather-ash, sky-noon, walkto (L-trigger goto steering -> arrival);
-  - services: spellmake/enchant screens, location-specific barter (Arrille deal), spell-shop (Masalinie Merian),
+  - services: spellmake/enchant screens, location-specific barter (Arrille deal), spell-shop (Masalinie Merian spell purchase + learned spell + cast-without-selection notice),
     training (Caius Cosades), silt-strider travel (Darvame Hleran), repair screen (Meldor), enchanting screen
     (Galbedir), spellmaking screen (Estirdalin);
   - quests/factions: caius-orders (Caius Cosades), join-mages, mages-quest (Ajira duties), join-fighters, fighters-quest (Eydis orders contract),
