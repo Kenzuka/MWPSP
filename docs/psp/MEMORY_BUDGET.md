@@ -28,7 +28,8 @@ after an exterior load, which is why full-world ESM/cell streaming is required.
   ashstorm 207 KB). Long looping effects (>=128 KB) stream through four audio-driver loop rings: 4×8192 samples = 64 KB
   static `.bss`, 8 KB scratch, and transient open descriptors; this freed the large decoded loop cache
   (measured `sounds 44 KB` vs 866 KB). Actor dynamic-light base colours are stored as RGB565 (2 B/vertex; ~84 KB for 42,078 actor vertices, saving ~84 KB from RGBA8888). Default package linear free after two cells measured **864 KB** on
-  `ext_m2_m9` (was 32–64 KB), so the 131 KB `ui/menu.ptx` atlas and saves/weather load; 864 KB is still below the
+  `ext_m2_m9` (was 32–64 KB), and re-measured **528 KB** on the current `out/world` `ext_m2_m9` -> `ext_m2_m10`
+  noon Clear (`textures 3303, cells 3057, actors 1341, sounds 44 KB`, steady `heap free 29–106 KB`); still below the
   provisional 4 MiB reserve, and full-world content needs object/NPC streaming.
 - Static framebuffer/depth/GE reservations are source-derived; current PPSSPP presentation uses PSP framebuffers and
   scratch buffers. Measure actual PSP VRAM/GE offsets before claiming capacity.
