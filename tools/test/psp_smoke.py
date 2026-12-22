@@ -95,6 +95,18 @@ SCENARIOS = {
          r"persuade: 0 on chargen door guard, roll \d+, (success|fail), disposition \d+ -> \d+",
          r"dialogue: \[Admire (Fail|Success)\]", r"frames/s \d+;"],
     ),
+    "nighteye": (
+        [("nighteye", "100")],
+        None,
+        [r"force-nighteye magnitude 100", r"light: Night Eye ambient add 0\.70",
+         r"light: actors relit \d+ meshes", r"frames/s \d+;"],
+    ),
+    "light": (
+        [("light", "")],
+        None,
+        [r"force-light light_com_lantern_01_128 \(radius 128",
+         r"light: carried radius 128", r"light: actors relit \d+ meshes", r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",
