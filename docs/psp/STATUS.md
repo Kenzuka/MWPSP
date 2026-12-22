@@ -235,6 +235,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Focused-row bevels: `pspFocusRect` replaces flat `77,59,34` selection fills across service screens, lists,
   journal, inventory tabs and options with a thin gold bevel (bright top/left, dark bottom/right). PPSSPP runner forced
   Inventory: `force-screen inventory`, frames rendering, `psp_runner: PASS`; no allocation failures.
+- Async worker prototype note: a PSP `sceKernelCreateThread` cell-reader prototype was tested and reverted; its worker
+  could not open sharded cell files through the inherited newlib `fopen`/`zopen` path (`cellPath` fell back and cell
+  reads failed), so proper newlib/stdio thread initialization or raw sceIo is required before enabling P2-A.
 - Load timing baseline: profile builds log `loading: <start|restart|travel> finished in N ms (cell ...)` around
   `pspCellRuntimeBeginLoad`. PPSSPP runner `force-door=chargen door exit` (Census office → Seyda Neen):
   `loading: travel finished in 1929.4 ms (cell Seyda Neen)`, 60 fps after load; P2-A remains PARTIAL pending a
