@@ -38,7 +38,9 @@ default level.
   start in the matching spawn cell `ext_m2_m10`: `0 missing, 0 deferred`, `5024 KB linear free` after entry, 60 fps.
   Neighbour streaming still does not fit: lowering the PSP `streamMinFree` threshold from 8 MB to 4 MB let
   `ext_m2_m9` stream beside `ext_m2_m10`, but with only `992 KB` textures / `138 deferred` and an OOM at start; the
-  threshold was restored to 8 MB. On the `out/world` package with `MWPSP_DATA_ROOT=ms0:/PSP/GAME/MWPSP/data`,
+  threshold was restored to 8 MB. On `out/full` interior start `imperial_prison_ship`: `world: entered Imperial
+  Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps. On the `out/world`
+  package with `MWPSP_DATA_ROOT=ms0:/PSP/GAME/MWPSP/data`,
   record stores opened from `ms0:` and the background worker loaded two cells (`ext_m2_m9` + neighbour
   `ext_m2_m10`) with `0 missing, 0 deferred`, 1792 KB linear free and 60 fps, confirming the ms0/background record
   path. Object/actor records are loaded on demand but not yet evicted (pinning/eviction slice open). A standalone C++ reader
