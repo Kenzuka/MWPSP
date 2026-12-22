@@ -230,5 +230,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   the PSP and 3DS CI container images are pinned to index digests (`pspdev/pspdev@sha256:197b0f4e...`,
   `devkitpro/devkitarm@sha256:116afba8...`, resolved 2026-12-22), so toolchain updates are explicit. Public CI also
   compiles and runs the PSP host C++ tests (guard band, object-budget policy, effect render, UV animation, input
-  mapping, save replacement, data-path safety, asset-manifest validation and PTX1 texture pack/import). Emulator
-  smoke coverage in public CI remains open.
+  mapping, save replacement, data-path safety, asset-manifest validation and PTX1 texture pack/import). A public
+  `psp-emulator-smoke` job now downloads a pinned PPSSPP v2.0.1 AppImage (sha256 `410bb04b...`), runs under Xvfb with
+  software OpenGL, and executes the release EBOOT with an empty data root (synthetic renderer fixture, no game data).
+  Emulator smoke is configured but has not yet run in GitHub Actions; it is not claimed green here.

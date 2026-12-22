@@ -132,6 +132,38 @@ jobs:
             echo "verification hook string found in the release EBOOT"; exit 1
           fi
           ls -l build/psp/EBOOT.PBP
+      - name: Upload release EBOOT for emulator smoke
+        uses: actions/upload-artifact@v4
+        with:
+          name: psp-release-eboot
+          path: build/psp/EBOOT.PBP
+          if-no-files-found: error
+
+  psp-emulator-smoke:
+    runs-on: ubuntu-latest
+    needs: build-psp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: psp-release-eboot
+          path: build/psp
+      - name: Install Xvfb and software OpenGL
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
+      - name: Download pinned PPSSPP AppImage
+        run: |
+          curl -L --fail -o PPSSPP.AppImage \
+            https://github.com/hrydgard/ppsspp/releases/download/v2.0.1/PPSSPP-v2.0.1-anylinux-x86_64.AppImage
+          echo "410bb04b598ff084a469d9cd77885c1c03f190510e9b6875e6a4d9fecc534a78  PPSSPP.AppImage" | sha256sum -c -
+          chmod +x PPSSPP.AppImage
+          ./PPSSPP.AppImage --appimage-extract > /dev/null
+      - name: Asset-free synthetic EBOOT smoke under PPSSPP
+        run: |
+          mkdir -p /tmp/mwpsp-empty-data /tmp/mwpsp-psp-ci-root/config/ppsspp/PSP/GAME/MWPSP/data
+          SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a \
+            python3 tools/test/psp_runner.py --eboot build/psp/EBOOT.PBP --data /tmp/mwpsp-empty-data \
+            --emulator squashfs-root/AppRun --root /tmp/mwpsp-psp-ci-root \
+            --expect 'PSP asset manifest absent' --expect 'frames/s \d+' --timeout 60
 
   build-3ds:
     runs-on: ubuntu-latest
