@@ -151,6 +151,11 @@ SCENARIOS = {
         [r"notify: Quick key RIGHT: Iron Dagger", r"hud: quick key slots 1 assigned \(U R D L\)",
          r"frames/s \d+;"],
     ),
+    "quick-key-empty": (
+        [],
+        "600\n80 right\n800\n30000\n",
+        [r"notify: Quick key Right is empty\.", r"frames/s \d+;"],
+    ),
     "menu-pause": (
         [],
         "1000\n80 start\n1200\n30000\n",
