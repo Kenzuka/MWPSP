@@ -256,6 +256,13 @@ SCENARIOS = {
          r"You are now a Toad in the Thieves Guild", r"faction: joined thieves guild",
          r"frames/s \d+;"],
     ),
+    "morag-join": (
+        [],
+        "600\ntalk ethasi rilvayn\n1000\ntopic join the Morag Tong\n1000\n30000\n",
+        [r"autoinput: talk to ethasi rilvayn", r"dialogue: \[join the Morag Tong\]",
+         r"you must seek out Eno Hlaalu", r"autoinput: topic join the Morag Tong -> response",
+         r"frames/s \d+;"],
+    ),
     "mages-quest": (
         [],
         "600\ntalk ranis athrys\n1000\ntopic join the Mages Guild\n1000\n80 cross\n1000\n80 circle\n800\n"
@@ -357,6 +364,7 @@ LOCATION_SCENARIOS = {
     "join-hlaalu": "balmora__hlaalu_council_manor",
     "join-temple": "balmora__temple",
     "join-thieves": "balmora__south_wall_cornerclub",
+    "morag-join": "balmora__morag_tong_guild",
 }
 
 

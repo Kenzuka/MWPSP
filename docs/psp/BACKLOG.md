@@ -222,7 +222,8 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   (Eydis Fire-Eye -> `join the Fighters Guild` -> `faction: fighters guild rank 0`), `join-hlaalu`
   (Nileno Dorvayn -> `join House Hlaalu` -> `faction: joined hlaalu`), `join-temple` (Feldrelo Sadri ->
   `join the Temple` -> `faction: temple rank 0`), `join-thieves` (Habasi -> `join the Thieves Guild` ->
-  `faction: joined thieves guild`), `mages-quest`
+  `faction: joined thieves guild`), `morag-join` (Ethasi Rilvayn -> `join the Morag Tong` redirect to Eno Hlaalu),
+  `mages-quest`
   (join then Ajira `duties` response), `save-load` (real save write + reload of `save_001.json`) and `spell-shop`
   (Masalinie Merian spells service -> `spells: bought ... for ...`), `silt-strider` (Darvame Hleran travel service
   -> `travel: Balmora in ... ms`) and `training` (Caius Cosades training service -> `training: skill ... for ... gold`)
