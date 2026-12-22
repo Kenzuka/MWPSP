@@ -346,7 +346,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   location/default split. CI also has a `psp-emulator-smoke` job: pinned PPSSPP v2.0.1 AppImage
   (sha256 `410bb04b598ff084a469d9cd77885c1c03f190510e9b6875e6a4d9fecc534a78`) under Xvfb/software GL running the
   release EBOOT against an empty data root (synthetic fixture). Locally verified with the same AppImage under Wayland
-  (`frames/s 48`, `PSP asset manifest absent`), but the GitHub Actions job itself is NOT RUN yet.
+  (`frames/s 48`, `PSP asset manifest absent`), but the GitHub Actions job itself is NOT RUN yet. Public API check
+  `GET /repos/Kenzuka/MWPSP/actions/runs` returned `total_count: 0` on 2026-12-22 — no runs have executed on this
+  fork yet; enabling Actions is a maintainer step.
 - Compressed cell inflate hardening: `zfile.cpp` uses a 4 KB per-stream input buffer (12 KB less per open compressed
   file) and both stream and whole-file inflate paths retry once after spending the memory reserve with an explicit
   `zfile: ... spending reserve and retrying` log. PPSSPP `ext_m2_m10` → `ext_m2_m9` neighbor load: both cells loaded

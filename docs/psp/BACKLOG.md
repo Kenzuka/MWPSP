@@ -240,4 +240,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - A `psp-emulator-smoke` job downloads pinned PPSSPP v2.0.1 AppImage (`sha256:410bb04b598ff084a469d9cd77885c1c03f190510e9b6875e6a4d9fecc534a78`),
   runs under Xvfb with software OpenGL and executes the release EBOOT against an empty data root (synthetic renderer
   fixture). Locally verified with the same AppImage (`frames/s 48`, `PSP asset manifest absent`); the GitHub Actions
-  job itself is **NOT RUN** yet and is not claimed green.
+  job itself is **NOT RUN** yet and is not claimed green. A check of the public GitHub API
+  (`/repos/Kenzuka/MWPSP/actions/runs`) on 2026-12-22 returned `total_count: 0` despite the `CI`/`CodeQL` workflow
+  files and pushed commits: no workflow run has executed on this fork yet, so enabling/authorizing Actions remains a
+  maintainer step before any green CI status can be claimed.
