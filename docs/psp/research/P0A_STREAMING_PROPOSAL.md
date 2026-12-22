@@ -66,8 +66,10 @@ manifest yet, and nothing in this note is claimed implemented.
 
 1. Converter emits `records.bin` (+ index) for object and actor definitions; keep current JSON output unchanged;
    add synthetic round-trip/checksum tests and manifest version validation. Prototype format/module and synthetic
-   round-trip/checksum/determinism tests are in `tools/convert/recordstore.py` + `tools/test/psp_recordstore_test.py`
-   (not wired into `level.py`/manifest/runtime pending approval).
+   round-trip/checksum/determinism tests are in `tools/convert/recordstore.py` + `tools/test/psp_recordstore_test.py`.
+   An optional `MW3DS_RECORD_STORE=1` path is wired in `level.py` (off by default; not in the manifest/runtime
+   contract, pending approval) and was verified locally on `out/world`: 3,545 objects -> 1,221 KB, 274 actors -> 130 KB;
+   the package audit remained clean. Not wired into `manifest.json` or runtime yet.
 2. PSP runtime loads only index/metadata at boot; implement bounded record cache + pin set; unit/host tests for
    eviction/pinning and save identity; measure boot heap delta on `out/full` (target: reduce resident game tables from
    ~11 MB toward base ~5.6 MB + index).

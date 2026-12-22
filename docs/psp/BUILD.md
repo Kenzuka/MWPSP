@@ -12,6 +12,8 @@ The converter only reads the user's installation and writes into a separate outp
 ```sh
 # Default documented level (opening + Seyda Neen/Balmora/Arkngthand, 167 cells currently):
 MW3DS_PROFILE=psp MW3DS_OUT=out/world python3 tools/convert/level.py --max-tex 128 --jobs 8
+# Optional P0-A prototype (not part of the runtime/manifest contract yet): add random-access record stores:
+MW3DS_RECORD_STORE=1 MW3DS_PROFILE=psp MW3DS_OUT=out/world python3 tools/convert/level.py --max-tex 128 --jobs 8
 
 # Smaller opening-only package:
 MW3DS_PROFILE=psp MW3DS_OUT=out/opening python3 tools/convert/level.py --towns 'Seyda Neen' --interiors office --margin 0 --max-tex 128
