@@ -106,6 +106,10 @@ jobs:
           python tools/test/psp_runner_test.py
           python tools/test/psp_terrain_seam.py
           python tools/test/psp_smoke.py --help > /dev/null
+      - name: PSP object budget policy host test
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_object_budget.cpp -o /tmp/psp-object-budget
+          /tmp/psp-object-budget
 
   build-psp:
     runs-on: ubuntu-latest

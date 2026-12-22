@@ -5,6 +5,7 @@
 #include "components/debug/log.hpp"
 #include "platform/time.hpp"
 #include "platform/psp_memory.h"
+#include "platform/psp_object_budget.hpp"
 #else
 #include "components/debug/debuglog.hpp"
 #endif
@@ -48,11 +49,7 @@ int Session::refBudget() const
 	// there, not in a cell's arena room (counted as free, it kept an Old 3DS 5000 objects where it had kept 2000, and the
 	// heap the rest of the game has was cut into small pieces)
 #if defined(PSP)
-	// (the PSP's whole user heap is smaller than the old 6 MiB threshold, so comparing free bytes to 6 MiB shrank
-	// the budget to 3/4 of the current count on every call and logged every loaded cell as "over budget". Shrink
-	// only when the heap is genuinely low or the reserve has been spent; normal play keeps the profile's budget.)
-	if (w.refsInMemory() > budget && (!memoryReserveHeld() || pspHeapFreeBytes() < (128u << 10)))
-		budget = std::min(budget, std::max(1, w.refsInMemory() * 3 / 4));
+	budget = pspObjectBudget(g_profile.refBudget, w.refsInMemory(), memoryReserveHeld(), pspHeapFreeBytes());
 #else
 	size_t arenas = g_cellArena.size() + g_scriptArena.size(), used = mallinfo().uordblks;
 	if (used > arenas && used - arenas > (__ctru_heap_size - arenas) / 5 * 4)

@@ -317,7 +317,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Object-budget clamp fix: PSP `refBudget()` no longer compares colored heap free to the impossible 6 MiB threshold
   (which shrank 523 objects to a 392 budget and logged every exterior as over budget); it only shrinks when the object
   count is already over budget and the heap is pressured. PPSSPP `ext_m2_m10` → `ext_m2_m9`: 523 objects retained,
-  zero over-budget/eviction logs, 57–60 fps.
+  zero over-budget/eviction logs, 57–60 fps. Policy extracted to `psp_object_budget.hpp` with host test
+  `tools/test/psp_object_budget.cpp`: `PASS: PSP object budget policy` (also wired into CI).
 - Compressed cell inflate hardening: `zfile.cpp` uses a 4 KB per-stream input buffer (12 KB less per open compressed
   file) and both stream and whole-file inflate paths retry once after spending the memory reserve with an explicit
   `zfile: ... spending reserve and retrying` log. PPSSPP `ext_m2_m10` → `ext_m2_m9` neighbor load: both cells loaded
@@ -377,10 +378,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,691,756 bytes, sha256
-  `7f645c7f69c62f9632ab02858208ceb48e30e8581183ee189bbc50ababc70e6e`
+- `EBOOT.PBP`: 2,691,740 bytes, sha256
+  `98170419fe6f017b6eba7f500cf40301b278fcb5481add3b3942cfbb65296572`
 - `EBOOT-profile.PBP`: 2,712,908 bytes, sha256
-  `40bbc804fafb6b32658b01be565740638045a4e69239acbfaed58b82d268eeed`
+  `89f2b3ed1d1bd76cc2af5bba55907a142fe5bffc434425917677582f26a8c455`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

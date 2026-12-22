@@ -164,6 +164,7 @@ python3 tools/test/psp_map_profile.py
 python3 tools/test/psp_weather_art.py
 python3 -m unittest psp_render_audit_test psp_weather_art   # run in tools/test
 g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_guard_band.cpp -o /tmp/psp-guard && /tmp/psp-guard
+g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_object_budget.cpp -o /tmp/psp-object-budget && /tmp/psp-object-budget
 g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_effect_render.cpp -o /tmp/psp-effect && /tmp/psp-effect
 g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_uv_animation.cpp -o /tmp/psp-uv && /tmp/psp-uv
 g++ -std=c++11 -Wall -Wextra -Werror -Itools/test/psp_input_stub -Isource \

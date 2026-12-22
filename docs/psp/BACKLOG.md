@@ -112,12 +112,15 @@ worker adds a 64 KB stack/overhead, 1 ms difference); PPSSPP timing is not hardw
 hardware timing and soak on target; A→B→A reclamation now has PPSSPP evidence.
 - **Acceptance:** transition latency measured before/after; no unbounded queue or memory growth; A→B→A reclamation.
 
-### P2-B Object/shared-placement budget — PARTIAL
+### P2-B Object/shared-placement budget — DONE (PPSSPP)
 The PSP `refBudget()` compared free heap to an impossible 6 MiB threshold, shrinking the profile budget (5000) to
 3/4 of the current object count on every call; an exterior route logged `523 objects ... over the budget of 392`
 even though it was well under the profile budget. The shrink now happens only when the object count is already over
 budget and the heap is pressured (reserve spent or <128 KB free), so normal keys retain all 523 objects with no
-over-budget/eviction log (PPSSPP `ext_m2_m10` → `ext_m2_m9`, 57–60 fps). Remaining: full-world persistent
+over-budget/eviction log (PPSSPP `ext_m2_m10` → `ext_m2_m9`, 57–60 fps). The policy is now extracted into
+`source/platform/psp_object_budget.hpp` (`pspObjectBudget`) and covered by host test
+`tools/test/psp_object_budget.cpp` (also run in CI): under/at budget and reserve-held non-pressure keep the profile
+budget; over budget with spent reserve or <128 KiB free shrinks to 3/4 of the current count. Full-world persistent
 object/placement streaming belongs to P0-A.
 - **Acceptance:** no silent object drop; budget/eviction policy explicit and tested.
 
