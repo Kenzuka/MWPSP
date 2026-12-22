@@ -548,11 +548,22 @@ bool GameData::ensureActor(int index) const
 // valid until the next call (or sectionDone).
 static cJSON* s_section = nullptr;
 static std::string s_dataDir;
+#if defined(MWPSP_PROFILE)
+static std::string s_sectionLabel;
+#endif
 
 static void sectionDone()
 {
+#if defined(MWPSP_PROFILE)
+	const bool had = s_section != nullptr;
+#endif
 	cJSON_Delete(s_section);
 	s_section = nullptr;
+#if defined(MWPSP_PROFILE)
+	if (had)
+		logf("game: section %s done, heap used %d KB", s_sectionLabel.c_str(), mallinfo().uordblks / 1024);
+	s_sectionLabel.clear();
+#endif
 }
 
 // Reads game_<file>.json and returns its <name> member (nullptr: no such file)
@@ -571,6 +582,9 @@ static const cJSON* sectionFile(const std::string& file, const char* name)
 		logf("game: %s: JSON parse error", path.c_str());
 		return nullptr;
 	}
+#if defined(MWPSP_PROFILE)
+	s_sectionLabel = file;
+#endif
 	logf("game: %s (%u KB), heap used %d KB", file.c_str(), (unsigned)(size / 1024), mallinfo().uordblks / 1024);
 	return cJSON_GetObjectItemCaseSensitive(s_section, name);
 }
@@ -659,6 +673,9 @@ static const cJSON* section(const cJSON* root, const char* name)
 		logf("game: %s: JSON parse error", path.c_str());
 		return nullptr;
 	}
+#if defined(MWPSP_PROFILE)
+	s_sectionLabel = name;
+#endif
 	logf("game: %s (%u KB), heap used %d KB", name, (unsigned)(size / 1024), mallinfo().uordblks / 1024);
 	return cJSON_GetObjectItemCaseSensitive(s_section, name);
 }
