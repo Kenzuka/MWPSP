@@ -289,6 +289,11 @@ SCENARIOS = {
         [r"autoinput: talk to caius cosades",
          r"training: skill \d+ for \d+ gold", r"frames/s \d+;"],
     ),
+    "repair-service": (
+        [],
+        "600\ntalk meldor\n800\n80 down\n150\n80 down\n150\n80 cross\n1000\n30000\n",
+        [r"autoinput: talk to meldor", r"profile state: .* screen 25 ", r"frames/s \d+;"],
+    ),
     "silt-strider": (
         [],
         "600\ntalk darvame hleran\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1500\n30000\n",
@@ -372,6 +377,7 @@ LOCATION_SCENARIOS = {
     "join-thieves": "balmora__south_wall_cornerclub",
     "morag-join": "balmora__morag_tong_guild",
     "walkto": "ext_m2_m3",
+    "repair-service": "balmora__meldor__armorer",
 }
 
 
