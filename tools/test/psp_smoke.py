@@ -465,6 +465,11 @@ SCENARIOS = {
         "1200\n80 right\n80 cross\n1500\n30000\n",
         [r"force-screen rest", r"rest: 2 of 2 hours waiting", r"frames/s \d+;"],
     ),
+    "rest-cancel": (
+        [("screen", "rest")],
+        "1200\n80 circle\n1000\n30000\n",
+        [r"force-screen rest", r"profile state: .* screen 0 .* cell Seyda Neen, Census and Excise Office", r"frames/s \d+;"],
+    ),
     "arrest": (
         [("screen", "arrest")],
         None,
