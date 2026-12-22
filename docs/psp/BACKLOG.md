@@ -72,10 +72,11 @@ cell geometry/actors load synchronously. Profile builds now log `loading: <start
 (cell ...)` around `pspCellRuntimeBeginLoad`. Baseline in PPSSPP (not hardware): Census and Excise Office →
 Seyda Neen door travel `loading: travel finished in 1929.4 ms (cell Seyda Neen)`, 60 fps after load. Implement a
 bounded worker/preload path after measuring current `tex.pak` times on target; preserve cancellability, ownership and
-main-thread GE safety. Prototype note (not committed): a raw `sceKernelCreateThread` worker using the existing newlib
-`fopen`/`zopen` cell reader failed to open even the sharded `.json`/`.cel` paths (`cellPath` fell back to unsharded
-paths and `cell` opens failed) while the same files load on the main thread; the PSP worker needs proper newlib/stdio
-thread setup (or raw sceIo layer) plus linear/pack locking before async loading can be enabled.
+main-thread GE safety. Prototype notes (not committed): both a raw `sceKernelCreateThread` worker and a `pthread_create` worker (with
+`-lpthread` and cache/pack/linear locks) failed to open even the sharded `.json`/`.cel` paths through the inherited
+newlib `fopen`/`zopen` reader (`cellPath` fell back to unsharded paths and `cell` opens failed) while the same files
+load on the main thread; the PSP worker needs proper newlib/stdio thread setup (or a raw sceIo layer) before async
+loading can be enabled.
 - **Acceptance:** transition latency measured before/after; no unbounded queue or memory growth; A→B→A reclamation.
 
 ### P2-B Object/shared-placement budget — PARTIAL
