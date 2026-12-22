@@ -349,8 +349,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   location/default split, and `psp_recordstore_test.py` for the proposed P0-A random-access record-store format.
   `MW3DS_RECORD_STORE=1` optionally emits `records_objects.mwrs`/`records_actors.mwrs` (out/world: 3,545 objects ->
   1,221 KB, 274 actors -> 130 KB; out/full: 9,972 objects -> 2,363 KB, 2,885 actors -> 1,417 KB); standalone C++
-  reader prototype `source/platform/record_store.{hpp,cpp}` + `tools/test/psp_record_store.cpp` passes (`PASS: PSP
-  record store reader`) and a bounded LRU cache pair `source/platform/record_cache.{hpp,cpp}` +
+  reader prototype `source/platform/record_store.{hpp,cpp}` (compact index: ~511 KB index bytes + ~308 KB entries
+  for the full island, no per-id string allocation) + `tools/test/psp_record_store.cpp` passes (`PASS: PSP record
+  store reader`) and a bounded LRU cache pair `source/platform/record_cache.{hpp,cpp}` +
   `tools/test/psp_record_cache.cpp` passes (`PASS: PSP record cache pinning and eviction`); both cross-compile for
   PSP and are not in the manifest/runtime contract yet. CI also has a `psp-emulator-smoke` job: pinned PPSSPP v2.0.1 AppImage
   (sha256 `410bb04b598ff084a469d9cd77885c1c03f190510e9b6875e6a4d9fecc534a78`) under Xvfb/software GL running the

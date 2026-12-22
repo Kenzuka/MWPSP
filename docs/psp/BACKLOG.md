@@ -24,9 +24,10 @@ default level.
   (`tools/convert/recordstore.py`, synthetic round-trip/checksum/determinism tests) is in CI and has an optional
   `MW3DS_RECORD_STORE=1` converter path (verified on `out/world`: 3,545 objects -> 1,221 KB, 274 actors -> 130 KB;
   `out/full`: 9,972 objects -> 2,363 KB, 2,885 actors -> 1,417 KB; audit clean) and a standalone C++ reader
-  (`source/platform/record_store.{hpp,cpp}` + `psp_record_store.cpp` host test) and a bounded LRU pin/evict cache
-  prototype (`source/platform/record_cache.{hpp,cpp}` + `psp_record_cache.cpp`) but is not in the manifest/runtime
-  yet; maintainer/architecture review is required before that contract change.
+  (`source/platform/record_store.{hpp,cpp}` + `psp_record_store.cpp` host test, compact index ~0.8 MB for the full
+  island) and a bounded LRU pin/evict cache prototype (`source/platform/record_cache.{hpp,cpp}` +
+  `psp_record_cache.cpp`) but is not in the manifest/runtime yet; maintainer/architecture review is required before
+  that contract change.
 - **Progress (2026-12-22):** full-island package conversion now completes locally (not committed): `MW3DS_PROFILE=psp
   MW3DS_OUT=out/full python3 tools/convert/level.py --world --max-tex 128 --jobs 8` produced 3,290 cell files:
   all **2,538** ESM `CELL` records (1,134 interiors + 1,404 exteriors, 0 missing) plus 752 generated exterior grid

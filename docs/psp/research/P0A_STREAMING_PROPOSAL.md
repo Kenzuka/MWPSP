@@ -73,10 +73,12 @@ manifest yet, and nothing in this note is claimed implemented.
    object/actor record blobs are ~3.8 MB on disk, confirming that the resident 11.2 MB JSON tables cannot simply be
    duplicated: runtime integration needs an index/cache with pinning and streaming, not whole-store preload. A
    standalone C++ reader (`source/platform/record_store.{hpp,cpp}`) with bounds/CRC/raw-length/zlib checks and host
-   test `tools/test/psp_record_store.cpp` exists (PSP cross-compile clean). A bounded LRU cache prototype
-   (`source/platform/record_cache.{hpp,cpp}` + `psp_record_cache.cpp` host test) tests pin/unpin, byte budget and
-   eviction; both are PSP-cross-compile clean and not wired into GameData/World yet. Not wired into `manifest.json` or
-   runtime yet.
+   test `tools/test/psp_record_store.cpp` exists (PSP cross-compile clean). It keeps the index in its compact on-disk
+   bytes (24-byte entry metadata; no per-id std::string allocations): full-island index estimate is ~511 KB raw index
+   bytes + ~308 KB entries (~0.8 MB), not the 11.2 MB JSON tables, while record payloads stay on card (~2.4 MB objects
+   + 1.4 MB actors). A bounded LRU cache prototype (`source/platform/record_cache.{hpp,cpp}` +
+   `psp_record_cache.cpp` host test) tests pin/unpin, byte budget and eviction; both are PSP-cross-compile clean and
+   not wired into GameData/World yet. Not wired into `manifest.json` or runtime yet.
 2. PSP runtime loads only index/metadata at boot; implement bounded record cache + pin set; unit/host tests for
    eviction/pinning and save identity; measure boot heap delta on `out/full` (target: reduce resident game tables from
    ~11 MB toward base ~5.6 MB + index).

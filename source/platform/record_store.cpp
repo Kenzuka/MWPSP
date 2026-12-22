@@ -26,6 +26,11 @@ std::string lowerAscii(const std::string& s)
 			c = static_cast<char>(c - 'A' + 'a');
 	return out;
 }
+
+char lowerChar(unsigned char c)
+{
+	return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : static_cast<char>(c);
+}
 }
 
 void RecordStore::close()
@@ -34,6 +39,7 @@ void RecordStore::close()
 		std::fclose(file_);
 	file_ = nullptr;
 	entries_.clear();
+	index_.clear();
 	payloadOffset_ = 0;
 	fileSize_ = 0;
 }
@@ -86,7 +92,6 @@ bool RecordStore::open(const std::string& path)
 	std::vector<Entry> entries;
 	entries.reserve(count);
 	std::size_t pos = 0;
-	std::string lastLower;
 	for (uint32_t i = 0; i < count; ++i)
 	{
 		if (pos + 4 > index.size())
@@ -102,24 +107,42 @@ bool RecordStore::open(const std::string& path)
 			return false;
 		}
 		Entry e;
-		e.id.assign(reinterpret_cast<const char*>(index.data() + pos), idLen);
+		e.idOffset = static_cast<uint32_t>(pos);
+		e.idLength = idLen;
+		// validate the index is strictly sorted by lowercase id
+		if (i > 0)
+		{
+			const Entry& prev = entries.back();
+			const uint32_t n = prev.idLength < idLen ? prev.idLength : idLen;
+			int cmp = 0;
+			for (uint32_t k = 0; k < n && cmp == 0; ++k)
+			{
+				const char a = lowerChar(index[prev.idOffset + k]);
+				const char b = lowerChar(index[pos + k]);
+				cmp = a < b ? -1 : a > b ? 1 : 0;
+			}
+			if (cmp == 0)
+				cmp = prev.idLength < idLen ? -1 : prev.idLength > idLen ? 1 : 0;
+			if (cmp >= 0)
+			{
+				std::fclose(f);
+				return false;
+			}
+		}
 		pos += idLen;
-		e.lower = lowerAscii(e.id);
 		e.offset = readU32(index.data() + pos);
 		e.length = readU32(index.data() + pos + 4);
 		e.crc = readU32(index.data() + pos + 8);
 		e.rawLength = readU32(index.data() + pos + 12);
 		const uint32_t reserved = readU32(index.data() + pos + 16);
 		pos += 20;
-		if (reserved != 0 || e.rawLength > (16u << 20) || e.lower.empty()
-			|| (i && e.lower <= lastLower) || e.offset < payloadOffset
+		if (reserved != 0 || e.rawLength > (16u << 20) || e.offset < payloadOffset
 			|| static_cast<uint64_t>(e.offset) + e.length > static_cast<uint64_t>(end))
 		{
 			std::fclose(f);
 			return false;
 		}
-		lastLower = e.lower;
-		entries.push_back(std::move(e));
+		entries.push_back(e);
 	}
 	if (pos != index.size())
 	{
@@ -127,10 +150,26 @@ bool RecordStore::open(const std::string& path)
 		return false;
 	}
 	file_ = f;
+	index_ = std::move(index);
 	entries_ = std::move(entries);
 	payloadOffset_ = payloadOffset;
 	fileSize_ = static_cast<uint64_t>(end);
 	return true;
+}
+
+int RecordStore::compareLower(uint32_t index, const std::string& lowerKey) const
+{
+	const Entry& e = entries_[index];
+	const std::size_t n = e.idLength < lowerKey.size() ? e.idLength : lowerKey.size();
+	const unsigned char* id = index_.data() + e.idOffset;
+	for (std::size_t k = 0; k < n; ++k)
+	{
+		const char a = lowerChar(id[k]);
+		const char b = lowerKey[k];
+		if (a != b)
+			return a < b ? -1 : 1;
+	}
+	return e.idLength < lowerKey.size() ? -1 : e.idLength > lowerKey.size() ? 1 : 0;
 }
 
 bool RecordStore::read(const std::string& id, std::string& out) const
@@ -142,12 +181,12 @@ bool RecordStore::read(const std::string& id, std::string& out) const
 	while (lo < hi)
 	{
 		const std::size_t mid = lo + (hi - lo) / 2;
-		if (entries_[mid].lower < key)
+		if (compareLower(static_cast<uint32_t>(mid), key) < 0)
 			lo = mid + 1;
 		else
 			hi = mid;
 	}
-	if (lo >= entries_.size() || entries_[lo].lower != key)
+	if (lo >= entries_.size() || compareLower(static_cast<uint32_t>(lo), key) != 0)
 		return false;
 	const Entry& e = entries_[lo];
 	if (e.offset < payloadOffset_ || static_cast<uint64_t>(e.offset) + e.length > fileSize_ || e.length > (16u << 20))
