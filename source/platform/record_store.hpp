@@ -5,10 +5,9 @@
 #include <string>
 #include <vector>
 
-// Standalone reader for the proposed P0-A random-access record store ("MWRS" v1; tools/convert/recordstore.py).
-// Not wired into GameData/World yet: this is the runtime-side format prototype with bounds/checksum validation.
-// The index stays in its compact on-disk bytes (entry metadata is 24 bytes; no per-id std::string allocations), so a
-// full-island index (9,972 objects + 2,885 actors) costs well under a megabyte rather than the resident 11 MB tables.
+// Reader for the P0-A random-access record store ("MWRS" v1; tools/convert/recordstore.py). The runtime keeps only the
+// concatenated ids plus 24-byte metadata entries (no per-id std::string allocations), so a full-island index
+// (9,972 objects + 2,885 actors) costs well under a megabyte rather than the resident 11 MB tables.
 // One instance is not thread-safe; callers must serialize access (or give each worker its own).
 class RecordStore
 {

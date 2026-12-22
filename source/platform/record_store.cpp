@@ -118,6 +118,10 @@ bool RecordStore::open(const std::string& path)
 	}
 	std::vector<Entry> entries;
 	entries.reserve(count);
+	// Keep only the concatenated ids (24 bytes less per entry than the on-disk index, whose metadata is copied into
+	// Entry): the compact runtime index is what lets a full-island store stay well under a megabyte.
+	std::vector<unsigned char> idBytes;
+	idBytes.reserve(indexBytes / 2);
 	std::size_t pos = 0;
 	for (uint32_t i = 0; i < count; ++i)
 	{
@@ -134,7 +138,7 @@ bool RecordStore::open(const std::string& path)
 			return false;
 		}
 		Entry e;
-		e.idOffset = static_cast<uint32_t>(pos);
+		e.idOffset = static_cast<uint32_t>(idBytes.size());
 		e.idLength = idLen;
 		// validate the index is strictly sorted by lowercase id
 		if (i > 0)
@@ -144,7 +148,7 @@ bool RecordStore::open(const std::string& path)
 			int cmp = 0;
 			for (uint32_t k = 0; k < n && cmp == 0; ++k)
 			{
-				const char a = lowerChar(index[prev.idOffset + k]);
+				const char a = lowerChar(idBytes[prev.idOffset + k]);
 				const char b = lowerChar(index[pos + k]);
 				cmp = a < b ? -1 : a > b ? 1 : 0;
 			}
@@ -156,6 +160,7 @@ bool RecordStore::open(const std::string& path)
 				return false;
 			}
 		}
+		idBytes.insert(idBytes.end(), index.begin() + pos, index.begin() + pos + idLen);
 		pos += idLen;
 		e.offset = readU32(index.data() + pos);
 		e.length = readU32(index.data() + pos + 4);
@@ -177,7 +182,7 @@ bool RecordStore::open(const std::string& path)
 		return false;
 	}
 	file_ = f;
-	index_ = std::move(index);
+	index_ = std::move(idBytes);
 	entries_ = std::move(entries);
 	payloadOffset_ = payloadOffset;
 	fileSize_ = static_cast<uint64_t>(end);

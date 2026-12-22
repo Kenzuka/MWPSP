@@ -43,7 +43,8 @@ default level.
   slot maps to vectors reduced it further to 6508 KB; streaming first-person items from `records_fp_items.mwrs`
   (3,063 items, 303 KB on card) reduced it to 6287 KB and raised ship linear free to 5408 KB; deferring third-person
   body maps to optional `game_thirdperson.json` reduced retained tables to 6122 KB; storing voice paths in one sorted
-  buffer reduced them to 5896 KB. Dialogue/perception/
+  buffer reduced them to 5896 KB; compacting the C++ record-store index (ids plus 24-byte entries, dropping the
+  unused on-disk metadata copy) reduced retained tables to 5584 KB. Dialogue/perception/
   opening, out/world combat voice and quick-key-equip viewmodel paths still pass. On `out/full` interior start `imperial_prison_ship`: `world: entered Imperial
   Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; the ship door
   (`chargen_shipdoor`) then enters `ext_m2_m9` on `out/full` with `textures 2750 KB (0 missing, 0 deferred)` and
