@@ -213,6 +213,12 @@ SCENARIOS = {
         None,
         [r"force-weather ashstorm -> 6", r"weather: precipitation Ashstorm", r"frames/s \d+;"],
     ),
+    "weather-thunder": (
+        [("weather", "Thunderstorm")],
+        None,
+        [r"force-weather thunderstorm -> 5", r"sky: texture tx_sky_thunder\.ptx loaded",
+         r"weather: precipitation Thunderstorm", r"frames/s \d+;"],
+    ),
     "walkto": (
         [],
         "600\ngoto -11800 -20207\n4000\n30000\n",
@@ -449,6 +455,7 @@ LOCATION_SCENARIOS = {
     "weather-ash": "exterior cell (e.g. ext_m2_m3)",
     "sky-midnight": "exterior cell (e.g. ext_m2_m3)",
     "sky-cloudy": "exterior cell (e.g. ext_m2_m3)",
+    "weather-thunder": "exterior cell (e.g. ext_m2_m3)",
 }
 
 
