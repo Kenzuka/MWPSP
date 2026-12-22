@@ -364,6 +364,13 @@ SCENARIOS = {
          r"You are now a member of the Mages Guild", r"faction: joined mages guild",
          r"frames/s \d+;"],
     ),
+    "morag-join-vivec": (
+        [],
+        "700\ntalk eno hlaalu\n1000\ntopic join the Morag Tong\n1000\n80 cross\n1200\n30000\n",
+        [r"autoinput: talk to eno hlaalu", r"dialogue: \[join the Morag Tong\] The Morag Tong has been watching you",
+         r"notify: Honorable Writ of Execution has been added to your inventory\.",
+         r"faction: joined morag tong", r"frames/s \d+;"],
+    ),
     "join-fighters": (
         [],
         "600\ntalk eydis fire-eye\n1000\ntopic join the Fighters Guild\n1000\n80 cross\n1000\n30000\n",
@@ -599,6 +606,7 @@ LOCATION_SCENARIOS = {
     "spell-shop": "balmora__guild_of_mages",
     "silt-strider": "ext_m2_m9",
     "training": "balmora__caius_cosades__house",
+    "morag-join-vivec": "vivec__arena_hidden_area (requires out/full package)",
     "join-fighters": "balmora__guild_of_fighters",
     "fighters-quest": "balmora__guild_of_fighters",
     "join-hlaalu": "balmora__hlaalu_council_manor",
