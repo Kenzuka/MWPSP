@@ -235,6 +235,13 @@ SCENARIOS = {
          r"You are now .* Associate in the Fighters Guild", r"faction: fighters guild rank 0",
          r"frames/s \d+;"],
     ),
+    "join-hlaalu": (
+        [],
+        "600\ntalk nileno dorvayn\n1000\ntopic join House Hlaalu\n1000\n80 cross\n1000\n30000\n",
+        [r"autoinput: talk to nileno dorvayn", r"dialogue: \[join House Hlaalu\]",
+         r"You are now a member of House Hlaalu", r"faction: joined hlaalu",
+         r"frames/s \d+;"],
+    ),
     "mages-quest": (
         [],
         "600\ntalk ranis athrys\n1000\ntopic join the Mages Guild\n1000\n80 cross\n1000\n80 circle\n800\n"
@@ -333,6 +340,7 @@ LOCATION_SCENARIOS = {
     "silt-strider": "ext_m2_m9",
     "training": "balmora__caius_cosades__house",
     "join-fighters": "balmora__guild_of_fighters",
+    "join-hlaalu": "balmora__hlaalu_council_manor",
 }
 
 
