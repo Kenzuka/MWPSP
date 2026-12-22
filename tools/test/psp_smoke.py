@@ -168,6 +168,12 @@ SCENARIOS = {
         None,
         [r"force-screen enchant", r"frames/s \d+;"],
     ),
+    "door-travel": (
+        [("door", "chargen door exit")],
+        None,
+        [r"force-door: activating chargen door exit",
+         r"world: entered Seyda Neen", r"frames/s \d+;"],
+    ),
     "barter": (
         [],
         "600\ntalk arrille\n800\n80 down\n200\n80 cross\n1200\n80 cross\n600\n80 triangle\n1200\n30000\n",

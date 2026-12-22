@@ -260,7 +260,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs thirty-six hook/screen scenarios through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs thirty-seven default hook/screen scenarios through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
@@ -272,8 +272,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   transformation + witnessed/reported state), `combat-swing` (held Cross attack -> `combat: swing hits nothing`),
   `message-long`, `hudfx`, and the character-creation/service screens `race`, `birth`, `classlist`, `method`, `quiz`,
   `review`, `spellmake`, `enchant` and the location-specific `barter` (Arrille tradehouse offer -> `barter: deal`),
-  `weather-rain` (exterior rain precipitation) and `sky-noon` (exterior Clear noon sky texture) were added; all
-  passed through `psp_smoke.py`. Auto-input gained a `topic <name>`
+  `weather-rain` (exterior rain precipitation), `sky-noon` (exterior Clear noon sky texture) and `door-travel`
+  (Census office exit door -> Seyda Neen cell entry) were added; all passed through `psp_smoke.py`. Auto-input gained
+  a `topic <name>`
   step and multi-word ids for `talk`/`topic`/`goto npc`/`face npc`
   (`persuasion` confirms `face npc chargen door guard`). Usage documented in BUILD.md; CI checks `--help`.
 - Focused-row bevels: `pspFocusRect` replaces flat `77,59,34` selection fills across service screens, lists,
