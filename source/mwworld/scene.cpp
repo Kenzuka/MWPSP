@@ -771,12 +771,19 @@ static void startStreamJob(World& w, int index)
 	// Real PSP packages live on ms0: and use the bounded one-job worker below.
 	if (strncmp(w.dataDir, "ms0:", 4) != 0)
 	{
+		const long long started = osGetTime();
 		if (!w.ensureRefs(index))
 			return;
 		LoadedCell* cell = new LoadedCell();
 		cell->index = index;
 		if (readLevelCell(w.dataDir, w.cells[index].file, w.textures, cell, w.player.feet))
+		{
 			integrateLevelCell(w, index, cell);
+			logf("world: streamed %s in %llu ms (synchronous), textures %lu KB, linear free %u KB, heap used %d KB",
+				w.cells[index].file.c_str(), (unsigned long long)(osGetTime() - started),
+				(unsigned long)(w.textures.bytes / 1024), (unsigned)(linearSpaceFree() / 1024),
+				mallinfo().uordblks / 1024);
+		}
 		else
 			delete cell;
 		return;

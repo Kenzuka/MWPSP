@@ -269,6 +269,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   concurrency, and `finishStreamJob` joins/deletes the single job on the main thread. `host0:` PPSSPP regression
   builds keep the synchronous path (PPSSPP cannot set worker `host0:` cwd). PPSSPP with package at
   `ms0:/PSP/GAME/MWPSP/data`: `world: streamed ext_m2_m9 in 2593 ms (in the background)`, frames rendered, no crash;
+  same-cell sync comparison (`host0:`, `ext_m2_m10` -> `ext_m2_m9`): `world: streamed ext_m2_m9 in 2591 ms
+  (synchronous), textures 3278 KB, linear free 1840 KB, heap used 16150 KB` vs async `2592 ms (in the background),
+  textures 3278 KB, linear free 1504 KB, heap used 16480 KB` (emulator-only wall times);
   door travel to Seyda Neen with the same ms0 package measured `loading: travel finished in 1935.9 ms (cell Seyda
   Neen)`, 60 fps after load; its neighbour did not stream there because the post-travel heap had only 3184 KB linear
   free (< streamMinFree), which is reported explicitly. Multi-door A→B→A→B route (Office → Seyda Neen → Fine-Mouth's
