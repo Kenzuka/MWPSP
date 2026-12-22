@@ -40,12 +40,14 @@ companion share), save/load and title/game menus are wired and exercised in PPSS
 
 ## M5 — Vanilla gameplay and full quests
 **PARTIAL.** Shared mechanics/scripts link and opening/main-quest start works. Full-island conversion completes
-locally (`out/full`: all 2,538 ESM cells + generated terrain tiles, 1.5 GiB, audit clean) but PSP cannot load its
-exteriors; full-package streaming and two-cell exteriors now run at 60 fps PPSSPP, while bounded cache policy and headroom (P0-A/P2-G) remain open. Dynamic sky/clouds, weather
-precipitation, carried/actor/door/viewmodel lights, enchantment caustics and werewolf view/claw are implemented and
-PPSSPP-verified (P0-C closed with PSP fixed-function per-vertex falloff compromise). Still required: PSP streaming
-for full-world content and representative quest/main-quest/faction playthrough validation with a scenario adapter
-over inherited `tools/test/cases/` semantics.
+locally (`out/full`: all 2,538 ESM cells + generated terrain tiles, 1.5 GiB, audit clean) and ADR 0001 streaming now
+loads full-package interiors/exteriors and multi-cell neighbours with `0 missing, 0 deferred` at 60 fps in PPSSPP
+(Seyda Neen, Balmora, Sadrith Mora, Vivec, Ald-ruhn, Vivec Arena Hidden Area, ship/ship-door, full-package save/load
+and Morag Tong join covered). Bounded per-cell cache policy and the provisional 4 MiB reserve remain open (P0-A/P2-G).
+Dynamic sky/clouds, weather precipitation, carried/actor/door/viewmodel lights, enchantment caustics and werewolf
+view/claw are implemented and PPSSPP-verified (P0-C closed with PSP fixed-function per-vertex falloff compromise).
+Still required: representative full main-quest/faction/escort playthrough validation with a scenario adapter over
+inherited `tools/test/cases/` semantics.
 
 ## M6 — Performance and release candidate
 **PARTIAL / hardware blocked.** Default package runs 56–60 fps standing/walking in PPSSPP, release EBOOTs reproducible,
@@ -55,8 +57,8 @@ suspend/resume, 30-minute soak and document supported/unsupported scope. Physica
 device is available; never treat PPSSPP numbers as hardware results.
 
 ## Immediate sequence
-1. Design/implement bounded ESM+cell object/actor streaming and texture budgeting so the full-island package can load
-   and travel through exteriors/quests on PSP without OOM (P0-A), bounded record cache policy, and the headroom reserve target (P2-G).
+1. Finish bounded per-cell record cache eviction/pinning and the headroom reserve target (P2-G), keeping full-package
+   two-cell/streaming guarantees; physical L4/L5 remains the authority for an enforceable memory budget.
 2. Extend PPSSPP behavioral/quest validation toward the inherited case semantics (escort/pathfinding, full quest/
    faction chains, remaining service flows) and add reproducible emulator smoke coverage in CI (P3).
 3. Return to hardware L4/L5 timing, memory/VRAM and soak when a physical PSP is available; keep PPSSPP numbers
