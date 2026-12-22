@@ -93,13 +93,19 @@ over-budget/eviction log (PPSSPP `ext_m2_m10` → `ext_m2_m9`, 57–60 fps). Rem
 object/placement streaming belongs to P0-A.
 - **Acceptance:** no silent object drop; budget/eviction policy explicit and tested.
 
-### P2-C Far texture deferral and terrain texture-layer edges — PARTIAL
+### P2-C Far texture deferral and terrain texture-layer edges — DONE (PPSSPP)
 Nearest-first cell texture budgeting skips far textures when a cell exceeds the 6144 KB residency cap and logs
 `cell: ... near texture deferred: name (N units)` / `N deferred textures are within 400 units`; default cells load
 0 deferred / 0 missing. Converter terrain chunks now use one global texture order/base texture for the whole terrain
 (`Terrain.texture_order`) instead of per-chunk base choices, so adjacent chunks composite identical weights on their
-shared edge; synthetic seam test `tools/test/psp_terrain_seam.py` passes and is in CI. Representative exterior-cell
-visual audit of converted seams remains.
+shared edge; synthetic seam test `tools/test/psp_terrain_seam.py` passes and is in CI. The default package was
+reconverted with the seam fix (`MW3DS_PROFILE=psp MW3DS_OUT=out/world python3 tools/convert/level.py --max-tex 128
+--jobs 8`) and audited in PPSSPP at noon Clear on three representative exterior cells (showing terrain across chunk
+boundaries): Ashlands `ext_1_m1` (`/tmp/ext-1-m1-a.png`, turned view `/tmp/ext-1-m1-e1.png`), Ascadian Isles
+`ext_m3_m5` (`/tmp/ext-m3-m5-s.png`) and West Gash `ext_m2_m3` (`/tmp/ext-m2-m3-n.png`). No chunk-edge texture
+weight/tiling seams were visible; `cell: ext_m2_m3.cel: ... (0 missing, 0 deferred)` and 60 fps were logged, and
+`python3 tools/test/psp_render_audit.py --data out/world --screenshot ...` reported `NO ISSUES FOUND` for those
+captures. `tex.pak` remained byte-identical (`31e40553...`).
 - **Acceptance:** visual audit on representative exterior cells; deferrals logged and bounded.
 
 ### P2-D Compressed cell inflate failure — DONE (PPSSPP)

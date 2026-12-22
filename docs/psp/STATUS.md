@@ -1,6 +1,6 @@
 # PSP port status
 
-Current snapshot: 2026-12-21. `main` is pushed to `origin` (`Kenzuka/MWPSP`). Baseline upstream MW3DS commit
+Current snapshot: 2026-12-22. `main` is pushed to `origin` (`Kenzuka/MWPSP`). Baseline upstream MW3DS commit
 `73354ee2882c9d628471d826a953aec022e958d1` is tagged `mw3ds-baseline-73354ee`; inherited 3DS source is preserved.
 Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.md). Open work is in
 [BACKLOG.md](BACKLOG.md).
@@ -82,6 +82,12 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   drawn as bounded untextured additive billboards (`projectile: additive glow fallback (0xFF4080FF)`, 57–60 fps in PPSSPP
   forced run); projectile particles
   sprite fallback and fp piece track animation remain open.
+- Exterior terrain seams (P2-C, `bb4506e`): default `out/world` reconverted with the shared terrain texture order and
+  audited in PPSSPP at noon Clear on three representative exterior cells (Ashlands `ext_1_m1`, Ascadian Isles
+  `ext_m3_m5`, West Gash `ext_m2_m3`). Terrain across chunk boundaries showed no visible weight/tiling seam
+  (`/tmp/ext-1-m1-a.png`, `/tmp/ext-1-m1-e1.png`, `/tmp/ext-m3-m5-s.png`, `/tmp/ext-m2-m3-n.png`); `ext_m2_m3` logged
+  0 missing/0 deferred and 60 fps; `psp_render_audit.py --data out/world --screenshot ...`: `NO ISSUES FOUND`.
+  `tex.pak` is unchanged (`31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`).
 - GUI fonts: dialogue history text and journal entry/element text now use the converted original Century Gothic face
   (`ui/font_gothic.ptx`) via `pspGothicTextScaled`, with Magic Cards fallback when absent; reading screens already used
   it. PPSSPP `force-screen dialog` logged `book: font gothic 256x256`, rendered at 57 fps, no OOM; `journal` empty
