@@ -9,14 +9,14 @@ cover the same semantics without weakening assertions.
 
 - `tools/test/psp_runner.py`: private-root PPSSPP launcher with hook files, AUTOINPUT scripts, regex log expectations,
   log capture and process-group cleanup. Host-tested by `psp_runner_test.py`.
-- `tools/test/psp_smoke.py`: 62 default scenarios for the Census-office verification EBOOT plus 29 location-specific
-  scenarios (91 total), covering:
+- `tools/test/psp_smoke.py`: 63 default scenarios for the Census-office verification EBOOT plus 29 location-specific
+  scenarios (92 total), covering:
   - screens/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls + key rebinding, rebound use and reset),
     map, map-zoom, detect, detect-hud, dialogue, dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest,
     rest-wait / rest-wait-hours (one/two-hour wait advances world time), rest-cancel (Circle returns to play), arrest, death, end, message-long, message-short, hudfx, quick-keys,
     quick-key-assign, quick-key-empty, quick-key-use (equip via quick key), menu-pause, menu-save / menu-load (pause-menu save confirm and Load round-trip);
   - character creation: race, birth, classcreate, classlist, method, quiz, review;
-  - services: persuasion (Admire roll), persuasion-intimidate (Intimidate roll), persuasion-bribe (Bribe roll), spellmake, enchant, options tabs (+ key-binding change), location-specific
+  - services: persuasion (Admire roll), persuasion-intimidate (Intimidate roll), persuasion-bribe (Bribe roll), persuasion-taunt (Taunt roll), spellmake, enchant, options tabs (+ key-binding change), location-specific
     barter (Arrille deal) and barter-sell, spell-shop (Masalinie Merian spell purchase), spell-cast (buy a spell, select it on the Magic screen, cast it via Circle), training (Caius training),
     silt-strider (Darvame Hleran travel), repair (Meldor), enchanting (Galbedir), spellmaking (Estirdalin);
   - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, combat-hit (swing at guard, crime report), werewolf, nighteye, light, opening-duties,
