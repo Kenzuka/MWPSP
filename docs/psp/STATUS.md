@@ -272,9 +272,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   transformation + witnessed/reported state), `combat-swing` (held Cross attack -> `combat: swing hits nothing`),
   `message-long`, `hudfx`, and the character-creation/service screens `race`, `birth`, `classlist`, `method`, `quiz`,
   `review`, `spellmake`, `enchant` and the location-specific `barter` (Arrille tradehouse offer -> `barter: deal`),
-  `weather-rain` (exterior rain precipitation), `sky-noon` (exterior Clear noon sky texture) and `door-travel`
-  (Census office exit door -> Seyda Neen cell entry) were added; all passed through `psp_smoke.py`. Auto-input gained
-  a `topic <name>`
+  `weather-rain` (exterior rain precipitation), `sky-noon` (exterior Clear noon sky texture), `door-travel`
+  (Census office exit door -> Seyda Neen cell entry) and `caius-orders` (Caius Cosades Orders topic response) were
+  added; all passed through `psp_smoke.py`. Auto-input gained a `topic <name>`
   step and multi-word ids for `talk`/`topic`/`goto npc`/`face npc`
   (`persuasion` confirms `face npc chargen door guard`). Usage documented in BUILD.md; CI checks `--help`.
 - Focused-row bevels: `pspFocusRect` replaces flat `77,59,34` selection fills across service screens, lists,

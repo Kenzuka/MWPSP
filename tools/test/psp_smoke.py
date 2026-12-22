@@ -192,6 +192,13 @@ SCENARIOS = {
         [r"force-hour 12\.00", r"force-weather clear -> 0",
          r"sky: texture tx_sky_clear\.ptx loaded", r"frames/s \d+;"],
     ),
+    "caius-orders": (
+        [],
+        "600\ntalk caius cosades\n1000\ntopic orders\n1000\n30000\n",
+        [r"autoinput: talk to caius cosades", r"dialogue: \[Orders\]",
+         r"autoinput: topic orders -> response \(history \d+, journal \d+, gold \d+\)",
+         r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",
@@ -251,6 +258,7 @@ LOCATION_SCENARIOS = {
     "barter": "seyda_neen__arrille_s_tradehouse",
     "weather-rain": "exterior cell (e.g. ext_m2_m3)",
     "sky-noon": "exterior cell (e.g. ext_m2_m3)",
+    "caius-orders": "balmora__caius_cosades__house",
 }
 
 
