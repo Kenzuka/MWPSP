@@ -310,6 +310,11 @@ SCENARIOS = {
         [r"autoinput: talk to arrille", r"barter: deal of 1 lines, the player gets 1 \(balance 1\)",
          r"frames/s \d+;"],
     ),
+    "full-balmora": (
+        [],
+        None,
+        [r"world: outside in Balmora", r"cell: ext_m2_m2\.cel: .*\(0 missing, 0 deferred\)", r"frames/s \d+;"],
+    ),
     "weather-rain": (
         [("weather", "Rain")],
         None,
@@ -606,6 +611,7 @@ LOCATION_SCENARIOS = {
     "spell-shop": "balmora__guild_of_mages",
     "silt-strider": "ext_m2_m9",
     "training": "balmora__caius_cosades__house",
+    "full-balmora": "ext_m2_m2 (requires out/full package)",
     "morag-join-vivec": "vivec__arena_hidden_area (requires out/full package)",
     "join-fighters": "balmora__guild_of_fighters",
     "fighters-quest": "balmora__guild_of_fighters",
