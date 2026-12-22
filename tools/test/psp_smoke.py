@@ -125,6 +125,12 @@ SCENARIOS = {
         "600\n1000 cross\n500\n1000 cross\n500\n30000\n",
         [r"combat: swing hits nothing", r"frames/s \d+;"],
     ),
+    "combat-hit": (
+        [],
+        "600\ngoto npc chargen door guard\n1000\nface npc chargen door guard\n200\n80 circle\n400\n1000 cross\n500\n1000 cross\n1500\n30000\n",
+        [r"autoinput: facing 74 191", r"combat: swing at chargen door guard, chance \d+%, (hit|miss)",
+         r"notify: Crime reported\. Your bounty is 40 gold\.", r"frames/s \d+;"],
+    ),
     "message-long": (
         [("message", "")],
         None,
