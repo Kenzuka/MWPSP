@@ -260,8 +260,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 43 default hook/screen scenarios plus 16 location-specific ones
-  (59 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 43 default hook/screen scenarios plus 17 location-specific ones
+  (60 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
@@ -278,7 +278,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `join-mages` (Ranis Athrys -> Mages Guild join choice -> `faction: joined mages guild`), `join-fighters`
   (Eydis Fire-Eye -> `faction: fighters guild rank 0`), `join-hlaalu` (Nileno Dorvayn ->
   `faction: joined hlaalu`), `join-temple` (Feldrelo Sadri -> `faction: temple rank 0`), `join-thieves` (Habasi -> `faction: joined
-  thieves guild`), `morag-join` (Ethasi Rilvayn redirect dialogue), `walkto` (L-trigger autoinput `goto` walk -> arrival), `repair-service` (Meldor repair screen), `mages-quest` (join
+  thieves guild`), `morag-join` (Ethasi Rilvayn redirect dialogue), `walkto` (L-trigger autoinput `goto` walk -> arrival), `repair-service` (Meldor repair screen), `enchant-service` (Galbedir enchanting screen), `mages-quest` (join
   then Ajira `duties` response), `save-load` (real save write + `save: loaded` reload) and `spell-shop` (Masalinie
   Merian spell purchase -> `spells: bought ... for ...`), `silt-strider` (Darvame Hleran travel to Balmora) and
   `training` (Caius Cosades training -> `training: skill ... for ... gold`) were added; all passed through

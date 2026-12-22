@@ -294,6 +294,11 @@ SCENARIOS = {
         "600\ntalk meldor\n800\n80 down\n150\n80 down\n150\n80 cross\n1000\n30000\n",
         [r"autoinput: talk to meldor", r"profile state: .* screen 25 ", r"frames/s \d+;"],
     ),
+    "enchant-service": (
+        [],
+        "600\ntalk galbedir\n800\n80 down\n150\n80 down\n150\n80 cross\n1000\n30000\n",
+        [r"autoinput: talk to galbedir", r"profile state: .* screen 31 ", r"frames/s \d+;"],
+    ),
     "silt-strider": (
         [],
         "600\ntalk darvame hleran\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1500\n30000\n",
@@ -378,6 +383,7 @@ LOCATION_SCENARIOS = {
     "morag-join": "balmora__morag_tong_guild",
     "walkto": "ext_m2_m3",
     "repair-service": "balmora__meldor__armorer",
+    "enchant-service": "balmora__guild_of_mages",
 }
 
 
