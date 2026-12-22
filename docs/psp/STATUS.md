@@ -201,7 +201,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `inventory: equipped strip 4 items`, 59 fps (`/tmp/ui-inventory-equip-strip.png`).
 - Lazy caustic frames: `pspRendererLoadCausticFrames` is no longer called unconditionally before cell load; the first
   shimmer request sets `s_causticWanted` and the next update loads the ~66 KB frames safely, falling back to the flat
-  pulse for that first frame. PPSSPP forced Inventory: no `enchantment shimmer frames` log (not loaded without a glow).
+  pulse for that first frame. PPSSPP forced Inventory: no `enchantment shimmer frames` log (not loaded without a
+  glow); PPSSPP start in `Balmora, The Razor Hole` (enchanted `steel claymore of hewing`): `renderer: 32 enchantment
+  shimmer frames` loaded lazily on the update after first shimmer request.
 - World-map texture reclamation: closing the map screen releases `map.ptx` (257 KB) and any loaded detail tiles
   (513 KB each), resetting the lazy loader for the next open; the previous shutdown block now shares the helper.
   PPSSPP runner forced Map then Circle: `map: released world map textures after closing the map`, 59 fps, PASS.
