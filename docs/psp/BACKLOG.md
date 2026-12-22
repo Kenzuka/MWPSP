@@ -18,6 +18,16 @@ default level.
 - **Work:** add bounded ESM/cell object+actor streaming and shared-world persistence so all cells/objects can load on
   demand; extend converter/cell scope to the full island; validate every cell and main-quest chain. Preserve save state
   and object identity. No asset data in git.
+- **Progress (2026-12-22):** full-island package conversion now completes locally (not committed): `MW3DS_PROFILE=psp
+  MW3DS_OUT=out/full python3 tools/convert/level.py --world --max-tex 128 --jobs 8` produced 3,290 cell files:
+  all **2,538** ESM `CELL` records (1,134 interiors + 1,404 exteriors, 0 missing) plus 752 generated exterior grid
+  tiles for seamless ocean/horizon; 3,524 textures (`tex.pak` 40,853,648 B), 1.5 GiB on disk, 956 s. Raw Morrowind.esm
+  counts checked: 2,538 `CELL`, 11,927 object records (2,675 `NPC_` + 260 `CREA`), 2,358 `DIAL` records (1,698 topics,
+  632 journal, 28 greeting/persuasion/service) and 23,693 `INFO`; the package exports 1,721 runtime dialogue topics /
+  20,883 speaker-filtered responses and 620 journal quests (5 placeholder/`Alarm` topics and 12 journal quests with no
+  script or dialogue reference are unreachable and omitted). `psp_render_audit.py --data out/full` reports
+  `NO ISSUES FOUND`. Remaining blocker is unchanged: the full package is far over the PSP heap and needs ESM/cell
+  object+actor streaming before it can load/travel on PSP; quest-chain playthrough coverage is still open.
 - **Acceptance:** full-game package loads/travels without OOM; all main quest chapters and representative side quests
   are traversable; object/NPC/dialogue/journal counts reconcile against ESM; audit clean on every cell.
 

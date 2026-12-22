@@ -29,6 +29,20 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Package size ~616 MiB (cells 70 MiB, `tex/` 36 MiB, `tex.pak` 29 MiB, `snd/` 341 MiB, `music/` 102 MiB).
 - `python3 tools/test/psp_render_audit.py --data out/world`: **RENDER AUDIT: NO ISSUES FOUND**.
 
+### Full-island conversion package (local only, not loadable on PSP yet)
+
+- `out/full` (converted local-only, not staged, no game data in git): `--world --max-tex 128 --jobs 8` completed in
+  956 s, 1.5 GiB on disk. Contains 3,290 cell files: every one of the **2,538** ESM `CELL` records (1,134 interiors +
+  1,404 exteriors, 0 missing) plus 752 generated exterior grid tiles for seamless ocean/horizon; 3,524 textures;
+  `tex.pak` 40,853,648 B.
+- Raw ESM counts verified from `Morrowind.esm`: 2,538 `CELL`, 11,927 object records (2,675 `NPC_` + 260 `CREA`),
+  2,358 `DIAL` (1,698 topic, 632 journal, 28 greeting/persuasion/service) and 23,693 `INFO`. Package exports 1,721
+  runtime dialogue topics / 20,883 speaker-filtered responses and 620 journal quests; unreachable data omitted (5
+  placeholder/`Alarm` topics; 12 journal quests with no script or dialogue reference).
+- `python3 tools/test/psp_render_audit.py --data out/full`: `NO ISSUES FOUND`.
+- Not runnable on PSP: full package exceeds the heap; bounded ESM/cell object+actor streaming (P0-A) is still the
+  blocker.
+
 ### PPSSPP L3 checks on the current code
 
 - Seyda Neen exterior: `ext_m2_m9` 233/233 textures and `ext_m2_m10` 97/97, 0 missing/0 deferred.
