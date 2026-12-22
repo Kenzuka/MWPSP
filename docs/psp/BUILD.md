@@ -129,7 +129,7 @@ configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `
 `map-zoom`, `detect`, `detect-hud`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`, `persuasion-intimidate`, `persuasion-bribe`, `persuasion-taunt`,
 `nighteye`, `light`, `werewolf`, `combat-swing`, `combat-hit`, `message-long`, `message-short`, `hudfx`, `quick-keys`, `quick-key-assign`, `quick-key-empty`, `quick-key-use`, `menu-pause`, `menu-inventory`, `menu-magic`, `menu-rest`, `menu-options`, `menu-map`, `menu-stats`, `menu-save`, `menu-load`, `race`, `birth`, `classlist`, `method`,
 `quiz`, `review`, `classcreate`, `spellmake`, `enchant`, `door-travel`, `barter`, `barter-sell`, `weather-rain`, `weather-ash`, `weather-thunder`, `sky-noon`, `sky-midnight`, `sky-cloudy`, `caius-orders`,
-`join-mages`, `join-fighters`, `fighters-quest`, `join-hlaalu`, `hlaalu-quest`, `hlaalu-advancement`, `join-temple`, `temple-quest`, `join-thieves`, `thieves-quest`, `morag-join`, `morag-join-vivec` (full package), `full-balmora`, `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load` (full package), `walkto`, `repair-service`, `enchant-service`, `spellmake-service`, `mages-quest`, `spell-shop`, `spell-cast`, `silt-strider`, `training`, `magic-tooltip`, `skill-tooltip`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use`, `options-reset`, `book`, `scroll`, `levelup`, `rest`, `rest-wait`, `rest-wait-hours`, `rest-cancel`,
+`join-mages`, `join-fighters`, `fighters-quest`, `join-hlaalu`, `hlaalu-quest`, `hlaalu-advancement`, `join-temple`, `temple-quest`, `join-thieves`, `thieves-quest`, `morag-join`, `morag-join-vivec` (full package), `full-balmora`, `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load`, `stream-trim` (full package), `walkto`, `repair-service`, `enchant-service`, `spellmake-service`, `mages-quest`, `spell-shop`, `spell-cast`, `silt-strider`, `training`, `magic-tooltip`, `skill-tooltip`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use`, `options-reset`, `book`, `scroll`, `levelup`, `rest`, `rest-wait`, `rest-wait-hours`, `rest-cancel`,
 `arrest`, `death`, `end`) against one AUTOINPUT
 verification EBOOT and a local package, using
 `psp_runner.py` under the hood and printing per-scenario PASS/FAIL plus `--keep-log DIR` boot logs. Start the matrix
@@ -169,7 +169,9 @@ Optional AUTOINPUT hooks (never release): `mwpsp-force-screen.txt` (`race`, `sta
 previous cell transition), `mwpsp-force-mapnote.txt`, `mwpsp-force-hudfx.txt`,
 `mwpsp-force-play.txt`, `mwpsp-force-skipchargen.txt`, `mwpsp-force-light.txt` (equips a light item id, default
 `light_com_lantern_01_128`), `mwpsp-force-worlditem.txt` (drops an iron dagger and launches an iron arrow ahead),
-`mwpsp-force-save-load.txt` (writes one real save and reloads it), `mwpsp-force-weather.txt` (`Clear`, `Cloudy`, `Foggy`,
+`mwpsp-force-save-load.txt` (writes one real save and reloads it), `mwpsp-force-trim.txt` (`<objects> <actors>` budgets;
+AUTOINPUT only, runs `World::trimStreamedDefinitions` once the player is outdoors, for bounded streamed record-cache
+verification), `mwpsp-force-weather.txt` (`Clear`, `Cloudy`, `Foggy`,
 `Overcast`, `Rain`, `Thunderstorm`/`thunder`, `Ashstorm`/`ash`, `Blight`, `Snow`, `Blizzard`, or REGN index `0..9`;
 AUTOINPUT only, forces the weather each frame for precipitation/sky captures), `mwpsp-force-hour.txt` (game hour
 `0..24`, AUTOINPUT only; forces day/night for dynamic-sky captures). Audit weather runs with `--expect-weather`
@@ -230,7 +232,7 @@ Copy to `ms0:/PSP/GAME/MWPSP/`:
 
 Current local package is `out/world/` (616 MiB); the Memory Stick (when mounted at
 `/run/media/kenzuka/disk/PSP/GAME/MWPSP/`) carries the full `out/full/` package (24,231 files, ~1.42 GiB payload) and
-the current EBOOTs (`MEMSIZE=1`, release `a42e15…` / profile `286b04…`, installed 2026-12-22; saves/logs preserved).
+the EBOOTs installed on 2026-12-22 (`MEMSIZE=1`, release `a42e15…` / profile `286b04…`; saves/logs preserved); the newer bounded-record-cache EBOOTs (`5a614b…` / `65c08d…`, also `MEMSIZE=1`) are staged for the next mount.
 The same EBOOTs and full `tex.pak` are staged in `/tmp/mwpsp-psp-import/`; the card is unmounted between runs.
 The physical Memory Stick mounts at `/run/media/kenzuka/disk/`. Hardware diagnostics from a run include
 `open-file probe ms0:.../manifest.json: opened N more, next error ...` (actual limit), `title music: playing`, and

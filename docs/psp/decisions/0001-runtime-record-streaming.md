@@ -1,8 +1,9 @@
 # ADR 0001: Runtime object/actor record streaming for the full-island package
 
 - Status: **Approved** (maintainer said "proceed with the best option", 2026-12-22); implementation in progress:
-  slice 1 manifest contract and slice 2 runtime object/actor streaming landed; bounded eviction/pinning and neighbour
-  streaming still open
+  slice 1 manifest contract, slice 2 runtime object/actor streaming and slice 3 bounded object/actor definition
+  caches with live-ref pinning landed; remaining P0-A work is broader full-content/quest verification (P3-B), while
+  neighbour streaming uses the bounded single-job worker
 - Date: 2026-12-22
 - Scope: P0-A (full-world content and bounded streaming), P2-G (reserve headroom), later P3-B coverage
 - Evidence: [research/P0A_STREAMING_PROPOSAL.md](../research/P0A_STREAMING_PROPOSAL.md)
@@ -63,10 +64,15 @@ Savings (~1–2 MB) do not reach the required headroom; not sufficient for P0-A.
   JSON loading unchanged. Reject mismatched version/profile clearly.
 - **Format:** existing `MWRS` v1 (`"MWRS"`, u32 version=1, count, index_offset=20, payload_offset; sorted lowercase
   ids; raw length + CRC32 + zlib payload). No game data committed; package generated locally.
-- **Runtime ownership:** `GameData` owns the store indexes and bounded `RecordCache`; loaded cells pin the object
-  and actor definitions their refs/scripts/dialogue need. Eviction never removes pinned records, player inventory/
-  spells, active dialogue/scripts, or pending saves. Lookup failures are explicit (missing/corrupt) and logged once,
-  never silent null-as-success.
+- **Runtime ownership:** `GameData` owns the store indexes and bounded typed caches of streamed `Object` and
+  `ActorDef` definitions (`GameData::trimStreamedCaches`, `ActorCollection::evictUnpinned`); loaded cells/assets pin
+  the definitions their refs/inventory need and `World::trimStreamedDefinitions` runs on the 5 s eviction tick with
+  budgets 256 objects / 64 actors. Eviction never removes pinned records, player inventory/spells, active
+  dialogue/scripts, boot-marked `fx` visuals or `mw3ds_*` made items; it bumps `g_gameGeneration` to invalidate
+  `InventoryItem::obj` caches, clears `carriedLights`, and reloads on demand. The standalone `RecordCache` LRU
+  prototype (`record_cache.{hpp,cpp}`) remains a host-tested reference; the runtime typed-pointer cache was chosen
+  because callers keep `const Object*`/`const ActorDef&` and retaining JSON alongside parsed records would double
+  memory. Lookup failures are explicit (missing/corrupt) and logged once, never silent null-as-success.
 - **Slices:** (1) manifest/format approval + converter emission; (2) boot indexes + cache/pin host tests + heap
   measurement; (3) cell pinning and ref materialization; (4) verify `out/full` interior start, `ext_m2_m9` →
   `ext_m2_m10`, A→B→A, save/load; (5) full main-quest/faction coverage.

@@ -43,7 +43,7 @@ companion share), save/load and title/game menus are wired and exercised in PPSS
 locally (`out/full`: all 2,538 ESM cells + generated terrain tiles, 1.5 GiB, audit clean) and ADR 0001 streaming now
 loads full-package interiors/exteriors and multi-cell neighbours with `0 missing, 0 deferred` at 60 fps in PPSSPP
 (Seyda Neen, Balmora, Sadrith Mora, Vivec, Ald-ruhn, Vivec Arena Hidden Area, ship/ship-door, full-package save/load
-and Morag Tong join covered). The provisional 4 MiB reserve is met in 64 MB mode (P2-G: 36,416 KB after two cells, 19,824 KB with all 9 neighbours in PPSSPP L3); bounded per-cell record cache policy remains open (P0-A), and physical L4/L5 validation is deferred.
+and Morag Tong join covered). The provisional 4 MiB reserve is met in 64 MB mode (P2-G: 36,416 KB after two cells, 19,824 KB with all 9 neighbours in PPSSPP L3); bounded streamed object/actor definition caches with live-ref pinning landed (P0-A slice 3), and physical L4/L5 validation is deferred.
 Dynamic sky/clouds, weather precipitation, carried/actor/door/viewmodel lights, enchantment caustics and werewolf
 view/claw are implemented and PPSSPP-verified (P0-C closed with PSP fixed-function per-vertex falloff compromise).
 Still required: representative full main-quest/faction/escort playthrough validation with a scenario adapter over

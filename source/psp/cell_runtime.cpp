@@ -8519,6 +8519,30 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			fclose(f);
 		}
 	}
+	static bool forceTrimTried = false;
+	static bool forceTrimArmed = false;
+	static std::size_t forceTrimObjects = 0, forceTrimActors = 0;
+	if (!forceTrimTried)
+	{
+		forceTrimTried = true;
+		if (FILE* f = fopen("host0:/mwpsp-force-trim.txt", "r"))
+		{
+			unsigned long objects = 0, actors = 0;
+			if (fscanf(f, "%lu %lu", &objects, &actors) != 2)
+				objects = actors = 0;
+			fclose(f);
+			forceTrimObjects = objects;
+			forceTrimActors = actors;
+			forceTrimArmed = true;
+		}
+	}
+	if (forceTrimArmed && s_loaded && s_session.w.current >= 0
+		&& !s_session.w.cells[s_session.w.current].interior)
+	{
+		forceTrimArmed = false;
+		logf("psp runtime: force-trim budgets %zu objects, %zu actors", forceTrimObjects, forceTrimActors);
+		s_session.w.trimStreamedDefinitions(forceTrimObjects, forceTrimActors);
+	}
 	static int forceScreen = -1;
 	static bool forceScreenAfterTravel = false;
 	static bool forceDialogue = false;

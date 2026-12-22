@@ -135,6 +135,9 @@ public:
 	{
 		std::unordered_map<int, ActorDef>().swap(loaded_);
 		state_.assign(ids_.size(), 0);
+#if defined(PSP)
+		tick_ = 1;
+#endif
 	}
 	void useStreaming() { streaming_ = true; }
 	bool streaming() const { return streaming_; }
@@ -157,12 +160,19 @@ public:
 	void markFailed(size_t index) { if (index < state_.size()) state_[index] = 2; }
 	void loadAt(size_t index, ActorDef&& a)
 	{
+#if defined(PSP)
+		a.cacheTick = tick_++;
+#endif
 		loaded_.emplace(static_cast<int>(index), std::move(a));
 		if (index >= state_.size())
 			state_.resize(index + 1, 0);
 		state_[index] = 1;
 	}
 	size_t loadedCount() const { return loaded_.size(); }
+#if defined(PSP)
+	// (ADR 0001: evict streamed ActorDefs not pinned by a live Ref, oldest cacheTick first, until <= budget)
+	size_t evictUnpinned(const std::vector<unsigned char>& pinned, size_t budget);
+#endif
 	ActorDef& operator[](size_t index);
 	const ActorDef& operator[](size_t index) const;
 	struct iterator
@@ -192,6 +202,9 @@ private:
 	mutable std::unordered_map<int, ActorDef> loaded_;
 	bool streaming_ = false;
 	GameData* owner_ = nullptr;
+#if defined(PSP)
+	mutable u32 tick_ = 1;
+#endif
 };
 
 struct GameData
@@ -253,6 +266,12 @@ struct GameData
 	const ActorDef* actor(const std::string& id) const;
 	const FpItem* firstPersonItem(const std::string& id) const;
 	void dropStreamedCaches();
+	// ADR 0001 bounded caches: evict streamed object/actor definitions not pinned by live refs/items, oldest first.
+	struct StreamTrim { size_t objects = 0, actors = 0; };
+	StreamTrim trimStreamedCaches(const std::unordered_set<Atom, AtomKeyHash, AtomKeyEq>& pinnedObjects,
+		const std::vector<unsigned char>& pinnedActors, size_t objectBudget, size_t actorBudget);
+	size_t streamedObjectCount() const { return objects.size(); }
+	size_t streamedActorCount() const { return actors.loadedCount(); }
 #endif
 	std::unordered_map<std::string, Script> scripts;       // lowercase name
 	std::vector<Topic> topics;

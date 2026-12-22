@@ -517,6 +517,8 @@ static GameData::LeveledList parseLeveledRecord(const cJSON* lv)
 }
 
 #if defined(PSP)
+static u32 s_streamObjectTick = 1;
+
 static void applyAutoCalc(const GameData& g, ActorDef& a)
 {
 	if (!a.autocalc || a.creature)
@@ -587,6 +589,12 @@ static const Object* findStreamedObject(const GameData& g, const std::string& lo
 	cJSON_Delete(rec);
 	if (!object.ench.empty())
 		loadStreamedEnchantment(g, object.ench.str());
+	// (the per-frame world-visual/spray sweeps mark these; keep the mark when a definition is read back after eviction)
+	if (g.firstPerson.worldFx.count(lowerId))
+		object.fx |= 1;
+	if (g.firstPerson.cpfx.count(lowerId))
+		object.fx |= 2;
+	object.cacheTick = s_streamObjectTick++;
 	auto inserted = g.objects.emplace(atom, std::move(object));
 	return &inserted.first->second;
 }
@@ -608,6 +616,72 @@ void GameData::dropStreamedCaches()
 	carriedLights.clear();
 	topicsRelease();
 	scriptsReleaseLoaded();
+}
+
+size_t ActorCollection::evictUnpinned(const std::vector<unsigned char>& pinned, size_t budget)
+{
+	size_t evicted = 0;
+	while (loaded_.size() > budget)
+	{
+		auto victim = loaded_.end();
+		for (auto it = loaded_.begin(); it != loaded_.end(); ++it)
+		{
+			const int index = it->first;
+			if (index >= 0 && static_cast<size_t>(index) < pinned.size() && pinned[index])
+				continue;
+			if (victim == loaded_.end() || it->second.cacheTick < victim->second.cacheTick)
+				victim = it;
+		}
+		if (victim == loaded_.end())
+			break;
+		const int index = victim->first;
+		loaded_.erase(victim);
+		if (index >= 0 && static_cast<size_t>(index) < state_.size())
+			state_[index] = 0;                // placeholder again: ensureActor reads it back on demand
+		++evicted;
+	}
+	return evicted;
+}
+
+GameData::StreamTrim GameData::trimStreamedCaches(
+	const std::unordered_set<Atom, AtomKeyHash, AtomKeyEq>& pinnedObjects,
+	const std::vector<unsigned char>& pinnedActors, size_t objectBudget, size_t actorBudget)
+{
+	StreamTrim out;
+	std::lock_guard<std::mutex> lock(recordLock());
+	if (objectStreaming)
+	{
+		while (objects.size() > objectBudget)
+		{
+			auto victim = objects.end();
+			for (auto it = objects.begin(); it != objects.end(); ++it)
+			{
+				if (pinnedObjects.count(it->first))
+					continue;
+				if (it->second.fx != 0)
+					continue;                 // boot-marked world visual / spray, swept every frame
+				if (strncmp(it->first.c_str(), "mw3ds_", 6) == 0)
+					continue;                 // made by the player/save, no record-store source
+				if (!objectStore.contains(it->first.c_str()))
+					continue;
+				if (victim == objects.end() || it->second.cacheTick < victim->second.cacheTick)
+					victim = it;
+			}
+			if (victim == objects.end())
+				break;
+			objects.erase(victim);
+			++out.objects;
+		}
+	}
+	if (out.objects)
+	{
+		// Invalidate cached Object* on InventoryItems and carriedLight's pointer keyed map; live refs' objects are pinned.
+		g_gameGeneration++;
+		carriedLights.clear();
+	}
+	if (actorStreaming)
+		out.actors = actors.evictUnpinned(pinnedActors, actorBudget);
+	return out;
 }
 
 const ActorDef* GameData::actor(const std::string& id) const

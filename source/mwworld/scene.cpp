@@ -223,6 +223,42 @@ int World::evictCells(int budget, const std::function<bool(int)>& inUse, bool no
 	return evicted;
 }
 
+#if defined(PSP)
+void World::trimStreamedDefinitions(std::size_t objectBudget, std::size_t actorBudget)
+{
+	if ((!game.objectStreaming && !game.actorStreaming) || streamJob)
+		return;
+	if (game.streamedObjectCount() <= objectBudget && game.streamedActorCount() <= actorBudget)
+		return;
+	std::unordered_set<Atom, AtomKeyHash, AtomKeyEq> pinnedObjects;
+	pinnedObjects.reserve(256);
+	for (const Ref& r : refs)
+		if (!r.idLower.empty())
+			pinnedObjects.insert(r.idLower);
+	for (const InventoryItem& it : inventory)
+	{
+		const std::string key = lower(it.id);
+		Atom a;
+		if (Atom::lookup(key, a))
+			pinnedObjects.insert(a);
+	}
+	std::vector<unsigned char> pinnedActors(game.actors.size(), 0);
+	for (const Ref& r : refs)
+		if (r.actor >= 0 && static_cast<size_t>(r.actor) < pinnedActors.size())
+			pinnedActors[r.actor] = 1;
+	GameData::StreamTrim evicted = game.trimStreamedCaches(pinnedObjects, pinnedActors, objectBudget, actorBudget);
+	if (evicted.objects || evicted.actors)
+	{
+		size_t pinnedCount = 0;
+		for (unsigned char p : pinnedActors)
+			pinnedCount += p != 0;
+		logf("stream: evicted %zu objects, %zu actors (cache %zu objects, %zu actors; pins %zu objects, %zu actors)",
+			evicted.objects, evicted.actors, game.streamedObjectCount(), game.streamedActorCount(),
+			pinnedObjects.size(), pinnedCount);
+	}
+}
+#endif
+
 // Why evictCells would keep a cell's objects now, in a few words ("" when it wouldn't): the log's answer to "what is
 // filling the heap" on a console, where a test's checks can't look
 std::string World::holdReason(int c, const std::function<bool(int)>& inUse) const

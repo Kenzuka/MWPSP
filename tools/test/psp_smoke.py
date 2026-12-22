@@ -364,6 +364,13 @@ SCENARIOS = {
          r"menu: open pending 1", r"playerbody: redguard male, 6 meshes",
          r"profile state: .* screen 7 ", r"frames/s \d+;"],
     ),
+    "stream-trim": (
+        [("door", "chargen_shipdoor"), ("trim", "0 0")],
+        None,
+        [r"world: entered Imperial Prison Ship", r"world: outside in Seyda Neen",
+         r"psp runtime: force-trim budgets 0 objects, 0 actors", r"stream: evicted [1-9]\d* objects",
+         r"cell: ext_m2_m9\.cel: .*\(0 missing, 0 deferred\)", r"frames/s \d+;"],
+    ),
     "full-seyda-neen": (
         [],
         None,
@@ -672,6 +679,7 @@ LOCATION_SCENARIOS = {
     "full-seyda-neen": "ext_m2_m10 (requires out/full package)",
     "full-ship-door": "imperial_prison_ship (requires out/full package)",
     "full-ship-race": "imperial_prison_ship (requires out/full package; ship door then race menu)",
+    "stream-trim": "imperial_prison_ship (requires out/full package; ship door then bounded record-cache trim)",
     "full-ship-save-load": "imperial_prison_ship (requires out/full package; save-load hook)",
     "full-exterior-save-load": "ext_m2_m10 (requires out/full package; save-load hook)",
     "morag-join-vivec": "vivec__arena_hidden_area (requires out/full package)",

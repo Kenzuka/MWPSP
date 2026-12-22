@@ -69,9 +69,19 @@ default level.
   record stores opened from `ms0:` and the background worker loaded two cells (`ext_m2_m9` + neighbour
   `ext_m2_m10`) with `0 missing, 0 deferred`, 1792 KB linear free and 60 fps, confirming the ms0/background record
   path. Record stores are now wired into the runtime/manifest (`RecordStore` + streamed objects/actors/first-person
-  items/enchantments/leveled lists, compact ids+24-byte index); loaded definitions are still retained for the session
-  and released on reload by `dropStreamedCaches()`. Bounded per-cell eviction/pinning and the `RecordCache` prototype
-  integration remain open.
+  items/enchantments/leveled lists, compact ids+24-byte index) and released on reload by `dropStreamedCaches()`.
+  **Bounded streamed definitions (slice 3, implemented):** `GameData::trimStreamedCaches` and
+  `ActorCollection::evictUnpinned` evict oldest-loaded streamed `Object`/`ActorDef` definitions not pinned by live
+  `Ref`s, inventory or the active stream job; budgets 256 objects / 64 actors; `fx` world-visual and `mw3ds_*` objects
+  are skipped/pinned, `objectStore.contains` prevents evicting non-store records, `InventoryItem::obj` caches are
+  invalidated with `g_gameGeneration`, `carriedLights` cleared, and reloaded records are re-applied with their `fx`
+  flags. `World::trimStreamedDefinitions` runs on the 5 s eviction tick; verification hook `force-trim`/scenario
+  `stream-trim` forces budgets 0/0. PPSSPP L3: natural ship→Seyda Neen `stream: evicted 149 objects, 0 actors (cache
+  256 objects, 61 actors; pins 240 objects, 21 actors)`; forced `stream-trim` `evicted 151 objects, 41 actors` (24 MB
+  fallback `150 objects, 41 actors`), exterior still 0 missing/0 deferred. The standalone `RecordCache` LRU prototype
+  stays a host-tested reference; runtime uses the typed pointer-safe pinned cache instead (JSON caching would duplicate
+  memory). First-person/enchantment/leveled caches remain small bounded-by-content caches (full counts 3,063 / 573 /
+  330 records) and are released on reload; per-cell eviction of those is a follow-up if measurements require it.
 - **Progress (2026-12-22):** full-island package conversion now completes locally (not committed): `MW3DS_PROFILE=psp
   MW3DS_OUT=out/full python3 tools/convert/level.py --world --max-tex 128 --jobs 8` produced 3,290 cell files:
   all **2,538** ESM `CELL` records (1,134 interiors + 1,404 exteriors, 0 missing) plus 752 generated exterior grid
@@ -82,8 +92,8 @@ default level.
   script or dialogue reference are unreachable and omitted). `psp_render_audit.py --data out/full` reports
   `NO ISSUES FOUND`. Object/actor streaming (ADR 0001 Option A) now lets `out/full` load the ship interior, ship
   door → `ext_m2_m9`, direct `ext_m2_m10` + neighbour `ext_m2_m9`, and other full-island city cells with 0 missing/0
-  deferred textures at 60 fps in PPSSPP; bounded per-cell record eviction/pinning and broader quest-chain coverage
-  remain open (the reserve is resolved in 64 MB mode; see P2-G).
+  deferred textures at 60 fps in PPSSPP; bounded per-cell object/actor definition eviction/pinning is implemented
+  (slice 3 above), while broader quest-chain coverage remains open (the reserve is resolved in 64 MB mode; see P2-G).
 - **Pre-streaming runtime measurement (2026-12-22, PPSSPP profile build, `MWPSP_DATA_ROOT=host0:/data`, `out/full`,
   historical baseline):** the
   interior start cell `imperial_prison_ship` now loads and renders at **57–60 fps** (`world: 3290 cells, game data in
@@ -268,7 +278,7 @@ next error 0x80020320`, title/game music, viewmodel and ship-door landing, then 
 24 MB fallback (under 1 MiB free): `preloadRacePreview` now builds preview-only (6 meshes, not full 27), and PSP
 `openPendingMenu` drops non-current exterior neighbours + idle caches when opening the race menu under 2 MiB free
 (PPSSPP 24 MB fallback: 2 cells dropped, heap free 175 KB -> 4,167 KB, race screen renders; 64 MB `full-ship-race` PASS).
-Rebuilt EBOOTs (`a42e15…` / `286b04…`) installed on the card; physical PSP retest remains pending. On hardware, the
+Bounded-record-cache EBOOTs (`5a614b…` / `65c08d…`) are staged in `/tmp/mwpsp-psp-import/`; the card still carries the `a42e15…` / `286b04…` build until the next mount. Physical PSP retest remains pending. On hardware, the
 firmware log still shows `64 MB mode not granted` for the 24 MB fallback; enabling the CFW extra-memory setting should
 grant `MEMSIZE=1` (64 MB mode) and remove the pressure altogether.
 
@@ -292,7 +302,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - AUTOINPUT supports `<ms> [buttons...]`, `nub`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`,
   `topic <name>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
   from the old nub-move axis) and logs `autoinput: arrived`.
-- `tools/test/psp_smoke.py` has 68 default scenarios plus 39 location-specific ones (107 total; definitions checked by
+- `tools/test/psp_smoke.py` has 68 default scenarios plus 40 location-specific ones (108 total; definitions checked by
   `psp_smoke_test.py` in CI, 3 tests):
   - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
     dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, message-short, hudfx,
@@ -317,8 +327,8 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   beyond the opening/Caius/Ajira steps, and complete spell-cast/combat-hit exchanges.
 - ADR 0001 streaming now loads the full package on PSP/PPSSPP: full-package scenarios `full-balmora`,
   `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load` and
-  `morag-join-vivec` are in the smoke matrix; broader quest/escort/pathfinding coverage remains open. Do not weaken
-  assertions when adding cases.
+  `morag-join-vivec`, `stream-trim` are in the smoke matrix; broader quest/escort/pathfinding coverage remains open.
+  Do not weaken assertions when adding cases.
 
 ### P3-C CI and reproducible release — PARTIAL
 - CI builds strict release/profile PSP EBOOTs and the 3DS target; container images are pinned to index digests

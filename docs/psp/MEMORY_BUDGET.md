@@ -64,8 +64,14 @@ The full-island package now runs with ADR 0001 streaming and the current memory 
 - Record streaming (PSP, manifest `record_store` present): compact `MWRS` indexes only (concatenated ids + 24-byte
   metadata entries), loaded records for objects/actors/first-person items/enchantments/leveled lists; `gameLoad` ends
   at **4,697 KB** heap used including the 1,664 KiB arena. On world reload (`dropStreamedCaches`) transient stream
-  caches are released. Bounded per-cell record eviction/pinning remains open for long sessions, but the 4 MiB reserve
-  is met in 64 MB mode with the current full-island workload (the 24 MB fallback is below it and warns at boot).
+  caches are released. Streamed `Object` and `ActorDef` definitions are bounded: `GameData::trimStreamedCaches` and
+  `ActorCollection::evictUnpinned` keep at most 256 objects / 64 actors of oldest-loaded unpinned records, pinning all
+  live `Ref`/inventory ids and active stream worker records (`World::trimStreamedDefinitions` on the 5 s eviction
+  tick). PPSSPP L3: natural ship→Seyda Neen `stream: evicted 149 objects, 0 actors (cache 256 objects, 61 actors;
+  pins 240 objects, 21 actors)`; forced `stream-trim` `evicted 151 objects, 41 actors` (24 MB `150 objects, 41 actors`)
+  with cells still 0 missing/0 deferred. The remaining fp-item/enchantment/leveled caches hold small full-content sets
+  (3,063 / 573 / 330 records) and are released on reload; the 4 MiB reserve is met in 64 MB mode with the current
+  full-island workload (the 24 MB fallback is below it and warns at boot).
 - Static framebuffer/depth/GE reservations are source-derived; current PPSSPP presentation uses PSP framebuffers and
   scratch buffers. Measure actual PSP VRAM/GE offsets before claiming capacity.
 

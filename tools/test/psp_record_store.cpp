@@ -78,6 +78,7 @@ int main(int argc, char** argv)
 	RecordStore s;
 	CHECK(s.open(path));
 	CHECK(s.count() == 3);
+	CHECK(s.contains("Iron_Dagger") && s.contains("misc_lw_platter") && !s.contains("missing"));
 	std::string out;
 	CHECK(s.read("iron_dagger", out) && out == "{\"id\":\"Iron_Dagger\",\"name\":\"Iron Dagger\"}");
 	CHECK(s.read("MISC_LW_PLATTER", out) && out.find("Limeware") != std::string::npos);

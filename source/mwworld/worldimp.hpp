@@ -377,6 +377,10 @@ struct World
 	// geometry goes — its collision arrays are the large single blocks a cell load needs — and the cell
 	// streams back in when there is room. False indoors or with nothing to drop
 	bool dropFarthestLiveNeighbour();
+#if defined(PSP)
+	// ADR 0001 bounded streamed object/actor definitions: evict those no live Ref/inventory pins, oldest loaded first.
+	void trimStreamedDefinitions(std::size_t objectBudget = 256, std::size_t actorBudget = 64);
+#endif
 	// Waits for the cell streaming in the background and takes it in (before anything that can't have it running: a clean-up)
 	void waitForStream();
 	bool evictCell(int cell);          // false: it stays (no heap to keep its changes)

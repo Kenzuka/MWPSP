@@ -22,6 +22,7 @@ public:
 	void close();
 	bool isOpen() const { return open_; }
 	std::size_t count() const { return entries_.size(); }
+	bool contains(const std::string& id) const;
 
 	// Case-insensitive id lookup. Returns the decompressed JSON/bytes (validated against raw length and CRC32).
 	bool read(const std::string& id, std::string& out) const;

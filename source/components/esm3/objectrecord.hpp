@@ -41,6 +41,10 @@ struct Object
 	int enchant = 0;                                   // enchantment capacity
 	struct IngredientEffect { int effect, skill, attribute; };
 	std::vector<IngredientEffect> ingredient;          // ingredients: their (up to) four effects, for alchemy
+#if defined(PSP)
+	// (ADR 0001 streamed record cache: oldest loaded definition evicted first when over budget; not serialized)
+	mutable u32 cacheTick = 0;
+#endif
 };
 
 // Weapon types (WPDT)

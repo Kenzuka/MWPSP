@@ -220,6 +220,23 @@ int RecordStore::compareLower(uint32_t index, const std::string& lowerKey) const
 	return e.idLength < lowerKey.size() ? -1 : e.idLength > lowerKey.size() ? 1 : 0;
 }
 
+bool RecordStore::contains(const std::string& id) const
+{
+	if (!open_)
+		return false;
+	const std::string key = lowerAscii(id);
+	std::size_t lo = 0, hi = entries_.size();
+	while (lo < hi)
+	{
+		const std::size_t mid = lo + (hi - lo) / 2;
+		if (compareLower(static_cast<uint32_t>(mid), key) < 0)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	return lo < entries_.size() && compareLower(static_cast<uint32_t>(lo), key) == 0;
+}
+
 bool RecordStore::read(const std::string& id, std::string& out) const
 {
 	if (!open_)

@@ -128,6 +128,9 @@ void Session::update(const PlayerInput& inRaw, float dt)
 	{
 		evictTimer = 5.0f;
 		evictFarCells();
+#if defined(PSP)
+		w.trimStreamedDefinitions();
+#endif
 		// An Old 3DS lets go of the animation skeletons no loaded actor uses (they are read again when met)
 		if (g_profile.cleanAtDoors && !w.streamJob)
 			trimSkeletons();

@@ -91,4 +91,7 @@ struct ActorDef
 	std::vector<Atom> combatSpells;          // lowercase: harmful spells they cast at the player, heals
 	std::vector<Atom> diseases;              // lowercase: diseases their blows can pass on
 	std::vector<std::pair<int, float>> constEffects;   // effect, magnitude: resistances, shields ... their abilities keep on them
+#if defined(PSP)
+	mutable u32 cacheTick = 0;                         // (ADR 0001 streamed actor cache, evicted oldest first; not serialized)
+#endif
 };

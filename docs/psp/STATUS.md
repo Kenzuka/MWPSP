@@ -29,7 +29,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Package size ~616 MiB (cells 70 MiB, `tex/` 36 MiB, `tex.pak` 29 MiB, `snd/` 341 MiB, `music/` 102 MiB).
 - `python3 tools/test/psp_render_audit.py --data out/world`: **RENDER AUDIT: NO ISSUES FOUND**.
 
-### Full-island conversion package (local only; streaming runtime landed; bounded eviction open)
+### Full-island conversion package (local only; streaming runtime and bounded caches landed)
 
 - `out/full` (converted local-only, not staged, no game data in git): `--world --max-tex 128 --jobs 8` completed in
   956 s, 1.5 GiB on disk. Contains 3,290 cell files: every one of the **2,538** ESM `CELL` records (1,134 interiors +
@@ -50,8 +50,17 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
     the ship save-load and repeated reloads (`save-load=4`) 19,584–19,824 KB with 9 neighbours.
   - `out/world` on `ms0:/PSP/GAME/MWPSP/data`: background worker streamed `ext_m2_m9` and neighbours at 60 fps;
     PPSSPP L3 logs `world: streamed ext_m2_m9 ... (in the background)`.
-  - Remaining P0-A/P2-G limits: bounded per-cell object/actor record eviction/pinning is still open; the 24 MB
-    fallback leaves ~1.2–3 MB (warns and remains playable); physical hardware L4/L5 deferred.
+  - Bounded streamed record definitions (ADR 0001 slice 3): `GameData::trimStreamedCaches` and
+    `ActorCollection::evictUnpinned` evict oldest-loaded streamed `Object`/`ActorDef` records not pinned by a live
+    `Ref`, player inventory or active stream job, keeping budgets 256 objects / 64 actors (live pinned definitions are
+    never evicted; boot-marked `fx` world-visual objects and player-made `mw3ds_*` objects are pinned/skipped).
+    `Session::update` runs `World::trimStreamedDefinitions` on the 5 s eviction tick; eviction invalidates
+    `InventoryItem::obj` caches via `g_gameGeneration`, clears `carriedLights`, and reloads evicted records on demand
+    through the record store. PPSSPP L3: natural ship→Seyda Neen run `stream: evicted 149 objects, 0 actors (cache 256
+    objects, 61 actors; pins 240 objects, 21 actors)`; forced-budget `stream-trim` `evicted 151 objects, 41 actors`
+    (24 MB fallback: `150 objects, 41 actors`) with the exterior still `0 missing, 0 deferred` and stable frames.
+  - Remaining P0-A/P2-G limits: broader main-quest/faction/escort semantic coverage (P3-B); the 24 MB fallback leaves
+    ~1.2–3 MB (warns and remains playable); physical hardware L4/L5 deferred.
 - **Memory Stick open-file limit + audio fix (current branch, PPSSPP L3; physical retest pending):** the user's hardware
   log for the pre-64 MB EBOOT (`f0d407…`) showed `viewmodel: no ms0:/PSP/GAME/MWPSP/data/fp/skeletons.skl` even though
   the file exists, no music opening, and the log stopped at 38.6 s (one transient `sceIoSync` failure disabled logging
@@ -289,8 +298,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 39 location-specific ones
-  (107 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 40 location-specific ones
+  (108 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
@@ -415,12 +424,16 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   save/load also succeeds (`save: loaded ...save_001.json, Imperial Prison Ship at 61 -135 -105`, 60 fps). On `out/world`
   with `MWPSP_DATA_ROOT=ms0:/PSP/GAME/MWPSP/data`, record
   stores opened from `ms0:` and two cells (`ext_m2_m9` + neighbour `ext_m2_m10`) loaded through the background
-  worker with `0 missing, 0 deferred`, 1792 KB linear free and 60 fps. Loaded records are not yet evicted. Standalone C++
-  reader prototype `source/platform/record_store.{hpp,cpp}` (compact index: ~511 KB index bytes + ~308 KB entries
-  for the full island, no per-id string allocation) + `tools/test/psp_record_store.cpp` passes (`PASS: PSP record
-  store reader`) and a bounded LRU cache pair `source/platform/record_cache.{hpp,cpp}` +
-  `tools/test/psp_record_cache.cpp` passes (`PASS: PSP record cache pinning and eviction`); both cross-compile for
-  PSP and are not in the manifest/runtime contract yet. CI also has a `psp-emulator-smoke` job: pinned PPSSPP v2.0.1 AppImage
+  worker with `0 missing, 0 deferred`, 1792 KB linear free and 60 fps. Streamed `Object` and `ActorDef` definitions are now bounded: `GameData::trimStreamedCaches` /
+  `ActorCollection::evictUnpinned` evict oldest-loaded definitions not pinned by live `Ref`s, inventory or the
+  streaming worker (budgets 256 objects / 64 actors), called from `World::trimStreamedDefinitions` on the 5 s
+  eviction tick. PPSSPP evidence: natural `stream: evicted 149 objects, 0 actors (cache 256 objects, 61 actors; pins
+  240 objects, 21 actors)`; forced `stream-trim` `evicted 151 objects, 41 actors` (24 MB `150 objects, 41 actors`)
+  with cells still 0 missing/0 deferred. Standalone C++ reader prototype `source/platform/record_store.{hpp,cpp}`
+  (compact index: ~511 KB index bytes + ~308 KB entries for the full island, no per-id string allocation) +
+  `tools/test/psp_record_store.cpp` passes (`PASS: PSP record store reader`); the bounded LRU reference
+  `source/platform/record_cache.{hpp,cpp}` + `tools/test/psp_record_cache.cpp` also passes; runtime uses the typed
+  pointer-safe pinned cache instead (JSON caching would duplicate memory). CI also has a `psp-emulator-smoke` job: pinned PPSSPP v2.0.1 AppImage
   (sha256 `410bb04b598ff084a469d9cd77885c1c03f190510e9b6875e6a4d9fecc534a78`) under `SDL_VIDEODRIVER=offscreen`
   running the release EBOOT against an empty data root (synthetic fixture). Locally verified with the same pinned
   AppImage under offscreen (`frames/s 48`, `PSP asset manifest absent`); PPSSPP flatpak verification also works under
@@ -493,10 +506,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 3,175,295 bytes, sha256
-  `a42e15b69f74bad17c19883a769d62da396c718412360d1fd08d1f985367ea78` (`MEMSIZE=1`, 64 MB mode)
-- `EBOOT-profile.PBP`: 3,199,535 bytes, sha256
-  `286b04abd1827b924d0a84559817db50f190d381f98aec4d5d7caad26d71a414` (`MEMSIZE=1`)
+- `EBOOT.PBP`: 3,181,567 bytes, sha256
+  `5a614b37820ee1160bfed4dcbeff68e3a9b487d869644e4dd55c4be6d64722d3` (`MEMSIZE=1`, 64 MB mode)
+- `EBOOT-profile.PBP`: 3,205,551 bytes, sha256
+  `65c08d677330fddcb68ad06bbee0eb00d6093d233a687f027e4ace0f4c51b9fe` (`MEMSIZE=1`)
 - `tex.pak` (matching installed full package): 44,146,832 bytes, sha256
   `6a901df78173a0f6bbd84625374b7059028945c487ffa6f45372c0cb909c6438`
 - XMB menu art (committed under `tools/build/psp/`): `ICON0.PNG` 144x80 still icon, `ICON1.PMF` 144x80 PSMF/H.264
@@ -505,14 +518,15 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (no game art); `tools/build/make_psp_art.py` regenerates deterministic assets. `python3 tools/test/psp_art_test.py
   --check-eboot build/psp/EBOOT.PBP` passes; release hook scan is `RELEASE_CLEAN`.
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` carries the full `out/full` package (24,231 files,
-  1,522,336,081 bytes, record-store streaming manifest; all sizes and SHA-256 checks verified) and the current EBOOTs
-  `a42e15…` / `286b04…` (`MEMSIZE=1`), installed on 2026-12-22 after the earlier `4e47d0…` / `23461738…` and
+  1,522,336,081 bytes, record-store streaming manifest; all sizes and SHA-256 checks verified) and the EBOOTs from
+  `335090b` (`a42e15…` / `286b04…`, `MEMSIZE=1`), installed on 2026-12-22 after `4e47d0…` / `23461738…` and
   `e9f8af…` / `008660…`; existing `saves/` (`save_001.json` + `.meta`), `logs/` (including the 58,167-byte hardware
-  crash log from the `4e47d0…` run) and card caches are preserved. Card was safely unmounted after install
-  and is not present now; staged copies in `/tmp/mwpsp-psp-import/` carry the same hashes. PPSSPP release-EBOOT boot
-  from the full package on `ms0:` reaches `PSP original main menu ready for ms0:/PSP/GAME/MWPSP/data; no cell loaded
-  yet`, `title music: playing`, `audio: music music_special_morrowind_title.snd`. Physical PSP L4/L5 remains pending
-  user hardware testing.
+  crash log from the `4e47d0…` run) and card caches are preserved. The bounded-record-cache EBOOTs `5a614b…` /
+  `65c08d…` are staged in `/tmp/mwpsp-psp-import/` for the next card mount (the card reader showed `/dev/sdb` 0 B /
+  absent when this build finished, so the install copy could not be re-verified; copy via `install-to-psp.sh` when
+  mounted). PPSSPP release-EBOOT boot from the full package on `ms0:` reaches `PSP original main menu ready for
+  ms0:/PSP/GAME/MWPSP/data; no cell loaded yet`, `title music: playing`,
+  `audio: music music_special_morrowind_title.snd`. Physical PSP L4/L5 remains pending user hardware testing.
 
 - P2-E decision: no optional renderer/audio follow-up applied; PPSSPP profiles show frames vblank-limited at
   16.6 ms with draw CPU ~2.9–4.3 ms and update ~0.6–0.8 ms (GE sync 0.01 ms). Levers are documented for revisit only
@@ -575,9 +589,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   staging.
 - **Full game gap:** the default `out/world` package covers 167 cells; the full-island package `out/full` converts
   locally (all 2,538 ESM cells plus 752 generated terrain tiles, 0 missing, render audit clean, 1.5 GiB) and now loads
-  both interiors and streamed exteriors in 64 MB mode (4 MiB reserve met in PPSSPP L3; 24 MB fallback warns and leaves
-  ~1.2–3 MB). Bounded per-cell object/actor record eviction/pinning (P0-A), a physical L4/L5 verification pass and
-  broader quest/faction/escort scenario coverage (P3-B) remain open; see [BACKLOG.md](BACKLOG.md). Carried-light
+  both interiors and streamed exteriors in 64 MB mode (4 MiB reserve met in PPSSPP L3; bounded streamed object/actor
+  caches landed; 24 MB fallback warns and leaves ~1.2–3 MB). Broader main-quest/faction/escort semantic coverage
+  (P3-B), a physical L4/L5 verification pass and full 24 MB/64 MB hardware soak remain open; see [BACKLOG.md](BACKLOG.md). Carried-light
   relighting (world, actors, cached doors, pieces, viewmodel), werewolf view/claw, dynamic sky/caustics, weather
   precipitation and projectile/shadow/item paths are implemented and PPSSPP-verified above.
 - **L4/L5** remain explicitly set aside until physical hardware is available; never infer hardware timings from
