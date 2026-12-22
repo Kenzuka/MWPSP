@@ -112,13 +112,13 @@ configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `
 `tools/test/psp_smoke.py` runs a small screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`,
 `map-zoom`, `detect`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`,
 `nighteye`, `light`, `werewolf`, `combat-swing`, `message-long`, `hudfx`, `race`, `birth`, `classlist`, `method`,
-`quiz`, `review`, `spellmake`, `enchant`, `magic-tooltip`, `skill-tooltip`, `options-video`, `book`, `scroll`,
+`quiz`, `review`, `spellmake`, `enchant`, `barter`, `magic-tooltip`, `skill-tooltip`, `options-video`, `book`, `scroll`,
 `levelup`, `rest`, `arrest`, `death`, `end`) against one AUTOINPUT verification EBOOT and a local package, using
-`psp_runner.py` under
-the hood and printing per-scenario PASS/FAIL plus `--keep-log DIR` boot logs. Start the matrix EBOOT in
-`seyda_neen__census_and_excise_office` (`opening-duties` needs Sellus Gravius, `theft-crime` the owned limeware
-platter and guard, and `persuasion` the guard in the Census office; `dialogue-topic` uses the cell's first live
-actor):
+`psp_runner.py` under the hood and printing per-scenario PASS/FAIL plus `--keep-log DIR` boot logs. Start the matrix
+EBOOT in `seyda_neen__census_and_excise_office` (`opening-duties` needs Sellus Gravius, `theft-crime` the owned
+limeware platter and guard, and `persuasion` the guard in the Census office; `dialogue-topic` uses the cell's first
+live actor). Location-specific scenarios are excluded from the default run: `--only barter` needs an EBOOT built with
+`MWPSP_START_CELL=seyda_neen__arrille_s_tradehouse` (Arrille service deal):
 
 ```sh
 python3 tools/test/psp_smoke.py --eboot build/psp-test/EBOOT.PBP --data out/world --only map,detect,inventory

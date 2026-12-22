@@ -168,6 +168,13 @@ SCENARIOS = {
         None,
         [r"force-screen enchant", r"frames/s \d+;"],
     ),
+    "barter": (
+        [],
+        "600\ntalk arrille\n800\n80 down\n200\n80 cross\n1200\n80 cross\n600\n80 triangle\n1200\n30000\n",
+        [r"autoinput: talk to arrille",
+         r"barter: deal of \d+ lines, the player (pays|gets) \d+",
+         r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",
@@ -221,6 +228,13 @@ SCENARIOS = {
 }
 
 
+# Scenarios that need a different verification EBOOT start cell; omitted from the default run unless named with --only
+# (the EBOOT must be built with MWPSP_START_CELL matching the scenario's cell).
+LOCATION_SCENARIOS = {
+    "barter": "seyda_neen__arrille_s_tradehouse",
+}
+
+
 def run_scenarios(eboot, data, names, timeout=20.0, log_dir=None, emulator=None, config_dir=None):
     results = []
     for name in names:
@@ -247,7 +261,8 @@ def main(argv=None):
     parser.add_argument("--emulator", help="PPSSPPSDL/PPSSPP binary")
     parser.add_argument("--config-dir", help="directory containing ppsspp.ini")
     args = parser.parse_args(argv)
-    names = [n.strip() for n in args.only.split(",")] if args.only else list(SCENARIOS)
+    names = [n.strip() for n in args.only.split(",")] if args.only else [
+        n for n in SCENARIOS if n not in LOCATION_SCENARIOS]
     unknown = [n for n in names if n not in SCENARIOS]
     if unknown:
         print("unknown scenario(s): " + ", ".join(unknown), file=sys.stderr)
