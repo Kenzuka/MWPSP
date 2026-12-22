@@ -250,7 +250,7 @@ struct GameData
 	std::unordered_map<std::string, SoundDef> sounds;      // lowercase sound id
 	// Voice lines by their lowercase "vo\...mp3" path. Their files are named from it (voiceName: the converter's
 	// snd_name), so only the path is kept; the odd one whose file isn't is kept with its file
-	std::unordered_set<std::string> voices;
+	std::vector<std::string> voices;   // sorted voice paths (compact vs hash nodes)
 	std::unordered_map<std::string, std::string> voiceFiles;
 	std::vector<std::string> music, battleMusic;
 	std::unordered_map<std::string, FactionDef> factions;

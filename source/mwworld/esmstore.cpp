@@ -107,7 +107,7 @@ bool GameData::voiceFile(const std::string& path, std::string* file) const
 			*file = odd->second;
 		return true;
 	}
-	if (!voices.count(path))
+	if (!std::binary_search(voices.begin(), voices.end(), path))
 		return false;
 	if (file)
 		*file = voiceName(path);
@@ -1109,10 +1109,11 @@ bool gameLoad(GameData& g, const char* path)
 	}
 	forSection(root, "voices", [&](const cJSON* it) {
 		if (voiceName(it->string) == it->valuestring)
-			g.voices.insert(it->string);
+			g.voices.push_back(it->string);
 		else
 			g.voiceFiles[it->string] = it->valuestring;
 	});
+	std::sort(g.voices.begin(), g.voices.end());
 	cJSON_ArrayForEach(it, arr(root, "music_battle"))
 		if (cJSON_IsString(it))
 			g.battleMusic.push_back(it->valuestring);
