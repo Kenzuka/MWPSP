@@ -125,7 +125,7 @@ python3 tools/test/psp_smoke.py --eboot build/psp-test/EBOOT.PBP --data out/worl
 Scripted input (`host0:/mwpsp-input.txt`, AUTOINPUT builds only): one step per line `<ms> [buttons...]`, plus
 `nub <x> <y>`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`, `topic <name>`, `tap`. Buttons: `up down
 left right cross circle square triangle start select l r`. A step with no buttons releases the previous press. `talk`
-and `, `topic`, `goto npc` and `face npc` take the rest of the line as the id/name (spaces kept, e.g. `talk chargen
+`talk`, `topic`, `goto npc` and `face npc` take the rest of the line as the id/name (spaces kept, e.g. `talk chargen
 captain`, `face npc chargen door guard` / `topic duties`), and `topic` logs the response, history length, journal size
 and gold after choosing it. Example:
 
