@@ -8520,6 +8520,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		}
 	}
 	static int forceScreen = -1;
+	static bool forceScreenAfterTravel = false;
 	static bool forceDialogue = false;
 	static bool forceBook = false;
 	static bool forceBookScroll = false;
@@ -8534,7 +8535,12 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			if (fgets(name, sizeof(name), f))
 			{
 				for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-				if (std::strstr(name, "race")) forceScreen = SCR_RACE;
+				if (std::strstr(name, "race-after-travel"))
+				{
+					forceScreen = SCR_RACE;
+					forceScreenAfterTravel = true;
+				}
+				else if (std::strstr(name, "race")) forceScreen = SCR_RACE;
 				else if (std::strstr(name, "stats")) forceScreen = SCR_STATS;
 				else if (std::strstr(name, "birth")) forceScreen = SCR_BIRTH;
 				else if (std::strstr(name, "class create") || std::strstr(name, "classcreate"))
@@ -8633,7 +8639,9 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 				(double)note.y, note.cell.empty() ? "outdoors" : note.cell.c_str());
 		}
 	}
-	if (forceScreen >= 0 && s_session.screen == SCR_NONE && s_session.messages.empty() && !s_session.dlg.open)
+	const bool forceScreenReady = !forceScreenAfterTravel
+		|| (s_session.w.current >= 0 && !s_session.w.cells[s_session.w.current].interior);
+	if (forceScreen >= 0 && forceScreenReady && s_session.screen == SCR_NONE && s_session.messages.empty() && !s_session.dlg.open)
 	{
 		// (a pending name panel would cover the forced screen)
 		if (s_session.wantName)
@@ -8641,7 +8649,10 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			s_session.setName("Test");
 			s_session.wantName = false;
 		}
-		s_session.openScreen(static_cast<Screen>(forceScreen));
+		if (forceScreen == SCR_RACE && forceScreenAfterTravel)
+			s_session.pendingMenus.push_back(SMENU_RACE);     // (the real CharGenRaceNPC path: openPendingMenu next frame)
+		else
+			s_session.openScreen(static_cast<Screen>(forceScreen));
 		forceScreen = -2;
 	}
 	// Verification route: open a dialogue with the first live actor of the cell (AUTOINPUT builds only).

@@ -9,8 +9,8 @@ cover the same semantics without weakening assertions.
 
 - `tools/test/psp_runner.py`: private-root PPSSPP launcher with hook files, AUTOINPUT scripts, regex log expectations,
   log capture and process-group cleanup. Host-tested by `psp_runner_test.py`.
-- `tools/test/psp_smoke.py`: 68 default scenarios for the Census-office verification EBOOT plus 38 location-specific
-  scenarios (106 total), covering:
+- `tools/test/psp_smoke.py`: 68 default scenarios for the Census-office verification EBOOT plus 39 location-specific
+  scenarios (107 total), covering:
   - screens/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls + key rebinding, rebound use and reset),
     map, map-zoom, detect, detect-hud, dialogue, dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest,
     rest-wait / rest-wait-hours (one/two-hour wait advances world time), rest-cancel (Circle returns to play), arrest, death, end, message-long, message-short, hudfx, quick-keys,
@@ -23,7 +23,7 @@ cover the same semantics without weakening assertions.
     theft-crime (guard witness/bounty/crime greeting), door-travel, save-load (real save + reload), weather-rain,
     sky-noon;
   - location-specific quest/faction dialogue: caius-orders, join-mages, mages-quest, join-fighters, fighters-quest,
-    join-hlaalu, hlaalu-quest (Nileno alchemical formulas quest), hlaalu-advancement (rank requirements dialogue), morag-join-vivec (Eno Hlaalu full-package join), full-balmora, full-sadrith-mora, full-vivec-exterior, full-ald-ruhn, full-seyda-neen, full-ship-door (full-package ship → Seyda Neen door), full-ship-save-load (full-package ship save/load), full-exterior-save-load (full-package Seyda Neen two-cell exterior save/load), join-temple, temple-quest, join-thieves, thieves-quest, morag-join;
+    join-hlaalu, hlaalu-quest (Nileno alchemical formulas quest), hlaalu-advancement (rank requirements dialogue), morag-join-vivec (Eno Hlaalu full-package join), full-balmora, full-sadrith-mora, full-vivec-exterior, full-ald-ruhn, full-seyda-neen, full-ship-door (full-package ship → Seyda Neen door), full-ship-race (ship door then race menu), full-ship-save-load (full-package ship save/load), full-exterior-save-load (full-package Seyda Neen two-cell exterior save/load), join-temple, temple-quest, join-thieves, thieves-quest, morag-join;
   - movement/path: walkto (L-trigger autoinput `goto` steering to a world coordinate -> `autoinput: arrived`);
   - weather/sky: weather-rain, weather-ash, weather-thunder, sky-noon, sky-midnight, sky-cloudy.
 - AUTOINPUT gained scripted `talk <id>`, `topic <name>` and multi-word ids for `talk`/`topic`/`goto npc`/`face npc`.

@@ -5,7 +5,10 @@
 #include <cstdlib>
 
 #include "components/debug/log.hpp"
+#include "mwsound/soundmanagerimp.hpp"
+#include "mwworld/worldimp.hpp"
 #include "platform/linear.hpp"
+#include "psp/log.h"
 
 namespace
 {
@@ -99,16 +102,39 @@ void Session::openPendingMenu()
 	const ScriptMenu menu = pendingMenus.front();
 	pendingMenus.erase(pendingMenus.begin());
 	logf("menu: open pending %d", (int)menu);
+	pspLogFlush();
 	switch (menu)
 	{
 	case SMENU_NAME: wantName = true; break;
-	case SMENU_RACE: openScreen(SCR_RACE); break;
+	case SMENU_RACE:
+	{
+		// On the 24 MB fallback, arriving at Seyda Neen can leave under 1 MiB after three exterior cells load.
+		// Character creation's race screen then needs the preview body/heap; let the non-current neighbours go
+		// (they stream back once the menu closes), return any deferred texture blocks and trim idle caches first.
+		if (linearSpaceFree() < (2u << 20))
+		{
+			audioCacheTrim();
+			trimSkeletons();
+			int dropped = 0;
+			while (dropped < 8 && w.dropFarthestLiveNeighbour())
+				++dropped;
+			if (dropped)
+			{
+				linearReclaim();
+				logf("chargen: race menu freed %d neighbouring cells, linear free %u KB", dropped,
+					static_cast<unsigned>(linearSpaceFree() / 1024));
+			}
+		}
+		openScreen(SCR_RACE);
+		break;
+	}
 	case SMENU_CLASS: openScreen(SCR_CLASS_METHOD); break;
 	case SMENU_BIRTH: openScreen(SCR_BIRTH); break;
 	case SMENU_REVIEW: openScreen(SCR_REVIEW); break;
 	case SMENU_REST: openRest(false); break;
 	case SMENU_REST_BED: openRest(true); break;
 	}
+	pspLogFlush();
 }
 
 bool Session::restEnabled()

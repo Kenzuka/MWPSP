@@ -129,7 +129,7 @@ configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `
 `map-zoom`, `detect`, `detect-hud`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`, `persuasion-intimidate`, `persuasion-bribe`, `persuasion-taunt`,
 `nighteye`, `light`, `werewolf`, `combat-swing`, `combat-hit`, `message-long`, `message-short`, `hudfx`, `quick-keys`, `quick-key-assign`, `quick-key-empty`, `quick-key-use`, `menu-pause`, `menu-inventory`, `menu-magic`, `menu-rest`, `menu-options`, `menu-map`, `menu-stats`, `menu-save`, `menu-load`, `race`, `birth`, `classlist`, `method`,
 `quiz`, `review`, `classcreate`, `spellmake`, `enchant`, `door-travel`, `barter`, `barter-sell`, `weather-rain`, `weather-ash`, `weather-thunder`, `sky-noon`, `sky-midnight`, `sky-cloudy`, `caius-orders`,
-`join-mages`, `join-fighters`, `fighters-quest`, `join-hlaalu`, `hlaalu-quest`, `hlaalu-advancement`, `join-temple`, `temple-quest`, `join-thieves`, `thieves-quest`, `morag-join`, `morag-join-vivec` (full package), `full-balmora`, `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-save-load`, `full-exterior-save-load` (full package), `walkto`, `repair-service`, `enchant-service`, `spellmake-service`, `mages-quest`, `spell-shop`, `spell-cast`, `silt-strider`, `training`, `magic-tooltip`, `skill-tooltip`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use`, `options-reset`, `book`, `scroll`, `levelup`, `rest`, `rest-wait`, `rest-wait-hours`, `rest-cancel`,
+`join-mages`, `join-fighters`, `fighters-quest`, `join-hlaalu`, `hlaalu-quest`, `hlaalu-advancement`, `join-temple`, `temple-quest`, `join-thieves`, `thieves-quest`, `morag-join`, `morag-join-vivec` (full package), `full-balmora`, `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load` (full package), `walkto`, `repair-service`, `enchant-service`, `spellmake-service`, `mages-quest`, `spell-shop`, `spell-cast`, `silt-strider`, `training`, `magic-tooltip`, `skill-tooltip`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use`, `options-reset`, `book`, `scroll`, `levelup`, `rest`, `rest-wait`, `rest-wait-hours`, `rest-cancel`,
 `arrest`, `death`, `end`) against one AUTOINPUT
 verification EBOOT and a local package, using
 `psp_runner.py` under the hood and printing per-scenario PASS/FAIL plus `--keep-log DIR` boot logs. Start the matrix
@@ -230,7 +230,7 @@ Copy to `ms0:/PSP/GAME/MWPSP/`:
 
 Current local package is `out/world/` (616 MiB); the Memory Stick (when mounted at
 `/run/media/kenzuka/disk/PSP/GAME/MWPSP/`) carries the full `out/full/` package (24,231 files, ~1.42 GiB payload) and
-the current EBOOTs (`MEMSIZE=1`, release `4e47d0…` / profile `23461738…`, installed 2026-12-22; saves/logs preserved).
+the current EBOOTs (`MEMSIZE=1`, release `a42e15…` / profile `286b04…`, installed 2026-12-22; saves/logs preserved).
 The same EBOOTs and full `tex.pak` are staged in `/tmp/mwpsp-psp-import/`; the card is unmounted between runs.
 The physical Memory Stick mounts at `/run/media/kenzuka/disk/`. Hardware diagnostics from a run include
 `open-file probe ms0:.../manifest.json: opened N more, next error ...` (actual limit), `title music: playing`, and

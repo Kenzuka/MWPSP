@@ -278,7 +278,7 @@ void Session::preloadRacePreview()
 	w.stats.head.clear();
 	w.stats.hair.clear();
 	std::uint64_t t0 = platformMonotonicMilliseconds();
-	body.rebuild(w, false);
+	body.rebuild(w, false, true);
 	logf("chargen: face preview for %s read ahead in %llu ms", first->id.c_str(),
 		static_cast<unsigned long long>(platformMonotonicMilliseconds() - t0));
 	w.stats.race = race;

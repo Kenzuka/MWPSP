@@ -66,8 +66,18 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   even when no music/voice is active; loop refills read full blocks instead of hundreds of tiny reads; `pspLogFlush`
   retries a failed sync instead of disabling the log; mixer output errors log once. PPSSPP L3: release/profile title
   screens log `title music: playing` + `audio: music music_special_morrowind_title.snd`; `full-ship-door`,
-  `full-ship-save-load`, `full-exterior-save-load`, `full-seyda-neen` PASS with no `card: open failed`; legacy
-  `out/world` opening-duties/dialogue-topic/book/scroll/menu-save/menu-load 6/6 PASS. Physical L4 retest required.
+  `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load`, `full-seyda-neen` PASS with no `card: open failed`;
+  legacy `out/world` opening-duties/dialogue-topic/book/scroll/menu-save/menu-load 6/6 PASS. Physical L4 retest required.
+  **Hardware follow-up log (2026-12-22, release `4e47d0…`, 24 MB fallback):** `open-file probe ... opened 9 more, next
+  error 0x80020320` confirmed the PSP open-file limit; title music played, viewmodel loaded 12 meshes, ship door landed
+  at Seyda Neen (`feet -8482 -73627 230`, `profile body: ground 1`), game music and ambient loops opened (underruns=1).
+  The run later ended when approaching the dock guard (`CharGenRaceNPC` disabled controls) with only ~480–800 KB
+  linear/heap free in the 24 MB fallback. Fix: `preloadRacePreview` now builds the preview-only body (6 visible
+  meshes instead of the full 27-mesh/21-piece body — `full-ship-door` checks `playerbody: redguard male, 6 meshes`);
+  `Session::openPendingMenu` on PSP frees non-current neighboring exterior cells plus idle audio/skeleton caches and
+  returns deferred texture blocks when opening `SMENU_RACE` under 2 MiB free (24 MB PPSSPP run: `chargen: race menu
+  freed 2 neighbouring cells`, heap free 175 KB -> 4,167 KB, race screen 30 fps); `full-ship-race` covers ship door →
+  race menu. Physical retest of this 24 MB path (and enabling CFW extra memory for 64 MB mode) is still pending.
 
 ### PPSSPP L3 checks on the current code
 
@@ -279,8 +289,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 38 location-specific ones
-  (106 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 39 location-specific ones
+  (107 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
@@ -483,10 +493,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 3,175,151 bytes, sha256
-  `4e47d0ce6d16616c622929f0bbddebe821b4e0ae0b833bf1aba81fbdb340b551` (`MEMSIZE=1`, 64 MB mode)
-- `EBOOT-profile.PBP`: 3,199,391 bytes, sha256
-  `23461738b8968eec1dc61ce89066c7e5a2eeda514c7a6913b3895559ed9576e8` (`MEMSIZE=1`)
+- `EBOOT.PBP`: 3,175,295 bytes, sha256
+  `a42e15b69f74bad17c19883a769d62da396c718412360d1fd08d1f985367ea78` (`MEMSIZE=1`, 64 MB mode)
+- `EBOOT-profile.PBP`: 3,199,535 bytes, sha256
+  `286b04abd1827b924d0a84559817db50f190d381f98aec4d5d7caad26d71a414` (`MEMSIZE=1`)
 - `tex.pak` (matching installed full package): 44,146,832 bytes, sha256
   `6a901df78173a0f6bbd84625374b7059028945c487ffa6f45372c0cb909c6438`
 - XMB menu art (committed under `tools/build/psp/`): `ICON0.PNG` 144x80 still icon, `ICON1.PMF` 144x80 PSMF/H.264
@@ -496,8 +506,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   --check-eboot build/psp/EBOOT.PBP` passes; release hook scan is `RELEASE_CLEAN`.
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` carries the full `out/full` package (24,231 files,
   1,522,336,081 bytes, record-store streaming manifest; all sizes and SHA-256 checks verified) and the current EBOOTs
-  `4e47d0…` / `23461738…` (`MEMSIZE=1`), installed on 2026-12-22 after installing `e9f8af…` / `008660…`; existing
-  `saves/` (`save_001.json` + `.meta`), `logs/` and card caches are preserved. Card was safely unmounted after install
+  `a42e15…` / `286b04…` (`MEMSIZE=1`), installed on 2026-12-22 after the earlier `4e47d0…` / `23461738…` and
+  `e9f8af…` / `008660…`; existing `saves/` (`save_001.json` + `.meta`), `logs/` (including the 58,167-byte hardware
+  crash log from the `4e47d0…` run) and card caches are preserved. Card was safely unmounted after install
   and is not present now; staged copies in `/tmp/mwpsp-psp-import/` carry the same hashes. PPSSPP release-EBOOT boot
   from the full package on `ms0:` reaches `PSP original main menu ready for ms0:/PSP/GAME/MWPSP/data; no cell loaded
   yet`, `title music: playing`, `audio: music music_special_morrowind_title.snd`. Physical PSP L4/L5 remains pending

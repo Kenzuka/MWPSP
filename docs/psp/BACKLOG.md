@@ -260,10 +260,17 @@ because PPSSPP cannot give worker threads a `host0:` cwd; music open retries aft
 title-screen music (`pspStartTitleMusic` + `audioUpdate` in the title loop), loop mixing when no music/voice is active,
 4096-sample loop refills, transient `pspLogFlush` sync errors no longer disabling the log, and a boot `open-file probe`.
 PPSSPP L3: release/profile title boot logs `title music: playing` / `audio: music music_special_morrowind_title.snd`;
-`full-ship-door` PASS with `travel: Seyda Neen`, `profile body: swim 0 ground 1`, ship loop and music; `full-ship-save-load`,
-`full-exterior-save-load`, `full-seyda-neen` PASS with no `card: open failed`; legacy `out/world` opening/dialogue/book/
-scroll/menu-save/menu-load 6/6 PASS. Host tests and release hook scan pass. Physical PSP L4 validation (probe count,
-audible title/game music, ship door landing) remains pending user hardware test.
+`full-ship-door` PASS with `travel: Seyda Neen`, `playerbody: redguard male, 6 meshes`, `profile body: swim 0 ground 1`,
+ship loop and music; `full-ship-race` (ship door -> race menu) PASS; `full-ship-save-load`, `full-exterior-save-load`,
+`full-seyda-neen` PASS with no `card: open failed`; legacy `out/world` opening/dialogue/book/scroll/menu-save/menu-load
+6/6 PASS. Host tests and release hook scan pass. The 2026-12-22 hardware log confirmed `open-file probe ... opened 9 more,
+next error 0x80020320`, title/game music, viewmodel and ship-door landing, then crashed approaching the dock guard in the
+24 MB fallback (under 1 MiB free): `preloadRacePreview` now builds preview-only (6 meshes, not full 27), and PSP
+`openPendingMenu` drops non-current exterior neighbours + idle caches when opening the race menu under 2 MiB free
+(PPSSPP 24 MB fallback: 2 cells dropped, heap free 175 KB -> 4,167 KB, race screen renders; 64 MB `full-ship-race` PASS).
+Rebuilt EBOOTs (`a42e15…` / `286b04…`) installed on the card; physical PSP retest remains pending. On hardware, the
+firmware log still shows `64 MB mode not granted` for the 24 MB fallback; enabling the CFW extra-memory setting should
+grant `MEMSIZE=1` (64 MB mode) and remove the pressure altogether.
 
 ### P2-H Dropped items / projectiles residual — DONE (PPSSPP)
 Base dropped-item and arrow/bolt/thrown-item fp-piece drawing is implemented and verified in PPSSPP
@@ -285,7 +292,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - AUTOINPUT supports `<ms> [buttons...]`, `nub`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`,
   `topic <name>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
   from the old nub-move axis) and logs `autoinput: arrived`.
-- `tools/test/psp_smoke.py` has 68 default scenarios plus 38 location-specific ones (106 total; definitions checked by
+- `tools/test/psp_smoke.py` has 68 default scenarios plus 39 location-specific ones (107 total; definitions checked by
   `psp_smoke_test.py` in CI, 3 tests):
   - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
     dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, message-short, hudfx,
@@ -309,7 +316,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   maps current coverage and gaps: escort/follow chains, engine pathfinding routes, full main-quest/faction chains
   beyond the opening/Caius/Ajira steps, and complete spell-cast/combat-hit exchanges.
 - ADR 0001 streaming now loads the full package on PSP/PPSSPP: full-package scenarios `full-balmora`,
-  `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-save-load`, `full-exterior-save-load` and
+  `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load` and
   `morag-join-vivec` are in the smoke matrix; broader quest/escort/pathfinding coverage remains open. Do not weaken
   assertions when adding cases.
 
