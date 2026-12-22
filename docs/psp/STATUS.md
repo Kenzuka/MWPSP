@@ -214,7 +214,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `psp_weather_art.py`, `psp_runner_test.py` (3 tests), `psp_render_audit_test.py` (4 tests) and
   `psp_render_audit.py --data out/world` all pass / report `RENDER AUDIT: NO ISSUES FOUND`; release EBOOT hook-string
   scan is clean. PPSSPP smoke matrix on a fresh profile EBOOT: 10/10 scenarios PASS (`inventory`, `stats`, `journal`,
-  `options`, `map`, `map-zoom`, `detect`, `dialogue`, `magic-tooltip`, `skill-tooltip`).
+  `options`, `map`, `map-zoom`, `detect`, `detect-hud`, `dialogue`, `magic-tooltip`, `skill-tooltip`).
 - Credits screen framing: the Credits title sub-screen now draws an original thick frame panel with a Century Gothic
   Big heading and centered explicit unavailable notice (Bink credits movie is still not converted for PSP).
 - Skill description tooltip: on Stats skill pages (1–3), holding SELECT over the highlighted skill opens a framed panel
@@ -263,8 +263,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 46 default hook/screen scenarios plus 25 location-specific ones
-  (71 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 47 default hook/screen scenarios plus 25 location-specific ones
+  (72 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and

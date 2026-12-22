@@ -54,6 +54,13 @@ SCENARIOS = {
         [r"force-screen map", r"psp runtime: force-detect creature",
          r"map: detected markers \d+"],
     ),
+    "detect-hud": (
+        [("detect", "all 100")],
+        None,
+        [r"psp runtime: force-detect creature", r"psp runtime: force-detect magic",
+         r"psp runtime: force-detect key",
+         r"map: detected markers \d+ \(hud minimap:", r"frames/s \d+;"],
+    ),
     "dialogue": (
         [("screen", "dialog")],
         None,

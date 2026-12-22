@@ -110,7 +110,7 @@ python3 tools/test/psp_runner.py --eboot build/psp-test/EBOOT.PBP --data out/wor
 configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `--root`/`--keep` preserve the run root.
 
 `tools/test/psp_smoke.py` runs a small screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`,
-`map-zoom`, `detect`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`,
+`map-zoom`, `detect`, `detect-hud`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`,
 `nighteye`, `light`, `werewolf`, `combat-swing`, `message-long`, `message-short`, `hudfx`, `quick-keys`, `menu-pause`, `race`, `birth`, `classlist`, `method`,
 `quiz`, `review`, `classcreate`, `spellmake`, `enchant`, `door-travel`, `barter`, `weather-rain`, `weather-ash`, `weather-thunder`, `sky-noon`, `sky-midnight`, `sky-cloudy`, `caius-orders`,
 `join-mages`, `join-fighters`, `fighters-quest`, `join-hlaalu`, `join-temple`, `temple-quest`, `join-thieves`, `thieves-quest`, `morag-join`, `walkto`, `repair-service`, `enchant-service`, `spellmake-service`, `mages-quest`, `spell-shop`, `silt-strider`, `training`, `magic-tooltip`, `skill-tooltip`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `book`, `scroll`, `levelup`, `rest`,
