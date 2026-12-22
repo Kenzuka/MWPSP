@@ -9,8 +9,8 @@ cover the same semantics without weakening assertions.
 
 - `tools/test/psp_runner.py`: private-root PPSSPP launcher with hook files, AUTOINPUT scripts, regex log expectations,
   log capture and process-group cleanup. Host-tested by `psp_runner_test.py`.
-- `tools/test/psp_smoke.py`: 43 default scenarios for the Census-office verification EBOOT plus 9 location-specific
-  scenarios (52 total), covering:
+- `tools/test/psp_smoke.py`: 43 default scenarios for the Census-office verification EBOOT plus 14 location-specific
+  scenarios (57 total), covering:
   - screens/HUD: inventory, stats, journal, options, options-video, options-controls, map, map-zoom, detect,
     dialogue, dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long,
     hudfx, quick-keys, menu-pause;
@@ -20,7 +20,8 @@ cover the same semantics without weakening assertions.
   - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, werewolf, nighteye, light, opening-duties,
     theft-crime (guard witness/bounty/crime greeting), door-travel, save-load (real save + reload), weather-rain,
     sky-noon;
-  - location-specific quest/faction dialogue: caius-orders, join-mages, mages-quest.
+  - location-specific quest/faction dialogue: caius-orders, join-mages, mages-quest, join-fighters, join-hlaalu,
+    join-temple, join-thieves, morag-join.
 - AUTOINPUT gained scripted `talk <id>`, `topic <name>` and multi-word ids for `talk`/`topic`/`goto npc`/`face npc`.
 
 ## Inherited suite composition (filename prefixes)
