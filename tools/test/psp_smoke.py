@@ -208,6 +208,11 @@ SCENARIOS = {
         None,
         [r"force-weather rain -> 4", r"weather: precipitation Rain", r"frames/s \d+;"],
     ),
+    "weather-ash": (
+        [("weather", "Ashstorm")],
+        None,
+        [r"force-weather ashstorm -> 6", r"weather: precipitation Ashstorm", r"frames/s \d+;"],
+    ),
     "walkto": (
         [],
         "600\ngoto -11800 -20207\n4000\n30000\n",
@@ -390,6 +395,7 @@ LOCATION_SCENARIOS = {
     "repair-service": "balmora__meldor__armorer",
     "enchant-service": "balmora__guild_of_mages",
     "spellmake-service": "balmora__guild_of_mages",
+    "weather-ash": "exterior cell (e.g. ext_m2_m3)",
 }
 
 
