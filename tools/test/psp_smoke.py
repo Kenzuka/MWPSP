@@ -199,6 +199,13 @@ SCENARIOS = {
          r"autoinput: topic orders -> response \(history \d+, journal \d+, gold \d+\)",
          r"frames/s \d+;"],
     ),
+    "join-mages": (
+        [],
+        "600\ntalk ranis athrys\n1000\ntopic join the Mages Guild\n1000\n80 cross\n1000\n30000\n",
+        [r"autoinput: talk to ranis athrys", r"dialogue: \[join the Mages Guild\]",
+         r"You are now a member of the Mages Guild", r"faction: joined mages guild",
+         r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",
@@ -259,6 +266,7 @@ LOCATION_SCENARIOS = {
     "weather-rain": "exterior cell (e.g. ext_m2_m3)",
     "sky-noon": "exterior cell (e.g. ext_m2_m3)",
     "caius-orders": "balmora__caius_cosades__house",
+    "join-mages": "balmora__guild_of_mages",
 }
 
 
