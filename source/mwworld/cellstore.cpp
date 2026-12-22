@@ -89,21 +89,21 @@ void fillContents(const GameData& g, Ref& ref, int level, unsigned seed)
 		std::string id = lower(item.second);
 		if (count == 0)
 			continue;
-		auto lv = g.leveled.find(id);
-		if (lv == g.leveled.end())
+		const GameData::LeveledList* lv = g.leveledList(id);
+		if (!lv)
 		{
 			if (g.object(id))
 				ref.contents.emplace_back(count, id);
 			continue;
 		}
 		// "each" rolls once per unit of a top-level line with more than one
-		int picks = levRolls(lv->second.each, count);
+		int picks = levRolls(lv->each, count);
 		for (int k = 0; k < picks; k++)
 		{
 			std::string pick = g.pickLeveled(id, level, &seed);
 			if (pick.empty() || !g.object(pick))
 				continue;
-			int n = lv->second.each ? (count < 0 ? -1 : 1) : count;
+			int n = lv->each ? (count < 0 ? -1 : 1) : count;
 			bool stacked = false;
 			for (auto& c : ref.contents)
 				if (c.second == pick)

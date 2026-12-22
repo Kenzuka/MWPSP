@@ -217,8 +217,9 @@ struct GameData
 	// Leveled creature lists: entries (level, creature or list), any entry up to the level (all) or only
 	// the highest such, the chance (percent) of nothing
 	struct LeveledList { bool all = false, each = false; int none = 0; std::vector<std::pair<int, std::string>> entries; };
-	std::unordered_map<std::string, LeveledList> leveled;
+	mutable std::unordered_map<std::string, LeveledList> leveled;
 	// A creature id for that player level ("" = none); seed: a pick that comes out the same each time
+	const LeveledList* leveledList(const std::string& id) const;
 	std::string pickLeveled(const std::string& list, int level, unsigned* seed = nullptr) const;
 	// The entries (positions in the list) a roll can land on once chance-none has passed (OpenMW's candidates)
 	static void levCandidates(const LeveledList& l, int level, std::vector<int>& out);
@@ -232,8 +233,8 @@ struct GameData
 #if defined(PSP)
 	// P0-A record streaming (ADR 0001), enabled only by a manifest record_store block.
 	mutable bool objectStreaming = false, actorStreaming = false, fpItemsStreaming = false;
-	mutable bool enchantmentsStreaming = false;
-	mutable RecordStore objectStore, actorStore, fpItemsStore, enchantmentsStore;
+	mutable bool enchantmentsStreaming = false, leveledStreaming = false;
+	mutable RecordStore objectStore, actorStore, fpItemsStore, enchantmentsStore, leveledStore;
 	mutable std::unordered_map<std::string, FpItem> fpItemsCache;
 	mutable std::unique_ptr<std::mutex> recordStreamLock;
 	std::mutex& recordLock() const

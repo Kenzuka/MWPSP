@@ -503,6 +503,19 @@ static SpellDef parseEnchantmentRecord(const cJSON* it, const std::string& id)
 	return s;
 }
 
+static GameData::LeveledList parseLeveledRecord(const cJSON* lv)
+{
+	GameData::LeveledList l;
+	l.all = num(lv, "all") != 0;
+	l.each = num(lv, "each") != 0;
+	l.none = (int)num(lv, "none");
+	const cJSON* e;
+	cJSON_ArrayForEach(e, cJSON_GetObjectItem(lv, "e"))
+		if (cJSON_GetArraySize(e) >= 2 && cJSON_IsString(cJSON_GetArrayItem(e, 1)))
+			l.entries.emplace_back(cJSON_GetArrayItem(e, 0)->valueint, cJSON_GetArrayItem(e, 1)->valuestring);
+	return l;
+}
+
 #if defined(PSP)
 static void applyAutoCalc(const GameData& g, ActorDef& a)
 {
@@ -585,6 +598,35 @@ const ActorDef* GameData::actor(const std::string& id) const
 		if (lower(actors.idAt(i).str()) == lowerId)
 			return &actors[i];
 	return nullptr;
+}
+
+const GameData::LeveledList* GameData::leveledList(const std::string& id) const
+{
+	const std::string key = lower(id);
+#if defined(PSP)
+	if (leveledStreaming)
+	{
+		std::lock_guard<std::mutex> lock(recordLock());
+		auto cached = leveled.find(key);
+		if (cached != leveled.end())
+			return &cached->second;
+		std::string json;
+		if (!leveledStore.read(key, json))
+			return nullptr;
+		cJSON* rec = cJSON_Parse(json.c_str());
+		if (!rec)
+		{
+			logf("game: leveled list record %s is not valid JSON", key.c_str());
+			return nullptr;
+		}
+		LeveledList parsed = parseLeveledRecord(rec);
+		cJSON_Delete(rec);
+		auto inserted = leveled.emplace(key, std::move(parsed));
+		return &inserted.first->second;
+	}
+#endif
+	auto it = leveled.find(key);
+	return it == leveled.end() ? nullptr : &it->second;
 }
 
 const FpItem* GameData::firstPersonItem(const std::string& id) const
@@ -1011,15 +1053,16 @@ bool gameLoad(GameData& g, const char* path)
 	const cJSON* it;
 #if defined(PSP)
 	{
-		std::string objectPath, actorPath, fpItemsPath, enchantmentsPath;
-		if (pspRecordStoreConfig(s_dataDir.c_str(), objectPath, actorPath, fpItemsPath, enchantmentsPath))
+		std::string objectPath, actorPath, fpItemsPath, enchantmentsPath, leveledPath;
+		if (pspRecordStoreConfig(s_dataDir.c_str(), objectPath, actorPath, fpItemsPath, enchantmentsPath, leveledPath))
 		{
 			if (!g.objectStore.open(objectPath) || !g.actorStore.open(actorPath)
 				|| (!fpItemsPath.empty() && !g.fpItemsStore.open(fpItemsPath))
-				|| (!enchantmentsPath.empty() && !g.enchantmentsStore.open(enchantmentsPath)))
+				|| (!enchantmentsPath.empty() && !g.enchantmentsStore.open(enchantmentsPath))
+				|| (!leveledPath.empty() && !g.leveledStore.open(leveledPath)))
 			{
-				logf("game: cannot open record stores %s / %s / %s / %s", objectPath.c_str(), actorPath.c_str(),
-					fpItemsPath.c_str(), enchantmentsPath.c_str());
+				logf("game: cannot open record stores %s / %s / %s / %s / %s", objectPath.c_str(), actorPath.c_str(),
+					fpItemsPath.c_str(), enchantmentsPath.c_str(), leveledPath.c_str());
 				cJSON_Delete(root);
 				return false;
 			}
@@ -1027,11 +1070,13 @@ bool gameLoad(GameData& g, const char* path)
 			g.actorStreaming = g.actorStore.count() > 0;
 			g.fpItemsStreaming = !fpItemsPath.empty() && g.fpItemsStore.count() > 0;
 			g.enchantmentsStreaming = !enchantmentsPath.empty() && g.enchantmentsStore.count() > 0;
+			g.leveledStreaming = !leveledPath.empty() && g.leveledStore.count() > 0;
 			g.recordLock();
-			logf("game: record stores objects %s (%u), actors %s (%u), fp items %s (%u), enchantments %s (%u)",
+			logf("game: record stores objects %s (%u), actors %s (%u), fp items %s (%u), enchantments %s (%u), leveled %s (%u)",
 				objectPath.c_str(), (unsigned)g.objectStore.count(), actorPath.c_str(), (unsigned)g.actorStore.count(),
 				fpItemsPath.empty() ? "-" : fpItemsPath.c_str(), (unsigned)g.fpItemsStore.count(),
-				enchantmentsPath.empty() ? "-" : enchantmentsPath.c_str(), (unsigned)g.enchantmentsStore.count());
+				enchantmentsPath.empty() ? "-" : enchantmentsPath.c_str(), (unsigned)g.enchantmentsStore.count(),
+				leveledPath.empty() ? "-" : leveledPath.c_str(), (unsigned)g.leveledStore.count());
 		}
 	}
 #endif
@@ -1428,26 +1473,16 @@ bool gameLoad(GameData& g, const char* path)
 				r.chances[k] = v->valueint;
 		g.regions[rg->string] = r;
 	}
-	const cJSON* lv;
-	cJSON_ArrayForEach(lv, cJSON_GetObjectItem(root, "leveled"))
+	if (!g.leveledStreaming)
 	{
-		GameData::LeveledList& l = g.leveled[lv->string];
-		l.all = num(lv, "all") != 0;
-		l.none = (int)num(lv, "none");
-		const cJSON* e;
-		cJSON_ArrayForEach(e, cJSON_GetObjectItem(lv, "e"))
-			l.entries.emplace_back(cJSON_GetArrayItem(e, 0)->valueint, cJSON_GetArrayItem(e, 1)->valuestring);
+		const cJSON* lv;
+		cJSON_ArrayForEach(lv, cJSON_GetObjectItem(root, "leveled"))
+			g.leveled[lv->string] = parseLeveledRecord(lv);
+		// leveled item lists (containers, inventories) share the creature lists' map: ids don't clash
+		forSection(root, "leveled_items", [&](const cJSON* lv) {
+			g.leveled[lv->string] = parseLeveledRecord(lv);
+		});
 	}
-	// leveled item lists (containers, inventories) share the creature lists' map: ids don't clash
-	forSection(root, "leveled_items", [&](const cJSON* lv) {
-		GameData::LeveledList& l = g.leveled[lv->string];
-		l.all = num(lv, "all") != 0;
-		l.each = num(lv, "each") != 0;
-		l.none = (int)num(lv, "none");
-		const cJSON* e;
-		cJSON_ArrayForEach(e, cJSON_GetObjectItem(lv, "e"))
-			l.entries.emplace_back(cJSON_GetArrayItem(e, 0)->valueint, cJSON_GetArrayItem(e, 1)->valuestring);
-	});
 	// Autocalc NPCs: the spells the engine picks for them (to cast in a fight, and to sell)
 	int autoNpcs = 0;
 	for (size_t ai = 0; !g.actorStreaming && ai < g.actors.size(); ++ai)

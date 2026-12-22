@@ -755,6 +755,7 @@ struct DistantTerrainCache
 	bool valid = false;
 	int gx = 0, gy = 0;
 	float model[12];
+	CellBatch batch;
 };
 alignas(64) CompactVertex s_distantCacheVerts[kDistantCacheSlots * kDistantCacheMaxVerts];
 int s_distantCacheCenterGx = 0, s_distantCacheCenterGy = 0;
@@ -1744,6 +1745,17 @@ constexpr float kSeaTileUnits = 1024.0f;
 
 // Draw one distant-land terrain cell from the compact cache (building it on first use for this gx/gy). Falls back to
 // the float expansion when a cell is larger than the cache slot.
+bool distantTerrainCached(int gx, int gy, CellBatch& batch)
+{
+	for (DistantTerrainCache& e : s_distantCache)
+		if (e.valid && e.gx == gx && e.gy == gy)
+		{
+			batch = e.batch;
+			return true;
+		}
+	return false;
+}
+
 bool drawDistantTerrain(const Cell& here, int gx, int gy, const CellBatch& batch)
 {
 	if (batch.numVerts > kDistantCacheMaxVerts)
@@ -1771,6 +1783,8 @@ bool drawDistantTerrain(const Cell& here, int gx, int gy, const CellBatch& batch
 		entry->valid = true;
 		entry->gx = gx;
 		entry->gy = gy;
+		entry->batch = batch;
+		entry->batch.verts = nullptr;
 		for (int k = 0; k < 3; ++k)
 		{
 			entry->model[k * 4 + 0] = k == 0 ? batch.posScale[0] * 32768.0f : 0.0f;
@@ -1929,7 +1943,14 @@ int drawExteriorFallback(const Cell& here, const World& world, const WorldView& 
 			{
 				// PSP often has only two detailed cells. The checks above already excluded
 				// them. Unloaded neighbours still need their land to occlude the sea.
-				if (!distantTerrainBatch(gx, gy, batch) || !view.visible(batch.bmin, batch.bmax))
+				// Reuse the compact per-cell cache before asking objectpaging for the cell's grid
+				// (the PSP reads that cell's samples from distant.bin on a miss).
+				if (!distantTerrainCached(gx, gy, batch))
+				{
+					if (!distantTerrainBatch(gx, gy, batch) || !view.visible(batch.bmin, batch.bmax))
+						continue;
+				}
+				else if (!view.visible(batch.bmin, batch.bmax))
 					continue;
 				if (!drawDistantTerrain(here, gx, gy, batch))
 					return -1;

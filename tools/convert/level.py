@@ -1122,8 +1122,10 @@ def main():
         actor_records = {a["id"].lower(): a for a in full["actors"]}
         fp_items = full.get("firstperson", {}).get("items", {})
         enchantments = full.get("enchantments", {})
+        leveled = {**full.get("leveled", {}), **full.get("leveled_items", {})}
         for name, records in (("objects", full["objects"]), ("actors", actor_records),
-                              ("fp_items", fp_items), ("enchantments", enchantments)):
+                              ("fp_items", fp_items), ("enchantments", enchantments),
+                              ("leveled", leveled)):
             count, bytes_written = write_record_store(OUT / f"records_{name}.mwrs", records)
             print(f"  record store: {name} {count} records, {bytes_written // 1024} KB")
         record_store = record_store_entry()

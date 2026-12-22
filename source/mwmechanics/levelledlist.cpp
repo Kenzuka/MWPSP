@@ -60,8 +60,8 @@ void GameData::levCandidates(const LeveledList& l, int level, std::vector<int>& 
 // One of the entries at or below the player's level, at random (nested lists followed)
 std::string GameData::pickLeveled(const std::string& list, int level, unsigned* seed) const
 {
-	auto it = leveled.find(list);
-	if (it == leveled.end())
+	const LeveledList* found = leveledList(list);
+	if (!found)
 		return list;
 	auto roll = [&](int n) {
 		if (!seed)
@@ -69,7 +69,7 @@ std::string GameData::pickLeveled(const std::string& list, int level, unsigned* 
 		*seed = *seed * 1103515245u + 12345u;
 		return (int)((*seed >> 16) % (unsigned)n);
 	};
-	const LeveledList& l = it->second;
+	const LeveledList& l = *found;
 	if (l.none > 0 && roll(100) < l.none)
 		return "";
 	std::vector<int> ok;
@@ -77,5 +77,5 @@ std::string GameData::pickLeveled(const std::string& list, int level, unsigned* 
 	if (ok.empty())
 		return "";
 	const std::string& pick = l.entries[ok[roll((int)ok.size())]].second;
-	return leveled.count(pick) ? pickLeveled(pick, level, seed) : pick;
+	return leveledList(pick) ? pickLeveled(pick, level, seed) : pick;
 }

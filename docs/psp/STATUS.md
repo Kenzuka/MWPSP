@@ -358,14 +358,19 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `0 missing, 0 deferred` textures, 560 KB linear free, 60 fps; direct exterior start in matching spawn cell
   `ext_m2_m10`: `0 missing, 0 deferred`, 5024 KB linear free, 60 fps. Neighbour streaming still does not fit: a
   4 MB `streamMinFree` probe loaded `ext_m2_m9` beside `ext_m2_m10` with only 992 KB textures/138 deferred and OOM at
-  start, so the 8 MB threshold was restored. All 1,721 dialogue topics (including the 7 Voice topics' 4,596
+  start, so the 8 MB threshold was restored. On PSP, distant terrain now keeps its grid on the card (reads one
+  cell's samples on cache miss instead of holding ~1.1 MB in the game heap); with the streamed record stores and
+  dialogue/enchantment/leveled data, a 4 MB `streamMinFree` threshold loads full-package `ext_m2_m10` + neighbour
+  `ext_m2_m9` with `0 missing, 0 deferred` textures, 60 fps, 160 KB linear free after entry (P2-G reserve still open).
+  All 1,721 dialogue topics (including the 7 Voice topics' 4,596
   responses) are now spilled to the card; retained full-package game tables dropped from 7077 KB to 6626 KB, and
   compacting first-person item slot maps dropped them further to 6508 KB; streaming first-person item records
   (`records_fp_items.mwrs`, 3,063 items, 303 KB) dropped them to 6287 KB and raised ship linear free to 5408 KB
   (`quick-key-use` viewmodel path passes on out/full and legacy out/world); deferring third-person body maps to
   `game_thirdperson.json` dropped retained tables to 6122 KB; packing voice paths into one sorted buffer dropped
   them to 5896 KB; compacting the runtime record-store index reduced retained tables to 5584 KB; streaming
-  enchantment definitions (`records_enchantments.mwrs`) reduced them to 5471 KB. On
+  enchantment definitions (`records_enchantments.mwrs`) reduced them to 5471 KB; streaming leveled lists
+  (`records_leveled.mwrs`) reduced them to 5260 KB. On
   `out/full` interior start `imperial_prison_ship`: `world: entered
   Imperial Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; its
   `chargen_shipdoor` enters `ext_m2_m9` with 2750 KB textures and 0 missing/0 deferred, 60 fps; full-package ship
@@ -450,10 +455,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,737,620 bytes, sha256
-  `fd3b9ec81d8fe6d7bb28cab82d6b3361a284a033cccdaafc9ee5d57a04f7c89a`
-- `EBOOT-profile.PBP`: 2,758,388 bytes, sha256
-  `2952db68823af87eaf62b11e56bf37e72bbc4136689cff22953a5fbb9e1139b9`
+- `EBOOT.PBP`: 2,739,300 bytes, sha256
+  `00b1b041111eca0ee754a48a380ec842170570e348ac66d5f545092adb8b7cff`
+- `EBOOT-profile.PBP`: 2,760,292 bytes, sha256
+  `362eed7b5bf8e5bfd6ed3d6493bdd3a5dda7ea45cab72c9b2dde7f305ed1cbbe`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

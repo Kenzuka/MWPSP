@@ -40,6 +40,7 @@ std::vector<u8> s_statics;
 std::unordered_map<uint64_t, size_t> s_staticAt;
 FILE* s_file = nullptr;
 long s_fileSize = 0;
+long s_gridAt = 0;
 std::vector<u8> s_read;           // one cell's objects, read from s_file
 uint64_t cellKey(int gx, int gy) { return (static_cast<uint64_t>(static_cast<u32>(gx)) << 32) | static_cast<u32>(gy); }
 
@@ -224,10 +225,30 @@ bool fillTerrain(int gx, int gy, CellBatch& b, Vertex* v, size_t capacity)
 		return false;
 	float step = kCell / s_per;
 	float lo = 1e9f, hi = -1e9f;
+	Sample cellSamples[17 * 17];
+#if defined(PSP)
+	if (s_grid.empty())
+	{
+		if (!s_file || s_per > 16)
+			return false;
+		for (int j = 0; j < n; j++)
+		{
+			const long off = s_gridAt + static_cast<long>((((cy * s_per + j) * s_cols) + cx * s_per) * sizeof(Sample));
+			if (std::fseek(s_file, off, SEEK_SET) != 0
+				|| std::fread(cellSamples + j * n, sizeof(Sample), n, s_file) != static_cast<size_t>(n))
+				return false;
+		}
+	}
+#endif
 	for (int j = 0; j < n; j++)
 		for (int i = 0; i < n; i++)
 		{
+#if defined(PSP)
+			const Sample& s = s_grid.empty() ? cellSamples[j * n + i]
+				: s_grid[(cy * s_per + j) * s_cols + cx * s_per + i];
+#else
 			const Sample& s = s_grid[(cy * s_per + j) * s_cols + cx * s_per + i];
+#endif
 			Vertex& o = v[j * n + i];
 			o = { (s16)(i * step * 2.0f), (s16)(j * step * 2.0f), s.h, 0, 0, 0, s.r, s.g, s.b, 255 };
 			lo = fminf(lo, s.h);
@@ -320,7 +341,14 @@ static bool distantOpen(FILE* f, const char* path)
 			s_x0 = hdr[0]; s_y0 = hdr[1]; s_nx = static_cast<int>(dims[0]);
 			s_ny = static_cast<int>(dims[1]); s_per = static_cast<int>(dims[2]);
 			s_cols = columns;
+#if defined(PSP)
+			// PSP keeps the grid on the card: one exterior cell's 9x9 samples are read when it is built, not the
+			// whole ~1.1 MB grid in the game heap.
+			s_gridAt = gridAt;
+			ok = std::fseek(f, static_cast<long>(gridBytes), SEEK_CUR) == 0;
+#else
 			ok = tryResize(s_grid, count) && fread(s_grid.data(), 1, gridBytes, f) == gridBytes;
+#endif
 		}
 		char tag[4];
 		u32 cells = 0;
@@ -472,7 +500,7 @@ bool distantLoad(const char* dataDir)
 	snprintf(path, sizeof(path), "%s/distant.bin", dataDir);
 	// the same data again (a save loaded): keep it. Reading it needs ~20 MB at once (the file, then the
 	// objects copied out), which a heap fragmented by a session or two can't give.
-	if (s_loadedFrom == path && !s_grid.empty())
+	if (s_loadedFrom == path && (!s_grid.empty() || s_file))
 	{
 		for (auto& c : s_cells)
 			freeCell(c);
@@ -581,11 +609,12 @@ void distantFree()
 	s_indices = nullptr;
 	s_grid.clear();
 	s_grid.shrink_to_fit();
+	s_gridAt = 0;
 }
 
 void distantUpdate(int gx, int gy, int radius)
 {
-	if (s_grid.empty())
+	if (s_grid.empty() && !s_file)
 		return;
 	// free what is out of reach
 	for (size_t i = 0; i < s_cells.size();)

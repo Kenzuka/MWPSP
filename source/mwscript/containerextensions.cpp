@@ -92,7 +92,7 @@ std::optional<float> containerExtensions(Ctx& c, const Node& n, World& w, bool o
 		if (count < 0)
 			count = (u16)count;
 		const Object* o = w.game.object(id);
-		bool leveled = !o && w.game.leveled.count(id);
+		bool leveled = !o && w.game.leveledList(id) != nullptr;
 		if ((!o && !leveled) || count == 0 || (!onPlayer && (!r || (r->recType != REC_CONT && r->actor < 0))))
 			return 0.0f;
 		if (n.func == F_ADDITEM)

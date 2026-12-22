@@ -38,14 +38,18 @@ default level.
   start in the matching spawn cell `ext_m2_m10`: `0 missing, 0 deferred`, `5024 KB linear free` after entry, 60 fps.
   Neighbour streaming still does not fit: lowering the PSP `streamMinFree` threshold from 8 MB to 4 MB let
   `ext_m2_m9` stream beside `ext_m2_m10`, but with only `992 KB` textures / `138 deferred` and an OOM at start; the
-  threshold was restored to 8 MB. Spilling all 1,721 dialogue topics (including the 7 Voice topics' 4,596 responses)
+  threshold was restored to 8 MB. Objectpaging now keeps the distant grid on the card on PSP (reading only one
+  cell's 9x9 samples when it is built/cached); with that, plus the streamed stores and dialogue/enchantment/leveled
+  data, dropping `streamMinFree` to 4 MB lets `ext_m2_m10` load neighbour `ext_m2_m9`: both cells `0 missing, 0
+  deferred`, 60 fps, 160 KB linear free after entry (reserve target still open). Spilling all 1,721 dialogue topics (including the 7 Voice topics' 4,596 responses)
   to the card reduced full-package retained game tables from 7077 KB to 6626 KB; compacting first-person item
   slot maps to vectors reduced it further to 6508 KB; streaming first-person items from `records_fp_items.mwrs`
   (3,063 items, 303 KB on card) reduced it to 6287 KB and raised ship linear free to 5408 KB; deferring third-person
   body maps to optional `game_thirdperson.json` reduced retained tables to 6122 KB; storing voice paths in one sorted
   buffer reduced them to 5896 KB; compacting the C++ record-store index (ids plus 24-byte entries, dropping the
   unused on-disk metadata copy) reduced retained tables to 5584 KB; streaming enchantment definitions
-  (`records_enchantments.mwrs`, 573 records, 89 KB) reduced them to 5471 KB. Dialogue/perception/
+  (`records_enchantments.mwrs`, 573 records, 89 KB) reduced them to 5471 KB; streaming leveled lists
+  (`records_leveled.mwrs`, 330 records, 55 KB) reduced them to 5260 KB. Dialogue/perception/
   opening, out/world combat voice and quick-key-equip viewmodel paths still pass. On `out/full` interior start `imperial_prison_ship`: `world: entered Imperial
   Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; the ship door
   (`chargen_shipdoor`) then enters `ext_m2_m9` on `out/full` with `textures 2750 KB (0 missing, 0 deferred)` and
