@@ -9,14 +9,17 @@ cover the same semantics without weakening assertions.
 
 - `tools/test/psp_runner.py`: private-root PPSSPP launcher with hook files, AUTOINPUT scripts, regex log expectations,
   log capture and process-group cleanup. Host-tested by `psp_runner_test.py`.
-- `tools/test/psp_smoke.py`: 38 default scenarios for the Census-office verification EBOOT plus 6 location-specific
-  scenarios (44 total), covering:
-  - screens/HUD: inventory, stats, journal, options, map, map-zoom, detect, dialogue, dialogue-topic, magic/skill
-    tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, hudfx;
-  - character creation: race, birth, classlist, method, quiz, review;
-  - services: persuasion (Admire roll), spellmake, enchant, location-specific barter (Arrille deal);
+- `tools/test/psp_smoke.py`: 41 default scenarios for the Census-office verification EBOOT plus 9 location-specific
+  scenarios (50 total), covering:
+  - screens/HUD: inventory, stats, journal, options, options-video, options-controls, map, map-zoom, detect,
+    dialogue, dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long,
+    hudfx;
+  - character creation: race, birth, classcreate, classlist, method, quiz, review;
+  - services: persuasion (Admire roll), spellmake, enchant, location-specific barter (Arrille deal), spell-shop
+    (Masalinie Merian spell purchase), training (Caius training), silt-strider (Darvame Hleran travel);
   - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, werewolf, nighteye, light, opening-duties,
-    theft-crime, theft witness guard greeting, door-travel, weather-rain, sky-noon;
+    theft-crime (guard witness/bounty/crime greeting), door-travel, save-load (real save + reload), weather-rain,
+    sky-noon;
   - location-specific quest/faction dialogue: caius-orders, join-mages, mages-quest.
 - AUTOINPUT gained scripted `talk <id>`, `topic <name>` and multi-word ids for `talk`/`topic`/`goto npc`/`face npc`.
 
@@ -28,10 +31,11 @@ cover the same semantics without weakening assertions.
 
 ## Gaps and adapter direction
 
-- Not yet translated: escort/follow chains, engine pathfinding routes, full main-quest chapters through Balmora/
-  Caius orders, broad faction quest chains, spell-casting/combat-hit exchanges, and save/load round-trips through
-  the in-game menu. Current combat coverage proves attack input/empty swing; crime/theft proves witness/report
-  behavior; Mages Guild proves join + duties dialogue.
+- Not yet translated: escort/follow chains, engine pathfinding routes, full main-quest chapters beyond the Caius
+  orders dialogue, broad faction quest chains, spell-casting/combat-hit exchanges, and save/load through the in-game
+  menu (the `save-load` scenario exercises the real save writer and reload path through a verification hook).
+  Current combat coverage proves attack input/empty swing; crime/theft proves witness/report behavior; Mages Guild
+  proves join + duties dialogue; services cover persuasion, barter, spell buying, training and silt-strider travel.
 - The PSP layer should grow by translating case *semantics* into AUTOINPUT steps (`goto npc`, `face npc`, `talk`,
   `topic`, held buttons, `tap`) and verification hooks (`mwpsp-force-*`) only where the UI needs a deterministic
   entry point, keeping the same outcomes (journal/bounty/disposition/inventory/log) rather than copying the 3DS
