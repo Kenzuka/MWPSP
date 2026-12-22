@@ -211,6 +211,12 @@ SCENARIOS = {
         "1400\n80 start\n400\n80 down\n100\n80 down\n100\n80 down\n100\n80 down\n100\n80 down\n100\n80 cross\n600\n80 circle\n600\n30000\n",
         [r"profile state: .* screen 14", r"profile state: .* screen 0", r"frames/s \d+;"],
     ),
+    "menu-options": (
+        [],
+        "1400\n80 start\n400\n80 right\n100\n80 down\n100\n80 down\n100\n80 down\n100\n80 cross\n600\n80 circle\n600\n80 circle\n1000\n30000\n",
+        [r"menu: game action 4 \(enabled\)", r"profile state: .* screen 33",
+         r"profile state: .* screen 0", r"frames/s \d+;"],
+    ),
     "menu-map": (
         [],
         "1400\n80 start\n400\n80 down\n100\n80 down\n100\n80 down\n100\n80 cross\n600\n80 circle\n600\n80 circle\n1000\n30000\n",
