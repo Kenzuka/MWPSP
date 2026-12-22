@@ -38,8 +38,10 @@ default level.
   start in the matching spawn cell `ext_m2_m10`: `0 missing, 0 deferred`, `5024 KB linear free` after entry, 60 fps.
   Neighbour streaming still does not fit: lowering the PSP `streamMinFree` threshold from 8 MB to 4 MB let
   `ext_m2_m9` stream beside `ext_m2_m10`, but with only `992 KB` textures / `138 deferred` and an OOM at start; the
-  threshold was restored to 8 MB. Object/actor records are loaded on demand but not yet evicted (pinning/eviction
-  slice open). A standalone C++ reader
+  threshold was restored to 8 MB. On the `out/world` package with `MWPSP_DATA_ROOT=ms0:/PSP/GAME/MWPSP/data`,
+  record stores opened from `ms0:` and the background worker loaded two cells (`ext_m2_m9` + neighbour
+  `ext_m2_m10`) with `0 missing, 0 deferred`, 1792 KB linear free and 60 fps, confirming the ms0/background record
+  path. Object/actor records are loaded on demand but not yet evicted (pinning/eviction slice open). A standalone C++ reader
   (`source/platform/record_store.{hpp,cpp}` + `psp_record_store.cpp` host test, compact index ~0.8 MB for the full
   island) and a bounded LRU pin/evict cache prototype (`source/platform/record_cache.{hpp,cpp}` +
   `psp_record_cache.cpp`) but is not in the manifest/runtime yet; maintainer/architecture review is required before
