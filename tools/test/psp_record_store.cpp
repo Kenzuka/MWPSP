@@ -55,8 +55,18 @@ static void writeStore(const std::string& path, const std::vector<std::pair<std:
 	std::fclose(f);
 }
 
-int main()
+int main(int argc, char** argv)
 {
+	if (argc == 3)
+	{
+		RecordStore s;
+		std::string out;
+		if (!s.open(argv[1]) || !s.read(argv[2], out))
+			return 1;
+		std::fwrite(out.data(), 1, out.size(), stdout);
+		return 0;
+	}
+
 	char dir[] = "/tmp/mwpsp-record-store-XXXXXX";
 	if (!mkdtemp(dir)) return 1;
 	const std::string path = std::string(dir) + "/records.mwrs";
