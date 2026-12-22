@@ -154,8 +154,6 @@ jobs:
         with:
           name: psp-release-eboot
           path: build/psp
-      - name: Install Xvfb and software OpenGL
-        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0
       - name: Download pinned PPSSPP AppImage
         run: |
           curl -L --fail -o PPSSPP.AppImage \
@@ -166,7 +164,7 @@ jobs:
       - name: Asset-free synthetic EBOOT smoke under PPSSPP
         run: |
           mkdir -p /tmp/mwpsp-empty-data /tmp/mwpsp-psp-ci-root/config/ppsspp/PSP/GAME/MWPSP/data
-          SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a \
+          SDL_VIDEODRIVER=offscreen \
             python3 tools/test/psp_runner.py --eboot build/psp/EBOOT.PBP --data /tmp/mwpsp-empty-data \
             --emulator squashfs-root/AppRun --root /tmp/mwpsp-psp-ci-root \
             --expect 'PSP asset manifest absent' --expect 'frames/s \d+' --timeout 60
