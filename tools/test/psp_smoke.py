@@ -228,6 +228,13 @@ SCENARIOS = {
          r"You are now a member of the Mages Guild", r"faction: joined mages guild",
          r"frames/s \d+;"],
     ),
+    "join-fighters": (
+        [],
+        "600\ntalk eydis fire-eye\n1000\ntopic join the Fighters Guild\n1000\n80 cross\n1000\n30000\n",
+        [r"autoinput: talk to eydis fire-eye", r"dialogue: \[join the Fighters Guild\]",
+         r"You are now .* Associate in the Fighters Guild", r"faction: fighters guild rank 0",
+         r"frames/s \d+;"],
+    ),
     "mages-quest": (
         [],
         "600\ntalk ranis athrys\n1000\ntopic join the Mages Guild\n1000\n80 cross\n1000\n80 circle\n800\n"
@@ -325,6 +332,7 @@ LOCATION_SCENARIOS = {
     "spell-shop": "balmora__guild_of_mages",
     "silt-strider": "ext_m2_m9",
     "training": "balmora__caius_cosades__house",
+    "join-fighters": "balmora__guild_of_fighters",
 }
 
 
