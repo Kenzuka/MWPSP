@@ -13,6 +13,7 @@ struct ViewModel;
 void pspRendererLoadWaterFrames(const char* dataDir);
 void pspRendererFreeWaterFrames();
 void pspRendererLoadCausticFrames(const char* dataDir);
+bool pspRendererCausticWanted();
 void pspRendererFreeCausticFrames();
 // Weather particle art (rain, ash, snow, dust clouds, rain sheet, splash): read once before the first cell.
 void pspRendererLoadWeatherTextures(const char* dataDir);

@@ -199,6 +199,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Inventory equipped-gear strip: up to 8 equipped items show as icons on original `menu_icon_equip` backgrounds in the
   left margin (2 columns × 4 rows), keeping equipped gear visible across all tabs. PPSSPP forced Inventory:
   `inventory: equipped strip 4 items`, 59 fps (`/tmp/ui-inventory-equip-strip.png`).
+- Lazy caustic frames: `pspRendererLoadCausticFrames` is no longer called unconditionally before cell load; the first
+  shimmer request sets `s_causticWanted` and the next update loads the ~66 KB frames safely, falling back to the flat
+  pulse for that first frame. PPSSPP forced Inventory: no `enchantment shimmer frames` log (not loaded without a glow).
 - World-map texture reclamation: closing the map screen releases `map.ptx` (257 KB) and any loaded detail tiles
   (513 KB each), resetting the lazy loader for the next open; the previous shutdown block now shares the helper.
   PPSSPP runner forced Map then Circle: `map: released world map textures after closing the map`, 59 fps, PASS.
@@ -322,10 +325,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,688,300 bytes, sha256
-  `dc5d10e7fed41f93614264f0e4cebfa009ebabd50b31e4b90360595a65bb51dc`
-- `EBOOT-profile.PBP`: 2,709,116 bytes, sha256
-  `62a96521fcaa60cab33b8d2ac48be958dc3894e2f13bfa59ec421c0cf79d68cd`
+- `EBOOT.PBP`: 2,688,444 bytes, sha256
+  `21bd61bfde7cdb0f293ff2abbd9af48e608cc1c93f3ec4222e0e755a4b7997f0`
+- `EBOOT-profile.PBP`: 2,709,276 bytes, sha256
+  `77ea8ebc0d5e254156bf76848ca9e3183910832f634aeeecfa91373bc0ea584a`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

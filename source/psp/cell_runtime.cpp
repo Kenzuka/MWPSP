@@ -8100,7 +8100,6 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 	cellArenaInit(1536u << 10);
 	// (before the cell: the water surface's frames need 164 KB and after a cell there are tens of KB free)
 	pspRendererLoadWaterFrames(dataRoot);
-	pspRendererLoadCausticFrames(dataRoot);
 	pspRendererLoadWeatherTextures(dataRoot);
 	consoleProfileInit(false, pspHeapFreeBytes());
 	if (!audioInit(dataRoot))
@@ -8167,6 +8166,8 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	s_quickKeyOverview = (pad->held & PSP_CTRL_SELECT) != 0 && s_session.screen == SCR_NONE
 		&& s_session.messages.empty() && !s_session.menuOpen() && !s_session.wantName;
 	const Screen screenBeforeFrame = s_session.screen;
+	if (pspRendererCausticWanted())
+		pspRendererLoadCausticFrames(s_dataRoot.c_str());
 	// Preload the few item meshes that dropped objects and ammo projectiles reach for first, so their first use
 	// does not read a piece during the draw. Bounded: missing ids are skipped and each piece stays in vm.pieces.
 	{

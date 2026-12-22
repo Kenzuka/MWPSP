@@ -48,6 +48,7 @@ const PlatformTexture* s_waterFrameNow;
 bool s_waterTried;
 std::vector<PlatformTexture> s_causticFrames;
 bool s_causticTried;
+bool s_causticWanted;
 
 // The weather particle pictures (art/weather/*.ptx), loaded once before a cell like the water frames. rain/ash
 // flakes are tiny; the cloud sheets and the far-rain/ripple art cost ~133 KB together for the base game.
@@ -98,11 +99,17 @@ void pspRendererFreeWaterFrames()
 
 // Enchanted items' 32-frame caustic shimmer (art/magicitem/caust00..31.ptx, 32x32 RGB565): 66 KB, loaded once before
 // the first cell with the water frames so their heap room is not taken by a cell's textures.
+bool pspRendererCausticWanted()
+{
+	return s_causticWanted;
+}
+
 void pspRendererLoadCausticFrames(const char* dataDir)
 {
 	if (s_causticTried)
 		return;
 	s_causticTried = true;
+	s_causticWanted = false;
 	const std::string dir = std::string(dataDir ? dataDir : "") + "/art/magicitem/caust";
 	for (int i = 0; i < 32; ++i)
 	{
@@ -122,6 +129,7 @@ void pspRendererFreeCausticFrames()
 		deferredTexDelete(&frame);
 	s_causticFrames.clear();
 	s_causticTried = false;
+	s_causticWanted = false;
 }
 
 void pspRendererLoadWeatherTextures(const char* dataDir)
@@ -2202,8 +2210,14 @@ bool drawTransparentQueue()
 
 const PlatformTexture* causticTexture(u32 glow)
 {
-	if (!glow || s_causticFrames.empty())
+	if (!glow)
 		return nullptr;
+	if (s_causticFrames.empty())
+	{
+		if (!s_causticTried)
+			s_causticWanted = true;
+		return nullptr;
+	}
 	const int count = static_cast<int>(s_causticFrames.size());
 	int frame = static_cast<int>(s_worldTime * 20.0f) % count;
 	if (frame < 0)
