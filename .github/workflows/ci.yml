@@ -110,7 +110,8 @@ jobs:
   build-psp:
     runs-on: ubuntu-latest
     # PSPSDK / PSPDEV toolchain image (psp-gcc, SDK headers and libraries); no game data needed.
-    container: pspdev/pspdev:latest
+    # Pinned to the `latest` index digest resolved 2026-12-22 so the CI toolchain is reproducible.
+    container: pspdev/pspdev@sha256:197b0f4e483ad9d1a24cf43a1656d2bd19ab372666421d181c37d2b5fbb0b945
     steps:
       - uses: actions/checkout@v4
       - name: Build the PSP EBOOT
@@ -127,7 +128,8 @@ jobs:
     runs-on: ubuntu-latest
     # The image already holds libctru, citro2d / citro3d, zlib, tex3ds, picasso and the 3DS tools: nothing is fetched
     # from devkitPro's server during the run (it has refused GitHub's runners with a 403 before)
-    container: devkitpro/devkitarm
+    # Pinned to the `latest` index digest resolved 2026-12-22 so the CI toolchain is reproducible.
+    container: devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5
     steps:
       - uses: actions/checkout@v4
       - name: Build the engine

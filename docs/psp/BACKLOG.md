@@ -163,4 +163,6 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   `docs/psp/`.
 - CI: reproducible PSPDEV cross-build + host tests + asset-free audit; public CI never uses game data. PSP host tests
   now include the render-audit regression and synthetic weather-art suite alongside texture/profile and manifest checks;
-  pinning the container image/revision and emulator smoke coverage remain open.
+  the PSP and 3DS CI container images are pinned to index digests (`pspdev/pspdev@sha256:197b0f4e...`,
+  `devkitpro/devkitarm@sha256:116afba8...`, resolved 2026-12-22), so toolchain updates are explicit. Emulator smoke
+  coverage in public CI remains open.
