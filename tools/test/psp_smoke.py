@@ -315,6 +315,11 @@ SCENARIOS = {
         None,
         [r"world: outside in Balmora", r"cell: ext_m2_m2\.cel: .*\(0 missing, 0 deferred\)", r"frames/s \d+;"],
     ),
+    "full-sadrith-mora": (
+        [],
+        None,
+        [r"world: outside in Sadrith Mora", r"cell: ext_17_4\.cel: .*\(0 missing, 0 deferred\)", r"frames/s \d+;"],
+    ),
     "weather-rain": (
         [("weather", "Rain")],
         None,
@@ -612,6 +617,7 @@ LOCATION_SCENARIOS = {
     "silt-strider": "ext_m2_m9",
     "training": "balmora__caius_cosades__house",
     "full-balmora": "ext_m2_m2 (requires out/full package)",
+    "full-sadrith-mora": "ext_17_4 (requires out/full package)",
     "morag-join-vivec": "vivec__arena_hidden_area (requires out/full package)",
     "join-fighters": "balmora__guild_of_fighters",
     "fighters-quest": "balmora__guild_of_fighters",
