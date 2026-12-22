@@ -73,9 +73,11 @@ thread, the worker sets `ms0:/` as its thread I/O cwd (new PSP threads otherwise
 runs the existing parse/read path; `finishStreamJob` waits/deletes the one job on the main thread and integrates it.
 `host0:` PPSSPP regression builds keep the synchronous path because PPSSPP rejects worker `host0:` cwd changes.
 Texture-cache, texture-pack and linear-heap locks were added for worker/main concurrency. PPSSPP test package on
-`ms0:/PSP/GAME/MWPSP/data`: `world: streamed ext_m2_m9 in 2593 ms (in the background)`, frames continue, no crash.
-Profile builds log `loading: <start|restart|travel> finished in N ms (cell ...)`; baseline door travel was 1929.4 ms
-in PPSSPP. Remaining: A→B→A reclamation/soak evidence, latency comparison after async, and physical hardware timing.
+`ms0:/PSP/GAME/MWPSP/data`: `world: streamed ext_m2_m9 in 2593 ms (in the background)`, frames continue, no crash;
+door travel to Seyda Neen with the ms0 package measured `loading: travel finished in 1935.9 ms (cell Seyda Neen)`,
+60 fps after load, with the neighbour explicitly waiting for room (3184 KB linear free < streamMinFree). Profile
+builds log `loading: <start|restart|travel> finished in N ms (cell ...)`; baseline door travel was 1929.4 ms in
+PPSSPP. Remaining: A→B→A reclamation/soak evidence, latency comparison after async, and physical hardware timing.
 - **Acceptance:** transition latency measured before/after; no unbounded queue or memory growth; A→B→A reclamation.
 
 ### P2-B Object/shared-placement budget — PARTIAL

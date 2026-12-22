@@ -244,7 +244,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   concurrency, and `finishStreamJob` joins/deletes the single job on the main thread. `host0:` PPSSPP regression
   builds keep the synchronous path (PPSSPP cannot set worker `host0:` cwd). PPSSPP with package at
   `ms0:/PSP/GAME/MWPSP/data`: `world: streamed ext_m2_m9 in 2593 ms (in the background)`, frames rendered, no crash;
-  remaining P2-A evidence is A→B→A reclamation/latency comparison and physical hardware timing.
+  door travel to Seyda Neen with the same ms0 package measured `loading: travel finished in 1935.9 ms (cell Seyda
+  Neen)`, 60 fps after load; its neighbour did not stream there because the post-travel heap had only 3184 KB linear
+  free (< streamMinFree), which is reported explicitly. Remaining P2-A evidence is A→B→A reclamation/latency
+  comparison and physical hardware timing.
 - Load timing baseline: profile builds log `loading: <start|restart|travel> finished in N ms (cell ...)` around
   `pspCellRuntimeBeginLoad`. PPSSPP runner `force-door=chargen door exit` (Census office → Seyda Neen):
   `loading: travel finished in 1929.4 ms (cell Seyda Neen)`, 60 fps after load; P2-A remains PARTIAL pending a
