@@ -239,6 +239,31 @@ FpPiece* fpLoadPiece(World& w, const Skeleton& sk, const std::string& name, bool
 		platformWritebackDataCache(m.indices, ibytes);
 		platformWritebackDataCache(m.verts, vbytes);
 		p->bytes += vbytes + ibytes;
+#if defined(PSP)
+		m.srcQ.resize(m.numVerts * 3);
+		{
+			float maxAbs = 0.0f;
+			for (u32 i = 0; i < m.numVerts; i++)
+			{
+				float v[3];
+				memcpy(v, (u8*)m.verts + i * 24, 12);
+				for (int c = 0; c < 3; c++)
+					maxAbs = fmaxf(maxAbs, fabsf(v[c]));
+			}
+			m.srcScale = maxAbs > 1e-3f ? maxAbs / 32767.0f : 1.0f;
+			for (u32 i = 0; i < m.numVerts; i++, bounded = true)
+			{
+				float v[3];
+				memcpy(v, (u8*)m.verts + i * 24, 12);
+				for (int c = 0; c < 3; c++)
+				{
+					m.srcQ[i * 3 + c] = (s16)fmaxf(-32767.0f, fminf(32767.0f, lroundf(v[c] / m.srcScale)));
+					p->lo[c] = !bounded || v[c] < p->lo[c] ? v[c] : p->lo[c];
+					p->hi[c] = !bounded || v[c] > p->hi[c] ? v[c] : p->hi[c];
+				}
+			}
+		}
+#else
 		m.src.resize(m.numVerts * 3);
 		for (u32 i = 0; i < m.numVerts; i++)
 			memcpy(&m.src[i * 3], (u8*)m.verts + i * 24, 12);
@@ -249,6 +274,7 @@ FpPiece* fpLoadPiece(World& w, const Skeleton& sk, const std::string& name, bool
 				p->lo[c] = !bounded || v < p->lo[c] ? v : p->lo[c];
 				p->hi[c] = !bounded || v > p->hi[c] ? v : p->hi[c];
 			}
+#endif
 		if (m.kind == ACTOR_SKINNED)
 		{
 			u32 pal = 0;
@@ -264,8 +290,11 @@ FpPiece* fpLoadPiece(World& w, const Skeleton& sk, const std::string& name, bool
 					m.palBone[i] = 0;
 				fread(&m.palMat[i * 12], 4, 12, f);
 			}
-			std::vector<u8> inf(m.numVerts * 8);
-			fread(inf.data(), 1, inf.size(), f);
+			std::vector<u8> rawInf(m.numVerts * 8);
+			fread(rawInf.data(), 1, rawInf.size(), f);
+#if defined(PSP)
+			m.inf = std::move(rawInf);
+#else
 			m.infIndex.assign(m.numVerts * 4, 0);
 			m.infWeight.assign(m.numVerts * 4, 0);
 			m.infCount.assign(m.numVerts, 0);
@@ -273,14 +302,15 @@ FpPiece* fpLoadPiece(World& w, const Skeleton& sk, const std::string& name, bool
 			{
 				int n = 0;
 				for (int j = 0; j < 4; j++)
-					if (inf[v * 8 + 4 + j])
+					if (rawInf[v * 8 + 4 + j])
 					{
-						m.infIndex[v * 4 + n] = inf[v * 8 + j];
-						m.infWeight[v * 4 + n] = inf[v * 8 + 4 + j];
+						m.infIndex[v * 4 + n] = rawInf[v * 8 + j];
+						m.infWeight[v * 4 + n] = rawInf[v * 8 + 4 + j];
 						n++;
 					}
 				m.infCount[v] = n;
 			}
+#endif
 		}
 		if (m.hasMorph)
 		{
@@ -307,7 +337,14 @@ FpPiece* fpLoadPiece(World& w, const Skeleton& sk, const std::string& name, bool
 			fread(m.track.data(), 4, n * 12, f);
 			m.billboard = (pad & 4) != 0;
 			for (u32 i = 0; i < m.numVerts; i++)
+			{
+#if defined(PSP)
+				const float x = m.srcQ[i * 3] * m.srcScale, y = m.srcQ[i * 3 + 1] * m.srcScale, z = m.srcQ[i * 3 + 2] * m.srcScale;
+				m.radius = fmaxf(m.radius, sqrtf(x * x + y * y + z * z));
+#else
 				m.radius = fmaxf(m.radius, sqrtf(m.src[i * 3] * m.src[i * 3] + m.src[i * 3 + 1] * m.src[i * 3 + 1] + m.src[i * 3 + 2] * m.src[i * 3 + 2]));
+#endif
+			}
 			p->length = fmaxf(p->length, n > 1 ? (n - 1) / kVfxFps : 0.0f);
 		}
 		if (pad & 32)

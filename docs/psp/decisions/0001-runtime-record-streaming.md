@@ -78,6 +78,7 @@ Savings (~1–2 MB) do not reach the required headroom; not sufficient for P0-A.
 - Positive: full-island content becomes reachable; removes ~3.8 MB of resident object/actor JSON at a cost of
   ~0.8 MB compact index + bounded cache; quiet fallback path for 3DS/host/default packages.
 - Costs/risks: pointer/lifetime audit (`Ref::obj` assumptions), save/pin interaction, background I/O synchronization
-  on `ms0:`, and the provisional 4 MiB P2-G reserve may still need revisiting after physical L4/L5.
+  on `ms0:`. The provisional 4 MiB P2-G reserve is now met in 64 MB mode (`MEMSIZE=1`, 36,416 KB after two cells
+  and 19,824 KB with all neighbours in PPSSPP L3; 24 MB fallback 2,928–3,648 KB, still pending physical L4/L5).
 - Open questions requiring maintainer decision: approve Option A and the manifest/runtime contract above; confirm
   whether record stores are PSP-only or all profiles; confirm target reserve remains provisional 4 MiB.

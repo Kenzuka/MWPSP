@@ -9,11 +9,14 @@
 
 // Animated NPCs from cells/<cell>.act (tools/convert/actors.py documents the layout).
 
-// A rotation key's unit quaternion in 16 bits a part (x 32767; the files hold floats): 12 bytes a key, not 20. The
-// keys are most of a skeleton's memory (a person's 1.5 MB, the beast races' 1.9), all of it the heap's
-struct RotKey { float t; s16 w, x, y, z; };
-struct VecKey { float t, x, y, z; };
-struct ScaleKey { float t, s; };
+// PSP: a skeleton's keys are most of what a pair of exterior cells costs beside the game's own tables. Keys are
+// stored compactly: time is a 16-bit tick at 60 Hz (max 1092 s; full-package skeletons top out at 1032 s), rotation
+// is a 16-bit quaternion, translation is a 16-bit triple scaled per track, and scale is 16-bit fixed point. This
+// is lossless enough for the 480x272 screen (rotation already was 16-bit; translation error is at most 1/32767 of
+// the track's reach; time error at most 1/120 s) and cuts a humanoid skeleton from ~420 KB to ~300 KB.
+struct RotKey { uint16_t t; s16 w, x, y, z; };      // 10 bytes
+struct VecKey { uint16_t t; s16 x, y, z; };        // 8 bytes
+struct ScaleKey { uint16_t t; s16 s; };            // 4 bytes, s in 1/16384 units
 
 struct Track
 {
@@ -21,6 +24,7 @@ struct Track
 	std::vector<RotKey> rot;
 	std::vector<VecKey> trans;
 	std::vector<ScaleKey> scale;
+	float transScale = 1.0f;            // metres (skeleton units) per int16 translation step
 };
 
 struct AnimGroup { char name[16]; float start, loopStart, loopStop, stop; };
@@ -82,12 +86,21 @@ struct ActorMesh
 	u32 numVerts, numIndices;
 	void* verts;                       // linear memory, 24-byte cell vertex layout
 	u16* indices;                      // linear memory
+#if defined(PSP)
+	// PSP: rest positions are 16-bit quantised (6 B/vertex instead of 12) and influences stay in the file's compact
+	// 8-byte form (4 indices + 4 weights) instead of three unpacked arrays; both are dropped for rigid meshes that
+	// never morph. Saves ~500 KB on a Seyda Neen pair of cells.
+	std::vector<s16> srcQ;             // per vertex: 3 s16 source positions, times srcScale
+	float srcScale = 1.0f;
+	std::vector<u8> inf;               // per vertex: palette index[4], weight[4] x 255 (as the file has them)
+#else
 	std::vector<float> src;            // source positions (skin space or bone space)
-	std::vector<int> palBone;
-	std::vector<float> palMat;         // 12 floats (3x4) per palette entry
 	std::vector<u8> infIndex;          // per vertex: palette index[4]
 	std::vector<u8> infWeight;         // per vertex: weight[4] x 255 (as the file has them)
 	std::vector<u8> infCount;          // influences in use per vertex (sorted strongest first)
+#endif
+	std::vector<int> palBone;
+	std::vector<float> palMat;         // 12 floats (3x4) per palette entry
 	float talk[2], blink[2];
 	// Skinned on the GPU (shaders/skin.v.pica): verts are then 24-byte packed vertices (s16 position x posQ, s16 texture
 	// coordinates x uvQ, colour, four palette entries, four weights) that are never rewritten; src and the

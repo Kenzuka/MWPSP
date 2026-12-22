@@ -311,6 +311,9 @@ int main(void)
 	const unsigned int largest_block = (unsigned int)pspHeapLargestAllocatableBlock();
 	pspLogf("free user memory %lu KiB, largest malloc block %lu KiB",
 		(unsigned long)(free_user / 1024), (unsigned long)(largest_block / 1024));
+	if (largest_block < (28u << 20))
+		pspLogf("memory: 64 MB mode not granted (largest malloc block %lu KiB): enable the custom firmware's "
+			"extra-memory / 64 MB setting; running in the 24 MB fallback", (unsigned long)(largest_block / 1024));
 	pspLogf("newlib heap: arena %lu KiB, used %lu KiB, free %lu KiB",
 		(unsigned long)(heap.arena / 1024), (unsigned long)(heap.uordblks / 1024),
 		(unsigned long)(heap.fordblks / 1024));

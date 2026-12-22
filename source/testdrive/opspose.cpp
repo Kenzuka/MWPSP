@@ -47,7 +47,12 @@ std::optional<bool> opsPose(Session& s, const std::vector<std::string>& a)
 			const ActorMesh& me = ac->meshes[k];
 			float mm[12];
 			actorMeshMatrix(*ac, me, mm);
+#if defined(PSP)
+			float p[3] = { me.srcQ.size() >= 3 ? me.srcQ[0] * me.srcScale : 0.0f,
+				me.srcQ.size() >= 3 ? me.srcQ[1] * me.srcScale : 0.0f, me.srcQ.size() >= 3 ? me.srcQ[2] * me.srcScale : 0.0f };
+#else
 			float p[3] = { me.src.size() >= 3 ? me.src[0] : 0.0f, me.src.size() >= 3 ? me.src[1] : 0.0f, me.src.size() >= 3 ? me.src[2] : 0.0f };
+#endif
 			float wx = mm[0] * p[0] + mm[1] * p[1] + mm[2] * p[2] + mm[3];
 			float wy = mm[4] * p[0] + mm[5] * p[1] + mm[6] * p[2] + mm[7];
 			float wz = mm[8] * p[0] + mm[9] * p[1] + mm[10] * p[2] + mm[11];

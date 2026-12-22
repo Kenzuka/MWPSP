@@ -971,5 +971,8 @@ void cellFree(Cell& cell, TextureCache& cache)
 	for (size_t i = 0; i < held; ++i)
 		if (cell.textures[i])
 			cache.release(cell.textureNames[i]);
+#if defined(PSP)
+	pspCellGeometryForget(&cell);
+#endif
 	cell = Cell();
 }

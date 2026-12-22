@@ -28,7 +28,7 @@ eye-relative transforms, cached doors/sea/distant terrain, depth-state correctne
 native PSP runtime. Opening ship → Census Office → Seyda Neen transitions, doors, saves/loads, cell borders, minimap
 and dialogue/services work in PPSSPP with fixed-residency textures and bounded memory. Async neighbour streaming,
 transition latency, compressed-neighbour inflate retry, object-budget policy, and terrain-seam conversion are
-implemented and PPSSPP-verified (P2-A/B/C/D); ADR 0001 streaming (P0-A) is implemented for full-package objects/actors/items/enchantments/leveled plus distant-grid-on-card, with bounded eviction/pinning and reserve work remaining.
+implemented and PPSSPP-verified (P2-A/B/C/D); ADR 0001 streaming (P0-A) is implemented for full-package objects/actors/items/enchantments/leveled plus distant-grid-on-card, with bounded eviction/pinning remaining. The 4 MiB reserve is met in 64 MB mode (`MEMSIZE=1`; P2-G), with the 24 MB fallback below it and warning at boot.
 
 ## M4 — Playable opening
 **L3 PASS for controller/scripted opening; L4 deferred.** Character creation (name/race/stats/class/birthsign/review),
@@ -43,7 +43,7 @@ companion share), save/load and title/game menus are wired and exercised in PPSS
 locally (`out/full`: all 2,538 ESM cells + generated terrain tiles, 1.5 GiB, audit clean) and ADR 0001 streaming now
 loads full-package interiors/exteriors and multi-cell neighbours with `0 missing, 0 deferred` at 60 fps in PPSSPP
 (Seyda Neen, Balmora, Sadrith Mora, Vivec, Ald-ruhn, Vivec Arena Hidden Area, ship/ship-door, full-package save/load
-and Morag Tong join covered). Bounded per-cell cache policy and the provisional 4 MiB reserve remain open (P0-A/P2-G).
+and Morag Tong join covered). The provisional 4 MiB reserve is met in 64 MB mode (P2-G: 36,416 KB after two cells, 19,824 KB with all 9 neighbours in PPSSPP L3); bounded per-cell record cache policy remains open (P0-A), and physical L4/L5 validation is deferred.
 Dynamic sky/clouds, weather precipitation, carried/actor/door/viewmodel lights, enchantment caustics and werewolf
 view/claw are implemented and PPSSPP-verified (P0-C closed with PSP fixed-function per-vertex falloff compromise).
 Still required: representative full main-quest/faction/escort playthrough validation with a scenario adapter over
@@ -57,8 +57,9 @@ suspend/resume, 30-minute soak and document supported/unsupported scope. Physica
 device is available; never treat PPSSPP numbers as hardware results.
 
 ## Immediate sequence
-1. Finish bounded per-cell record cache eviction/pinning and the headroom reserve target (P2-G), keeping full-package
-   two-cell/streaming guarantees; physical L4/L5 remains the authority for an enforceable memory budget.
+1. Finish bounded per-cell record cache eviction/pinning (P0-A), keeping full-package two-cell/streaming guarantees;
+   the 4 MiB reserve is resolved in 64 MB mode (`MEMSIZE=1`) and documented with the 24 MB fallback caveat. Physical
+   L4/L5 remains the authority for an enforceable memory budget.
 2. Extend PPSSPP behavioral/quest validation toward the inherited case semantics (escort/pathfinding, full quest/
    faction chains, remaining service flows) and add reproducible emulator smoke coverage in CI (P3).
 3. Return to hardware L4/L5 timing, memory/VRAM and soak when a physical PSP is available; keep PPSSPP numbers

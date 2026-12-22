@@ -12,6 +12,11 @@ PSP_EBOOT_ICON = $(PSP_MENU_ART)/icon0.png
 PSP_EBOOT_ICON1 = $(PSP_MENU_ART)/icon1.pmf
 PSP_EBOOT_PIC1 = $(PSP_MENU_ART)/pic1.png
 
+# Request the CFW's largest (64 MB) user partition through PARAM.SFO (MEMSIZE=1).  The 36-48 MB heap this
+# yields on PSP-2000/3000 with extra memory enabled keeps the 4 MiB reserve with the full-island package;
+# the 24 MB fallback still boots and is reported at startup.
+PSP_LARGE_MEMORY ?= 1
+
 PSPDEV ?= $(shell psp-config --pspdev-path)
 PSPSDK ?= $(shell psp-config --pspsdk-path)
 PSP_FW_VERSION ?= 660

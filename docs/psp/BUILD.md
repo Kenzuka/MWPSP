@@ -48,9 +48,10 @@ command is simply `--data out/world`.
 ```sh
 export PATH=/opt/pspdev/bin:$PATH
 
-# Strict release EBOOT:
+# Strict release EBOOT (default PSP_LARGE_MEMORY=1 -> PARAM.SFO MEMSIZE=1, CFW's largest 64 MB user partition):
 make -j8 -f Makefile.psp PSP=1
 # -> build/psp/EBOOT.PBP (ELF/map retained in build/psp/)
+# For the 24 MB fallback / non-expanded comparison build: add PSP_LARGE_MEMORY=2 (MEMSIZE=2) or 0.
 
 # Strict profile/diagnostic EBOOT (profile logs + 512 KiB log cap):
 make -j8 -f Makefile.psp PSP=1 BUILD=build/psp-profile \
@@ -68,7 +69,11 @@ python3 tools/build/make_psp_art.py   # only after changing the art; needs ffmpe
 ```
 
 Release build defaults: data root `ms0:/PSP/GAME/MWPSP/data`, start cell `imperial_prison_ship`, boot to title menu,
-256 KiB log cap. `MW3DS_PROFILE` and Make flags are build-time settings; `MWPSP_DATA_ROOT`, `MWPSP_START_CELL`,
+256 KiB log cap, `MEMSIZE=1` (64 MB mode). On a PSP-2000/3000, enable the custom firmware's extra-memory / 64 MB
+setting: ARK reads `MEMSIZE` from the EBOOT and grants the largest user partition when extra memory is on; if it is
+off the EBOOT still boots but logs `memory: 64 MB mode not granted ... running in the 24 MB fallback` (the fallback
+has less headroom and is below the 4 MiB reserve). PPSSPP honours `MEMSIZE=1` when its model is not PSP-1000.
+`MW3DS_PROFILE` and Make flags are build-time settings; `MWPSP_DATA_ROOT`, `MWPSP_START_CELL`,
 `MWPSP_BOOT_MENU`, etc. are for verification builds only. The inherited root `Makefile` remains the 3DS target and
 needs `DEVKITARM`; `Makefile.psp` never links 3DS libraries.
 
@@ -223,8 +228,8 @@ Copy to `ms0:/PSP/GAME/MWPSP/`:
    `art/`, `music/`, `snd/`). Keep `data/tex.pak` beside `manifest.json` when using the packed build.
 3. Preserve existing `saves/` and `logs/`; logs are `ms0:/PSP/GAME/MWPSP/logs/boot.log` and `boot.previous.log`.
 
-Current local package is `out/world/` (616 MiB); the mounted Memory Stick currently carries the full `out/full/`
-package (24,231 files, ~1.42 GiB payload) with the current EBOOTs. Current staged EBOOTs/full `tex.pak` are in
-`/tmp/mwpsp-psp-import/`.
+Current local package is `out/world/` (616 MiB); the Memory Stick (when mounted at
+`/run/media/kenzuka/disk/PSP/GAME/MWPSP/`) carries the full `out/full/` package (24,231 files, ~1.42 GiB payload),
+while the latest EBOOTs (`MEMSIZE=1`) and full `tex.pak` are staged in `/tmp/mwpsp-psp-import/` for the next mount.
 The physical Memory Stick mounts at `/run/media/kenzuka/disk/`; the installed app is at
 `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` (full package + current EBOOTs, saves/logs preserved).

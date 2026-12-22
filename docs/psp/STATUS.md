@@ -359,10 +359,14 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `ext_m2_m10`: `0 missing, 0 deferred`, 5024 KB linear free, 60 fps. An earlier 4 MB `streamMinFree` probe loaded
   `ext_m2_m9` beside `ext_m2_m10` with only 992 KB textures/138 deferred and OOM at start, so the 8 MB threshold was
   restored. On PSP, distant terrain now keeps its grid on the card (reads one cell's samples on cache miss instead of
-  holding ~1.1 MB in the game heap); with the streamed record stores and dialogue/enchantment/leveled data, a 4 MB
-  `streamMinFree` threshold now loads full-package `ext_m2_m10` + neighbour `ext_m2_m9` with `0 missing, 0 deferred`
-  textures, 60 fps, 736 KB linear free after entry normally and 688/592/576/592 KB across repeated reloads (P2-G
-  reserve still open).
+  holding ~1.1 MB in the game heap); with the streamed record stores, compact Atom/skeleton/actor storage,
+  static-geometry precache with 5-byte/vertex relight metadata, and dialogue/enchantment/leveled data,
+  `streamMinFree=4 MB` loads full-package `ext_m2_m10` + neighbour `ext_m2_m9` with `0 missing, 0 deferred` textures at
+  55–56 fps PPSSPP. The build now requests `MEMSIZE=1` (`PSP_LARGE_MEMORY=1`, 64 MB mode): after two cells **36,416 KB**
+  linear free; with all 9 streamed neighbours **19,824 KB**; four repeated reloads **19,584 / 19,712 / 19,584 KB**,
+  all with `0 missing, 0 deferred` and no allocation failures/OOM. The provisional 4 MiB reserve is **met in 64 MB
+  mode** (PPSSPP L3; physical L4/L5 deferred). The 24 MB fallback (`MEMSIZE=2` / CFW extra memory off; PSP-1000
+  unsupported) leaves **3,648 KB** after initial entry and **2,928 KB** after reload and logs `64 MB mode not granted`.
   All 1,721 dialogue topics (including the 7 Voice topics' 4,596
   responses) are now spilled to the card; retained full-package game tables dropped from 7077 KB to 6626 KB, and
   compacting first-person item slot maps dropped them further to 6508 KB; streaming first-person item records
@@ -377,14 +381,12 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   linear free after entry and 60 fps. Collision load now reserves its nine hidden-triangle floats up front (fixing the
   exact-size collision-array reallocation during reload), the PSP cell arena is 1664 KiB, the UI theme ownership is
   transferred without retaining a duplicate, the texture-pack index capacity is released on teardown, and the known
-  cell table is reserved once. Full-package `ext_m2_m10` + `ext_m2_m9`: normal two-cell load is `0 missing, 0
-  deferred`, 1952 KB linear free before first-frame viewmodel work / 736 KB after entry; one save/load reload leaves
-  688 KB after entry; four repeated reloads (`save-load=4`) leave 688, 592, 576, 592 KB, all with `0 missing, 0
-  deferred` and no allocation failures/OOM, 60 fps in PPSSPP. The provisional 4 MiB reserve remains unmet. Default
-  `out/world` legacy `walkto`, save-load, rest-cancel, combat-hit, menu save/load, inventory and dialogue-topic
-  scenarios also pass. On
+  cell table is reserved once. Full-package `ext_m2_m10` + `ext_m2_m9`: 64 MB mode leaves 36,416 KB linear free
+  after two cells and 19,824 KB with all 9 neighbours; 24 MB fallback leaves 3,648 KB after entry and 2,928 KB after
+  reload. Default `out/world` legacy `walkto`, save-load, rest-cancel, combat-hit, menu save/load, inventory and
+  dialogue-topic scenarios also pass. On
   `out/full` interior start `imperial_prison_ship`: `world: entered
-  Imperial Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; its
+  Imperial Prison Ship (262 refs), textures 1196 KB, linear free 40864 KB` (64 MB mode), 0 missing/0 deferred, 60 fps; its
   `chargen_shipdoor` enters `ext_m2_m9` with 2750 KB textures and 0 missing/0 deferred, 60 fps; full-package ship
   save/load also succeeds (`save: loaded ...save_001.json, Imperial Prison Ship at 61 -135 -105`, 60 fps). On `out/world`
   with `MWPSP_DATA_ROOT=ms0:/PSP/GAME/MWPSP/data`, record
@@ -467,10 +469,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 3,165,263 bytes, sha256
-  `f0d407bc3229247e683ba9d191938f62ab3228a9b2fa2ad207abb83a6cbacb52`
-- `EBOOT-profile.PBP`: 3,186,271 bytes, sha256
-  `5aff88ebab015373fd6d568e8d5b61c57e3724da707334a933314041d92d6b60`
+- `EBOOT.PBP`: 3,169,951 bytes, sha256
+  `e9f8af9d680147f17913849302c70c4d5f9e9482f927c5075ae530119bbd809c` (`MEMSIZE=1`, 64 MB mode)
+- `EBOOT-profile.PBP`: 3,194,383 bytes, sha256
+  `0086600bc5fa987df4666dcad8bd512c4aa3ed4b6cb1e5b302c820739edbf520` (`MEMSIZE=1`)
 - `tex.pak` (matching installed full package): 44,146,832 bytes, sha256
   `6a901df78173a0f6bbd84625374b7059028945c487ffa6f45372c0cb909c6438`
 - XMB menu art (committed under `tools/build/psp/`): `ICON0.PNG` 144x80 still icon, `ICON1.PMF` 144x80 PSMF/H.264
@@ -478,12 +480,13 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   EBOOT title `MWPSP`, `DISC_ID=MWPSP0001`. Source art is the project's own MW3DS emblem plus OFL Cinzel lettering
   (no game art); `tools/build/make_psp_art.py` regenerates deterministic assets. `python3 tools/test/psp_art_test.py
   --check-eboot build/psp/EBOOT.PBP` passes; release hook scan is `RELEASE_CLEAN`.
-- Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` now holds the full `out/full` package (24,231 files, 1,522,336,081
-  bytes, record-store streaming manifest; all 24,231 file sizes and SHA-256 checks verified with 0 mismatches) and the
-  current EBOOTs (card hashes match: release `f0d407…`, profile `5aff88…`). Existing `saves/` (`save_001.json`) and
-  `logs/` are preserved; the older package and stale root card caches were replaced. PPSSPP release-EBOOT boot from the
-  installed full package reaches `PSP original main menu ready for ms0:/PSP/GAME/MWPSP/data; no cell loaded yet`
-  (`frames/s` logged, no manifest/load errors). Physical PSP L4/L5 remains pending user hardware testing.
+- Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` was last installed with the full `out/full` package (24,231
+  files, 1,522,336,081 bytes, record-store streaming manifest; all sizes and SHA-256 checks verified with 0 mismatches)
+  and the previous EBOOTs (`f0d407…` / `5aff88…`, before the 64 MB mode and memory work). The card was then safely
+  ejected/unmounted and is not present now; the current `EBOOT.PBP`/`EBOOT-profile.PBP` (`e9f8af…` / `008660…`,
+  `MEMSIZE=1`) are staged in `/tmp/mwpsp-psp-import/` for the next card mount. Existing `saves/` (`save_001.json`) and
+  `logs/` are preserved. PPSSPP release-EBOOT boot from the full package reaches `PSP original main menu ready for
+  ms0:/PSP/GAME/MWPSP/data; no cell loaded yet`. Physical PSP L4/L5 remains pending user hardware testing.
 
 - P2-E decision: no optional renderer/audio follow-up applied; PPSSPP profiles show frames vblank-limited at
   16.6 ms with draw CPU ~2.9–4.3 ms and update ~0.6–0.8 ms (GE sync 0.01 ms). Levers are documented for revisit only
@@ -504,8 +507,11 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   Runtime streaming retry is disabled on PSP (`cellTextureStreaming=false`); each cell loads its nearest textures
   within the 6,144 KiB budget and frees on unload. Packed `tex.pak` index avoids per-texture `stat()`/open overhead,
   with `tex/` fallback.
-- **Memory:** PSP user heap measured in PPSSPP is about 18 MiB; default package after exterior load uses ~16 MiB.
-  Full-world 2,538-cell content does not fit without ESM object/NPC streaming. See [MEMORY_BUDGET.md](MEMORY_BUDGET.md).
+- **Memory:** PSP user heap measured in PPSSPP is ~18 MiB in the 24 MB partition and ~50 MiB with `MEMSIZE=1` (64 MB
+  mode; default build, requires CFW extra memory on PSP-2000/3000). The 4 MiB reserve is met in 64 MB mode
+  (36,416 KB after two full-package cells, 19,824 KB with 9 neighbours); the 24 MB fallback leaves 3,648 KB after
+  entry and 2,928 KB after reload and logs a warning. Full-world 2,538-cell content uses streamed record stores and
+  precached static geometry. See [MEMORY_BUDGET.md](MEMORY_BUDGET.md).
 - **Audio:** SND1 PCM16 for PSP; game thread opens/validates music descriptors for the reader thread (PSP threads have
   no CWD); reader stack 32 KiB; `pumpMusic()` is called unconditionally each loop and opens the next track after track
   end; `audioUpdate()` checks/restarts a stopped reader and logs bounded starvation messages. Long looping effects

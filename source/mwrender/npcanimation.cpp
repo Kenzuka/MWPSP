@@ -523,7 +523,13 @@ static bool takePiece(World& w, LoadedCell& l, const Skeleton& sk, const std::st
 			copy.hand = 2;                // put away while both hands are busy or the torch is out
 		// (a rigid one that doesn't morph is never rewritten, as a library's: its source positions go, heap kept)
 		if (copy.kind != ACTOR_SKINNED && !copy.hasMorph)
+		{
+#if defined(PSP)
+			std::vector<s16>().swap(copy.srcQ);
+#else
 			std::vector<float>().swap(copy.src);
+#endif
+		}
 		out.push_back(copy);
 	}
 	p->meshes.clear();                    // (their buffers are the actor's now; the piece gives back its own textures)

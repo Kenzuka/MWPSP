@@ -192,6 +192,12 @@ struct Cell
 	u32 textureDeferred = 0;      // (a budgeted cell: textures left for the streaming pass, drawn in vertex colours)
 };
 
+#if defined(PSP)
+// PSP cell renderer hook: compact a just-loaded cell's static geometry and release its packed source vertices
+// immediately, before the next cell is read (avoids holding both cells' source geometry at the heap high-water mark).
+void pspCellGeometryPrecache(Cell& cell);
+void pspCellGeometryForget(const Cell* cell);
+#endif
 // Reads <dataDir>/cells/<cellFile>'s header, geometry, collision and objects, and its texture names. The textures
 // themselves are left for cellLoadTextures, once the actors are in: they are optional residency and must not take the
 // room the rest of the cell needs (R11 in docs/psp/RUNTIME_ISSUE_TRIAGE.md)

@@ -63,6 +63,8 @@ public:
 	// card (mwscript/scriptstore.cpp) takes the copies existing() finds
 	static Atom pooled(const char* p) { return Atom(p, 0); }
 	static size_t poolBytes();      // what the blocks hold (the log at load)
+	static size_t tableBytes();     // pointer hash table capacity (diagnostics)
+	static size_t tableEntries();
 	// Takes the next block early, at a quiet moment, so it isn't born mid-parse between transient
 	// allocations (each block is pinned for the run). Session's eviction timer calls it
 	static void prefill();

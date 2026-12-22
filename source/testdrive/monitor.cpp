@@ -22,6 +22,7 @@
 #include "components/debug/debuglog.hpp"
 #endif
 #include "components/debug/profile.hpp"
+#include "components/misc/atom.hpp"
 #include <malloc.h>
 
 void Session::noteHudMismatch(int left, int right)
@@ -305,6 +306,93 @@ void Session::monitorCellChanged()
 	const struct mallinfo heap = mallinfo();
 	logf("cellmem: settled heap used %d KB, free %d KB within newlib, cell arena used %u KB",
 		heap.uordblks / 1024, heap.fordblks / 1024, (unsigned)(cellArenaUsed() / 1024));
+	{
+		auto skelBytes = [](const Skeleton& sk) -> size_t {
+			size_t n = sk.bones.size() * sizeof(SkelBone) + sk.tracks.size() * sizeof(Track)
+				+ sk.trackOfBone.size() * sizeof(int) + sk.groups.size() * sizeof(AnimGroup)
+				+ sk.sounds.size() * sizeof(Skeleton::SoundKey) + sk.groupSpeed.size() * sizeof(float)
+				+ sk.leftArm.size() + sk.upper.size();
+			for (const Track& t : sk.tracks)
+				n += t.rot.size() * sizeof(RotKey) + t.trans.size() * sizeof(VecKey) + t.scale.size() * sizeof(ScaleKey);
+			return n;
+		};
+		auto meshExtra = [](const ActorMesh& m) -> size_t {
+#if defined(PSP)
+			size_t n = m.srcQ.size() * sizeof(s16) + m.palBone.size() * sizeof(int) + m.palMat.size() * sizeof(float)
+				+ m.inf.size()
+#else
+			size_t n = m.src.size() * sizeof(float) + m.palBone.size() * sizeof(int) + m.palMat.size() * sizeof(float)
+				+ m.infIndex.size() + m.infWeight.size() + m.infCount.size()
+#endif
+				+ m.track.size() * sizeof(float) + m.vis.size() * sizeof(float) + m.fade.size() * sizeof(float)
+				+ m.sprites.size() * sizeof(float) + m.spriteKeyT.size() * sizeof(float) + m.spriteKeyC.size() * sizeof(u32)
+				+ m.pathFrames.size() * sizeof(void*) + m.uvTrack.size() * sizeof(float) + m.alphaTrack.size() * sizeof(float);
+			for (const MorphTrack& mt : m.morphs)
+				n += mt.keys.size() * sizeof(float) + mt.delta.size() * sizeof(float);
+			return n;
+		};
+		size_t skelTotal = 0; int skelLoaded = 0;
+		for (const Skeleton& sk : g_sharedSkeletons)
+			if (!sk.bones.empty()) { skelTotal += skelBytes(sk); ++skelLoaded; }
+		size_t cellGeometry = 0;
+		for (const LoadedCell* l : w.loaded)
+			cellGeometry += l->cell.geometryBytes;
+		size_t actLinear = 0, actExtra = 0;
+		for (const LoadedCell* l : w.loaded)
+			for (const Actor& a : l->actors.actors)
+				for (const ActorMesh& m : a.meshes)
+				{
+					if (m.verts) actLinear += (size_t)m.numVerts * 24;
+					if (m.indices) actLinear += (size_t)m.numIndices * 2;
+					actExtra += meshExtra(m);
+				}
+		auto setBytes = [&](const ActorSet& set, size_t& linear, size_t& extra, size_t& skel) {
+			linear = extra = skel = 0;
+			for (const Skeleton& sk : set.skeletons) skel += skelBytes(sk);
+			for (const Actor& a : set.actors)
+			{
+				extra += a.pose.size() * sizeof(float) + a.skinPose.size() * sizeof(float);
+				for (const ActorMesh& m : a.meshes)
+				{
+					if (m.verts) linear += (size_t)m.numVerts * 24;
+					if (m.indices) linear += (size_t)m.numIndices * 2;
+					extra += meshExtra(m);
+				}
+			}
+		};
+		size_t vmLinear = 0, vmExtra = 0, vmSkel = 0;
+		setBytes(vm.set, vmLinear, vmExtra, vmSkel);
+		size_t pieceLinear = 0, pieceExtra = 0;
+		for (const auto& kv : vm.pieces)
+			if (kv.second)
+			{
+				pieceLinear += kv.second->bytes;
+				for (const ActorMesh& m : kv.second->meshes) pieceExtra += meshExtra(m);
+			}
+		size_t bodyLinear = 0, bodyExtra = 0, bodySkel = 0;
+		setBytes(body.set, bodyLinear, bodyExtra, bodySkel);
+		size_t pieceCount = 0;
+		for (const auto& kv : vm.pieces) pieceCount += kv.second != nullptr;
+		logf("diag atom: pool %u KB, table %u KB, strings %u", (unsigned)(Atom::poolBytes() / 1024),
+			(unsigned)(Atom::tableBytes() / 1024), (unsigned)Atom::tableEntries());
+		logf("diag types: Ref %u LevelCell %u CellDef %u Topic %u Journal %u Script %u Object %u ActorDef %u Cell %u CellBatch %u",
+			(unsigned)sizeof(Ref), (unsigned)sizeof(LevelCell), (unsigned)sizeof(CellDef), (unsigned)sizeof(Topic),
+			(unsigned)sizeof(Journal), (unsigned)sizeof(Script), (unsigned)sizeof(Object), (unsigned)sizeof(ActorDef),
+			(unsigned)sizeof(Cell), (unsigned)sizeof(CellBatch));
+		logf("diag world: refs %u cellsCap %u gameCells %u topics %u scripts %u journals %u speakers %u refCells %u spells %u objects %u actorsLoaded %u",
+			(unsigned)w.refs.size(), (unsigned)w.cells.capacity(), (unsigned)w.game.cells.capacity(),
+			(unsigned)w.game.topics.size(), (unsigned)w.game.scripts.size(), (unsigned)w.game.journals.size(),
+			(unsigned)w.game.speakers.size(), (unsigned)w.game.refCells.size(), (unsigned)w.game.spells.size(),
+			(unsigned)w.game.objects.size(), (unsigned)w.game.actors.loadedCount());
+		logf("diag: shared skeletons %d loaded %lu KB; cell actors linear %lu KB extra %lu KB; "
+			"vm skeleton %lu KB arms/set linear %lu KB extra %lu KB pieces %lu linear %lu KB extra %lu KB; "
+			"body skeleton %lu KB linear %lu KB extra %lu KB; cell geometry %lu KB",
+			skelLoaded, (unsigned long)(skelTotal / 1024), (unsigned long)(actLinear / 1024), (unsigned long)(actExtra / 1024),
+			(unsigned long)(vmSkel / 1024), (unsigned long)(vmLinear / 1024), (unsigned long)(vmExtra / 1024),
+			(unsigned long)pieceCount, (unsigned long)(pieceLinear / 1024), (unsigned long)(pieceExtra / 1024),
+			(unsigned long)(bodySkel / 1024), (unsigned long)(bodyLinear / 1024), (unsigned long)(bodyExtra / 1024),
+			(unsigned long)(cellGeometry / 1024));
+	}
 #endif
 	// what holds linear memory: textures, loaded cells' geometry, their people, distant land, decoded sounds (the rest:
 	// the GPU's command buffer, the UI, sky, effects)

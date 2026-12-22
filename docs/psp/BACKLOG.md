@@ -39,9 +39,11 @@ default level.
   Neighbour streaming still does not fit: lowering the PSP `streamMinFree` threshold from 8 MB to 4 MB let
   `ext_m2_m9` stream beside `ext_m2_m10`, but with only `992 KB` textures / `138 deferred` and an OOM at start; the
   threshold was restored to 8 MB. Objectpaging now keeps the distant grid on the card on PSP (reading only one
-  cell's 9x9 samples when it is built/cached); with that, plus the streamed stores and dialogue/enchantment/leveled
-  data, dropping `streamMinFree` to 4 MB lets `ext_m2_m10` load neighbour `ext_m2_m9`: both cells `0 missing, 0
-  deferred`, 60 fps, 736 KB linear free after entry and 688/592/576/592 KB across repeated reloads (reserve target still open). Spilling all 1,721 dialogue topics (including the 7 Voice topics' 4,596 responses)
+  cell's 9x9 samples when it is built/cached); with that, plus the streamed stores, compact Atom/skeleton/actor data,
+  static-geometry precache and dialogue/enchantment/leveled data, `streamMinFree=4 MB` lets `ext_m2_m10` load
+  neighbour `ext_m2_m9` at 60 fps. In 64 MB mode (`MEMSIZE=1`) the two-cell town leaves 36,416 KB linear free
+  (19,824 KB with all 9 neighbours; repeated reloads 19,584–19,712 KB), meeting the reserve target; the 24 MB
+  fallback leaves 3,648 KB after entry and 2,928 KB after reload (P2-G). Spilling all 1,721 dialogue topics (including the 7 Voice topics' 4,596 responses)
   to the card reduced full-package retained game tables from 7077 KB to 6626 KB; compacting first-person item
   slot maps to vectors reduced it further to 6508 KB; streaming first-person items from `records_fp_items.mwrs`
   (3,063 items, 303 KB on card) reduced it to 6287 KB and raised ship linear free to 5408 KB; deferring third-person
@@ -55,9 +57,9 @@ default level.
   0 deferred`, 2768 KB linear free after entry and 60 fps; full-package exterior save/load (`ext_m2_m10` + `ext_m2_m9`) writes/reloads the save and
   runs at 60 fps after dropping transient stream caches (`dropStreamedCaches`). Collision load now reserves nine
   hidden-triangle floats up front, the cell arena is 1664 KiB, UI theme ownership is transferred, packed-texture index
-  capacity is released, and the cell table is reserved once; normal two-cell load leaves 736 KB linear free after
-  entry, one reload 688 KB, and four repeated reloads 688/592/576/592 KB with `0 missing, 0 deferred` and no allocation
-  failures/OOM. Dialogue/perception/
+  capacity is released, the cell table is reserved once, static cell geometry is precached with source vertices
+  released immediately, and skeleton/actor/Atom storage is compacted; measured 64 MB-mode and fallback reserve numbers
+  are in P2-G. Dialogue/perception/
   opening, out/world combat voice and quick-key-equip viewmodel paths still pass. On `out/full` interior start `imperial_prison_ship`: `world: entered Imperial
   Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; the ship door
   (`chargen_shipdoor`) then enters `ext_m2_m9` on `out/full` with `textures 2750 KB (0 missing, 0 deferred)` and
@@ -80,8 +82,8 @@ default level.
   script or dialogue reference are unreachable and omitted). `psp_render_audit.py --data out/full` reports
   `NO ISSUES FOUND`. Object/actor streaming (ADR 0001 Option A) now lets `out/full` load the ship interior, ship
   door → `ext_m2_m9`, direct `ext_m2_m10` + neighbour `ext_m2_m9`, and other full-island city cells with 0 missing/0
-  deferred textures at 60 fps in PPSSPP; remaining blockers are bounded record eviction/pinning, the provisional
-  reserve, and broader quest-chain coverage.
+  deferred textures at 60 fps in PPSSPP; bounded per-cell record eviction/pinning and broader quest-chain coverage
+  remain open (the reserve is resolved in 64 MB mode; see P2-G).
 - **Pre-streaming runtime measurement (2026-12-22, PPSSPP profile build, `MWPSP_DATA_ROOT=host0:/data`, `out/full`,
   historical baseline):** the
   interior start cell `imperial_prison_ship` now loads and renders at **57–60 fps** (`world: 3290 cells, game data in
@@ -216,29 +218,26 @@ retry once after spending the memory reserve, logging `spending reserve and retr
 the existing explicit error. PPSSPP `ext_m2_m10` → neighbor `ext_m2_m9` load: both cells loaded with 0 missing/0
 deferred, no zfile failure, 57–60 fps after load; reserve-retry path is defensive (not hit in the passing run).
 
-### P2-G Default package heap headroom — PARTIAL
-Streaming long ambient loops freed ~822 KB: default `out/world` now reports ~864 KB linear free after two cells on
-`ext_m2_m9` clear (`sounds 44 KB`; ~752–800 KB with dynamic sky textures), the original `ui/menu.ptx` atlas loads,
-save/load/weather work, and open-menu theme-copy crash is gone. Still short of a comfortable hardware reserve and far
-short of full-world ESM/NPC streaming (~6 MB game tables + cells/textures).
-- **Work:** reclaim/stream enough resident data (cell/object caches, distant stats, adaptive load policies) for a safe
-  reserve on physical PSP; do not silently drop gameplay/quest state. ADR 0001 streaming now runs two full-package
-  Seyda Neen cells (`ext_m2_m10` + `ext_m2_m9`) at 60 fps with `0 missing, 0 deferred`: 736 KB linear free after
-  normal entry, 688 KB after one reload, and 688/592/576/592 KB over four repeated reloads (`save-load=4`), with no
-  allocation failures/OOM; streamed tables are `5260 KB` and distant grid stays on card. Collision-array reallocation
-  on hiding triangles is fixed by reserving nine floats at load; cell arena 1664 KiB, duplicate UI-theme transfer
-  fixed, packed-texture index capacity released, and cell table reserved once. The provisional 4 MiB reserve is still
-  unmet. Weather art lazy-load first-frame hitch and
-  dynamic sky/caustics still need headroom budgeting. Reading-screen art and the Century Gothic font are now released
-  when leaving a book, journal or dialogue and when opening the paused menu (lazily reloaded next use), so they no
-  longer sit resident during normal exploration. World-map textures (`map.ptx`, 257 KB, and loaded detail tiles up to
-  513 KB each) are also released when the map screen closes and reloaded on the next open. Enchantment caustic frames
-  (~66 KB) are now loaded lazily on the update after a glow first requests them instead of before every cell, so cells
-  without enchanted objects keep that memory free. Re-measured 2026-12-22 on the current `out/world`, `ext_m2_m9` ->
-  `ext_m2_m10` at noon Clear: `cellmem: Seyda Neen entered, 528 KB linear free (visit 1): textures 3303, cells 3057,
-  actors 1341, distant 1, sounds 44 KB`, steady `heap free 29–106 KB` — still well below the provisional 4 MiB target.
-- **Acceptance:** repeatable two-cell town route with reserve >= the agreed target; save/load, weather, menu/UI and
-  repeated A→B→A transitions have zero allocation failures in PPSSPP; physical hardware validation is deferred.
+### P2-G Default package heap headroom — RESOLVED (64 MB mode; fallback partial)
+The build now requests `MEMSIZE=1` (`PSP_LARGE_MEMORY=1` in `Makefile.psp`), the CFW's largest user partition
+(PPSSPP: ~50 MiB heap; PSP-2000/3000 with ARK/CFW extra memory enabled: up to ~48 MiB heap). On `out/full` with the
+full-island package:
+- two-cell `ext_m2_m10` + `ext_m2_m9`: `0 missing, 0 deferred`, **36,416 KB** linear free after entry;
+- all 9 streamed neighbours (3×3): `0 missing, 0 deferred`, **19,824 KB** linear free, 55–56 fps PPSSPP;
+- four repeated `save-load=4` reloads: **19,584 / 19,712 / 19,584 KB** linear free, `0 missing, 0 deferred`, no
+  allocation failures/OOM.
+The provisional 4 MiB reserve is met in this configuration (PPSSPP L3; physical L4/L5 validation remains pending, and
+the PSP CFW extra-memory setting must be enabled). Evidence: `full-exterior-save-load`, `full-seyda-neen` and repeated
+save-load runs on `out/full`; `full-ship-save-load`/`full-ship-door` (40,864 KB free on the ship); legacy
+`out/world` save-load/rest/combat/menu/inventory/dialogue/walkto scenarios pass.
+The earlier 24 MB fallback (CFW extra memory off / `MEMSIZE=2` / unsupported PSP-1000) still boots and now leaves
+**3,648 KB** linear free after initial entry and **2,928 KB** after reload (previously 736/576 KB), still below 4 MiB;
+the boot log warns `64 MB mode not granted ... running in the 24 MB fallback`. Improvements: compact static cell
+geometry precache with 5-byte/vertex relight metadata and immediate release of packed source vertices; compact `Atom`
+table/64 KiB blocks; compact skeleton keys; quantised actor source/influences; collision reserve and cell-arena
+ownership fixes.
+- **Acceptance:** 64 MB mode reserve >= 4 MiB with no allocation failures/OOM across save/load, weather, menu/UI and
+  repeated A→B→A transitions; fallback remains playable and warns. Physical hardware validation is deferred.
 
 ### P2-E PSP renderer/audio architecture follow-ups — DONE (PPSSPP decision; hardware profiling deferred)
 No optional renderer/audio lever is justified by the profiles available without physical hardware. Current PPSSPP

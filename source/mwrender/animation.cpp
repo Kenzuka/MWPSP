@@ -107,15 +107,35 @@ static bool readBatchBuffers(FILE* f, ActorMesh& m, ActorSet& set, const u8* tin
 		fseek(f, 2, SEEK_CUR);
 	set.bytes += vbytes + ibytes;
 	// (tryResize on the heap-side arrays: a fragmented heap fails the mesh cleanly, the cell waits for room)
-	if (!tryResize(m.src, m.numVerts * 3))
-		return false;
 #if defined(PSP)
 	const u32 positionOffset = m.geLayout ? 12 : 0;
+	if (!tryResize(m.srcQ, m.numVerts * 3))
+		return false;
+	float maxAbs = 0.0f;
+	for (u32 i = 0; i < m.numVerts; ++i)
+	{
+		float p[3];
+		memcpy(p, (u8*)m.verts + i * 24 + positionOffset, 12);
+		for (int d = 0; d < 3; ++d)
+			maxAbs = fmaxf(maxAbs, fabsf(p[d]));
+	}
+	m.srcScale = maxAbs > 1e-3f ? maxAbs / 32767.0f : 1.0f;
+	for (u32 i = 0; i < m.numVerts; ++i)
+	{
+		float p[3];
+		memcpy(p, (u8*)m.verts + i * 24 + positionOffset, 12);
+		for (int d = 0; d < 3; ++d)
+		{
+			const float q = p[d] / m.srcScale;
+			m.srcQ[i * 3 + d] = (s16)fmaxf(-32767.0f, fminf(32767.0f, lroundf(q)));
+		}
+	}
 #else
-	const u32 positionOffset = 0;
-#endif
+	if (!tryResize(m.src, m.numVerts * 3))
+		return false;
 	for (u32 i = 0; i < m.numVerts; i++)
-		memcpy(&m.src[i * 3], (u8*)m.verts + i * 24 + positionOffset, 12);
+		memcpy(&m.src[i * 3], (u8*)m.verts + i * 24, 12);
+#endif
 #if defined(PSP)
 	if (m.geLayout && m.numVerts)
 	{
@@ -135,9 +155,10 @@ static bool readBatchBuffers(FILE* f, ActorMesh& m, ActorSet& set, const u8* tin
 }
 
 std::vector<Skeleton> g_sharedSkeletons;
-static void sampleVec(const std::vector<VecKey>& keys, float t, float* v);
+static void sampleVec(const std::vector<VecKey>& keys, float t, float* v, float scale);
 
 // The file's keys (f32 time, w, x, y, z) into RotKey's 16-bit parts
+static const float kAnimTicksPerSecond = 60.0f;      // max 1092 s; full-package skeletons top out at 1032 s
 #if defined(PSP)
 // PSP: the skeletons are most of what a pair of exterior cells costs beside the game's own tables. A humanoid one is
 // ~1 MB of keys (64k rotation, 18k translation) and the first-person one 602 KB; two humanoids plus the view model
@@ -158,8 +179,8 @@ static void simplifyRotKeys(std::vector<RotKey>& keys)
 		const RotKey& a = keys[last];
 		const RotKey& b = keys[i + 1];
 		const RotKey& m = keys[i];
-		const float dt = b.t - a.t;
-		const float alpha = dt > 0.0f ? (m.t - a.t) / dt : 0.0f;
+		const float dt = (float)(b.t - a.t) / kAnimTicksPerSecond;
+		const float alpha = b.t > a.t ? (float)(m.t - a.t) / (float)(b.t - a.t) : 0.0f;
 		const float qw = a.w + (b.w - a.w) * alpha;
 		const float qx = a.x + (b.x - a.x) * alpha;
 		const float qy = a.y + (b.y - a.y) * alpha;
@@ -178,48 +199,116 @@ static void simplifyRotKeys(std::vector<RotKey>& keys)
 	keys.swap(out);
 }
 
-static void simplifyVecKeys(std::vector<VecKey>& keys)
+static void simplifyVecFloats(std::vector<float>& keys)
 {
-	const size_t n = keys.size();
+	const size_t n = keys.size() / 4;
 	if (n <= 2)
 		return;
-	std::vector<VecKey> out;
-	out.reserve(n / 2 + 4);
-	out.push_back(keys[0]);
+	std::vector<float> out;
+	out.reserve(keys.size());
 	size_t last = 0;
+	auto copyKey = [&](std::vector<float>& dst, const float* src) {
+		dst.insert(dst.end(), src, src + 4);
+	};
+	copyKey(out, &keys[0]);
 	for (size_t i = 1; i + 1 < n; ++i)
 	{
-		const VecKey& a = keys[last];
-		const VecKey& b = keys[i + 1];
-		const VecKey& m = keys[i];
-		const float dt = b.t - a.t;
-		const float alpha = dt > 0.0f ? (m.t - a.t) / dt : 0.0f;
-		const float dx = m.x - (a.x + (b.x - a.x) * alpha);
-		const float dy = m.y - (a.y + (b.y - a.y) * alpha);
-		const float dz = m.z - (a.z + (b.z - a.z) * alpha);
+		const float* a = &keys[last * 4];
+		const float* b = &keys[(i + 1) * 4];
+		const float* m = &keys[i * 4];
+		const float dt = b[0] - a[0];
+		const float alpha = dt > 0.0f ? (m[0] - a[0]) / dt : 0.0f;
+		const float dx = m[1] - (a[1] + (b[1] - a[1]) * alpha);
+		const float dy = m[2] - (a[2] + (b[2] - a[2]) * alpha);
+		const float dz = m[3] - (a[3] + (b[3] - a[3]) * alpha);
 		if (dx * dx + dy * dy + dz * dz > 0.35f * 0.35f || dt > 1.5f)
 		{
-			out.push_back(m);
+			copyKey(out, m);
 			last = i;
 		}
 	}
-	out.push_back(keys[n - 1]);
+	copyKey(out, &keys[(n - 1) * 4]);
 	keys.swap(out);
 }
 #endif
 
+static uint16_t animTicks(float seconds)
+{
+	const float v = seconds * kAnimTicksPerSecond;
+	return (uint16_t)(v <= 0.0f ? 0 : v >= 65535.0f ? 65535 : lroundf(v));
+}
+
 static void readRotKeys(FILE* f, std::vector<RotKey>& out, u32 count)
 {
+#if defined(PSP)
+	// PSP keeps the compact keys (10 B instead of 12): simplify on the compact times and values.
 	out.resize(count);
 	float k[5];
 	for (u32 i = 0; i < count && fread(k, 4, 5, f) == 5; i++)
 	{
 		auto part = [](float v) { return (s16)lroundf(fmaxf(-1.0f, fminf(1.0f, v)) * 32767.0f); };
-		out[i] = { k[0], part(k[1]), part(k[2]), part(k[3]), part(k[4]) };
+		out[i] = { animTicks(k[0]), part(k[1]), part(k[2]), part(k[3]), part(k[4]) };
+	}
+	simplifyRotKeys(out);
+#else
+	out.resize(count);
+	float k[5];
+	for (u32 i = 0; i < count && fread(k, 4, 5, f) == 5; i++)
+	{
+		auto part = [](float v) { return (s16)lroundf(fmaxf(-1.0f, fminf(1.0f, v)) * 32767.0f); };
+		out[i] = { animTicks(k[0]), part(k[1]), part(k[2]), part(k[3]), part(k[4]) };
+	}
+#endif
+}
+
+static void readVecKeys(FILE* f, std::vector<VecKey>& out, float& scaleOut, u32 count)
+{
+	scaleOut = 1.0f;
+	if (!count)
+	{
+		out.clear();
+		return;
+	}
+	std::vector<float> raw(count * 4);
+	if (fread(raw.data(), sizeof(float), raw.size(), f) != raw.size())
+	{
+		out.clear();
+		return;
 	}
 #if defined(PSP)
-	simplifyRotKeys(out);
+	simplifyVecFloats(raw);
 #endif
+	float maxAbs = 0.0f;
+	for (size_t i = 0; i < raw.size(); i += 4)
+		for (int c = 1; c < 4; ++c)
+			maxAbs = fmaxf(maxAbs, fabsf(raw[i + c]));
+	if (maxAbs > 0.0f)
+		scaleOut = maxAbs / 32767.0f;
+	out.resize(raw.size() / 4);
+	for (size_t i = 0, k = 0; i < raw.size(); i += 4, ++k)
+	{
+		auto q = [&](float v) -> s16 {
+			const float f = v / scaleOut;
+			return (s16)fmaxf(-32767.0f, fminf(32767.0f, lroundf(f)));
+		};
+		out[k] = { animTicks(raw[i]), q(raw[i + 1]), q(raw[i + 2]), q(raw[i + 3]) };
+	}
+}
+
+static void readScaleKeys(FILE* f, std::vector<ScaleKey>& out, u32 count)
+{
+	out.resize(count);
+	std::vector<float> raw(count * 2);
+	if (fread(raw.data(), sizeof(float), raw.size(), f) != raw.size())
+	{
+		out.clear();
+		return;
+	}
+	for (u32 i = 0; i < count; ++i)
+	{
+		const float f = raw[i * 2 + 1];
+		out[i] = { animTicks(raw[i * 2]), (s16)fmaxf(-32767.0f, fminf(32767.0f, lroundf(f * 16384.0f))) };
+	}
 }
 
 // sounds: each skeleton's sound keys follow its groups (an 'MWS2' file: actors.py write_skeletons)
@@ -247,11 +336,8 @@ static void readSkeletons(FILE* f, std::vector<Skeleton>& out, u32 count, bool s
 			rd(f, t.bone);
 			rd(f, k);
 			readRotKeys(f, t.rot, k);
-			rd(f, k); t.trans.resize(k); fread(t.trans.data(), sizeof(VecKey), k, f);
-#if defined(PSP)
-			simplifyVecKeys(t.trans);
-#endif
-			rd(f, k); t.scale.resize(k); fread(t.scale.data(), sizeof(ScaleKey), k, f);
+			rd(f, k); readVecKeys(f, t.trans, t.transScale, k);
+			rd(f, k); readScaleKeys(f, t.scale, k);
 			if (t.bone >= 0 && t.bone < (int)sk.bones.size())
 				sk.trackOfBone[t.bone] = i;
 		}
@@ -297,8 +383,8 @@ static void readSkeletons(FILE* f, std::vector<Skeleton>& out, u32 count, bool s
 				if (t1 - t0 < 0.1f)
 					continue;
 				float a[3], b[3];
-				sampleVec(sk.tracks[at].trans, t0, a);
-				sampleVec(sk.tracks[at].trans, t1, b);
+				sampleVec(sk.tracks[at].trans, t0, a, sk.tracks[at].transScale);
+				sampleVec(sk.tracks[at].trans, t1, b, sk.tracks[at].transScale);
 				sk.groupSpeed[g] = sqrtf((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1])) / (t1 - t0);
 			}
 	}
@@ -408,6 +494,7 @@ bool g_gpuSkinning =
 // A skinned mesh made ready for the GPU: positions and texture coordinates packed into shorts (scaled by the mesh's
 // largest), the four palette entries and weights beside them, in place of the vertex buffer the CPU rewrote each
 // re-skin (same 24 bytes a vertex). Weights are bytes summing to 255. False (left to the CPU) if no memory
+#if !defined(PSP)
 static bool gpuSkinMesh(ActorMesh& m, const std::vector<u8>& inf)
 {
 	struct __attribute__((packed)) PackedSkinVertex { s16 x, y, z, w; s16 u, v; u8 c[4]; u8 idx[4]; u8 wt[4]; };
@@ -466,6 +553,7 @@ static bool gpuSkinMesh(ActorMesh& m, const std::vector<u8>& inf)
 	std::vector<u8>().swap(m.infCount);
 	return true;
 }
+#endif
 
 void actorSkinPalette(const Actor& a, const ActorMesh& m, float* out)
 {
@@ -502,6 +590,12 @@ static bool readMesh(FILE* f, ActorMesh& m, ActorSet& set, const u8* tint, bool 
 				rd(f, m.palBone[p]);
 				fread(&m.palMat[p * 12], 4, 12, f);
 			}
+#if defined(PSP)
+			if (!tryResize(m.inf, m.numVerts * 8))
+				return false;
+			fread(m.inf.data(), 1, m.inf.size(), f);
+			set.skinnedCpu++;
+#else
 			std::vector<u8> inf;
 			// (fresh vectors: resize zero-fills, as the assigns did)
 			if (!tryResize(inf, m.numVerts * 8) || !tryResize(m.infIndex, m.numVerts * 4)
@@ -525,10 +619,17 @@ static bool readMesh(FILE* f, ActorMesh& m, ActorSet& set, const u8* tint, bool 
 				set.skinnedGpu++;
 			else
 				set.skinnedCpu++;
+#endif
 		}
 		// A rigid mesh that doesn't morph is never rewritten: its source positions aren't needed
 		if (m.kind != ACTOR_SKINNED && !m.hasMorph)
+		{
+#if defined(PSP)
+			std::vector<s16>().swap(m.srcQ);
+#else
 			std::vector<float>().swap(m.src);
+#endif
+		}
 		if (m.hasMorph)
 		{
 			fread(m.talk, 4, 2, f);
@@ -928,14 +1029,14 @@ void actorSetPlacement(Actor& a, float x, float y, float z, float yaw)
 }
 
 template <typename K>
-static size_t keyBefore(const std::vector<K>& keys, float t)
+static size_t keyBefore(const std::vector<K>& keys, float tick)
 {
-	// last key with time <= t (keys sorted by time)
+	// last key with time <= tick (keys sorted by time)
 	size_t lo = 0, hi = keys.size();
 	while (hi - lo > 1)
 	{
 		size_t mid = (lo + hi) / 2;
-		if (keys[mid].t <= t) lo = mid; else hi = mid;
+		if ((float)keys[mid].t <= tick) lo = mid; else hi = mid;
 	}
 	return lo;
 }
@@ -943,17 +1044,18 @@ static size_t keyBefore(const std::vector<K>& keys, float t)
 static void sampleRot(const std::vector<RotKey>& keys, float t, float* q)
 {
 	const float kPart = 1.0f / 32767.0f;
-	size_t i = keyBefore(keys, t);
+	const float tick = fminf(65535.0f, fmaxf(0.0f, t * kAnimTicksPerSecond));
+	size_t i = keyBefore(keys, tick);
 	const RotKey& ka = keys[i];
 	float a[4] = { ka.w * kPart, ka.x * kPart, ka.y * kPart, ka.z * kPart };
-	if (i + 1 >= keys.size() || t <= ka.t)
+	if (i + 1 >= keys.size() || tick <= (float)ka.t)
 	{
 		memcpy(q, a, sizeof(a));
 		return;
 	}
 	const RotKey& kb = keys[i + 1];
 	float b[4] = { kb.w * kPart, kb.x * kPart, kb.y * kPart, kb.z * kPart };
-	float f = (t - ka.t) / fmaxf(kb.t - ka.t, 1e-6f);
+	float f = (tick - (float)ka.t) / fmaxf((float)(kb.t - ka.t), 1e-6f);
 	float s = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]) < 0.0f ? -1.0f : 1.0f;
 	for (int k = 0; k < 4; k++)
 		q[k] = a[k] + (s * b[k] - a[k]) * f;
@@ -962,29 +1064,31 @@ static void sampleRot(const std::vector<RotKey>& keys, float t, float* q)
 		q[k] /= len;
 }
 
-static void sampleVec(const std::vector<VecKey>& keys, float t, float* v)
+static void sampleVec(const std::vector<VecKey>& keys, float t, float* v, float scale)
 {
-	size_t i = keyBefore(keys, t);
+	const float tick = fminf(65535.0f, fmaxf(0.0f, t * kAnimTicksPerSecond));
+	size_t i = keyBefore(keys, tick);
 	const VecKey& a = keys[i];
-	if (i + 1 >= keys.size() || t <= a.t)
+	if (i + 1 >= keys.size() || tick <= (float)a.t)
 	{
-		v[0] = a.x; v[1] = a.y; v[2] = a.z;
+		v[0] = a.x * scale; v[1] = a.y * scale; v[2] = a.z * scale;
 		return;
 	}
 	const VecKey& b = keys[i + 1];
-	float f = (t - a.t) / fmaxf(b.t - a.t, 1e-6f);
-	v[0] = a.x + (b.x - a.x) * f;
-	v[1] = a.y + (b.y - a.y) * f;
-	v[2] = a.z + (b.z - a.z) * f;
+	float f = (tick - (float)a.t) / fmaxf((float)(b.t - a.t), 1e-6f);
+	v[0] = (a.x + (b.x - a.x) * f) * scale;
+	v[1] = (a.y + (b.y - a.y) * f) * scale;
+	v[2] = (a.z + (b.z - a.z) * f) * scale;
 }
 
 static float sampleScale(const std::vector<ScaleKey>& keys, float t)
 {
-	size_t i = keyBefore(keys, t);
-	if (i + 1 >= keys.size() || t <= keys[i].t)
-		return keys[i].s;
-	float f = (t - keys[i].t) / fmaxf(keys[i + 1].t - keys[i].t, 1e-6f);
-	return keys[i].s + (keys[i + 1].s - keys[i].s) * f;
+	const float tick = fminf(65535.0f, fmaxf(0.0f, t * kAnimTicksPerSecond));
+	size_t i = keyBefore(keys, tick);
+	if (i + 1 >= keys.size() || tick <= (float)keys[i].t)
+		return keys[i].s / 16384.0f;
+	float f = (tick - (float)keys[i].t) / fmaxf((float)(keys[i + 1].t - keys[i].t), 1e-6f);
+	return (keys[i].s + (keys[i + 1].s - keys[i].s) * f) / 16384.0f;
 }
 
 static float sampleWeight(const std::vector<float>& keys, float t)
@@ -1215,7 +1319,7 @@ void actorAnimate(ActorSet& set, Actor& a, float dt)
 			if (!tr.trans.empty())
 			{
 				float v[3];
-				sampleVec(tr.trans, bt, v);
+				sampleVec(tr.trans, bt, v, tr.transScale);
 				if ((int)i == sk.accumBone)
 				{
 					v[0] = b.rest[3];        // the walked distance stays out: only the bob up and down
@@ -1321,9 +1425,33 @@ void actorDeform(ActorSet& set, Actor& a)
 			u8* out = (u8*)m.verts;
 #if defined(PSP)
 			const u32 positionOffset = m.geLayout ? 12 : 0;
+			const s16* sq = m.srcQ.data();
+			const u8* inf = m.inf.data();
+			for (u32 v = 0; v < m.numVerts; v++, sq += 3)
+			{
+				const float s[3] = { sq[0] * m.srcScale, sq[1] * m.srcScale, sq[2] * m.srcScale };
+				const u8* iv = inf + static_cast<size_t>(v) * 8;
+				float* o = (float*)(out + v * 24 + positionOffset);
+				float acc[3] = { 0, 0, 0 };
+				int used = 0;
+				for (int k = 0; k < 4; ++k)
+				{
+					const float wk = iv[4 + k] * (1.0f / 255.0f);
+					if (wk <= 0.0f)
+						continue;
+					float p[3];
+					xform(&mats[iv[k] * 12], s, p);
+					acc[0] += p[0] * wk; acc[1] += p[1] * wk; acc[2] += p[2] * wk;
+					++used;
+				}
+				if (used == 0)
+				{
+					acc[0] = s[0]; acc[1] = s[1]; acc[2] = s[2];
+				}
+				o[0] = acc[0]; o[1] = acc[1]; o[2] = acc[2];
+			}
 #else
 			const u32 positionOffset = 0;
-#endif
 			const float* s = m.src.data();
 			const u8* ix = m.infIndex.data();
 			const u8* wt = m.infWeight.data();
@@ -1345,6 +1473,7 @@ void actorDeform(ActorSet& set, Actor& a)
 				}
 				o[0] = acc[0]; o[1] = acc[1]; o[2] = acc[2];
 			}
+#endif
 			platformWritebackDataCache(m.verts, m.numVerts * 24);
 		}
 		else if (m.hasMorph)
@@ -1379,7 +1508,11 @@ void actorDeform(ActorSet& set, Actor& a)
 #endif
 			for (u32 v = 0; v < m.numVerts; v++)
 			{
+#if defined(PSP)
+				float p[3] = { m.srcQ[v * 3] * m.srcScale, m.srcQ[v * 3 + 1] * m.srcScale, m.srcQ[v * 3 + 2] * m.srcScale };
+#else
 				float p[3] = { m.src[v * 3], m.src[v * 3 + 1], m.src[v * 3 + 2] };
+#endif
 				for (size_t k = 0; k < nm; k++)
 					if (w[k] != 0.0f)
 					{

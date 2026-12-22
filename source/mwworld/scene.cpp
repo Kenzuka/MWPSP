@@ -629,6 +629,9 @@ static bool readLevelCell(const char* dataDir, const std::string& file, TextureC
 #if !defined(PSP)
 	if (!platformIsMainThread())
 		g_workerAt = "readLevelCell: actors read";
+#else
+	if (platformIsMainThread())
+		pspCellGeometryPrecache(l->cell);
 #endif
 	return true;
 }
