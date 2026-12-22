@@ -161,6 +161,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   selected item's name/WT/VAL (plus soul value) below (D-pad navigates the grid). PPSSPP Census office: 60 fps,
   `/tmp/ui-inventory-grid.png` (right-navigation) and `/tmp/ui-inventory-grid-tab.png` (R -> Weapon tab); the
   equipment-doll layout/icon styling remain open (P1).
+- Options change log + smoke scenario: profile builds log `options: changed tab N row M -> viewMode X transparency Y`;
+  `psp_smoke.py` now includes `options-video` (forced Options, R×2 to Video, Right), verified `PASS` on a fresh test
+  build.
 - Daedric font routing: `pspLoadBookFont` lazily loads the converted `daedric` face with Century Gothic Big as fallback;
   `pspDaedricTextScaled` draws the Credits placeholder heading, so Gothic regular, Gothic Big and Daedric are all routed
   and freed with reading art. PPSSPP boot-menu runner (3 Downs + Cross → Credits):
@@ -332,9 +335,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
 - `EBOOT.PBP`: 2,688,444 bytes, sha256
-  `21bd61bfde7cdb0f293ff2abbd9af48e608cc1c93f3ec4222e0e755a4b7997f0`
-- `EBOOT-profile.PBP`: 2,709,276 bytes, sha256
-  `77ea8ebc0d5e254156bf76848ca9e3183910832f634aeeecfa91373bc0ea584a`
+  `d6179ff8f586435c11dc13fe8c43fde6213a47c76c1520175ef941e32704b6f7`
+- `EBOOT-profile.PBP`: 2,709,260 bytes, sha256
+  `2d4eb3fea083e246b91799d9075352dbd4d38dbedd0f2d2268d51fac6ee8945c`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

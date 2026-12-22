@@ -69,6 +69,11 @@ SCENARIOS = {
         "1400\n80 r\n150\n1500 select\n",
         [r"force-screen stats", r"stats: skill tooltip"],
     ),
+    "options-video": (
+        [("screen", "options")],
+        "1400\n80 r\n150\n80 r\n150\n80 right\n400\n",
+        [r"force-screen options", r"options: changed tab 2 row 0", r"frames/s \d+;"],
+    ),
     "book": (
         [("screen", "book bk_abcs")],
         None,

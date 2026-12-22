@@ -2091,6 +2091,10 @@ void pspChangeOption(Session& session, int direction)
 	}
 	pspInputSetDeadZone(g_stickZonePct / 100.0f);
 	audioSetScales(session.effectsVolume / 100.0f, session.musicVolume / 100.0f);
+#if defined(MWPSP_PROFILE)
+	logf("options: changed tab %d row %d -> viewMode %d transparency %d", s_optionsTab, s_optionsFocus,
+		session.viewMode, g_menuTransparency);
+#endif
 	session.saveSettings();
 }
 
