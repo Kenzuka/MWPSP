@@ -49,7 +49,9 @@ default level.
   buffer reduced them to 5896 KB; compacting the C++ record-store index (ids plus 24-byte entries, dropping the
   unused on-disk metadata copy) reduced retained tables to 5584 KB; streaming enchantment definitions
   (`records_enchantments.mwrs`, 573 records, 89 KB) reduced them to 5471 KB; streaming leveled lists
-  (`records_leveled.mwrs`, 330 records, 55 KB) reduced them to 5260 KB. Dialogue/perception/
+  (`records_leveled.mwrs`, 330 records, 55 KB) reduced them to 5260 KB. A non-default full-island interior
+  (`vivec__arena_hidden_area`) loads with 274 refs / 6 actors, `0 missing, 0 deferred`, 5664 KB linear free after
+  entry and 60 fps. Dialogue/perception/
   opening, out/world combat voice and quick-key-equip viewmodel paths still pass. On `out/full` interior start `imperial_prison_ship`: `world: entered Imperial
   Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; the ship door
   (`chargen_shipdoor`) then enters `ext_m2_m9` on `out/full` with `textures 2750 KB (0 missing, 0 deferred)` and
