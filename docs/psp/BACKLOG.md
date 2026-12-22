@@ -51,7 +51,8 @@ default level.
   (`records_enchantments.mwrs`, 573 records, 89 KB) reduced them to 5471 KB; streaming leveled lists
   (`records_leveled.mwrs`, 330 records, 55 KB) reduced them to 5260 KB. A non-default full-island interior
   (`vivec__arena_hidden_area`) loads with 274 refs / 6 actors, `0 missing, 0 deferred`, 5664 KB linear free after
-  entry and 60 fps; full-package exterior save/load (`ext_m2_m10` + `ext_m2_m9`) writes/reloads the save and
+  entry and 60 fps; Balmora exterior `ext_m2_m2` streams through `ext_m2_m1`/`ext_m3_m3` neighbours with `0 missing,
+  0 deferred`, 2768 KB linear free after entry and 60 fps; full-package exterior save/load (`ext_m2_m10` + `ext_m2_m9`) writes/reloads the save and
   runs at 60 fps after dropping transient stream caches (`dropStreamedCaches`), though reload leaves only ~16 KB
   linear free after first-frame viewmodel load (one non-fatal 190 KB allocation miss logged). Dialogue/perception/
   opening, out/world combat voice and quick-key-equip viewmodel paths still pass. On `out/full` interior start `imperial_prison_ship`: `world: entered Imperial

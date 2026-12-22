@@ -371,8 +371,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   them to 5896 KB; compacting the runtime record-store index reduced retained tables to 5584 KB; streaming
   enchantment definitions (`records_enchantments.mwrs`) reduced them to 5471 KB; streaming leveled lists
   (`records_leveled.mwrs`) reduced them to 5260 KB. A non-default full-island interior (`vivec__arena_hidden_area`)
-  loads with 274 refs / 6 actors, `0 missing, 0 deferred`, 5664 KB linear free after entry, 60 fps. Full-package
-  exterior save/load reloads `ext_m2_m10` + `ext_m2_m9` at 60 fps after `dropStreamedCaches()` (reload first frame is
+  loads with 274 refs / 6 actors, `0 missing, 0 deferred`, 5664 KB linear free after entry, 60 fps; Balmora
+  exterior `ext_m2_m2` streams through `ext_m2_m1`/`ext_m3_m3` neighbours with `0 missing, 0 deferred`, 2768 KB
+  linear free after entry and 60 fps. Full-package exterior save/load reloads `ext_m2_m10` + `ext_m2_m9` at 60 fps after `dropStreamedCaches()` (reload first frame is
   tight at 16 KB linear free with one non-fatal 190 KB allocation miss). On
   `out/full` interior start `imperial_prison_ship`: `world: entered
   Imperial Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; its
