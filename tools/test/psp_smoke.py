@@ -249,6 +249,13 @@ SCENARIOS = {
          r"You are now a Layman in the Temple", r"faction: temple rank 0",
          r"frames/s \d+;"],
     ),
+    "join-thieves": (
+        [],
+        "600\ntalk habasi\n1000\ntopic join the Thieves Guild\n1000\n80 cross\n1000\n30000\n",
+        [r"autoinput: talk to habasi", r"dialogue: \[join the Thieves Guild\]",
+         r"You are now a Toad in the Thieves Guild", r"faction: joined thieves guild",
+         r"frames/s \d+;"],
+    ),
     "mages-quest": (
         [],
         "600\ntalk ranis athrys\n1000\ntopic join the Mages Guild\n1000\n80 cross\n1000\n80 circle\n800\n"
@@ -349,6 +356,7 @@ LOCATION_SCENARIOS = {
     "join-fighters": "balmora__guild_of_fighters",
     "join-hlaalu": "balmora__hlaalu_council_manor",
     "join-temple": "balmora__temple",
+    "join-thieves": "balmora__south_wall_cornerclub",
 }
 
 

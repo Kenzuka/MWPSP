@@ -113,7 +113,7 @@ configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `
 `map-zoom`, `detect`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`,
 `nighteye`, `light`, `werewolf`, `combat-swing`, `message-long`, `hudfx`, `quick-keys`, `menu-pause`, `race`, `birth`, `classlist`, `method`,
 `quiz`, `review`, `classcreate`, `spellmake`, `enchant`, `door-travel`, `barter`, `weather-rain`, `sky-noon`, `caius-orders`,
-`join-mages`, `join-fighters`, `join-hlaalu`, `join-temple`, `mages-quest`, `spell-shop`, `silt-strider`, `training`, `magic-tooltip`, `skill-tooltip`, `options-video`, `options-controls`, `book`, `scroll`, `levelup`, `rest`,
+`join-mages`, `join-fighters`, `join-hlaalu`, `join-temple`, `join-thieves`, `mages-quest`, `spell-shop`, `silt-strider`, `training`, `magic-tooltip`, `skill-tooltip`, `options-video`, `options-controls`, `book`, `scroll`, `levelup`, `rest`,
 `arrest`, `death`, `end`) against one AUTOINPUT
 verification EBOOT and a local package, using
 `psp_runner.py` under the hood and printing per-scenario PASS/FAIL plus `--keep-log DIR` boot logs. Start the matrix
