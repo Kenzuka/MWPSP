@@ -289,12 +289,12 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   Neen)`, 60 fps after load; its neighbour did not stream there because the post-travel heap had only 3184 KB linear
   free (< streamMinFree), which is reported explicitly. Multi-door A→B→A→B route (Office → Seyda Neen → Fine-Mouth's
   Shack → Seyda Neen → Office) completed with cell unloads (`cellmem: unloaded ...`), travel loads 1938.6 / 1187.2 /
-  2765.9 / 558.8 ms, office re-entry 268 refs and 60 fps, no crash/allocation failure. Remaining P2-A evidence is
-  async-vs-sync latency comparison and physical hardware timing.
+  2765.9 / 558.8 ms, office re-entry 268 refs and 60 fps, no crash/allocation failure. P2-A is DONE (PPSSPP):
+  async-vs-sync comparison and A→B→A reclamation are verified; physical hardware timing/soak remain deferred L4/L5.
 - Load timing baseline: profile builds log `loading: <start|restart|travel> finished in N ms (cell ...)` around
   `pspCellRuntimeBeginLoad`. PPSSPP runner `force-door=chargen door exit` (Census office → Seyda Neen):
-  `loading: travel finished in 1929.4 ms (cell Seyda Neen)`, 60 fps after load; P2-A remains PARTIAL pending a
-  bounded async worker and hardware timing.
+  `loading: travel finished in 1929.4 ms (cell Seyda Neen)`, 60 fps after load. (Historical baseline; the bounded
+  async worker and same-cell comparison above superseded it, and P2-A is now closed at L3.)
 - PPSSPP runner tool: `tools/test/psp_runner.py` launches one EBOOT in a private PPSSPP root with read-only data
   symlink, writes `--hook NAME=VALUE` files / `--input`, waits for `--expect` regexes in `boot.log`, captures
   `--log-out`, and stops the emulator. Host tests `psp_runner_test.py` (3 tests) run in CI; verified against the real
@@ -443,9 +443,12 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - **Verification-only hooks:** `MWPSP_AUTOINPUT=1`, `MWPSP_CAPTURE_FRAME=1`, `MWPSP_PROFILE=1`, `MWPSP_CHARGEN_DONE=1`
   and `host0:/mwpsp-force-*.txt` are compiled out of release. Check the release EBOOT has zero hook strings before
   staging.
-- **Full game gap:** full island (2,538 cells, 11,927 objects, 2,675 NPCs, all 2,358 dialogue topics) is not yet
-  converted/loadable; door/shared-model carried-light relighting, dressed-piece/held-torch tints, door/projectile
-  enchantment shimmer, werewolf view/claw, full GUI window chrome and remaining quests/interiors outside the default
-  package are open. See [BACKLOG.md](BACKLOG.md).
+- **Full game gap:** the default `out/world` package covers 167 cells; the full-island package `out/full` converts
+  locally (all 2,538 ESM cells plus 752 generated terrain tiles, 0 missing, render audit clean, 1.5 GiB) but does not
+  fit the PSP heap: its interior start cell runs 57–60 fps, exterior travel to `ext_m2_m9` fails with ~32 KB free.
+  Bounded ESM/cell object+actor streaming and texture budgeting (P0-A), a hardware headroom reserve (P2-G), and full
+  case-language/quest/faction/barter/AI/escort verification coverage (P3) remain open; see [BACKLOG.md](BACKLOG.md).
+  Carried-light relighting (world, actors, cached doors, pieces, viewmodel), werewolf view/claw, dynamic sky/caustics,
+  weather precipitation and projectile/shadow/item paths are implemented and PPSSPP-verified above.
 - **L4/L5** remain explicitly set aside until physical hardware is available; never infer hardware timings from
   PPSSPP.
