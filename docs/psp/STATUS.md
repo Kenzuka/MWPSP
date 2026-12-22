@@ -358,7 +358,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `0 missing, 0 deferred` textures, 560 KB linear free, 60 fps; direct exterior start in matching spawn cell
   `ext_m2_m10`: `0 missing, 0 deferred`, 5024 KB linear free, 60 fps. Neighbour streaming still does not fit: a
   4 MB `streamMinFree` probe loaded `ext_m2_m9` beside `ext_m2_m10` with only 992 KB textures/138 deferred and OOM at
-  start, so the 8 MB threshold was restored. On `out/full` interior start `imperial_prison_ship`: `world: entered
+  start, so the 8 MB threshold was restored. All 1,721 dialogue topics (including the 7 Voice topics' 4,596
+  responses) are now spilled to the card; retained full-package game tables dropped from 7077 KB to 6626 KB. On
+  `out/full` interior start `imperial_prison_ship`: `world: entered
   Imperial Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; its
   `chargen_shipdoor` enters `ext_m2_m9` with 2750 KB textures and 0 missing/0 deferred, 60 fps; full-package ship
   save/load also succeeds (`save: loaded ...save_001.json, Imperial Prison Ship at 61 -135 -105`, 60 fps). On `out/world`
@@ -442,10 +444,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,731,220 bytes, sha256
-  `a1537cdeb57a2b1bbf417d828d15ec1a1e6bc135848e70979add52e2d1f223b3`
-- `EBOOT-profile.PBP`: 2,751,652 bytes, sha256
-  `f04d48cfdebebfce102c3e2cd81a6c86d0342489b1869c302300c8f503ef2abf`
+- `EBOOT.PBP`: 2,731,156 bytes, sha256
+  `805d0ce04e345770ed3e24705fa34b784c9d0c45c25d88f84a36a24557fc12da`
+- `EBOOT-profile.PBP`: 2,751,588 bytes, sha256
+  `0adadb4d11351c711a5b847f11e3b51b893b8a40706f9313d8439a45eb8ed4cb`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

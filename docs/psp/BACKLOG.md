@@ -38,7 +38,9 @@ default level.
   start in the matching spawn cell `ext_m2_m10`: `0 missing, 0 deferred`, `5024 KB linear free` after entry, 60 fps.
   Neighbour streaming still does not fit: lowering the PSP `streamMinFree` threshold from 8 MB to 4 MB let
   `ext_m2_m9` stream beside `ext_m2_m10`, but with only `992 KB` textures / `138 deferred` and an OOM at start; the
-  threshold was restored to 8 MB. On `out/full` interior start `imperial_prison_ship`: `world: entered Imperial
+  threshold was restored to 8 MB. Spilling all 1,721 dialogue topics (including the 7 Voice topics' 4,596 responses)
+  to the card reduced full-package retained game tables from 7077 KB to 6626 KB; dialogue/perception/opening and
+  out/world combat voice paths still pass. On `out/full` interior start `imperial_prison_ship`: `world: entered Imperial
   Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; the ship door
   (`chargen_shipdoor`) then enters `ext_m2_m9` on `out/full` with `textures 2750 KB (0 missing, 0 deferred)` and
   60 fps. Full-package ship save/load round-trip also succeeds (`save: ...save_001.json written (Imperial Prison

@@ -13,8 +13,8 @@ struct Topic
 {
 	std::string name, lower;
 	int type;
-	// Its responses. Outside a conversation only the Voice topics' are in the heap: the others are on the card
-	// (spilled) and read back while someone talks (mwdialogue/topicstore.cpp: topicInfos)
+	// Its responses: spilled to the card and read back while someone talks (mwdialogue/topicstore.cpp:
+	// topicInfos/topicProbe); non-spilled data keeps them in the heap.
 	mutable std::vector<Info> infos;
 	bool spilled = false;
 	u32 spillOff = 0, spillLen = 0, spillCount = 0, spillCheck = 0;

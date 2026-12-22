@@ -323,7 +323,7 @@ void topicsSpillBegin()
 
 void topicSpillOne(GameData& g, Topic& t)
 {
-	if (!s_spilling || t.type == TOPIC_VOICE || t.infos.empty())
+	if (!s_spilling || t.infos.empty())
 		return;
 	s_blob.clear();
 	putU32(s_blob, (u32)t.infos.size());
