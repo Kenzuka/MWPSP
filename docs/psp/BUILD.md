@@ -113,7 +113,7 @@ configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `
 
 `tools/test/psp_smoke.py` runs a small screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`,
 `map-zoom`, `detect`, `detect-hud`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`,
-`nighteye`, `light`, `werewolf`, `combat-swing`, `combat-hit`, `message-long`, `message-short`, `hudfx`, `quick-keys`, `quick-key-assign`, `quick-key-empty`, `quick-key-use`, `menu-pause`, `menu-save`, `menu-load`, `race`, `birth`, `classlist`, `method`,
+`nighteye`, `light`, `werewolf`, `combat-swing`, `combat-hit`, `message-long`, `message-short`, `hudfx`, `quick-keys`, `quick-key-assign`, `quick-key-empty`, `quick-key-use`, `menu-pause`, `menu-map`, `menu-save`, `menu-load`, `race`, `birth`, `classlist`, `method`,
 `quiz`, `review`, `classcreate`, `spellmake`, `enchant`, `door-travel`, `barter`, `barter-sell`, `weather-rain`, `weather-ash`, `weather-thunder`, `sky-noon`, `sky-midnight`, `sky-cloudy`, `caius-orders`,
 `join-mages`, `join-fighters`, `fighters-quest`, `join-hlaalu`, `hlaalu-quest`, `hlaalu-advancement`, `join-temple`, `temple-quest`, `join-thieves`, `thieves-quest`, `morag-join`, `walkto`, `repair-service`, `enchant-service`, `spellmake-service`, `mages-quest`, `spell-shop`, `spell-cast`, `silt-strider`, `training`, `magic-tooltip`, `skill-tooltip`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use`, `options-reset`, `book`, `scroll`, `levelup`, `rest`, `rest-wait`, `rest-wait-hours`, `rest-cancel`,
 `arrest`, `death`, `end`) against one AUTOINPUT
