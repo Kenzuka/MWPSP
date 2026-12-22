@@ -219,7 +219,10 @@ Streaming long ambient loops freed ~822 KB: default `out/world` now reports ~864
 save/load/weather work, and open-menu theme-copy crash is gone. Still short of a comfortable hardware reserve and far
 short of full-world ESM/NPC streaming (~6 MB game tables + cells/textures).
 - **Work:** reclaim/stream enough resident data (cell/object caches, distant stats, adaptive load policies) for a safe
-  reserve on physical PSP; do not silently drop gameplay/quest state. Weather art lazy-load first-frame hitch and
+  reserve on physical PSP; do not silently drop gameplay/quest state. ADR 0001 streaming now runs two full-package
+  Seyda Neen cells (`ext_m2_m10` + `ext_m2_m9`) at 60 fps with `0 missing, 0 deferred`, leaving `160 KB` linear free
+  after entry (`16 KB` after exterior save/load reload); streamed tables are `5260 KB` and distant grid stays on card.
+  The provisional 4 MiB reserve is still unmet. Weather art lazy-load first-frame hitch and
   dynamic sky/caustics still need headroom budgeting. Reading-screen art and the Century Gothic font are now released
   when leaving a book, journal or dialogue and when opening the paused menu (lazily reloaded next use), so they no
   longer sit resident during normal exploration. World-map textures (`map.ptx`, 257 KB, and loaded detail tiles up to
@@ -279,12 +282,14 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   object-budget policy, effect render, UV animation, input mapping, save replacement, data-path safety, asset manifest,
   PTX1 pack/import) passes.
 
-### P3-B Full-content quest/faction/escort scenarios — OPEN (blocked by P0-A)
+### P3-B Full-content quest/faction/escort scenarios — OPEN (full package runnable; coverage expanding)
 - The inherited suite has 1,237 cases (`tools/test/cases/`). [research/CASE_COVERAGE.md](research/CASE_COVERAGE.md)
   maps current coverage and gaps: escort/follow chains, engine pathfinding routes, full main-quest/faction chains
-  beyond the opening/Caius/Ajira steps, and spell-cast/combat-hit exchanges.
-- Full-game data/quest content does not load on PSP yet (P0-A), so representative full-quest playthrough validation
-  and complete case-semantics coverage remain open; do not weaken assertions when adding them.
+  beyond the opening/Caius/Ajira steps, and complete spell-cast/combat-hit exchanges.
+- ADR 0001 streaming now loads the full package on PSP/PPSSPP: full-package scenarios `full-balmora`,
+  `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-exterior-save-load` and
+  `morag-join-vivec` are in the smoke matrix; broader quest/escort/pathfinding coverage remains open. Do not weaken
+  assertions when adding cases.
 
 ### P3-C CI and reproducible release — PARTIAL
 - CI builds strict release/profile PSP EBOOTs and the 3DS target; container images are pinned to index digests
