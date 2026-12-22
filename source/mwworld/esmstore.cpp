@@ -1506,7 +1506,8 @@ bool gameLoad(GameData& g, const char* path)
 					fi.arrow.push_back((float)cJSON_GetArrayItem(row, k)->valuedouble);
 			const cJSON* slot;
 			cJSON_ArrayForEach(slot, cJSON_GetObjectItem(item, "slots"))
-				fi.slots[atoi(slot->string)] = { cJSON_GetArrayItem(slot, 0)->valuestring, cJSON_GetArrayItem(slot, 1)->valuestring };
+				fi.slots.push_back({ atoi(slot->string), { Atom(cJSON_GetArrayItem(slot, 0)->valuestring),
+					Atom(cJSON_GetArrayItem(slot, 1)->valuestring) } });
 		}
 	}
 

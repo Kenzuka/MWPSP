@@ -359,7 +359,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `ext_m2_m10`: `0 missing, 0 deferred`, 5024 KB linear free, 60 fps. Neighbour streaming still does not fit: a
   4 MB `streamMinFree` probe loaded `ext_m2_m9` beside `ext_m2_m10` with only 992 KB textures/138 deferred and OOM at
   start, so the 8 MB threshold was restored. All 1,721 dialogue topics (including the 7 Voice topics' 4,596
-  responses) are now spilled to the card; retained full-package game tables dropped from 7077 KB to 6626 KB. On
+  responses) are now spilled to the card; retained full-package game tables dropped from 7077 KB to 6626 KB, and
+  compacting first-person item slot maps dropped them further to 6508 KB. On
   `out/full` interior start `imperial_prison_ship`: `world: entered
   Imperial Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; its
   `chargen_shipdoor` enters `ext_m2_m9` with 2750 KB textures and 0 missing/0 deferred, 60 fps; full-package ship
@@ -444,10 +445,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,731,156 bytes, sha256
-  `805d0ce04e345770ed3e24705fa34b784c9d0c45c25d88f84a36a24557fc12da`
-- `EBOOT-profile.PBP`: 2,751,588 bytes, sha256
-  `0adadb4d11351c711a5b847f11e3b51b893b8a40706f9313d8439a45eb8ed4cb`
+- `EBOOT.PBP`: 2,731,460 bytes, sha256
+  `5fb1265e768124796dade70b72f3a722c6a14711ee29dfbe3852e8596c349448`
+- `EBOOT-profile.PBP`: 2,752,244 bytes, sha256
+  `ac21688ae042d16594fee68812f8c1b0c5d2fa17645dc72a059dfbe72b421a21`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

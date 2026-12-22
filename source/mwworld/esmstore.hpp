@@ -41,7 +41,17 @@ struct InventoryItem;
 // First-person view model parts (tools/convert/firstperson.py): data/fp/<piece>.fpm files
 struct FpItem
 {
-	std::unordered_map<int, std::pair<Atom, Atom>> slots;   // body part slot -> male, female piece (Atoms: the pieces repeat)
+	// body part slot -> male, female piece (Atoms: the pieces repeat). A small vector saves the per-item hash-table
+	// node overhead across the ~3,000 first-person items; lookups are short linear scans.
+	std::vector<std::pair<int, std::pair<Atom, Atom>>> slots;
+	const std::pair<Atom, Atom>* slot(int index) const
+	{
+		for (const auto& entry : slots)
+			if (entry.first == index)
+				return &entry.second;
+		return nullptr;
+	}
+	bool hasSlot(int index) const { return slot(index) != nullptr; }
 	Atom model;                          // the item's own mesh (arrows in flight)
 	Atom ammo;                           // arrows and bolts: the piece that sits in the bow or crossbow
 	std::vector<float> arrow;            // bows and crossbows: their ArrowBone (3x4 rows, kVfxFps a second of the weapon's time)

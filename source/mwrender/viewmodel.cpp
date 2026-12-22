@@ -520,18 +520,18 @@ void ViewModel::rebuild(World& w, const std::string& weaponId, const std::string
 	if (!weaponId.empty())
 	{
 		auto fit = fp.items.find(w.game.modelId(weaponId));
-		if (fit != fp.items.end() && fit->second.slots.count(25))
+		if (fit != fp.items.end() && fit->second.hasSlot(25))
 		{
-			part[25] = fit->second.slots.at(25).first;
+			part[25] = fit->second.slot(25)->first;
 			glow[25] = w.game.enchantGlow(weaponId);
 		}
 	}
 	if (!shieldId.empty())
 	{
 		auto fit = fp.items.find(w.game.modelId(shieldId));
-		if (fit != fp.items.end() && fit->second.slots.count(10))
+		if (fit != fp.items.end() && fit->second.hasSlot(10))
 		{
-			part[10] = fit->second.slots.at(10).first;
+			part[10] = fit->second.slot(10)->first;
 			glow[10] = w.game.enchantGlow(shieldId);
 		}
 	}
@@ -606,8 +606,8 @@ void ViewModel::warm(World& w, const std::string& weaponId, const std::string& s
 		if (id->empty())
 			continue;
 		auto fit = fp.items.find(w.game.modelId(*id));
-		if (fit != fp.items.end() && fit->second.slots.count(slot))
-			piece(w, fit->second.slots.at(slot).first);
+		if (fit != fp.items.end() && fit->second.hasSlot(slot))
+			piece(w, fit->second.slot(slot)->first);
 	}
 }
 
