@@ -63,11 +63,10 @@ default level.
   package with `MWPSP_DATA_ROOT=ms0:/PSP/GAME/MWPSP/data`,
   record stores opened from `ms0:` and the background worker loaded two cells (`ext_m2_m9` + neighbour
   `ext_m2_m10`) with `0 missing, 0 deferred`, 1792 KB linear free and 60 fps, confirming the ms0/background record
-  path. Object/actor records are loaded on demand but not yet evicted (pinning/eviction slice open). A standalone C++ reader
-  (`source/platform/record_store.{hpp,cpp}` + `psp_record_store.cpp` host test, compact index ~0.8 MB for the full
-  island) and a bounded LRU pin/evict cache prototype (`source/platform/record_cache.{hpp,cpp}` +
-  `psp_record_cache.cpp`) but is not in the manifest/runtime yet; maintainer/architecture review is required before
-  that contract change.
+  path. Record stores are now wired into the runtime/manifest (`RecordStore` + streamed objects/actors/first-person
+  items/enchantments/leveled lists, compact ids+24-byte index); loaded definitions are still retained for the session
+  and released on reload by `dropStreamedCaches()`. Bounded per-cell eviction/pinning and the `RecordCache` prototype
+  integration remain open.
 - **Progress (2026-12-22):** full-island package conversion now completes locally (not committed): `MW3DS_PROFILE=psp
   MW3DS_OUT=out/full python3 tools/convert/level.py --world --max-tex 128 --jobs 8` produced 3,290 cell files:
   all **2,538** ESM `CELL` records (1,134 interiors + 1,404 exteriors, 0 missing) plus 752 generated exterior grid
@@ -77,8 +76,9 @@ default level.
   20,883 speaker-filtered responses and 620 journal quests (5 placeholder/`Alarm` topics and 12 journal quests with no
   script or dialogue reference are unreachable and omitted). `psp_render_audit.py --data out/full` reports
   `NO ISSUES FOUND`. Object/actor streaming (ADR 0001 Option A) now lets `out/full` load the ship interior, ship
-  door → `ext_m2_m9` and direct `ext_m2_m10` with 0 missing/0 deferred textures and 60 fps in PPSSPP; remaining
-  blockers are full-package neighbour memory/cache eviction and quest-chain coverage.
+  door → `ext_m2_m9`, direct `ext_m2_m10` + neighbour `ext_m2_m9`, and other full-island city cells with 0 missing/0
+  deferred textures at 60 fps in PPSSPP; remaining blockers are bounded record eviction/pinning, the provisional
+  reserve, and broader quest-chain coverage.
 - **Pre-streaming runtime measurement (2026-12-22, PPSSPP profile build, `MWPSP_DATA_ROOT=host0:/data`, `out/full`,
   historical baseline):** the
   interior start cell `imperial_prison_ship` now loads and renders at **57–60 fps** (`world: 3290 cells, game data in
