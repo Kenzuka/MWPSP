@@ -239,9 +239,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   journal, inventory tabs and options with a thin gold bevel (bright top/left, dark bottom/right). PPSSPP runner forced
   Inventory: `force-screen inventory`, frames rendering, `psp_runner: PASS`; no allocation failures.
 - Async worker prototype note: both raw `sceKernelCreateThread` and pthread cell-reader prototypes were tested and
-  reverted; neither worker could open sharded cell files through the inherited newlib `fopen`/`zopen` path (`cellPath`
-  fell back and cell reads failed), so proper newlib/stdio thread initialization or raw sceIo is required before
-  enabling P2-A.
+  reverted; a minimal thread test identified the cause: new threads have no I/O current directory, so raw
+  `sceIoOpen("host0:/...")` returns `0x8002032c` (`SCE_KERNEL_ERROR_NOCWD`) and inherited newlib `fopen` fails. A
+  usable per-thread cwd setup or cwd-independent file layer is required before enabling P2-A.
 - Load timing baseline: profile builds log `loading: <start|restart|travel> finished in N ms (cell ...)` around
   `pspCellRuntimeBeginLoad`. PPSSPP runner `force-door=chargen door exit` (Census office → Seyda Neen):
   `loading: travel finished in 1929.4 ms (cell Seyda Neen)`, 60 fps after load; P2-A remains PARTIAL pending a

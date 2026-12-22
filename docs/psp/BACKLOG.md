@@ -74,9 +74,10 @@ Seyda Neen door travel `loading: travel finished in 1929.4 ms (cell Seyda Neen)`
 bounded worker/preload path after measuring current `tex.pak` times on target; preserve cancellability, ownership and
 main-thread GE safety. Prototype notes (not committed): both a raw `sceKernelCreateThread` worker and a `pthread_create` worker (with
 `-lpthread` and cache/pack/linear locks) failed to open even the sharded `.json`/`.cel` paths through the inherited
-newlib `fopen`/`zopen` reader (`cellPath` fell back to unsharded paths and `cell` opens failed) while the same files
-load on the main thread; the PSP worker needs proper newlib/stdio thread setup (or a raw sceIo layer) before async
-loading can be enabled.
+newlib `fopen`/`zopen` reader; a minimal PSP thread test showed the direct cause: a new thread has no I/O current
+directory, so `sceIoOpen("host0:/...")` returns `0x8002032c` (`SCE_KERNEL_ERROR_NOCWD`) and `fopen` fails, while the
+main thread opens the same files. The worker needs its cwd set (e.g. a usable per-thread `sceIoChangeThreadCwd`/
+driver path) or a raw file layer that does not depend on cwd before async loading can be enabled.
 - **Acceptance:** transition latency measured before/after; no unbounded queue or memory growth; A→B→A reclamation.
 
 ### P2-B Object/shared-placement budget — PARTIAL
