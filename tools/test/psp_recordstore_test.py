@@ -48,6 +48,11 @@ class PspRecordStoreTest(unittest.TestCase):
             path.write_bytes(bad)
             with self.assertRaises(ValueError):
                 recordstore.read_index(path)
+            # Unsupported version
+            bad = bytearray(data); bad[4] = 2
+            path.write_bytes(bad)
+            with self.assertRaises(ValueError):
+                recordstore.read_index(path)
             # Truncated payload/index
             path.write_bytes(data[:-3])
             with self.assertRaises(ValueError):
