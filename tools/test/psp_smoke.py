@@ -336,6 +336,12 @@ SCENARIOS = {
         [r"force-save-load armed", r"save: loaded .*Seyda Neen",
          r"world: outside in Seyda Neen \(2 cells loaded\)", r"frames/s \d+;"],
     ),
+    "full-ship-save-load": (
+        [("save-load", "")],
+        None,
+        [r"force-save-load armed", r"save: loaded .*Imperial Prison Ship",
+         r"world: entered Imperial Prison Ship", r"frames/s \d+;"],
+    ),
     "full-ship-door": (
         [("door", "chargen_shipdoor")],
         None,
@@ -649,6 +655,7 @@ LOCATION_SCENARIOS = {
     "full-ald-ruhn": "ext_m2_6 (requires out/full package)",
     "full-seyda-neen": "ext_m2_m10 (requires out/full package)",
     "full-ship-door": "imperial_prison_ship (requires out/full package)",
+    "full-ship-save-load": "imperial_prison_ship (requires out/full package; save-load hook)",
     "full-exterior-save-load": "ext_m2_m10 (requires out/full package; save-load hook)",
     "morag-join-vivec": "vivec__arena_hidden_area (requires out/full package)",
     "join-fighters": "balmora__guild_of_fighters",

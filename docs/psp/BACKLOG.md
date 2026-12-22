@@ -263,7 +263,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - AUTOINPUT supports `<ms> [buttons...]`, `nub`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`,
   `topic <name>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
   from the old nub-move axis) and logs `autoinput: arrived`.
-- `tools/test/psp_smoke.py` has 68 default scenarios plus 37 location-specific ones (105 total; definitions checked by
+- `tools/test/psp_smoke.py` has 68 default scenarios plus 38 location-specific ones (106 total; definitions checked by
   `psp_smoke_test.py` in CI, 3 tests):
   - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
     dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, message-short, hudfx,
@@ -287,7 +287,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   maps current coverage and gaps: escort/follow chains, engine pathfinding routes, full main-quest/faction chains
   beyond the opening/Caius/Ajira steps, and complete spell-cast/combat-hit exchanges.
 - ADR 0001 streaming now loads the full package on PSP/PPSSPP: full-package scenarios `full-balmora`,
-  `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-exterior-save-load` and
+  `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-save-load`, `full-exterior-save-load` and
   `morag-join-vivec` are in the smoke matrix; broader quest/escort/pathfinding coverage remains open. Do not weaken
   assertions when adding cases.
 
