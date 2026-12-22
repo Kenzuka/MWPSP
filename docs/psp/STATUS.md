@@ -238,10 +238,13 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Focused-row bevels: `pspFocusRect` replaces flat `77,59,34` selection fills across service screens, lists,
   journal, inventory tabs and options with a thin gold bevel (bright top/left, dark bottom/right). PPSSPP runner forced
   Inventory: `force-screen inventory`, frames rendering, `psp_runner: PASS`; no allocation failures.
-- Async worker prototype note: both raw `sceKernelCreateThread` and pthread cell-reader prototypes were tested and
-  reverted; a minimal thread test identified the cause: new threads have no I/O current directory, so raw
-  `sceIoOpen("host0:/...")` returns `0x8002032c` (`SCE_KERNEL_ERROR_NOCWD`) and inherited newlib `fopen` fails. A
-  usable per-thread cwd setup or cwd-independent file layer is required before enabling P2-A.
+- Async neighbour streaming: `startStreamJob` now uses a bounded 64 KB `MWPSP cell stream` thread for `ms0:` packages
+  (real PSP path). The worker sets `ms0:/` as its I/O cwd first (fixing the new-thread `SCE_KERNEL_ERROR_NOCWD`),
+  then runs the existing parse/read path; texture-cache, texture-pack and linear-heap locks cover worker/main
+  concurrency, and `finishStreamJob` joins/deletes the single job on the main thread. `host0:` PPSSPP regression
+  builds keep the synchronous path (PPSSPP cannot set worker `host0:` cwd). PPSSPP with package at
+  `ms0:/PSP/GAME/MWPSP/data`: `world: streamed ext_m2_m9 in 2593 ms (in the background)`, frames rendered, no crash;
+  remaining P2-A evidence is A→B→A reclamation/latency comparison and physical hardware timing.
 - Load timing baseline: profile builds log `loading: <start|restart|travel> finished in N ms (cell ...)` around
   `pspCellRuntimeBeginLoad`. PPSSPP runner `force-door=chargen door exit` (Census office → Seyda Neen):
   `loading: travel finished in 1929.4 ms (cell Seyda Neen)`, 60 fps after load; P2-A remains PARTIAL pending a
@@ -334,10 +337,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,688,444 bytes, sha256
-  `d6179ff8f586435c11dc13fe8c43fde6213a47c76c1520175ef941e32704b6f7`
-- `EBOOT-profile.PBP`: 2,709,260 bytes, sha256
-  `2d4eb3fea083e246b91799d9075352dbd4d38dbedd0f2d2268d51fac6ee8945c`
+- `EBOOT.PBP`: 2,691,628 bytes, sha256
+  `d98942d7838b90f9d7c604fb43f5a4df5a507bc2e26f386cb7adf7fdf15d8e4a`
+- `EBOOT-profile.PBP`: 2,712,508 bytes, sha256
+  `ea8b58bc09cf9ae6e42c2b2f05059d46812ee01000afd2fdc2d0917bb81a9ba2`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

@@ -6,6 +6,8 @@
 #include "platform/time.hpp"
 
 #if defined(PSP)
+#include <pspthreadman.h>
+#include <pspiofilemgr.h>
 #include "components/debug/log.hpp"
 #define MARK(where) ((void)0)
 #define osGetTime() platformMonotonicMilliseconds()
@@ -665,7 +667,9 @@ struct StreamJob
 	int level = 1;                    // ... their packs filled for this player level (World::fillLevel)
 	ParsedRefs objects;
 	bool objectsOk = false;
-#if !defined(PSP)
+#if defined(PSP)
+	SceUID thread = -1;
+#else
 	Thread thread = nullptr;
 #endif
 	volatile bool done = false;
@@ -673,7 +677,25 @@ struct StreamJob
 	u64 started = 0;
 };
 
-#if !defined(PSP)
+#if defined(PSP)
+static int streamWorkerPsp(SceSize, void* arg)
+{
+	StreamJob* j = *static_cast<StreamJob**>(arg);
+	// New PSP threads start without an I/O current directory; set the Memory Stick root (the package root is ms0: on
+	// hardware) before using the inherited newlib file reader.
+	if (strncmp(j->dataDir, "ms0:", 4) == 0 && sceIoChdir("ms0:/") < 0)
+	{
+		j->done = true;
+		return 0;
+	}
+	if (j->parseObjects)
+		j->objectsOk = parseRefs(*j->world, j->index, j->objects, j->level);
+	j->ok = readLevelCell(j->dataDir, j->file, *j->cache, j->cell);
+	__sync_synchronize();
+	j->done = true;
+	return 0;
+}
+#else
 static void streamWorker(void* arg)
 {
 	StreamJob* j = (StreamJob*)arg;
@@ -692,23 +714,23 @@ static void streamWorker(void* arg)
 // Takes in a finished (or, with wait, the running) job: integrates the cell if it's still wanted
 static void finishStreamJob(World& w, bool wait)
 {
-#if defined(PSP)
-	(void)wait;
-	// PSP currently loads cells synchronously in startStreamJob; no worker job may be pending here.
-	if (w.streamJob)
-		logf("world: unexpected PSP stream job; refusing to join a foreign thread");
-#else
 	StreamJob* j = w.streamJob;
 	if (!j || (!wait && !j->done))
 		return;
 	MARK("finishStreamJob: join");
+#if defined(PSP)
+	(void)wait;
+	sceKernelWaitThreadEnd(j->thread, nullptr);
+	sceKernelDeleteThread(j->thread);
+#else
 	// (in steps: the streaming thread that runs out of memory waits for the main thread to give some back,
 	// Session::relieveMemory, instead of the two waiting on each other for good)
 	while (threadJoin(j->thread, 100000000ULL) != 0)          // (a timeout is not an R_FAILED result)
 		if (g_memoryLow && w.memoryLowHook)
 			w.memoryLowHook(false);
-	MARK("finishStreamJob: integrate");
 	threadFree(j->thread);
+#endif
+	MARK("finishStreamJob: integrate");
 	w.streamJob = nullptr;
 	if (j->parseObjects && j->objectsOk)
 		appendRefs(w, j->index, j->objects);            // no-op if they were read meanwhile
@@ -719,8 +741,9 @@ static void finishStreamJob(World& w, bool wait)
 	if (j->ok && wanted)
 	{
 		integrateLevelCell(w, j->index, j->cell);
-		logf("world: streamed %s in %llu ms (in the background), textures %lu KB, linear free %lu KB, heap used %d KB",
-			j->file.c_str(), osGetTime() - j->started, w.textures.bytes / 1024, linearSpaceFree() / 1024, mallinfo().uordblks / 1024);
+		logf("world: streamed %s in %llu ms (in the background), textures %lu KB, linear free %u KB, heap used %d KB",
+			j->file.c_str(), osGetTime() - j->started, (unsigned long)(w.textures.bytes / 1024),
+			(unsigned)(linearSpaceFree() / 1024), mallinfo().uordblks / 1024);
 	}
 	else
 	{
@@ -739,22 +762,26 @@ static void finishStreamJob(World& w, bool wait)
 		delete j->cell;
 	}
 	delete j;
-#endif
 }
 
 static void startStreamJob(World& w, int index)
 {
 #if defined(PSP)
-	// The PSP path is deliberately synchronous until a bounded, owned worker implementation is added.
-	if (!w.ensureRefs(index))
+	// host0: is the PPSSPP test data alias; workers cannot chdir to it in PPSSPP, so keep host0 test runs synchronous.
+	// Real PSP packages live on ms0: and use the bounded one-job worker below.
+	if (strncmp(w.dataDir, "ms0:", 4) != 0)
+	{
+		if (!w.ensureRefs(index))
+			return;
+		LoadedCell* cell = new LoadedCell();
+		cell->index = index;
+		if (readLevelCell(w.dataDir, w.cells[index].file, w.textures, cell, w.player.feet))
+			integrateLevelCell(w, index, cell);
+		else
+			delete cell;
 		return;
-	LoadedCell* cell = new LoadedCell();
-	cell->index = index;
-	if (readLevelCell(w.dataDir, w.cells[index].file, w.textures, cell, w.player.feet))
-		integrateLevelCell(w, index, cell);
-	else
-		delete cell;
-#else
+	}
+#endif
 	StreamJob* j = new StreamJob();
 	j->index = index;
 	j->cell = new LoadedCell();
@@ -768,29 +795,36 @@ static void startStreamJob(World& w, int index)
 	j->started = osGetTime();
 	// Below the main thread's priority: it runs while the main thread waits for the GPU. An Old 3DS has one core for
 	// the game, so there it goes to the system core (up to half of it, APT_SetAppCpuTimeLimit in engine.cpp) and reads in
-	// parallel; on the game's core if that can't be had
+	// parallel; on the game's core if that can't be had. PSP uses a 64 KB worker thread at priority 0x30.
+#if defined(PSP)
+	{
+		SceUID thread = sceKernelCreateThread("MWPSP cell stream", streamWorkerPsp, 0x30, 64 * 1024, 0, nullptr);
+		if (thread >= 0)
+		{
+			StreamJob* ptr = j;
+			if (sceKernelStartThread(thread, sizeof(ptr), &ptr) >= 0)
+				j->thread = thread;
+			else
+				sceKernelDeleteThread(thread);
+		}
+	}
+	const bool threadOk = j->thread >= 0;
+#else
 	s32 prio = 0x30;
 	svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
 	j->thread = g_sysCoreThreads ? threadCreate(streamWorker, j, 64 * 1024, prio + 1, 1, false) : nullptr;
 	if (!j->thread)
 		j->thread = threadCreate(streamWorker, j, 64 * 1024, prio + 1, -2, false);
-	if (j->thread)
+	const bool threadOk = j->thread != nullptr;
+#endif
+	if (threadOk)
 		w.streamThreaded = true;
-	if (!j->thread && heapLargestBlock() < 256u * 1024u)
-	{
-		// No thread, for want of heap for its stack: memory back first, the cell asked for again later (read here at
-		// once, out of heap as it was, each read failed and was asked for again the next frame, an Old 3DS stuck at it)
-		logf("world: no streaming thread for %s (heap's biggest block %u KB): memory back first", j->file.c_str(),
-			(unsigned)(heapLargestBlock() / 1024));
-		g_memoryLow = true;
-		delete j->cell;
-		delete j;
-		return;
-	}
-	if (!j->thread)
+	if (!threadOk)
 	{
 		// No thread could be made: load it right here instead
 		logf("world: no streaming thread, loading %s now", j->file.c_str());
+		if (heapLargestBlock() < 256u * 1024u)
+			g_memoryLow = true;
 		if (w.ensureRefs(index) && readLevelCell(w.dataDir, j->file, w.textures, j->cell))
 			integrateLevelCell(w, index, j->cell);
 		else
@@ -799,7 +833,6 @@ static void startStreamJob(World& w, int index)
 		return;
 	}
 	w.streamJob = j;
-#endif
 }
 
 static void unloadLevelCell(World& w, int index)

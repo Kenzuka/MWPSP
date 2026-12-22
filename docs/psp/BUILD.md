@@ -128,6 +128,11 @@ goto -11056 -72286
 30000
 ```
 
+PSP cell streaming note: packages under `ms0:` use the bounded background cell worker; `host0:` test packages keep the
+synchronous neighbour path because PPSSPP cannot give a worker thread a `host0:` I/O cwd (`SCE_KERNEL_ERROR_NOCWD`).
+To exercise background streaming in PPSSPP, build with `MWPSP_DATA_ROOT=ms0:/PSP/GAME/MWPSP/data` and place/link the
+converted package at `$root/config/ppsspp/PSP/GAME/MWPSP/data`.
+
 Optional AUTOINPUT hooks (never release): `mwpsp-force-screen.txt` (`race`, `stats`, `birth`, `classcreate`,
 `classlist`, `method`, `quiz`, `magic`, `map`, `dialog`, `journal`, `inventory`, `options`, `levelup`, `review`, `book`,
 `scroll`, `enchant`, `spellmake`), `mwpsp-force-door.txt`, `mwpsp-force-mapnote.txt`, `mwpsp-force-hudfx.txt`,

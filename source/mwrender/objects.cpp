@@ -380,14 +380,9 @@ struct TextureCache::Entry
 // main and the streaming thread). Taken before any linear-heap lock, never after one.
 struct CacheGuard
 {
-#if !defined(PSP)
 	PlatformMutex* l;
 	explicit CacheGuard(PlatformMutex* lock) : l(lock) { l->lock(); }
 	~CacheGuard() { l->unlock(); }
-#else
-	// The PSP cell loader is synchronous (finishStreamJob has no PSP worker), so this cache is main-thread-only.
-	explicit CacheGuard(PlatformMutex*) {}
-#endif
 };
 
 // A failed texture is tried again up to 3 times: the first failure is often linear memory full at that

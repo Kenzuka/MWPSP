@@ -13,6 +13,7 @@ namespace
 {
 constexpr unsigned int kPendingLimit = 4096;
 PlatformMutex s_pendingLock("MWPSP deferred GPU frees");
+PlatformMutex s_linearAllocLock("MWPSP linear heap");
 void* s_pending[kPendingLimit] = {};
 unsigned int s_pendingCount = 0;
 
@@ -25,8 +26,10 @@ void drainPending()
 		pending[i] = s_pending[i];
 	s_pendingCount = 0;
 	s_pendingLock.unlock();
+	s_linearAllocLock.lock();
 	for (unsigned int i = 0; i < count; ++i)
 		std::free(pending[i]);
+	s_linearAllocLock.unlock();
 }
 }
 
@@ -34,7 +37,9 @@ void* lockedLinearAlloc(size_t size)
 {
 	if (size == 0)
 		return nullptr;
+	s_linearAllocLock.lock();
 	void* p = memalign(64, size);
+	s_linearAllocLock.unlock();
 	if (!p)
 		memoryReserveSpend();
 	return p;
