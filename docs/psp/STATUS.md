@@ -350,8 +350,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `MW3DS_RECORD_STORE=1` optionally emits `records_objects.mwrs`/`records_actors.mwrs` (out/world: 3,545 objects ->
   1,221 KB, 274 actors -> 130 KB; out/full: 9,972 objects -> 2,363 KB, 2,885 actors -> 1,417 KB); a temporary
   uncommitted runtime object-store probe cut boot tables to 8812 KB and raised ext_m2_m9 textures from 191 KB/216
-  deferred to 2223 KB/42 deferred, but neighbour ext_m2_m10 still failed at 64 KB free and first frame did not
-  complete in the test window (reverted). Standalone C++
+  deferred to 2223 KB/42 deferred, but neighbour ext_m2_m10 still failed at 64 KB free and first frame stalled on
+  lazy object materialisation with only 96 KB heap free (reverted). Standalone C++
   reader prototype `source/platform/record_store.{hpp,cpp}` (compact index: ~511 KB index bytes + ~308 KB entries
   for the full island, no per-id string allocation) + `tools/test/psp_record_store.cpp` passes (`PASS: PSP record
   store reader`) and a bounded LRU cache pair `source/platform/record_cache.{hpp,cpp}` +
