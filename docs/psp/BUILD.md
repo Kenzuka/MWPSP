@@ -111,7 +111,7 @@ configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `
 
 `tools/test/psp_smoke.py` runs a small screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`,
 `map-zoom`, `detect`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`,
-`nighteye`, `light`, `werewolf`, `combat-swing`, `message-long`, `hudfx`, `race`, `birth`, `classlist`, `method`,
+`nighteye`, `light`, `werewolf`, `combat-swing`, `message-long`, `hudfx`, `quick-keys`, `race`, `birth`, `classlist`, `method`,
 `quiz`, `review`, `classcreate`, `spellmake`, `enchant`, `door-travel`, `barter`, `weather-rain`, `sky-noon`, `caius-orders`,
 `join-mages`, `mages-quest`, `spell-shop`, `silt-strider`, `training`, `magic-tooltip`, `skill-tooltip`, `options-video`, `options-controls`, `book`, `scroll`, `levelup`, `rest`,
 `arrest`, `death`, `end`) against one AUTOINPUT

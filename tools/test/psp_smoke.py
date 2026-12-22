@@ -128,6 +128,11 @@ SCENARIOS = {
         None,
         [r"force-hudfx: hit indicator and hurt flash on", r"frames/s \d+;"],
     ),
+    "quick-keys": (
+        [],
+        "1400\n1500 select\n1500\n30000\n",
+        [r"hud: quick key overview shown", r"frames/s \d+;"],
+    ),
     "race": (
         [("screen", "race")],
         None,
