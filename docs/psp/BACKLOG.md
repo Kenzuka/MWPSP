@@ -194,16 +194,16 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   private-root `tools/test/psp_runner.py` launcher (hook/input/expect/log capture, host-tested helpers) and
   `tools/test/psp_smoke.py` screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`, `map-zoom`, `detect`,
   `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`, `nighteye`, `light`,
-  `werewolf`, `magic-tooltip`, `skill-tooltip`, `options-video`, `book`, `scroll`, `levelup`, `rest`, `arrest`,
-  `death`, `end`; local
+  `werewolf`, `combat-swing`, `magic-tooltip`, `skill-tooltip`, `options-video`, `book`, `scroll`, `levelup`, `rest`,
+  `arrest`, `death`, `end`; local
   package only) now exist; all 10 original scenarios passed on a fresh verification EBOOT and the 7 added screen
   scenarios passed 7/7 on another fresh build; `dialogue-topic` (open dialogue, select a real topic and get a second
   response + parchment history), `worlditem` (dropped dagger/arrow projectile path), `opening-duties` (`talk chargen
   captain`, `topic duties` -> response, journal, 187 gold), `theft-crime` (take the owned limeware platter, seen by
   the guard -> pickup/theft/bounty 650/crime greeting), `persuasion` (open/greet -> Persuade -> Admire attempt with
   disposition change + response), `nighteye` (Night Eye active effect -> ambient add + actor relight), `light`
-  (equipped lantern -> carried radius relight) and `werewolf` (force werewolf -> transformation + witnessed/reported
-  state) added later; case-language
+  (equipped lantern -> carried radius relight), `werewolf` (force werewolf -> transformation + witnessed/reported
+  state) and `combat-swing` (held Cross attack -> swing/empty-target combat log) added later; case-language
   translation and full main-quest/faction scenario coverage remain open.
 - Add/complete main-quest and Faction quest scenario coverage using local converted data; record findings in
   `docs/psp/`.

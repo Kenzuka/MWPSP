@@ -113,6 +113,11 @@ SCENARIOS = {
         [r"force-werewolf on", r"werewolf: the player becomes a werewolf",
          r"werewolf: the change seen and reported", r"frames/s \d+;"],
     ),
+    "combat-swing": (
+        [],
+        "600\n1000 cross\n500\n1000 cross\n500\n30000\n",
+        [r"combat: swing hits nothing", r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",
