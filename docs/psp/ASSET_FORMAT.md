@@ -45,6 +45,19 @@ loading the game database. `game.json`/`game_ui.json` contain converted ESM-deri
 dialogue, scripts, journal, weather, UI layout/texture references, fonts, icon indices). `distant.bin`, `map*.ptx`,
 `art/`, `ui/`, `cells/`, `tex/`/`tex.pak`, `snd/`, `music/` accompany them.
 
+Optional P0-A record streaming (ADR 0001): when `MW3DS_RECORD_STORE=1` during `tools/convert/level.py`, the PSP
+profile additionally writes `records_objects.mwrs` and `records_actors.mwrs` (MWRS v1, zlib JSON records, CRC32,
+sorted lowercase ids) and a bounded `record_store` manifest block:
+
+```json
+"record_store":{"version":1,"profile":"psp","objects":"records_objects.mwrs","actors":"records_actors.mwrs"}
+```
+
+Absent block keeps the legacy all-JSON loading path; present block must name safe `.mwrs` basenames, version 1 and
+profile `psp`, and the runtime rejects missing/corrupt stores explicitly. Runtime loads object records on demand and
+keeps actor records behind compact id placeholders (`ActorCollection`), materializing refs/spawn actors as needed.
+`actor` JSON order is preserved as the original actor-record index.
+
 ## Audio (`tools/convert/level.py::convert_sound`)
 
 PSP profile emits `SND1` mono signed 16-bit PCM (PCM16); inherited 3DS profile emits `SND3` DSP-ADPCM. `SND2`

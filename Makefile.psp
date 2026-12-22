@@ -76,7 +76,8 @@ CORE_OBJS = $(BUILD)/physicssystem.o $(BUILD)/playerphysics.o $(BUILD)/cellarena
 	$(BUILD)/aipackage.o $(BUILD)/formulas.o $(BUILD)/activespells.o $(BUILD)/weaponpriority.o \
 	$(BUILD)/spellpriority.o $(BUILD)/spellresistance.o \
 	$(BUILD)/containerstore.o $(BUILD)/cellstore.o $(BUILD)/weather.o $(BUILD)/worldimp.o \
-	$(BUILD)/asset_manifest.o
+	$(BUILD)/asset_manifest.o \
+	$(BUILD)/record_store.o
 
 CORE_OBJS += $(BUILD)/scene.o $(BUILD)/animation.o $(BUILD)/objectpaging.o $(BUILD)/player.o \
 	$(BUILD)/datetimemanager.o $(BUILD)/livecellref.o $(BUILD)/npcanimation.o $(BUILD)/cJSON.o
@@ -196,7 +197,8 @@ $(BUILD)/input_game.o: source/psp/input_game.cpp source/psp/input_game.h source/
 $(BUILD)/threadid.o: source/platform/threadid.cpp source/platform/threadid.hpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
 
-$(BUILD)/esmstore.o: source/mwworld/esmstore.cpp source/platform/threadid.hpp source/components/debug/log.hpp | $(BUILD)
+$(BUILD)/esmstore.o: source/mwworld/esmstore.cpp source/platform/threadid.hpp source/components/debug/log.hpp \
+	source/platform/asset_manifest.hpp source/platform/record_store.hpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
 
 $(BUILD)/zfile.o: source/components/files/zfile.cpp source/platform/mutex.hpp source/components/debug/log.hpp | $(BUILD)
@@ -270,6 +272,9 @@ $(BUILD)/worldimp.o: source/mwworld/worldimp.cpp source/platform/time.hpp source
 $(BUILD)/asset_manifest.o: source/platform/asset_manifest.cpp source/platform/asset_manifest.hpp \
 	source/extern/cjson/cJSON.h source/components/debug/log.hpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+$(BUILD)/record_store.o: source/platform/record_store.cpp source/platform/record_store.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c source/platform/record_store.cpp -o $@
+
 
 $(BUILD)/scene.o: source/mwworld/scene.cpp source/mwworld/worldimp.hpp source/platform/time.hpp \
 	source/platform/threadid.hpp source/platform/memstat.hpp source/components/debug/log.hpp | $(BUILD)

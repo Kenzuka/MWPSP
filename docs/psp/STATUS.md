@@ -348,10 +348,13 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   texture pack/import host tests, plus `psp_smoke_test.py` validating all scenario definitions/regexes and the
   location/default split, and `psp_recordstore_test.py` for the proposed P0-A random-access record-store format.
   `MW3DS_RECORD_STORE=1` optionally emits `records_objects.mwrs`/`records_actors.mwrs` (out/world: 3,545 objects ->
-  1,221 KB, 274 actors -> 130 KB; out/full: 9,972 objects -> 2,363 KB, 2,885 actors -> 1,417 KB); a temporary
-  uncommitted runtime object-store probe cut boot tables to 8812 KB and raised ext_m2_m9 textures from 191 KB/216
-  deferred to 2223 KB/42 deferred, but neighbour ext_m2_m10 still failed at 64 KB free and first frame stalled on
-  lazy object materialisation with only 96 KB heap free (reverted). Standalone C++
+  1,221 KB, 274 actors -> 130 KB; out/full: 9,972 objects -> 2,363 KB, 2,885 actors -> 1,417 KB). ADR 0001 Option A
+  is approved and the runtime streaming slice is landed: legacy packages without a `record_store` manifest block
+  keep JSON loading; with the block, objects load on demand and actors use compact id placeholders/materialize on
+  cell refs or spawns. PPSSPP out/world streaming boot: `actor placeholders loaded (274), heap used 3889 KB`,
+  `object records streamed (3545), 415 long texts, heap used 3911 KB`, 60 fps; out/full door travel into `ext_m2_m9`:
+  `0 missing, 0 deferred` textures, 560 KB linear free, 60 fps; direct exterior `ext_m2_m9` has `0 missing, 0
+  deferred` but neighbour `ext_m2_m10` still OOMs (0 KB linear free), and loaded records are not yet evicted. Standalone C++
   reader prototype `source/platform/record_store.{hpp,cpp}` (compact index: ~511 KB index bytes + ~308 KB entries
   for the full island, no per-id string allocation) + `tools/test/psp_record_store.cpp` passes (`PASS: PSP record
   store reader`) and a bounded LRU cache pair `source/platform/record_cache.{hpp,cpp}` +
@@ -429,10 +432,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,692,940 bytes, sha256
-  `a4275e0a93a8342b9f123767b7132cf031b4c8b497c88e233913a8a821abc0fe`
-- `EBOOT-profile.PBP`: 2,714,172 bytes, sha256
-  `5fda923176312f38e63dd3123ebd66b0c1dc10904a38f9b734ad7e13082db3e9`
+- `EBOOT.PBP`: 2,728,964 bytes, sha256
+  `7d8ccf27da9b74e2f489e35b32cb6d8a816969cdbefbe47f61171d3763fc0710`
+- `EBOOT-profile.PBP`: 2,750,100 bytes, sha256
+  `3bc99a193659441cceb8f9b609176f051b47c76c868c73276fa14119a1a8ecff`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

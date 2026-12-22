@@ -252,10 +252,8 @@ int World::soulValue(const InventoryItem& it) const
 {
 	if (it.soul.empty())
 		return 0;
-	for (auto& a : game.actors)
-		if (lower(a.id) == it.soul)
-			return a.soul;
-	return 0;
+	const ActorDef* actor = game.actor(it.soul);
+	return actor ? actor->soul : 0;
 }
 
 // What an item is worth: its record's value, and a filled soul gem's that times the soul in it (OpenMW's
@@ -267,9 +265,9 @@ int World::itemValue(const std::string& id, const std::string& soul) const
 	if (!o)
 		return 0;
 	if (!soul.empty())
-		for (auto& a : game.actors)
-			if (a.soul > 0 && lower(a.id) == soul)
-				return o->value * a.soul;
+		if (const ActorDef* actor = game.actor(soul))
+			if (actor->soul > 0)
+				return o->value * actor->soul;
 	return o->value;
 }
 

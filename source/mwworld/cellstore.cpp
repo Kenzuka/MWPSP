@@ -219,7 +219,14 @@ bool parseRefs(const World& w, int cellIndex, ParsedRefs& out, int level)
 		if ((v = cJSON_GetObjectItem(r, "oglob"))) ref.ownerGlobal = v->valuestring;
 		if ((v = cJSON_GetObjectItem(r, "trap"))) ref.trap = v->valuestring;
 		if ((v = cJSON_GetObjectItem(r, "lev"))) ref.levList = v->valuestring;
-		if ((v = cJSON_GetObjectItem(r, "actor"))) ref.actor = v->valueint;
+		if ((v = cJSON_GetObjectItem(r, "actor")))
+		{
+			ref.actor = v->valueint;
+#if defined(PSP)
+			if (ref.actor >= 0)
+				w.game.ensureActor(ref.actor);
+#endif
+		}
 		if ((v = cJSON_GetObjectItem(r, "door_mesh"))) ref.doorMesh = v->valueint;
 		if ((v = cJSON_GetObjectItem(r, "dest")))
 		{

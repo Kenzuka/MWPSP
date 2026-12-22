@@ -81,9 +81,8 @@ void Session::itemTip(const Object* o, const InventoryItem* it)
 	if (it && !it->soul.empty())
 	{
 		std::string soul = it->soul;
-		for (auto& a : w.game.actors)
-			if (lower(a.id) == it->soul)
-				soul = a.name;
+		if (const ActorDef* actor = w.game.actor(it->soul))
+			soul = actor->name;
 		tip.emplace_back(w.game.gmstLabel("ssoulgem", "Soul") + ": " + soul, col::text);
 	}
 	// its type's: a potion's effects, an ingredient's known ones, a book or a scroll (mwclass/)

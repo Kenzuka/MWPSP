@@ -53,9 +53,8 @@ void Session::drawEnchanting()
 			const Object* o = w.game.object(w.inventory[i].id);
 			std::string label = o ? o->name.str() : w.inventory[i].id;
 			if (enchantPick == 2)
-				for (auto& a : w.game.actors)
-					if (lower(a.id) == w.inventory[i].soul)
-						label = a.name + " (" + std::to_string(w.soulValue(w.inventory[i])) + ")";
+				if (const ActorDef* actor = w.game.actor(w.inventory[i].soul))
+					label = actor->name + " (" + std::to_string(w.soulValue(w.inventory[i])) + ")";
 			cells.push_back({ o ? o->iconIx : -1, w.inventory[i].count, 0, label });
 		}
 		int pick = uiItemGrid(craftGrid, 4, 40, 312, 140, cells);
@@ -99,9 +98,8 @@ void Session::drawEnchanting()
 	if (enchantGem >= 0)
 	{
 		soulName = w.game.gmstLabel("ssoulgem", "Soul");
-		for (auto& a : w.game.actors)
-			if (lower(a.id) == w.inventory[enchantGem].soul)
-				soulName = a.name;
+		if (const ActorDef* actor = w.game.actor(w.inventory[enchantGem].soul))
+			soulName = actor->name;
 	}
 	if (craftSlot(162, 24, 154, gem ? gem->iconIx : -1, w.game.gmstLabel("ssoulgem", "Soul"), soulName,
 			enchantGem >= 0 ? "Soul " + std::to_string(soul) : "") && !gems.empty())

@@ -16,6 +16,9 @@
 #include "mwdialogue/dialoguemanagerimp.hpp"
 #include "mwscript/scriptstore.hpp"
 #include "platform/threadid.hpp"
+#if defined(PSP)
+#include "platform/asset_manifest.hpp"
+#endif
 
 std::string lower(const std::string& s)
 {
@@ -34,20 +37,49 @@ int Script::localIndex(const std::string& lowerName) const
 	return -1;
 }
 
+#if defined(PSP)
+static const Object* findStreamedObject(const GameData& g, const std::string& lowerId);
+#endif
+
 const Object* GameData::object(const std::string& id) const
 {
 	g_profCalls[PCALL_OBJECTS]++;
 	// (ids are lowercase nearly always: looked up as they are, no lowered copy made)
+	bool upper = false;
 	for (char c : id)
 		if (c >= 'A' && c <= 'Z')
 		{
-			Atom k;
-			auto it = Atom::lookup(lower(id), k) ? objects.find(k) : objects.end();
-			return it == objects.end() ? nullptr : &it->second;
+			upper = true;
+			break;
 		}
+	if (!upper)
+	{
+		Atom k;
+		if (Atom::lookup(id, k))
+		{
+			auto it = objects.find(k);
+			if (it != objects.end())
+				return &it->second;
+		}
+#if defined(PSP)
+		if (objectStreaming)
+			return findStreamedObject(*this, id);
+#endif
+		return nullptr;
+	}
+	const std::string lowerId = lower(id);
 	Atom k;
-	auto it = Atom::lookup(id, k) ? objects.find(k) : objects.end();
-	return it == objects.end() ? nullptr : &it->second;
+	if (Atom::lookup(lowerId, k))
+	{
+		auto it = objects.find(k);
+		if (it != objects.end())
+			return &it->second;
+	}
+#if defined(PSP)
+	if (objectStreaming)
+		return findStreamedObject(*this, lowerId);
+#endif
+	return nullptr;
 }
 
 // A voice line's sound file as tools/convert/level.py names it (snd_name of "Sound\\" + the path): the extension
@@ -249,6 +281,266 @@ static std::vector<SpellEffect> readEffects(const cJSON* list)
 			(int)num(e, "min"), (int)num(e, "max"), (int)num(e, "duration"), (int)num(e, "range"), (int)num(e, "area") });
 	return out;
 }
+
+static ActorDef parseActorRecord(const cJSON* it)
+{
+	ActorDef a;
+	a.id = str(it, "id"); a.name = str(it, "name"); a.race = str(it, "race"); a.cls = str(it, "class");
+	a.faction = str(it, "faction"); a.script = str(it, "script");
+	a.rank = num(it, "rank"); a.female = num(it, "female"); a.level = num(it, "level");
+	a.disposition = num(it, "disposition"); a.reputation = num(it, "reputation");
+	for (int k = 0; k < 8; k++)
+		if (const cJSON* v = cJSON_GetArrayItem(arr(it, "attributes"), k))
+			a.attributes[k] = v->valueint;
+	for (int k = 0; k < 27; k++)
+		a.skills[k] = cJSON_GetArrayItem(arr(it, "skills"), k) ? cJSON_GetArrayItem(arr(it, "skills"), k)->valueint : 20;
+	a.health = num(it, "health", 50); a.fatigue = num(it, "fatigue", 200); a.gold = num(it, "gold");
+	a.fight = num(it, "fight", 30); a.services = (unsigned)num(it, "services");
+	a.weapon = lower(str(it, "weapon")); a.armor = num(it, "armor"); a.wander = num(it, "wander");
+	a.lib = str(it, "lib");
+	a.head = str(it, "head");
+	a.hair = str(it, "hair");
+	if (const cJSON* wn = cJSON_GetObjectItem(it, "worn"))
+	{
+		const cJSON* wi;
+		cJSON_ArrayForEach(wi, wn)
+			if (cJSON_IsString(wi))
+				a.worn.push_back(wi->valuestring);
+	}
+	a.skel = num(it, "skel", -1);
+	if (const cJSON* ai = cJSON_GetObjectItem(it, "ai"))
+	{
+		a.aiPackage = cJSON_GetArrayItem(ai, 0)->valueint;
+		a.aiTarget = cJSON_GetArrayItem(ai, 1)->valuestring;
+		for (int k = 0; k < 3; k++)
+			a.aiDest[k] = (float)cJSON_GetArrayItem(ai, 2 + k)->valuedouble;
+		a.aiDuration = (float)cJSON_GetArrayItem(ai, 5)->valuedouble;
+	}
+	const cJSON* step;
+	cJSON_ArrayForEach(step, cJSON_GetObjectItem(it, "ai_list"))
+	{
+		AiStep st;
+		st.package = cJSON_GetArrayItem(step, 0)->valueint;
+		st.target = cJSON_GetArrayItem(step, 1)->valuestring;
+		for (int k = 0; k < 3; k++)
+			st.dest[k] = (float)cJSON_GetArrayItem(step, 2 + k)->valuedouble;
+		st.hours = (float)cJSON_GetArrayItem(step, 5)->valuedouble;
+		st.range = cJSON_GetArrayItem(step, 6)->valueint;
+		st.repeat = cJSON_GetArrayItem(step, 7)->valueint != 0;
+		a.aiList.push_back(st);
+	}
+	a.creature = cJSON_IsTrue(cJSON_GetObjectItem(it, "creature"));
+	a.magicka = num(it, "magicka"); a.flee = num(it, "flee"); a.soul = num(it, "soul"); a.ctype = (int)num(it, "ctype", -1); a.resistNormal = num(it, "resist_normal"); a.hello = (int)num(it, "hello", 30); a.alarm = (int)num(it, "alarm", 100);
+	a.respawn = num(it, "respawn") != 0; a.essential = num(it, "essential") != 0; a.blood = (int)num(it, "blood"); a.afloat = (u8)num(it, "afloat");
+	a.autocalc = num(it, "autocalc") != 0;
+	if (const cJSON* bx = cJSON_GetObjectItem(it, "box"))
+		if (cJSON_GetArraySize(bx) >= 5)
+		{
+			for (int k = 0; k < 5; k++)
+				a.box[k] = (float)cJSON_GetArrayItem(bx, k)->valuedouble;
+			a.hasBox = true;
+		}
+	a.ammo = lower(str(it, "ammo")); a.shield = lower(str(it, "shield"));
+	// (data from before the flag: the converter armed only the creatures that have it)
+	a.weaponShield = !a.creature || (cJSON_GetObjectItem(it, "wshield") ? num(it, "wshield") != 0
+		: !a.weapon.empty() || !a.shield.empty());
+	// (data from before the key: a creature's weapon was all the converter knew of, its script's included)
+	a.scriptWeapon = lower(str(it, cJSON_GetObjectItem(it, "script_weapon") || !a.creature ? "script_weapon" : "weapon"));
+	const cJSON* lk;
+	cJSON_ArrayForEach(lk, arr(it, "looks"))
+	{
+		ActorLook l;
+		l.level = (int)num(lk, "level", 1);
+		// (the first is a level 1 player's: the record's own library, worn pieces, weapon and shield)
+		l.lib = cJSON_GetObjectItem(lk, "lib") ? str(lk, "lib") : a.lib.str();
+		l.weapon = cJSON_GetObjectItem(lk, "weapon") ? lower(str(lk, "weapon")) : a.weapon.str();
+		l.shield = cJSON_GetObjectItem(lk, "shield") ? lower(str(lk, "shield")) : a.shield.str();
+		if (const cJSON* wn = cJSON_GetObjectItem(lk, "worn"))
+		{
+			const cJSON* wi;
+			cJSON_ArrayForEach(wi, wn)
+				if (cJSON_IsString(wi))
+					l.worn.push_back(wi->valuestring);
+		}
+		else
+			l.worn = a.worn;
+		const cJSON* li;
+		cJSON_ArrayForEach(li, arr(lk, "items"))
+			if (cJSON_GetArraySize(li) >= 2)
+				l.items.emplace_back(cJSON_GetArrayItem(li, 0)->valueint, lower(cJSON_GetArrayItem(li, 1)->valuestring));
+		a.looks.push_back(l);
+	}
+	const cJSON* cs;
+	cJSON_ArrayForEach(cs, arr(it, "combat_spells"))
+		a.combatSpells.push_back(lower(cs->valuestring));
+	cJSON_ArrayForEach(cs, arr(it, "diseases"))
+		a.diseases.push_back(lower(cs->valuestring));
+	cJSON_ArrayForEach(cs, arr(it, "const_effects"))
+		if (cJSON_GetArraySize(cs) >= 2)
+			a.constEffects.push_back({ cJSON_GetArrayItem(cs, 0)->valueint, (float)cJSON_GetArrayItem(cs, 1)->valuedouble });
+	const cJSON* sp;
+	cJSON_ArrayForEach(sp, arr(it, "spells"))
+		a.spells.push_back(lower(sp->valuestring));
+	const cJSON* at;
+	cJSON_ArrayForEach(at, arr(it, "attack"))
+		a.attack.emplace_back(cJSON_GetArrayItem(at, 0)->valueint, cJSON_GetArrayItem(at, 1)->valueint);
+	const cJSON* td;
+	cJSON_ArrayForEach(td, arr(it, "travel"))
+	{
+		TravelDest d;
+		d.cell = str(td, "cell");
+		for (int k = 0; k < 3; k++)
+		{
+			d.pos[k] = cJSON_GetArrayItem(arr(td, "pos"), k)->valuedouble;
+			d.rot[k] = cJSON_GetArrayItem(arr(td, "rot"), k)->valuedouble;
+		}
+		if (const cJSON* g = arr(td, "grid"))
+		{
+			d.hasGrid = true;
+			d.grid[0] = cJSON_GetArrayItem(g, 0)->valueint;
+			d.grid[1] = cJSON_GetArrayItem(g, 1)->valueint;
+		}
+		a.travel.push_back(d);
+	}
+	return a;
+}
+
+static Object parseObjectRecord(const cJSON* it, CardText text)
+{
+	Object o;
+	o.id = str(it, "id"); o.type = str(it, "type"); o.recType = recTypeOf(o.type.c_str()); o.name = str(it, "name"); o.script = str(it, "script");
+	o.icon = str(it, "icon"); o.iconIx = num(it, "ic", -1); o.text = text; o.sound = str(it, "sound");
+	o.openSound = str(it, "open_sound"); o.closeSound = str(it, "close_sound");
+	o.weight = num(it, "weight"); o.value = num(it, "value"); o.armor = num(it, "armor");
+	o.flags = num(it, "flags"); o.scroll = num(it, "scroll") != 0; o.respawn = num(it, "respawn") != 0; o.organic = num(it, "organic") != 0;
+	if (cJSON_GetObjectItem(it, "capacity"))
+		o.capacity = num(it, "capacity");
+	o.lightRadius = (int)num(it, "radius");
+	o.lightTime = cJSON_GetObjectItem(it, "time") && num(it, "time") > 0 ? (float)num(it, "time") : 0.0f;
+	if (const cJSON* lc = cJSON_GetObjectItem(it, "color"))
+		for (int k = 0; k < 3; k++)
+			if (const cJSON* c = cJSON_GetArrayItem(lc, k))
+				o.lightColor[k] = (u8)c->valueint;
+	// (this used to share the line above, inside the light colour loop: only lights ever read "magic", so every
+	// enchanted weapon counted as ordinary against Resist Normal Weapons)
+	o.magic = num(it, "magic") != 0;
+	o.bookSkill = num(it, "skill", -1);
+	o.subtype = num(it, "wtype", num(it, "atype", num(it, "ctype", num(it, "subtype", -1))));
+	for (int k = 0; k < 2; k++)
+	{
+		const cJSON* v;
+		if ((v = cJSON_GetArrayItem(arr(it, "chop"), k))) o.chop[k] = v->valueint;
+		if ((v = cJSON_GetArrayItem(arr(it, "slash"), k))) o.slash[k] = v->valueint;
+		if ((v = cJSON_GetArrayItem(arr(it, "thrust"), k))) o.thrust[k] = v->valueint;
+	}
+	o.speed = num(it, "speed", 1.0); o.reach = num(it, "reach", 1.0);
+	o.health = num(it, "health"); o.uses = num(it, "uses"); o.quality = num(it, "quality");
+	o.effects = readEffects(arr(it, "effects"));
+	o.ench = str(it, "ench");
+	o.enchant = num(it, "enchant");
+	const cJSON* ie;
+	cJSON_ArrayForEach(ie, arr(it, "ingr"))
+		o.ingredient.push_back({ cJSON_GetArrayItem(ie, 0)->valueint, cJSON_GetArrayItem(ie, 1)->valueint,
+			cJSON_GetArrayItem(ie, 2)->valueint });
+	const cJSON* item;
+	cJSON_ArrayForEach(item, arr(it, "items"))
+		o.items.emplace_back((int)cJSON_GetArrayItem(item, 0)->valuedouble, cJSON_GetArrayItem(item, 1)->valuestring);
+	return o;
+}
+
+#if defined(PSP)
+static void applyAutoCalc(const GameData& g, ActorDef& a)
+{
+	if (!a.autocalc || a.creature)
+		return;
+	for (auto& id : g.autoCalcSpells(a.attributes, a.skills, false, g.raceOf(a.race.c_str())))
+	{
+		const std::string l = lower(id);
+		if (std::find(a.spells.begin(), a.spells.end(), l) == a.spells.end())
+			a.spells.push_back(l);
+		auto sp = g.spells.find(l);
+		if (sp == g.spells.end())
+			continue;
+		bool harm = false, heal = false;
+		for (auto& e : sp->second.effects)
+		{
+			auto me = g.magicEffects.find(e.effect);
+			harm |= me != g.magicEffects.end() && (me->second.flags & 0x10) && e.range > 0;
+			heal |= e.effect == 75 && e.range == 0;
+		}
+		if ((harm || heal) && std::find(a.combatSpells.begin(), a.combatSpells.end(), l) == a.combatSpells.end())
+			a.combatSpells.push_back(l);
+	}
+}
+
+static const Object* findStreamedObject(const GameData& g, const std::string& lowerId)
+{
+	std::lock_guard<std::mutex> lock(const_cast<GameData&>(g).recordLock());
+	Atom atom(lowerId);
+	auto found = g.objects.find(atom);
+	if (found != g.objects.end())
+		return &found->second;
+	std::string json;
+	if (!g.objectStore.read(lowerId, json))
+		return nullptr;
+	cJSON* rec = cJSON_Parse(json.c_str());
+	if (!rec)
+	{
+		logf("game: object record %s is not valid JSON", lowerId.c_str());
+		return nullptr;
+	}
+	uint32_t textRaw = 0;
+	auto text = g.objectTextOffsets.find(atom);
+	if (text != g.objectTextOffsets.end())
+		textRaw = text->second;
+	Object object = parseObjectRecord(rec, CardText::fromRaw(textRaw));
+	cJSON_Delete(rec);
+	auto inserted = g.objects.emplace(atom, std::move(object));
+	return &inserted.first->second;
+}
+
+const ActorDef* GameData::actor(const std::string& id) const
+{
+	const std::string lowerId = lower(id);
+	for (size_t i = 0; i < actors.size(); ++i)
+		if (lower(actors.idAt(i).str()) == lowerId)
+			return &actors[i];
+	return nullptr;
+}
+
+bool GameData::ensureActor(int index) const
+{
+	if (!actorStreaming)
+		return index >= 0 && index < static_cast<int>(actors.size());
+	if (index < 0 || index >= static_cast<int>(actors.size()))
+		return false;
+	std::lock_guard<std::mutex> lock(recordLock());
+	if (actors.has(index))
+		return true;
+	if (actors.state(index) == 2)
+		return false;
+	const std::string id = actors.idAt(index).str();
+	std::string json;
+	if (!actorStore.read(id, json))
+	{
+		logf("game: missing actor record %s", id.c_str());
+		actors.markFailed(index);
+		return false;
+	}
+	cJSON* rec = cJSON_Parse(json.c_str());
+	if (!rec)
+	{
+		logf("game: actor record %s is not valid JSON", id.c_str());
+		actors.markFailed(index);
+		return false;
+	}
+	ActorDef parsed = parseActorRecord(rec);
+	cJSON_Delete(rec);
+	applyAutoCalc(*this, parsed);
+	actors.loadAt(index, std::move(parsed));
+	return true;
+}
+#endif
 
 // Big top-level sections are in files of their own (game_<name>.json, {"<name>": ...}) so only one
 // is parsed at a time: a whole parsed game.json is several times its size and doesn't fit the
@@ -509,6 +801,7 @@ bool gameLoad(GameData& g, const char* path)
 	}
 	logf("game: JSON parsed, %d cells, heap used %d KB", cJSON_GetArraySize(arr(root, "cells")),
 		mallinfo().uordblks / 1024);
+	g.actors.bind(&g);
 	if (!CardText::loadBegin())
 	{
 		cJSON_Delete(root);
@@ -540,178 +833,65 @@ bool gameLoad(GameData& g, const char* path)
 	}
 	logf("game: cell table loaded, heap used %d KB", mallinfo().uordblks / 1024);
 	const cJSON* it;
+#if defined(PSP)
+	{
+		std::string objectPath, actorPath;
+		if (pspRecordStoreConfig(s_dataDir.c_str(), objectPath, actorPath))
+		{
+			if (!g.objectStore.open(objectPath) || !g.actorStore.open(actorPath))
+			{
+				logf("game: cannot open record stores %s / %s", objectPath.c_str(), actorPath.c_str());
+				cJSON_Delete(root);
+				return false;
+			}
+			g.objectStreaming = g.objectStore.count() > 0;
+			g.actorStreaming = g.actorStore.count() > 0;
+			g.recordLock();
+			logf("game: record stores objects %s (%u), actors %s (%u)", objectPath.c_str(),
+				(unsigned)g.objectStore.count(), actorPath.c_str(), (unsigned)g.actorStore.count());
+		}
+	}
+#endif
 	// (as many as there are: grown by doubling it held half a megabyte of slack on an Old 3DS)
 	logf("game: loading actor section, heap used %d KB", mallinfo().uordblks / 1024);
+	if (g.actorStreaming)
+	{
+		g.actors.useStreaming();
+		forSection(root, "actors", [&](const cJSON* actor) {
+			g.actors.pushPlaceholder(Atom(str(actor, "id")));
+		});
+		logf("game: actor placeholders loaded (%d), heap used %d KB", (int)g.actors.size(), mallinfo().uordblks / 1024);
+	}
+	else
+	{
 	const cJSON* actorList = section(root, "actors");
 	logf("game: actor section parsed (%d), heap used %d KB", cJSON_GetArraySize(actorList), mallinfo().uordblks / 1024);
 	if (const cJSON* list = actorList)
 		g.actors.reserve(cJSON_GetArraySize(list));
 	logf("game: actor storage reserved, heap used %d KB", mallinfo().uordblks / 1024);
-	forSection(root, "actors", [&](const cJSON* it) {
-		ActorDef a;
-		a.id = str(it, "id"); a.name = str(it, "name"); a.race = str(it, "race"); a.cls = str(it, "class");
-		a.faction = str(it, "faction"); a.script = str(it, "script");
-		a.rank = num(it, "rank"); a.female = num(it, "female"); a.level = num(it, "level");
-		a.disposition = num(it, "disposition"); a.reputation = num(it, "reputation");
-		for (int k = 0; k < 8; k++)
-			if (const cJSON* v = cJSON_GetArrayItem(arr(it, "attributes"), k))
-				a.attributes[k] = v->valueint;
-		for (int k = 0; k < 27; k++)
-			a.skills[k] = cJSON_GetArrayItem(arr(it, "skills"), k) ? cJSON_GetArrayItem(arr(it, "skills"), k)->valueint : 20;
-		a.health = num(it, "health", 50); a.fatigue = num(it, "fatigue", 200); a.gold = num(it, "gold");
-		a.fight = num(it, "fight", 30); a.services = (unsigned)num(it, "services");
-		a.weapon = lower(str(it, "weapon")); a.armor = num(it, "armor"); a.wander = num(it, "wander");
-		a.lib = str(it, "lib");
-		a.head = str(it, "head");
-		a.hair = str(it, "hair");
-		if (const cJSON* wn = cJSON_GetObjectItem(it, "worn"))
-		{
-			const cJSON* wi;
-			cJSON_ArrayForEach(wi, wn)
-				if (cJSON_IsString(wi))
-					a.worn.push_back(wi->valuestring);
-		}
-		a.skel = num(it, "skel", -1);
-		if (const cJSON* ai = cJSON_GetObjectItem(it, "ai"))
-		{
-			a.aiPackage = cJSON_GetArrayItem(ai, 0)->valueint;
-			a.aiTarget = cJSON_GetArrayItem(ai, 1)->valuestring;
-			for (int k = 0; k < 3; k++)
-				a.aiDest[k] = (float)cJSON_GetArrayItem(ai, 2 + k)->valuedouble;
-			a.aiDuration = (float)cJSON_GetArrayItem(ai, 5)->valuedouble;
-		}
-		const cJSON* step;
-		cJSON_ArrayForEach(step, cJSON_GetObjectItem(it, "ai_list"))
-		{
-			AiStep st;
-			st.package = cJSON_GetArrayItem(step, 0)->valueint;
-			st.target = cJSON_GetArrayItem(step, 1)->valuestring;
-			for (int k = 0; k < 3; k++)
-				st.dest[k] = (float)cJSON_GetArrayItem(step, 2 + k)->valuedouble;
-			st.hours = (float)cJSON_GetArrayItem(step, 5)->valuedouble;
-			st.range = cJSON_GetArrayItem(step, 6)->valueint;
-			st.repeat = cJSON_GetArrayItem(step, 7)->valueint != 0;
-			a.aiList.push_back(st);
-		}
-		a.creature = cJSON_IsTrue(cJSON_GetObjectItem(it, "creature"));
-		a.magicka = num(it, "magicka"); a.flee = num(it, "flee"); a.soul = num(it, "soul"); a.ctype = (int)num(it, "ctype", -1); a.resistNormal = num(it, "resist_normal"); a.hello = (int)num(it, "hello", 30); a.alarm = (int)num(it, "alarm", 100);
-		a.respawn = num(it, "respawn") != 0; a.essential = num(it, "essential") != 0; a.blood = (int)num(it, "blood"); a.afloat = (u8)num(it, "afloat");
-		a.autocalc = num(it, "autocalc") != 0;
-		if (const cJSON* bx = cJSON_GetObjectItem(it, "box"))
-			if (cJSON_GetArraySize(bx) >= 5)
-			{
-				for (int k = 0; k < 5; k++)
-					a.box[k] = (float)cJSON_GetArrayItem(bx, k)->valuedouble;
-				a.hasBox = true;
-			}
-		a.ammo = lower(str(it, "ammo")); a.shield = lower(str(it, "shield"));
-		// (data from before the flag: the converter armed only the creatures that have it)
-		a.weaponShield = !a.creature || (cJSON_GetObjectItem(it, "wshield") ? num(it, "wshield") != 0
-			: !a.weapon.empty() || !a.shield.empty());
-		// (data from before the key: a creature's weapon was all the converter knew of, its script's included)
-		a.scriptWeapon = lower(str(it, cJSON_GetObjectItem(it, "script_weapon") || !a.creature ? "script_weapon" : "weapon"));
-		const cJSON* lk;
-		cJSON_ArrayForEach(lk, arr(it, "looks"))
-		{
-			ActorLook l;
-			l.level = (int)num(lk, "level", 1);
-			// (the first is a level 1 player's: the record's own library, worn pieces, weapon and shield)
-			l.lib = cJSON_GetObjectItem(lk, "lib") ? str(lk, "lib") : a.lib.str();
-			l.weapon = cJSON_GetObjectItem(lk, "weapon") ? lower(str(lk, "weapon")) : a.weapon.str();
-			l.shield = cJSON_GetObjectItem(lk, "shield") ? lower(str(lk, "shield")) : a.shield.str();
-			if (const cJSON* wn = cJSON_GetObjectItem(lk, "worn"))
-			{
-				const cJSON* wi;
-				cJSON_ArrayForEach(wi, wn)
-					if (cJSON_IsString(wi))
-						l.worn.push_back(wi->valuestring);
-			}
-			else
-				l.worn = a.worn;
-			const cJSON* li;
-			cJSON_ArrayForEach(li, arr(lk, "items"))
-				if (cJSON_GetArraySize(li) >= 2)
-					l.items.emplace_back(cJSON_GetArrayItem(li, 0)->valueint, lower(cJSON_GetArrayItem(li, 1)->valuestring));
-			a.looks.push_back(l);
-		}
-		const cJSON* cs;
-		cJSON_ArrayForEach(cs, arr(it, "combat_spells"))
-			a.combatSpells.push_back(lower(cs->valuestring));
-		cJSON_ArrayForEach(cs, arr(it, "diseases"))
-			a.diseases.push_back(lower(cs->valuestring));
-		cJSON_ArrayForEach(cs, arr(it, "const_effects"))
-			if (cJSON_GetArraySize(cs) >= 2)
-				a.constEffects.push_back({ cJSON_GetArrayItem(cs, 0)->valueint, (float)cJSON_GetArrayItem(cs, 1)->valuedouble });
-		const cJSON* sp;
-		cJSON_ArrayForEach(sp, arr(it, "spells"))
-			a.spells.push_back(lower(sp->valuestring));
-		const cJSON* at;
-		cJSON_ArrayForEach(at, arr(it, "attack"))
-			a.attack.emplace_back(cJSON_GetArrayItem(at, 0)->valueint, cJSON_GetArrayItem(at, 1)->valueint);
-		const cJSON* td;
-		cJSON_ArrayForEach(td, arr(it, "travel"))
-		{
-			TravelDest d;
-			d.cell = str(td, "cell");
-			for (int k = 0; k < 3; k++)
-			{
-				d.pos[k] = cJSON_GetArrayItem(arr(td, "pos"), k)->valuedouble;
-				d.rot[k] = cJSON_GetArrayItem(arr(td, "rot"), k)->valuedouble;
-			}
-			if (const cJSON* g = arr(td, "grid"))
-			{
-				d.hasGrid = true;
-				d.grid[0] = cJSON_GetArrayItem(g, 0)->valueint;
-				d.grid[1] = cJSON_GetArrayItem(g, 1)->valueint;
-			}
-			a.travel.push_back(d);
-		}
-		g.actors.push_back(a);
+	forSection(root, "actors", [&](const cJSON* actor) {
+		g.actors.pushBack(parseActorRecord(actor));
 	});
 	logf("game: actors loaded (%d), heap used %d KB", (int)g.actors.size(), mallinfo().uordblks / 1024);
+	}
 
-	forSection(root, "objects", [&](const cJSON* it) {
-		Object o;
-		o.id = str(it, "id"); o.type = str(it, "type"); o.recType = recTypeOf(o.type.c_str()); o.name = str(it, "name"); o.script = str(it, "script");
-		o.icon = str(it, "icon"); o.iconIx = num(it, "ic", -1); o.text = CardText::store(str(it, "text")); o.sound = str(it, "sound");
-		o.openSound = str(it, "open_sound"); o.closeSound = str(it, "close_sound");
-		o.weight = num(it, "weight"); o.value = num(it, "value"); o.armor = num(it, "armor");
-		o.flags = num(it, "flags"); o.scroll = num(it, "scroll") != 0; o.respawn = num(it, "respawn") != 0; o.organic = num(it, "organic") != 0;
-		if (cJSON_GetObjectItem(it, "capacity"))
-			o.capacity = num(it, "capacity");
-		o.lightRadius = (int)num(it, "radius");
-		o.lightTime = cJSON_GetObjectItem(it, "time") && num(it, "time") > 0 ? (float)num(it, "time") : 0.0f;
-		if (const cJSON* lc = cJSON_GetObjectItem(it, "color"))
-			for (int k = 0; k < 3; k++)
-				if (const cJSON* c = cJSON_GetArrayItem(lc, k))
-					o.lightColor[k] = (u8)c->valueint;
-		// (this used to share the line above, inside the light colour loop: only lights ever read "magic", so every
-		// enchanted weapon counted as ordinary against Resist Normal Weapons)
-		o.magic = num(it, "magic") != 0;
-		o.bookSkill = num(it, "skill", -1);
-		o.subtype = num(it, "wtype", num(it, "atype", num(it, "ctype", num(it, "subtype", -1))));
-		for (int k = 0; k < 2; k++)
-		{
-			const cJSON* v;
-			if ((v = cJSON_GetArrayItem(arr(it, "chop"), k))) o.chop[k] = v->valueint;
-			if ((v = cJSON_GetArrayItem(arr(it, "slash"), k))) o.slash[k] = v->valueint;
-			if ((v = cJSON_GetArrayItem(arr(it, "thrust"), k))) o.thrust[k] = v->valueint;
-		}
-		o.speed = num(it, "speed", 1.0); o.reach = num(it, "reach", 1.0);
-		o.health = num(it, "health"); o.uses = num(it, "uses"); o.quality = num(it, "quality");
-		o.effects = readEffects(arr(it, "effects"));
-		o.ench = str(it, "ench");
-		o.enchant = num(it, "enchant");
-		const cJSON* ie;
-		cJSON_ArrayForEach(ie, arr(it, "ingr"))
-			o.ingredient.push_back({ cJSON_GetArrayItem(ie, 0)->valueint, cJSON_GetArrayItem(ie, 1)->valueint,
-				cJSON_GetArrayItem(ie, 2)->valueint });
-		const cJSON* item;
-		cJSON_ArrayForEach(item, arr(it, "items"))
-			o.items.emplace_back((int)cJSON_GetArrayItem(item, 0)->valuedouble, cJSON_GetArrayItem(item, 1)->valuestring);
-		g.objects[Atom(it->string)] = o;
+	if (g.objectStreaming)
+	{
+		forSection(root, "objects", [&](const cJSON* object) {
+			const std::string text = str(object, "text");
+			if (!text.empty())
+				g.objectTextOffsets[Atom(lower(object->string))] = CardText::store(text).raw();
+		});
+		logf("game: object records streamed (%u), %d long texts, heap used %d KB", (unsigned)g.objectStore.count(),
+			(int)g.objectTextOffsets.size(), mallinfo().uordblks / 1024);
+	}
+	else
+	{
+	forSection(root, "objects", [&](const cJSON* object) {
+		g.objects[Atom(object->string)] = parseObjectRecord(object, CardText::store(str(object, "text")));
 	});
 	logf("game: objects loaded (%d), heap used %d KB", (int)g.objects.size(), mallinfo().uordblks / 1024);
+	}
 
 	// (each tree to the card as soon as it is built: mwscript/scriptstore.cpp)
 	scriptsSpillBegin();
@@ -1075,8 +1255,9 @@ bool gameLoad(GameData& g, const char* path)
 	});
 	// Autocalc NPCs: the spells the engine picks for them (to cast in a fight, and to sell)
 	int autoNpcs = 0;
-	for (auto& a : g.actors)
+	for (size_t ai = 0; !g.actorStreaming && ai < g.actors.size(); ++ai)
 	{
+		ActorDef& a = g.actors[ai];
 		if (!a.autocalc || a.creature)
 			continue;
 		for (auto& id : g.autoCalcSpells(a.attributes, a.skills, false, g.raceOf(a.race.c_str())))
@@ -1140,6 +1321,11 @@ bool gameLoad(GameData& g, const char* path)
 			for (int k = 0; k < 2; k++)
 				d.size[k] = (float)cJSON_GetArrayItem(size, k)->valuedouble;
 	}
+#if defined(PSP)
+	if (g.actorStreaming)
+		for (auto& spawn : g.spawns)
+			g.ensureActor(spawn.second.actor);
+#endif
 	cJSON_ArrayForEach(ts, cJSON_GetObjectItem(root, "town_spawns"))
 	{
 		std::vector<float> v;

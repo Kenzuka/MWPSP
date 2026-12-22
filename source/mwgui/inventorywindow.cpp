@@ -84,9 +84,8 @@ void Session::drawInventory()
 	if (sel >= 0 && !w.inventory[sel].soul.empty())
 	{
 		soulNote = w.game.gmstLabel("ssoulgem", "Soul") + ": " + w.inventory[sel].soul;
-		for (auto& a : w.game.actors)
-			if (lower(a.id) == w.inventory[sel].soul)
-				soulNote = w.game.gmstLabel("ssoulgem", "Soul") + ": " + a.name;
+		if (const ActorDef* actor = w.game.actor(w.inventory[sel].soul))
+			soulNote = w.game.gmstLabel("ssoulgem", "Soul") + ": " + actor->name;
 	}
 	itemInfo(o, 191, soulNote);
 	if (sel >= 0)

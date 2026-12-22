@@ -34,6 +34,12 @@ bool recordStoreName(const cJSON* root, const char* key)
 	return true;
 }
 
+const char* recordStoreNameValue(const cJSON* root, const char* key)
+{
+	const cJSON* value = cJSON_GetObjectItemCaseSensitive(root, key);
+	return cJSON_IsString(value) && value->valuestring ? value->valuestring : "";
+}
+
 // Optional P0-A record_store block (ADR 0001). Missing block = legacy JSON loading, still valid.
 bool recordStoreManifestValid(const cJSON* root)
 {
@@ -53,14 +59,17 @@ bool recordStoreManifestValid(const cJSON* root)
 }
 }
 
-bool pspAssetManifestValid(const char* dataDir)
+namespace
 {
-	const std::string path = std::string(dataDir ? dataDir : "") + "/manifest.json";
+cJSON* readManifest(const char* dataDir, std::string& path, bool logErrors)
+{
+	path = std::string(dataDir ? dataDir : "") + "/manifest.json";
 	FILE* file = std::fopen(path.c_str(), "rb");
 	if (!file)
 	{
-		logf("world: missing PSP asset manifest %s", path.c_str());
-		return false;
+		if (logErrors)
+			logf("world: missing PSP asset manifest %s", path.c_str());
+		return nullptr;
 	}
 	char bytes[513];
 	const size_t size = std::fread(bytes, 1, sizeof(bytes) - 1, file);
@@ -69,19 +78,58 @@ bool pspAssetManifestValid(const char* dataDir)
 	std::fclose(file);
 	if (!readOk || size == 0)
 	{
-		logf("world: invalid PSP asset manifest length %s", path.c_str());
-		return false;
+		if (logErrors)
+			logf("world: invalid PSP asset manifest length %s", path.c_str());
+		return nullptr;
 	}
 	bytes[size] = 0;
 	const char* parseEnd = nullptr;
 	cJSON* root = cJSON_ParseWithOpts(bytes, &parseEnd, 0);
 	if (!root)
 	{
-		logf("world: PSP asset manifest JSON error %s", path.c_str());
-		return false;
+		if (logErrors)
+			logf("world: PSP asset manifest JSON error %s", path.c_str());
+		return nullptr;
 	}
 	while (parseEnd && (*parseEnd == ' ' || *parseEnd == '\t' || *parseEnd == '\r' || *parseEnd == '\n'))
 		++parseEnd;
+	if (!parseEnd || *parseEnd != 0)
+	{
+		cJSON_Delete(root);
+		if (logErrors)
+			logf("world: incompatible PSP asset manifest %s", path.c_str());
+		return nullptr;
+	}
+	return root;
+}
+}
+
+bool pspRecordStoreConfig(const char* dataDir, std::string& objectsPath, std::string& actorsPath)
+{
+	std::string manifestPath;
+	cJSON* root = readManifest(dataDir, manifestPath, false);
+	if (!root)
+		return false;
+	bool ok = recordStoreManifestValid(root);
+	const cJSON* block = cJSON_GetObjectItemCaseSensitive(root, "record_store");
+	if (ok && block)
+	{
+		const std::string base = std::string(dataDir ? dataDir : "") + "/";
+		objectsPath = base + recordStoreNameValue(block, "objects");
+		actorsPath = base + recordStoreNameValue(block, "actors");
+	}
+	else
+		ok = false;
+	cJSON_Delete(root);
+	return ok;
+}
+
+bool pspAssetManifestValid(const char* dataDir)
+{
+	std::string path;
+	cJSON* root = readManifest(dataDir, path, true);
+	if (!root)
+		return false;
 	const cJSON* cellVersions = cJSON_GetObjectItemCaseSensitive(root, "cell_versions");
 	const bool cellVersionsValid = cJSON_IsArray(cellVersions) && cJSON_GetArraySize(cellVersions) == 2;
 	const cJSON* cellVersion0 = cellVersionsValid ? cJSON_GetArrayItem(cellVersions, 0) : nullptr;
@@ -92,8 +140,7 @@ bool pspAssetManifestValid(const char* dataDir)
 	const cJSON* cellFormat = cJSON_GetObjectItemCaseSensitive(root, "cell_format");
 	const cJSON* textureFormat = cJSON_GetObjectItemCaseSensitive(root, "texture_format");
 	const cJSON* audioFormat = cJSON_GetObjectItemCaseSensitive(root, "audio_format");
-	const bool valid = parseEnd && *parseEnd == 0
-		&& cJSON_IsString(magic) && std::strcmp(magic->valuestring, "MWPSP") == 0
+	const bool valid = cJSON_IsString(magic) && std::strcmp(magic->valuestring, "MWPSP") == 0
 		&& manifestInteger(root, "manifest_version", 1.0)
 		&& cJSON_IsString(profile) && std::strcmp(profile->valuestring, "psp") == 0
 		&& cJSON_IsString(cellFormat) && std::strcmp(cellFormat->valuestring, "MWC1") == 0

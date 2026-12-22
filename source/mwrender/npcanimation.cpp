@@ -80,19 +80,25 @@ void PlayerBody::rebuild(World& w, bool weaponOut, bool previewOnly)
 	{
 		free(w);
 		skel = -1;
-		for (auto& a : w.game.actors)
+		for (size_t i = 0; i < w.game.actors.size(); ++i)
+		{
+			const ActorDef& a = w.game.actors[i];
 			if (!a.creature && lower(a.race) == race && (a.female != 0) == (female != 0) && a.skel >= 0)
 			{
 				skel = a.skel;
 				break;
 			}
+		}
 		if (skel < 0)
-			for (auto& a : w.game.actors)
+			for (size_t i = 0; i < w.game.actors.size(); ++i)
+			{
+				const ActorDef& a = w.game.actors[i];
 				if (!a.creature && a.skel >= 0)
 				{
 					skel = a.skel;
 					break;
 				}
+			}
 		if (skel < 0)
 			return;
 		skeletonEnsure(skel);

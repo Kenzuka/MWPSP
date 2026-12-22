@@ -378,9 +378,8 @@ void Session::takeOwned(int from, const std::string& item, int count)
 	{
 		const Ref& src = w.refs[from];
 		crimeAgainstFaction(src.ownerFaction);
-		for (auto& a : w.game.actors)
-			if (!src.owner.empty() && lower(a.id) == src.owner)
-				crimeAgainstFaction(a.faction);
+		if (const ActorDef* owner = w.game.actor(src.owner))
+			crimeAgainstFaction(owner->faction);
 	}
 	crimeSeen(CRIME_THEFT, value > 0 ? value : 1, -1);
 	reportCrime(-1, crimeBounty(CRIME_THEFT, value > 0 ? value : 1));

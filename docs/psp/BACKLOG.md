@@ -29,7 +29,15 @@ default level.
   `out/full`: 9,972 objects -> 2,363 KB, 2,885 actors -> 1,417 KB; audit clean); a temporary uncommitted runtime
   object-store probe cut boot tables to 8812 KB and raised ext_m2_m9 textures from 191 KB/216 deferred to
   2223 KB/42 deferred, but neighbour ext_m2_m10 still failed at 64 KB free and first frame stalled because lazy
-  object materialisation exhausted the remaining 96 KB heap (reverted). A standalone C++ reader
+  object materialisation exhausted the remaining 96 KB heap (reverted). **Approved Option A implementation
+  (e0b9e94 + runtime streaming commit):** optional `record_store` manifest validation/emission and runtime loading
+  are wired. PPSSPP on `out/world` streaming boot: `game: actor placeholders loaded (274), heap used 3889 KB` and
+  `game: object records streamed (3545), 415 long texts, heap used 3911 KB` (legacy boot 6052 KB), 60 fps with
+  save-load/combat/rest/dialogue scenarios passing. On `out/full` door travel into `ext_m2_m9`: `cell ... textures
+  2750 KB (0 missing, 0 deferred)`, `world: outside in Seyda Neen ... linear free 560 KB`, 60 fps. Direct exterior
+  start on `out/full`: `0 missing, 0 deferred`, 1488 KB linear free, but neighbour `ext_m2_m10` still fails at 0 KB
+  linear free. Object/actor records are loaded on demand but not yet evicted (pinning/eviction slice open). A
+  standalone C++ reader
   (`source/platform/record_store.{hpp,cpp}` + `psp_record_store.cpp` host test, compact index ~0.8 MB for the full
   island) and a bounded LRU pin/evict cache prototype (`source/platform/record_cache.{hpp,cpp}` +
   `psp_record_cache.cpp`) but is not in the manifest/runtime yet; maintainer/architecture review is required before

@@ -11,6 +11,11 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#if defined(PSP)
+#include <memory>
+#include <mutex>
+#include "platform/record_store.hpp"
+#endif
 #include "components/esm3/loadscpt.hpp"
 #include "components/esm3/effectlist.hpp"
 #include "components/esm3/objectrecord.hpp"
@@ -107,6 +112,73 @@ struct MapDef
 // skeleton
 struct SpawnDef { int actor; std::string lib, type; int skeleton; float size[2] = { 1.0f, 1.0f }; };   // size: across, up
 
+struct GameData;
+
+// Actor definitions by original actor-record index. Legacy packages keep every ActorDef loaded; a record-store
+// package (ADR 0001) keeps only compact ids until a cell/ref or spawn needs one, then materializes through
+// GameData::ensureActor while preserving original indices.
+class ActorCollection
+{
+public:
+	void bind(GameData* owner) { owner_ = owner; }
+	void useStreaming() { streaming_ = true; }
+	bool streaming() const { return streaming_; }
+	void reserve(size_t) {}
+	void pushPlaceholder(const Atom& id)
+	{
+		ids_.push_back(id);
+		state_.push_back(0);
+	}
+	void pushBack(ActorDef&& a)
+	{
+		ids_.push_back(a.id);
+		state_.push_back(1);
+		loaded_.emplace(static_cast<int>(ids_.size() - 1), std::move(a));
+	}
+	size_t size() const { return ids_.size(); }
+	Atom idAt(size_t index) const { return index < ids_.size() ? ids_[index] : Atom(); }
+	unsigned char state(size_t index) const { return index < state_.size() ? state_[index] : 2; }
+	bool has(size_t index) const { return loaded_.count(static_cast<int>(index)) != 0; }
+	void markFailed(size_t index) { if (index < state_.size()) state_[index] = 2; }
+	void loadAt(size_t index, ActorDef&& a)
+	{
+		loaded_.emplace(static_cast<int>(index), std::move(a));
+		if (index >= state_.size())
+			state_.resize(index + 1, 0);
+		state_[index] = 1;
+	}
+	size_t loadedCount() const { return loaded_.size(); }
+	ActorDef& operator[](size_t index);
+	const ActorDef& operator[](size_t index) const;
+	struct iterator
+	{
+		ActorCollection* collection;
+		size_t index;
+		ActorDef& operator*() const { return (*collection)[index]; }
+		iterator& operator++() { ++index; return *this; }
+		bool operator!=(const iterator& o) const { return index != o.index; }
+	};
+	iterator begin() { return { this, 0 }; }
+	iterator end() { return { this, size() }; }
+	struct const_iterator
+	{
+		const ActorCollection* collection;
+		size_t index;
+		const ActorDef& operator*() const { return (*collection)[index]; }
+		const_iterator& operator++() { ++index; return *this; }
+		bool operator!=(const const_iterator& o) const { return index != o.index; }
+	};
+	const_iterator begin() const { return { this, 0 }; }
+	const_iterator end() const { return { this, size() }; }
+
+private:
+	mutable std::vector<Atom> ids_;
+	mutable std::vector<unsigned char> state_;
+	mutable std::unordered_map<int, ActorDef> loaded_;
+	bool streaming_ = false;
+	GameData* owner_ = nullptr;
+};
+
 struct GameData
 {
 	// Morrowind's automatic spell choice (OpenMW's autocalcspell.cpp): for NPCs flagged autocalc, the
@@ -145,8 +217,23 @@ struct GameData
 	std::vector<CellDef> cells;                            // the level's cells, the starting one first
 	int schoolIcons[6] = { -1, -1, -1, -1, -1, -1 };   // the magic schools' skill icons (item icon pages), alteration .. restoration
 	std::unordered_map<std::string, std::string> levelUpText;   // Morrowind.ini [Level Up]: "level2".., "default"
-	std::vector<ActorDef> actors;
-	std::unordered_map<Atom, Object, AtomKeyHash, AtomKeyEq> objects;   // lowercase id (interned: object() looks one up by text)
+	mutable ActorCollection actors;
+	mutable std::unordered_map<Atom, Object, AtomKeyHash, AtomKeyEq> objects;   // lowercase id (interned: object() looks one up by text)
+#if defined(PSP)
+	// P0-A record streaming (ADR 0001), enabled only by a manifest record_store block.
+	mutable bool objectStreaming = false, actorStreaming = false;
+	mutable RecordStore objectStore, actorStore;
+	mutable std::unique_ptr<std::mutex> recordStreamLock;
+	std::mutex& recordLock() const
+	{
+		if (!recordStreamLock)
+			recordStreamLock.reset(new std::mutex());
+		return *recordStreamLock;
+	}
+	mutable std::unordered_map<Atom, uint32_t, AtomKeyHash, AtomKeyEq> objectTextOffsets;
+	bool ensureActor(int index) const;
+	const ActorDef* actor(const std::string& id) const;
+#endif
 	std::unordered_map<std::string, Script> scripts;       // lowercase name
 	std::vector<Topic> topics;
 	std::unordered_set<std::string> speakers;   // lowercase ids some response names as its speaker
@@ -208,6 +295,26 @@ struct GameData
 	std::string topicStandardForm(const std::string& phrase) const;   // .top: the topic a phrase form links to
 	std::string topicKeyword(const std::string& topic) const;   // .mrk: what names the topic in text
 };
+
+inline ActorDef& ActorCollection::operator[](size_t index)
+{
+	auto it = loaded_.find(static_cast<int>(index));
+	if (it != loaded_.end())
+		return it->second;
+	if (streaming_ && owner_ && owner_->ensureActor(static_cast<int>(index)))
+	{
+		it = loaded_.find(static_cast<int>(index));
+		if (it != loaded_.end())
+			return it->second;
+	}
+	static ActorDef missing;
+	return missing;
+}
+
+inline const ActorDef& ActorCollection::operator[](size_t index) const
+{
+	return const_cast<ActorCollection*>(this)->operator[](index);
+}
 
 std::string lower(const std::string& s);
 bool gameLoad(GameData& game, const char* path);

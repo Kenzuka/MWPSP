@@ -615,6 +615,7 @@ void World::keepGame()
 	for (auto it = game.spells.begin(); it != game.spells.end();)
 		it = it->first.compare(0, 6, "mw3ds_") == 0 ? game.spells.erase(it) : std::next(it);
 	s_keptGame = new GameData(std::move(game));
+	s_keptGame->actors.bind(s_keptGame);
 	g_gameGeneration++;
 	s_keptDir = dataDir ? dataDir : "";
 }
@@ -633,6 +634,7 @@ bool World::load(const char* dir, const std::string& startCell, const float* res
 	{
 		game = std::move(*s_keptGame);
 		delete s_keptGame;
+		game.actors.bind(&game);
 		s_keptGame = nullptr;
 		logf("world: game data kept from the last session");
 	}
