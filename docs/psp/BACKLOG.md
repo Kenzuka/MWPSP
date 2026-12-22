@@ -232,7 +232,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   added later; case-language translation and full main-quest/faction scenario coverage remain open.
 - Add/complete main-quest and Faction quest scenario coverage using local converted data; record findings in
   `docs/psp/`. Current mapping/gap analysis is in [research/CASE_COVERAGE.md](research/CASE_COVERAGE.md) (1,237
-  inherited cases vs 58 PSP scenarios; missing escort/pathfinding, full quest chapters, spell-cast/combat-hit and
+  inherited cases vs 62 PSP scenarios; missing escort/pathfinding, full quest chapters, spell-cast/combat-hit and
   menu save/load round-trips).
 - CI: reproducible PSPDEV cross-build + host tests + asset-free audit; public CI never uses game data. PSP host tests
   now include the render-audit regression and synthetic weather-art suite alongside texture/profile and manifest checks;
