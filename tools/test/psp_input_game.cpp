@@ -28,7 +28,8 @@ static PlayerInput read(PspGameplayInputState* st, PspInputSnapshot p, float dt,
 int main()
 {
 	PspGameplayInputState st{};
-	PspGameplayInputOptions opt{ 1.0f, 1.0f, 0 };
+	const unsigned defaults[5] = { PSP_CTRL_CROSS, PSP_CTRL_CIRCLE, PSP_CTRL_SQUARE, PSP_CTRL_TRIANGLE, PSP_CTRL_SELECT };
+	PspGameplayInputOptions opt{ 1.0f, 1.0f, 0, defaults[0], defaults[1], defaults[2], defaults[3], defaults[4] };
 	PlayerInput in{};
 
 	// Analog always looks; it no longer walks.
@@ -83,9 +84,34 @@ int main()
 	CHECK(in.togglePov && in.povHeld);
 
 	// Invert Y affects only look.
-	PspGameplayInputOptions inv{ 1.0f, 1.0f, 1 };
+	PspGameplayInputOptions inv{ 1.0f, 1.0f, 1, defaults[0], defaults[1], defaults[2], defaults[3], defaults[4] };
 	in = read(&st, pad(PSP_CTRL_LTRIGGER, 0, 0, 0.0f, 0.5f), 0.016f, 0, &inv);
 	CHECK(in.lookY == -0.5f && in.moveY == 1.0f);
+
+	// Remapped action buttons: use/attack and cast/sneak swapped, ready/jump/pov moved.
+	{
+		PspGameplayInputOptions remap{ 1.0f, 1.0f, 0, PSP_CTRL_CIRCLE, PSP_CTRL_CROSS, PSP_CTRL_TRIANGLE,
+			PSP_CTRL_SELECT, PSP_CTRL_SQUARE };
+		PspGameplayInputState rs{};
+		in = read(&rs, pad(PSP_CTRL_CIRCLE, PSP_CTRL_CIRCLE), 0.05f, 0, &remap);
+		CHECK(!in.activate && !in.attack);
+		in = read(&rs, pad(0, 0, PSP_CTRL_CIRCLE), 0.05f, 0, &remap);
+		CHECK(in.activate && !in.attack);
+		in = read(&rs, pad(PSP_CTRL_CROSS, PSP_CTRL_CROSS), 0.05f, 0, &remap);
+		in = read(&rs, pad(0, 0, PSP_CTRL_CROSS), 0.05f, 0, &remap);
+		CHECK(in.cast && !in.sneak);
+		in = read(&rs, pad(PSP_CTRL_CROSS, PSP_CTRL_CROSS), 0.1f, 0, &remap);
+		for (int i = 0; i < 6; ++i)
+			in = read(&rs, pad(PSP_CTRL_CROSS), 0.1f, 0, &remap);
+		in = read(&rs, pad(0, 0, PSP_CTRL_CROSS), 0.1f, 0, &remap);
+		CHECK(in.sneak && rs.sneak_on);
+		in = read(&rs, pad(PSP_CTRL_TRIANGLE, PSP_CTRL_TRIANGLE), 0.016f, 0, &remap);
+		CHECK(in.readyToggle && !in.jump && !in.togglePov);
+		in = read(&rs, pad(PSP_CTRL_SELECT, PSP_CTRL_SELECT), 0.016f, 0, &remap);
+		CHECK(in.jump && !in.readyToggle && !in.togglePov);
+		in = read(&rs, pad(PSP_CTRL_SQUARE, PSP_CTRL_SQUARE), 0.016f, 0, &remap);
+		CHECK(in.togglePov && in.povHeld && !in.jump && !in.readyToggle);
+	}
 
 	// Menus consume D-pad as quick keys only when closed (quick is not set when menu_open=1).
 	st = PspGameplayInputState{};

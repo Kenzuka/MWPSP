@@ -33,6 +33,7 @@ int g_stickZonePct = kStickZoneDefaultPct;
 bool g_invertY = false;
 bool g_subtitles = true;
 int g_menuTransparency = 57;
+int g_pspBindUse = 0, g_pspBindCast = 1, g_pspBindReady = 2, g_pspBindJump = 3, g_pspBindPov = 4;
 int g_depthMode = DEPTH_16_IN_3D;
 static int s_gyroSens = 100;      // gyro aim's sensitivity, kept while it is off
 
@@ -56,6 +57,7 @@ void Session::loadSettings()
 		g_invertY = false;
 		g_subtitles = true;
 		g_menuTransparency = 57;
+		g_pspBindUse = 0; g_pspBindCast = 1; g_pspBindReady = 2; g_pspBindJump = 3; g_pspBindPov = 4;
 		g_depthMode = DEPTH_24;          // (DEPTH16:on asks for the 16-bit buffer)
 	}
 	const std::string path = settingsPath();
@@ -102,6 +104,11 @@ void Session::loadSettings()
 		else if (strncmp(line, "subtitles=", 10) == 0) g_subtitles = strncmp(line + 10, "off", 3) != 0;
 		else if (strncmp(line, "menutransparency=", 17) == 0)
 			g_menuTransparency = std::max(0, std::min(100, atoi(line + 17)));
+		else if (strncmp(line, "binduse=", 8) == 0) g_pspBindUse = std::max(0, std::min(4, atoi(line + 8)));
+		else if (strncmp(line, "bindcast=", 9) == 0) g_pspBindCast = std::max(0, std::min(4, atoi(line + 9)));
+		else if (strncmp(line, "bindready=", 10) == 0) g_pspBindReady = std::max(0, std::min(4, atoi(line + 10)));
+		else if (strncmp(line, "bindjump=", 9) == 0) g_pspBindJump = std::max(0, std::min(4, atoi(line + 9)));
+		else if (strncmp(line, "bindpov=", 8) == 0) g_pspBindPov = std::max(0, std::min(4, atoi(line + 8)));
 		else if (strncmp(line, "depth=", 6) == 0 && !autotest)
 			g_depthMode = strncmp(line + 6, "24", 2) == 0 ? DEPTH_24 : strncmp(line + 6, "16in3d", 6) == 0 ? DEPTH_16_IN_3D : DEPTH_16;
 		else if (strncmp(line, "view=", 5) == 0)
@@ -146,6 +153,8 @@ void Session::saveSettings()
 	fprintf(f, "stickzone=%d\n", g_stickZonePct);
 	fprintf(f, "subtitles=%s\n", g_subtitles ? "on" : "off");
 	fprintf(f, "menutransparency=%d\n", g_menuTransparency);
+	fprintf(f, "binduse=%d\nbindcast=%d\nbindready=%d\nbindjump=%d\nbindpov=%d\n",
+		g_pspBindUse, g_pspBindCast, g_pspBindReady, g_pspBindJump, g_pspBindPov);
 	fprintf(f, "depth=%s\n", g_depthMode == DEPTH_24 ? "24" : g_depthMode == DEPTH_16_IN_3D ? "16in3d" : "16");
 	fprintf(f, "view=%s\n", viewMode == VIEW_MIN ? "min" : viewMode == VIEW_MAX ? "max" : viewMode == VIEW_MID ? "mid" : "auto");
 	fprintf(f, "dynview=%s\n", viewMode == VIEW_AUTO ? "on" : "off");     // (for an older build reading the file)

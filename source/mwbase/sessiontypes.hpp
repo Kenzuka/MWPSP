@@ -74,6 +74,9 @@ static const int kLookDefaultPct = 200;
 extern bool g_subtitles;
 // Menu backdrop transparency (0 opaque .. 100 fully see-through; settings.txt menutransparency=)
 extern int g_menuTransparency;
+// PSP action-button bindings (0 Cross, 1 Circle, 2 Square, 3 Triangle, 4 Select; settings.txt bind*=). Menus keep
+// their fixed navigation buttons; gameplay actions use these masks.
+extern int g_pspBindUse, g_pspBindCast, g_pspBindReady, g_pspBindJump, g_pspBindPov;
 // Depth buffer (Options > Display; settings.txt depth=24|16in3d|16): the top screen's depth buffer, 24 bits, 16 bits
 // while 3D is on (half the depth traffic for two eyes), or 16 always. 16 bits may show far surfaces fighting
 // (Engine::useTopDepth)

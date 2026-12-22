@@ -16,6 +16,13 @@ typedef struct
 	float turn_scale;
 	float look_scale;
 	int invert_y;
+	// PSP_CTRL_* masks for the five remappable gameplay actions; zero means the default button (keeps older
+	// aggregate initialisers valid, e.g. host tests and non-frontend callers).
+	unsigned int use_button;
+	unsigned int cast_button;
+	unsigned int ready_button;
+	unsigned int jump_button;
+	unsigned int pov_button;
 } PspGameplayInputOptions;
 
 // Convert one sampled PSP pad state to the engine's existing semantic actions.

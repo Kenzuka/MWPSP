@@ -2040,7 +2040,7 @@ void drawPspMenu()
 
 int pspOptionRows(int tab)
 {
-	static const int counts[] = { 5, 2, 2, 3 };
+	static const int counts[] = { 5, 2, 2, 8 };
 	return counts[std::max(0, std::min(3, tab))];
 }
 
@@ -2081,6 +2081,18 @@ void pspChangeOption(Session& session, int direction)
 			g_menuTransparency = std::max(0, std::min(100, g_menuTransparency + direction * 10));
 		break;
 	case 3:
+		if (s_optionsFocus >= 3 && s_optionsFocus < 8)
+		{
+			int* binds[5] = { &g_pspBindUse, &g_pspBindCast, &g_pspBindReady, &g_pspBindJump, &g_pspBindPov };
+			int* bind = binds[s_optionsFocus - 3];
+			const int current = std::max(0, std::min(4, *bind));
+			const int next = (current + (direction > 0 ? 1 : 4)) % 5;
+			for (int i = 0; i < 5; ++i)
+				if (binds[i] != bind && *binds[i] == next)
+					*binds[i] = current;
+			*bind = next;
+			break;
+		}
 		switch (s_optionsFocus)
 		{
 		case 0: g_lookSpeed = std::max(kLookMinPct, std::min(kLookMaxPct, g_lookSpeed + direction * kLookStepPct)); break;
@@ -2120,6 +2132,7 @@ void pspDefaultOptions(Session& session)
 		g_lookSpeed = kLookDefaultPct;
 		g_stickZonePct = kStickZoneDefaultPct;
 		g_invertY = false;
+		g_pspBindUse = 0; g_pspBindCast = 1; g_pspBindReady = 2; g_pspBindJump = 3; g_pspBindPov = 4;
 		break;
 	}
 	pspInputSetDeadZone(g_stickZonePct / 100.0f);
@@ -2130,11 +2143,12 @@ void pspDefaultOptions(Session& session)
 void drawPspOptions()
 {
 	static const char* const tabs[] = { "Prefs", "Audio", "Video", "Controls" };
-	static const char* const labels[4][5] = {
-		{ "Difficulty", "Combat Hits", "Hit Numbers", "Use Best Attack", "Subtitles" },
-		{ "Effects Volume", "Music Volume", "", "", "" },
-		{ "View Distance", "Menu Transparency", "", "", "" },
-		{ "Look Sensitivity", "Analog Dead Zone", "Invert Look", "", "" }
+	static const char* const labels[4][8] = {
+		{ "Difficulty", "Combat Hits", "Hit Numbers", "Use Best Attack", "Subtitles", "", "", "" },
+		{ "Effects Volume", "Music Volume", "", "", "", "", "", "" },
+		{ "View Distance", "Menu Transparency", "", "", "", "", "", "" },
+		{ "Look Sensitivity", "Analog Dead Zone", "Invert Look", "Use / Attack", "Cast / Sneak",
+			"Ready", "Jump", "POV" }
 	};
 	char value[40];
 	sceGuDisable(GU_TEXTURE_2D);
@@ -2155,9 +2169,10 @@ void drawPspOptions()
 	}
 	for (int row = 0; row < pspOptionRows(s_optionsTab); ++row)
 	{
-		const float y = 104.0f + row * 24.0f;
+		const bool bindings = s_optionsTab == 3;
+		const float y = bindings ? 96.0f + row * 14.0f : 104.0f + row * 24.0f;
 		if (row == s_optionsFocus)
-			pspFocusRect(72.0f, y - 3.0f, 336.0f, 22.0f);
+			pspFocusRect(72.0f, y - (bindings ? 2.0f : 3.0f), 336.0f, bindings ? 13.0f : 22.0f);
 		uiText(labels[s_optionsTab][row], 82.0f, y, row == s_optionsFocus
 			? GU_RGBA(255, 242, 211, 255) : GU_RGBA(205, 184, 145, 255));
 		bool numeric = false, toggle = false;
@@ -2220,10 +2235,18 @@ void drawPspOptions()
 				fraction = (g_stickZonePct - kStickZoneMinPct)
 					/ static_cast<float>(kStickZoneMaxPct - kStickZoneMinPct);
 				break;
-			default:
+			case 2:
 				std::snprintf(value, sizeof(value), "%s", g_invertY ? "ON" : "OFF");
 				toggle = true;
 				break;
+			default:
+			{
+				static const char* const buttonNames[] = { "CROSS", "CIRCLE", "SQUARE", "TRIANGLE", "SELECT" };
+				const int binds[5] = { g_pspBindUse, g_pspBindCast, g_pspBindReady, g_pspBindJump, g_pspBindPov };
+				const int index = std::max(0, std::min(4, binds[std::max(0, std::min(4, row - 3))]));
+				std::snprintf(value, sizeof(value), "%s", buttonNames[index]);
+				break;
+			}
 			}
 			break;
 		}
@@ -2290,10 +2313,9 @@ void drawPspOptions()
 	}
 	if (s_optionsTab == 3)
 	{
-		// The new movement layout is shown in the Controls tab itself (it changed from nub-move to nub-look).
-		uiHintScaled("NUB LOOK   L FWD   R BACK   DPAD QUICKKEYS", 70.0f, 178.0f, 0.55f, GU_RGBA(205, 184, 145, 255));
-		uiHintScaled("CROSS USE/HOLD ATTACK   CIRCLE CAST/HOLD SNEAK", 70.0f, 191.0f, 0.55f, GU_RGBA(205, 184, 145, 255));
-		uiHintScaled("SQUARE READY   TRIANGLE JUMP   SELECT POV", 70.0f, 204.0f, 0.55f, GU_RGBA(205, 184, 145, 255));
+		// Binding rows above; movement/menu buttons stay fixed.
+		uiHintScaled("NUB LOOK  L/R MOVE  DPAD QUICK  START MENU  MENUS FIXED", 70.0f, 204.0f, 0.52f,
+			GU_RGBA(205, 184, 145, 255));
 	}
 	// A footer strip and rule keep the hint badges clear of the last option row (they used to crowd "Subtitles").
 	uiRect(64.0f, 220.0f, 352.0f, 38.0f, GU_RGBA(26, 22, 17, 255));
@@ -8825,7 +8847,13 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	}
 	const bool menu = s_session.menuOpen() || s_session.wantName;
 	const float lookScale = g_lookSpeed / 100.0f;
-	const PspGameplayInputOptions options = { lookScale, lookScale, g_invertY ? 1 : 0 };
+	static const unsigned int bindMasks[5] = { static_cast<unsigned>(PSP_CTRL_CROSS),
+		static_cast<unsigned>(PSP_CTRL_CIRCLE), static_cast<unsigned>(PSP_CTRL_SQUARE),
+		static_cast<unsigned>(PSP_CTRL_TRIANGLE), static_cast<unsigned>(PSP_CTRL_SELECT) };
+	auto bindMask = [&](int index) { return bindMasks[std::max(0, std::min(4, index))]; };
+	const PspGameplayInputOptions options = { lookScale, lookScale, g_invertY ? 1 : 0,
+		bindMask(g_pspBindUse), bindMask(g_pspBindCast), bindMask(g_pspBindReady),
+		bindMask(g_pspBindJump), bindMask(g_pspBindPov) };
 	PlayerInput actions = pspGameplayReadInput(&s_inputState, pad, step, menu, &options);
 	if (!s_session.messages.empty())
 	{

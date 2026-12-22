@@ -263,8 +263,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 49 default hook/screen scenarios plus 25 location-specific ones
-  (74 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 50 default hook/screen scenarios plus 25 location-specific ones
+  (75 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
@@ -275,7 +275,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   add + actor relight), `light` (equipped lantern -> carried radius relight) and `werewolf` (forced change ->
   transformation + witnessed/reported state), `combat-swing` (held Cross attack -> `combat: swing hits nothing`),
   `message-long`, `message-short`, `hudfx`, `quick-keys` (Select-held quick-key overview), `quick-key-assign` (Select+Right assigns Iron Dagger), `quick-key-empty` (empty D-pad quick key notice), `menu-pause` (START opens the game menu), and the character-creation/service screens `race`, `birth`, `classcreate`, `classlist`, `method`, `quiz`,
-  `review`, `spellmake`, `enchant`, `options-prefs`, `options-audio`, `options-video`, `options-controls` and the location-specific `barter` (Arrille tradehouse offer -> `barter: deal`),
+  `review`, `spellmake`, `enchant`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding` and the location-specific `barter` (Arrille tradehouse offer -> `barter: deal`),
   `weather-rain` (exterior rain precipitation), `weather-ash` (exterior Ashstorm precipitation), `weather-thunder` (Thunderstorm sky/precipitation), `sky-noon` (exterior Clear noon sky texture), `sky-midnight` (stars/moons night sky), `sky-cloudy` (Cloudy sky texture), `door-travel`
   (Census office exit door -> Seyda Neen cell entry), `caius-orders` (Caius Cosades Orders topic response) and
   `join-mages` (Ranis Athrys -> Mages Guild join choice -> `faction: joined mages guild`), `join-fighters`
@@ -373,7 +373,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Options widgets: `drawPspOptions` now draws a dark/gold slider with a bright thumb and value for numeric rows
   (difficulty, volumes, look sensitivity, dead zone) and a bordered checkbox (filled gold when on) for boolean rows
   (hit numbers, best attack, subtitles, invert look). PPSSPP forced Options: 60 fps,
-  `/tmp/ui-options-widgets.png`. Original multi-page layout/key rebinding/menu transparency remain open.
+  `/tmp/ui-options-widgets.png`. Original multi-page layout remains port styling; key rebinding (5 gameplay action buttons, persisted) and menu transparency are implemented; movement/menu buttons remain fixed.
 - HUD quick-key strip: four 26×26 slots left of the minimap draw the U/R/D/L direction letter and the assigned item's
   icon (or spell/ name initials), matching the 3DS `drawQuickStrip`; assignment remains SELECT+D-pad in Inventory/Magic.
   PPSSPP scripted Inventory assignment (`SELECT+UP` then close) logged `hud: quick key slots 1 assigned (U R D L)`,
@@ -415,10 +415,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,691,740 bytes, sha256
-  `8503a6167ad351883637ead28b002071ec997ed4b859e8ab3cecb01a4abcd8e4`
-- `EBOOT-profile.PBP`: 2,712,908 bytes, sha256
-  `f4699d46792b3714e878e4a96afc0fc92bf627449bfbe7b2c3c8bbd129576c62`
+- `EBOOT.PBP`: 2,692,940 bytes, sha256
+  `840b905bd87b60776700db70f90703a567c28031c9c0986194a6cc8b75f50e0f`
+- `EBOOT-profile.PBP`: 2,714,108 bytes, sha256
+  `693567b2b54b16adcecb758cf84cbed1aa782c1793a95b08d16e51f50fa71069`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
