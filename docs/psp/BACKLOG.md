@@ -220,9 +220,9 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   `caius-orders` (Caius Cosades main-quest NPC -> `dialogue: [Orders]` response/history), `join-mages`
   (Ranis Athrys -> `join the Mages Guild` topic + choice -> `faction: joined mages guild`), `mages-quest`
   (join then Ajira `duties` response), `save-load` (real save write + reload of `save_001.json`) and `spell-shop`
-  (Masalinie Merian spells service -> `spells: bought ... for ...`) and `silt-strider` (Darvame Hleran travel service
-  -> `travel: Balmora in ... ms`) added later; case-language translation and full main-quest/faction scenario coverage
-  remain open.
+  (Masalinie Merian spells service -> `spells: bought ... for ...`), `silt-strider` (Darvame Hleran travel service
+  -> `travel: Balmora in ... ms`) and `training` (Caius Cosades training service -> `training: skill ... for ... gold`)
+  added later; case-language translation and full main-quest/faction scenario coverage remain open.
 - Add/complete main-quest and Faction quest scenario coverage using local converted data; record findings in
   `docs/psp/`. Current mapping/gap analysis is in [research/CASE_COVERAGE.md](research/CASE_COVERAGE.md) (1,237
   inherited cases vs 44 PSP scenarios; missing escort/pathfinding, full quest chapters, spell-cast/combat-hit and

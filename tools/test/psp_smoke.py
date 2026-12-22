@@ -232,6 +232,12 @@ SCENARIOS = {
         [r"autoinput: talk to masalinie merian",
          r"spells: bought .* from masalinie merian for \d+", r"frames/s \d+;"],
     ),
+    "training": (
+        [],
+        "600\ntalk caius cosades\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n30000\n",
+        [r"autoinput: talk to caius cosades",
+         r"training: skill \d+ for \d+ gold", r"frames/s \d+;"],
+    ),
     "silt-strider": (
         [],
         "600\ntalk darvame hleran\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1500\n30000\n",
@@ -308,6 +314,7 @@ LOCATION_SCENARIOS = {
     "mages-quest": "balmora__guild_of_mages",
     "spell-shop": "balmora__guild_of_mages",
     "silt-strider": "ext_m2_m9",
+    "training": "balmora__caius_cosades__house",
 }
 
 
