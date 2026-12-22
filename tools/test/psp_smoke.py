@@ -329,6 +329,12 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.", r"autoinput: topic alchemical formulas -> response",
          r"frames/s \d+;"],
     ),
+    "hlaalu-advancement": (
+        [],
+        "600\ntalk nileno dorvayn\n1000\ntopic join House Hlaalu\n1000\n80 cross\n1000\n80 circle\n800\ntalk nileno dorvayn\n1000\ntopic Advancement\n1000\n80 cross\n1000\n30000\n",
+        [r"faction: joined hlaalu", r"dialogue: \[Advancement\] No one doubts your ability to handle business",
+         r"autoinput: topic Advancement -> response", r"frames/s \d+;"],
+    ),
     "join-temple": (
         [],
         "600\ntalk feldrelo sadri\n1000\ntopic join the Temple\n1000\n80 cross\n1000\n30000\n",
@@ -541,6 +547,7 @@ LOCATION_SCENARIOS = {
     "fighters-quest": "balmora__guild_of_fighters",
     "join-hlaalu": "balmora__hlaalu_council_manor",
     "hlaalu-quest": "balmora__hlaalu_council_manor",
+    "hlaalu-advancement": "balmora__hlaalu_council_manor",
     "join-temple": "balmora__temple",
     "temple-quest": "balmora__temple",
     "join-thieves": "balmora__south_wall_cornerclub",
