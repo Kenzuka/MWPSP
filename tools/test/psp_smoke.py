@@ -234,6 +234,11 @@ SCENARIOS = {
         "1400\n80 r\n150\n80 r\n150\n80 right\n400\n",
         [r"force-screen options", r"options: changed tab 2 row 0", r"frames/s \d+;"],
     ),
+    "options-controls": (
+        [("screen", "options")],
+        "1400\n80 r\n150\n80 r\n150\n80 r\n150\n80 right\n400\n30000\n",
+        [r"force-screen options", r"options: changed tab 3 row 0", r"frames/s \d+;"],
+    ),
     "book": (
         [("screen", "book bk_abcs")],
         None,

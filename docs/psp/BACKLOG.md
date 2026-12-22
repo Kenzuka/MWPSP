@@ -203,7 +203,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`, `nighteye`, `light`,
   `werewolf`, `combat-swing`, `message-long`, `hudfx`, `race`, `birth`, `classlist`, `method`, `quiz`, `review`,
   `spellmake`, `enchant`, `classcreate`, `door-travel`, `barter`, `weather-rain`, `sky-noon`, `caius-orders`, `join-mages`,
-  `mages-quest`, `magic-tooltip`, `skill-tooltip`, `options-video`, `book`, `scroll`, `levelup`, `rest`, `arrest`,
+  `mages-quest`, `magic-tooltip`, `skill-tooltip`, `options-video`, `options-controls`, `book`, `scroll`, `levelup`, `rest`, `arrest`,
   `death`, `end`; local
   package only) now exist; all 10 original scenarios passed on a fresh verification EBOOT and the 7 added screen
   scenarios passed 7/7 on another fresh build; `dialogue-topic` (open dialogue, select a real topic and get a second
