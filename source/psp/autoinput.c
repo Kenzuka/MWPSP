@@ -251,9 +251,11 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 		s_finished = true;
 	Step *step = &s_steps[s_index];
 	float stick_x = step->stick_x, stick_y = step->stick_y;
+	bool gotoMove = false;
 	if (!s_finished && step->goto_step)
 	{
-		// A point to walk to: turn toward it with the look stick, and run with the move stick once roughly facing it.
+		// A point to walk to: turn toward it with the look stick, and run with L (the gameplay movement layout's
+		// forward button) once roughly facing it.
 		// The game's forward direction is (sin yaw, cos yaw) in world units.
 		float px, py, yaw;
 		if (!pspAutoInputPose(&px, &py, &yaw))
@@ -289,6 +291,7 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 			else if (distance < 30.0f)
 			{
 				// Arrived: end this step now (the next one, usually a tap, takes over)
+				pspLogf("autoinput: arrived %.0f %.0f (was %.0f units away)", px, py, distance);
 				s_until = s_elapsed;
 				stick_x = stick_y = 0.0f;
 			}
@@ -340,7 +343,8 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 					stick_x = turnAside * 2.0f;
 					if (stick_x > 1.0f) stick_x = 1.0f;
 					if (stick_x < -1.0f) stick_x = -1.0f;
-					stick_y = (turnAside > -0.35f && turnAside < 0.35f) ? 1.0f : 0.0f;
+					gotoMove = turnAside > -0.35f && turnAside < 0.35f;
+					stick_y = 0.0f;
 				}
 				else if (moved < 0.5f)
 				{
@@ -380,7 +384,8 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 					stick_x = turn * 2.0f;
 					if (stick_x > 1.0f) stick_x = 1.0f;
 					if (stick_x < -1.0f) stick_x = -1.0f;
-					stick_y = (turn > -0.20f && turn < 0.20f) ? 1.0f : 0.0f;
+					gotoMove = turn > -0.20f && turn < 0.20f;
+					stick_y = 0.0f;
 				}
 			}
 		}
@@ -442,6 +447,8 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 			topiced = -1;
 	}
 	unsigned int held = s_finished ? 0 : step->held;
+	if (gotoMove)
+		held |= PSP_CTRL_LTRIGGER;
 	if (s_goto_tap)
 	{
 		held |= PSP_CTRL_CROSS;

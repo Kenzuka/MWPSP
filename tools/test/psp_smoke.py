@@ -208,6 +208,12 @@ SCENARIOS = {
         None,
         [r"force-weather rain -> 4", r"weather: precipitation Rain", r"frames/s \d+;"],
     ),
+    "walkto": (
+        [],
+        "600\ngoto -11800 -20207\n4000\n30000\n",
+        [r"autoinput: goto -11800 -20207", r"autoinput: arrived -\d+ -\d+ \(was \d+ units away\)",
+         r"frames/s \d+;"],
+    ),
     "sky-noon": (
         [("hour", "12"), ("weather", "Clear")],
         None,
@@ -365,6 +371,7 @@ LOCATION_SCENARIOS = {
     "join-temple": "balmora__temple",
     "join-thieves": "balmora__south_wall_cornerclub",
     "morag-join": "balmora__morag_tong_guild",
+    "walkto": "ext_m2_m3",
 }
 
 
