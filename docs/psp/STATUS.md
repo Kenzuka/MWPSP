@@ -322,7 +322,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   count is already over budget and the heap is pressured. PPSSPP `ext_m2_m10` → `ext_m2_m9`: 523 objects retained,
   zero over-budget/eviction logs, 57–60 fps. Policy extracted to `psp_object_budget.hpp` with host test
   `tools/test/psp_object_budget.cpp`: `PASS: PSP object budget policy`. CI now builds/runs that plus the guard-band,
-  effect-render, UV-animation, input-game, save-replacement and data-path-safety host tests.
+  effect-render, UV-animation, input-game, save-replacement, data-path-safety, asset-manifest and PTX1
+  texture pack/import host tests.
 - Compressed cell inflate hardening: `zfile.cpp` uses a 4 KB per-stream input buffer (12 KB less per open compressed
   file) and both stream and whole-file inflate paths retry once after spending the memory reserve with an explicit
   `zfile: ... spending reserve and retrying` log. PPSSPP `ext_m2_m10` → `ext_m2_m9` neighbor load: both cells loaded

@@ -170,9 +170,9 @@ g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_effect_render.cpp -
 g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_uv_animation.cpp -o /tmp/psp-uv && /tmp/psp-uv
 g++ -std=c++11 -Wall -Wextra -Werror -Itools/test/psp_input_stub -Isource \
   tools/test/psp_input_game.cpp source/psp/input_game.cpp -o /tmp/psp-input && /tmp/psp-input
-g++ -std=c++11 -Wall -Wextra -Werror -DPSP -Itools/test/psp_texture/stub -Isource \
+g++ -std=c++11 -Wall -Wextra -Werror -DPSP -D__PSP__ -Itools/test/psp_texture/stub -Isource \
   tools/test/psp_texture_pack.cpp source/platform/psp_texture.cpp -o /tmp/psp-texpack && /tmp/psp-texpack
-g++ -std=c++11 -Wall -Wextra -Werror -DPSP -Itools/test/psp_texture/stub -Isource \
+g++ -std=c++11 -Wall -Wextra -Werror -DPSP -D__PSP__ -Itools/test/psp_texture/stub -Isource \
   tools/test/psp_texture_import.cpp source/platform/psp_texture.cpp -o /tmp/psp-teximport && /tmp/psp-teximport
 gcc -Isource -c source/extern/cjson/cJSON.c -o /tmp/mwpsp-cjson.o
 g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_asset_manifest.cpp \
