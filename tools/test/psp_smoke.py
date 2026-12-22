@@ -302,6 +302,14 @@ SCENARIOS = {
          r"dialogue: \[Orders\] I have a very simple contract", r"autoinput: topic orders -> response",
          r"frames/s \d+;"],
     ),
+    "thieves-quest": (
+        [],
+        "600\ntalk habasi\n1000\ntopic join the Thieves Guild\n1000\n80 cross\n1000\n80 circle\n800\n"
+        "talk habasi\n1000\ntopic jobs\n1000\n80 cross\n1000\n30000\n",
+        [r"faction: joined thieves guild", r"autoinput: talk to habasi",
+         r"dialogue: \[jobs\] A good friend of Habasi wants a diamond",
+         r"autoinput: topic jobs -> response", r"frames/s \d+;"],
+    ),
     "spell-shop": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n30000\n",
@@ -421,6 +429,7 @@ LOCATION_SCENARIOS = {
     "join-hlaalu": "balmora__hlaalu_council_manor",
     "join-temple": "balmora__temple",
     "join-thieves": "balmora__south_wall_cornerclub",
+    "thieves-quest": "balmora__south_wall_cornerclub",
     "morag-join": "balmora__morag_tong_guild",
     "walkto": "ext_m2_m3",
     "repair-service": "balmora__meldor__armorer",
