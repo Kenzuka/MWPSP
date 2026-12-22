@@ -393,6 +393,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   plus an older EBOOT and must be refreshed from `out/world/` and these EBOOTs when attached. Preserve `saves/` and
   `logs/`.
 
+- P2-E decision: no optional renderer/audio follow-up applied; PPSSPP profiles show frames vblank-limited at
+  16.6 ms with draw CPU ~2.9–4.3 ms and update ~0.6–0.8 ms (GE sync 0.01 ms). Levers are documented for revisit only
+  with physical L5 hardware profiles; see BACKLOG P2-E.
+
 ## Current technical facts to preserve
 
 - **Renderer:** native PSP GU/GUM fixed-function path (`source/psp/main.c`, `cell_renderer.cpp`). 16-bit GE depth;

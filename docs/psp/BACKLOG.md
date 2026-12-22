@@ -166,11 +166,14 @@ short of full-world ESM/NPC streaming (~6 MB game tables + cells/textures).
 - **Acceptance:** repeatable two-cell town route with reserve >= the agreed target; save/load, weather, menu/UI and
   repeated A→B→A transitions have zero allocation failures in PPSSPP; physical hardware validation is deferred.
 
-### P2-E PSP renderer/audio architecture follow-ups — OPEN
-Remaining measured levers: 16-bit indexed draws/vertex format choices if profiling justifies; mipmaps if memory/cost
-permit; alpha-batch sorting beyond center sort (per-triangle or depth partitioning); actor mesh draw merging; cell
-geometry LOD; viewmodel/PlayerBody fp-piece expansion on hardware; sprite ring budget (currently 400 quads/frame) for
-heavy spell scenes; sound cache pressure only if measured.
+### P2-E PSP renderer/audio architecture follow-ups — DONE (PPSSPP decision; hardware profiling deferred)
+No optional renderer/audio lever is justified by the profiles available without physical hardware. Current PPSSPP
+profile runs are vblank-limited at 16.6 ms (~57–60 fps) with draw CPU 2.9–4.3 ms and update 0.6–0.8 ms in the Census
+office and 2.9 ms draw in an exterior; GE sync is ~0.01 ms. Candidates were reviewed and deliberately not applied:
+16-bit indexed draws/vertex-format changes, mipmaps, alpha-batch sorting beyond center sort, actor-mesh draw merging,
+cell-geometry LOD, viewmodel/PlayerBody fp-piece pre-expansion, sprite-ring sizing for heavy spell scenes, and sound
+cache tuning. Applying them now would trade memory/complexity against a cost not measurable in PPSSPP; revisit each
+only with L5 physical-hardware profiles (backlog P2-A/L4-L5). Sprite ring remains at 400 quads/frame.
 
 ### P2-H Dropped items / projectiles residual — DONE (PPSSPP)
 Base dropped-item and arrow/bolt/thrown-item fp-piece drawing is implemented and verified in PPSSPP
