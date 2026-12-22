@@ -105,6 +105,7 @@ jobs:
           python tools/test/psp_weather_art.py
           python tools/test/psp_runner_test.py
           python tools/test/psp_terrain_seam.py
+          python tools/test/psp_map_profile.py
           python tools/test/psp_smoke_test.py
           python tools/test/psp_recordstore_test.py
           python tools/test/psp_smoke.py --help > /dev/null
