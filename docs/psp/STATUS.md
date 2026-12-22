@@ -373,7 +373,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Options widgets: `drawPspOptions` now draws a dark/gold slider with a bright thumb and value for numeric rows
   (difficulty, volumes, look sensitivity, dead zone) and a bordered checkbox (filled gold when on) for boolean rows
   (hit numbers, best attack, subtitles, invert look). PPSSPP forced Options: 60 fps,
-  `/tmp/ui-options-widgets.png`. Original multi-page layout remains port styling; key rebinding (5 gameplay action buttons, persisted) and menu transparency are implemented; movement/menu buttons remain fixed.
+  `/tmp/ui-options-widgets.png`. Original multi-page layout remains port styling; key rebinding (5 gameplay action
+  buttons, persisted) and menu transparency are implemented; movement/menu buttons remain fixed. Rebinding verified
+  in PPSSPP: changing Controls row 3 from `CROSS` to `CIRCLE` wrote `binduse=1`, `bindcast=0` in `settings.txt`
+  (swap with Cast/Sneak); `options-binding` scenario passes.
 - HUD quick-key strip: four 26×26 slots left of the minimap draw the U/R/D/L direction letter and the assigned item's
   icon (or spell/ name initials), matching the 3DS `drawQuickStrip`; assignment remains SELECT+D-pad in Inventory/Magic.
   PPSSPP scripted Inventory assignment (`SELECT+UP` then close) logged `hud: quick key slots 1 assigned (U R D L)`,
