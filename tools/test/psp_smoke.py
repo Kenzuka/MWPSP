@@ -225,6 +225,12 @@ SCENARIOS = {
         [r"force-hour 12\.00", r"force-weather clear -> 0",
          r"sky: texture tx_sky_clear\.ptx loaded", r"frames/s \d+;"],
     ),
+    "sky-midnight": (
+        [("hour", "0"), ("weather", "Clear")],
+        None,
+        [r"force-hour 0\.00", r"sky: texture tx_stars\.ptx loaded",
+         r"sky: texture tx_sky_clear\.ptx loaded", r"frames/s \d+;"],
+    ),
     "caius-orders": (
         [],
         "600\ntalk caius cosades\n1000\ntopic orders\n1000\n30000\n",
@@ -406,6 +412,7 @@ LOCATION_SCENARIOS = {
     "enchant-service": "balmora__guild_of_mages",
     "spellmake-service": "balmora__guild_of_mages",
     "weather-ash": "exterior cell (e.g. ext_m2_m3)",
+    "sky-midnight": "exterior cell (e.g. ext_m2_m3)",
 }
 
 
