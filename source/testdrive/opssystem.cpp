@@ -85,7 +85,7 @@ std::optional<bool> opsSystem(Session& s, const std::vector<std::string>& a)
 		measure("spells", g.spells);
 		measure("leveled", g.leveled);
 		measure("spawns", g.spawns);
-		measure("voices", g.voices);
+		measure("voices", g.voiceOffsets);
 		measure("voicefiles", g.voiceFiles);
 		measure("refcells", g.refCells);
 		measure("sounds", g.sounds);

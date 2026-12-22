@@ -363,7 +363,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   compacting first-person item slot maps dropped them further to 6508 KB; streaming first-person item records
   (`records_fp_items.mwrs`, 3,063 items, 303 KB) dropped them to 6287 KB and raised ship linear free to 5408 KB
   (`quick-key-use` viewmodel path passes on out/full and legacy out/world); deferring third-person body maps to
-  `game_thirdperson.json` dropped retained tables to 6122 KB and raised ship linear free to 5616 KB. On
+  `game_thirdperson.json` dropped retained tables to 6122 KB; packing voice paths into one sorted buffer dropped
+  them to 5896 KB. On
   `out/full` interior start `imperial_prison_ship`: `world: entered
   Imperial Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; its
   `chargen_shipdoor` enters `ext_m2_m9` with 2750 KB textures and 0 missing/0 deferred, 60 fps; full-package ship
@@ -448,10 +449,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,735,524 bytes, sha256
-  `4025832325e402ccbce0b3ef15cc55e5ac35b6a7f192d9300668d9f7cdebefab`
-- `EBOOT-profile.PBP`: 2,755,604 bytes, sha256
-  `ccc9d4f928847f0fb3b4678b5a448b45e4339051ef2b32246bf5aa4f3b93bdb5`
+- `EBOOT.PBP`: 2,737,220 bytes, sha256
+  `2fe1f2c5150be8380f0a2dbedb6d4507044f31c916496bf283d3609023c7009a`
+- `EBOOT-profile.PBP`: 2,757,892 bytes, sha256
+  `33c18b4586d0906579898a903f2db8d0bab3b6e136c86c6d8194bf5abc50f3a0`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

@@ -98,6 +98,34 @@ static std::string voiceName(const std::string& path)
 	return name + ".snd";
 }
 
+bool GameData::hasVoice(const std::string& path) const
+{
+	size_t lo = 0, hi = voiceOffsets.size();
+	while (lo < hi)
+	{
+		const size_t mid = lo + (hi - lo) / 2;
+		const size_t start = voiceOffsets[mid];
+		const size_t end = mid + 1 < voiceOffsets.size() ? voiceOffsets[mid + 1] : voicePaths.size();
+		const int cmp = voicePaths.compare(start, end - start, path);
+		if (cmp == 0)
+			return true;
+		if (cmp < 0)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	return false;
+}
+
+std::string GameData::voiceAt(size_t index) const
+{
+	if (index >= voiceOffsets.size())
+		return std::string();
+	const size_t start = voiceOffsets[index];
+	const size_t end = index + 1 < voiceOffsets.size() ? voiceOffsets[index + 1] : voicePaths.size();
+	return voicePaths.substr(start, end - start);
+}
+
 bool GameData::voiceFile(const std::string& path, std::string* file) const
 {
 	auto odd = voiceFiles.find(path);
@@ -107,7 +135,7 @@ bool GameData::voiceFile(const std::string& path, std::string* file) const
 			*file = odd->second;
 		return true;
 	}
-	if (!std::binary_search(voices.begin(), voices.end(), path))
+	if (!hasVoice(path))
 		return false;
 	if (file)
 		*file = voiceName(path);
@@ -1207,13 +1235,27 @@ bool gameLoad(GameData& g, const char* path)
 		float share = (float)num(it, "volume", 1.0);
 		g.sounds[it->string] = { str(it, "file"), powf(10.0f, (share * 3348.0f - 3348.0f) / 2000.0f), (int)num(it, "min"), (int)num(it, "max") };
 	}
-	forSection(root, "voices", [&](const cJSON* it) {
-		if (voiceName(it->string) == it->valuestring)
-			g.voices.push_back(it->string);
-		else
-			g.voiceFiles[it->string] = it->valuestring;
-	});
-	std::sort(g.voices.begin(), g.voices.end());
+	{
+		std::vector<std::string> loadedVoices;
+		forSection(root, "voices", [&](const cJSON* it) {
+			if (voiceName(it->string) == it->valuestring)
+				loadedVoices.push_back(it->string);
+			else
+				g.voiceFiles[it->string] = it->valuestring;
+		});
+		std::sort(loadedVoices.begin(), loadedVoices.end());
+		loadedVoices.erase(std::unique(loadedVoices.begin(), loadedVoices.end()), loadedVoices.end());
+		size_t total = 0;
+		for (const std::string& voice : loadedVoices)
+			total += voice.size();
+		g.voicePaths.reserve(total);
+		g.voiceOffsets.reserve(loadedVoices.size());
+		for (const std::string& voice : loadedVoices)
+		{
+			g.voiceOffsets.push_back((u32)g.voicePaths.size());
+			g.voicePaths += voice;
+		}
+	}
 	cJSON_ArrayForEach(it, arr(root, "music_battle"))
 		if (cJSON_IsString(it))
 			g.battleMusic.push_back(it->valuestring);
@@ -1645,7 +1687,7 @@ bool gameLoad(GameData& g, const char* path)
 			o->fx |= 2;
 	logf("game: %d objects, %d scripts, %d topics, %d journals, %d sounds, %d voices, heap used %d KB (%u KB of texts, %u KB of long texts)",
 		(int)g.objects.size(), (int)g.scripts.size(), (int)g.topics.size(), (int)g.journals.size(),
-		(int)g.sounds.size(), (int)g.voices.size(), mallinfo().uordblks / 1024, (unsigned)(Atom::poolBytes() / 1024),
+		(int)g.sounds.size(), (int)g.voiceCount(), mallinfo().uordblks / 1024, (unsigned)(Atom::poolBytes() / 1024),
 		(unsigned)(CardText::heapBytes() / 1024));
 	return true;
 }

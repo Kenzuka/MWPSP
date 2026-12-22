@@ -387,12 +387,12 @@ std::optional<bool> opsWorld(Session& s, const std::vector<std::string>& a)
 		if (ri < 0)
 			return fail("no " + a[1]);
 		bool voiced = !(a.size() >= 3 && a[2] == "novoice");
-		if (voiced && w.game.voices.empty() && w.game.voiceFiles.empty())
+		if (voiced && w.game.voiceCount() == 0 && w.game.voiceFiles.empty())
 			return fail("no voice files in the data");
 		// (the first by name, not by the set's order: that is the hash's, another line on the 32-bit memory build)
 		std::string line;
-		if (voiced && !w.game.voices.empty())
-			line = *std::min_element(w.game.voices.begin(), w.game.voices.end());
+		if (voiced && w.game.voiceCount() != 0)
+			line = w.game.voiceAt(0);
 		else if (voiced)
 			line = w.game.voiceFiles.begin()->first;
 		s.say(ri, line, voiced ? "A line spoken for the test." : "A line written for the test.");
