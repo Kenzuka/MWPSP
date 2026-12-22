@@ -330,6 +330,11 @@ SCENARIOS = {
         None,
         [r"world: outside in Ald-ruhn", r"cell: ext_m2_6\.cel: .*\(0 missing, 0 deferred\)", r"frames/s \d+;"],
     ),
+    "full-seyda-neen": (
+        [],
+        None,
+        [r"world: outside in Seyda Neen \(2 cells loaded\)", r"cell: ext_m2_m9\.cel: .*\(0 missing, 0 deferred\)", r"frames/s \d+;"],
+    ),
     "weather-rain": (
         [("weather", "Rain")],
         None,
@@ -630,6 +635,7 @@ LOCATION_SCENARIOS = {
     "full-sadrith-mora": "ext_17_4 (requires out/full package)",
     "full-vivec-exterior": "ext_3_m10 (requires out/full package)",
     "full-ald-ruhn": "ext_m2_6 (requires out/full package)",
+    "full-seyda-neen": "ext_m2_m10 (requires out/full package)",
     "morag-join-vivec": "vivec__arena_hidden_area (requires out/full package)",
     "join-fighters": "balmora__guild_of_fighters",
     "fighters-quest": "balmora__guild_of_fighters",
