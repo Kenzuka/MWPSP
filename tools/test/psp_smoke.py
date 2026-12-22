@@ -78,6 +78,16 @@ SCENARIOS = {
          r"autoinput: topic duties -> response \(history \d+, journal [1-9]\d*, gold [1-9]\d*\)",
          r"frames/s \d+;"],
     ),
+    "theft-crime": (
+        [],
+        "600\ntalk misc_lw_platter\n800\ntalk chargen door guard\n2000\n30000\n",
+        [r"pickup: misc_lw_platter x1 ref \d+ owned 1",
+         r"theft: misc_lw_platter x1 from misc_lw_platter, seen by chargen door guard",
+         r"notify: Crime reported\. Your bounty is 650 gold\.",
+         r"crime: \+650, bounty 650",
+         r"dialogue: \[\] You violated the law",
+         r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",

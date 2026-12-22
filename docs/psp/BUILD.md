@@ -110,11 +110,12 @@ python3 tools/test/psp_runner.py --eboot build/psp-test/EBOOT.PBP --data out/wor
 configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `--root`/`--keep` preserve the run root.
 
 `tools/test/psp_smoke.py` runs a small screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`,
-`map-zoom`, `detect`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `magic-tooltip`, `skill-tooltip`,
-`options-video`, `book`, `scroll`, `levelup`, `rest`, `arrest`, `death`, `end`) against one AUTOINPUT verification
-EBOOT and a local package, using `psp_runner.py` under the hood and printing per-scenario PASS/FAIL plus
+`map-zoom`, `detect`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `magic-tooltip`,
+`skill-tooltip`, `options-video`, `book`, `scroll`, `levelup`, `rest`, `arrest`, `death`, `end`) against one AUTOINPUT
+verification EBOOT and a local package, using `psp_runner.py` under the hood and printing per-scenario PASS/FAIL plus
 `--keep-log DIR` boot logs. Start the matrix EBOOT in `seyda_neen__census_and_excise_office` (`opening-duties` needs
-Sellus Gravius in the Census office; `dialogue-topic` uses the cell's first live actor):
+Sellus Gravius and `theft-crime` the owned limeware platter and guard in the Census office; `dialogue-topic` uses the
+cell's first live actor):
 
 ```sh
 python3 tools/test/psp_smoke.py --eboot build/psp-test/EBOOT.PBP --data out/world --only map,detect,inventory

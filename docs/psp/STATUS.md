@@ -256,12 +256,13 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs twenty hook/screen scenarios through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs twenty-one hook/screen scenarios through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
-  parchment history), `worlditem` (dropped iron dagger + arrow/bolt projectile path) and `opening-duties` (`talk
-  chargen captain` + `topic duties`, response + journal + 187 gold) were added; all three passed through `psp_smoke.py`.
+  parchment history), `worlditem` (dropped iron dagger + arrow/bolt projectile path), `opening-duties` (`talk
+  chargen captain` + `topic duties`, response + journal + 187 gold) and `theft-crime` (take the owned limeware platter
+  with the guard watching -> pickup/theft/bounty 650/crime greeting) were added; all passed through `psp_smoke.py`.
   Auto-input gained a `topic <name>` step and multi-word ids for `talk`/`topic`. Usage documented in BUILD.md; CI
   checks `--help`.
 - Focused-row bevels: `pspFocusRect` replaces flat `77,59,34` selection fills across service screens, lists,
