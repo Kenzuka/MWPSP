@@ -71,8 +71,10 @@ manifest yet, and nothing in this note is claimed implemented.
    contract, pending approval) and was verified locally on `out/world`: 3,545 objects -> 1,221 KB, 274 actors -> 130 KB;
    on `out/full`: 9,972 objects -> 2,363 KB, 2,885 actors -> 1,417 KB; the package audit remained clean. The full
    object/actor record blobs are ~3.8 MB on disk, confirming that the resident 11.2 MB JSON tables cannot simply be
-   duplicated: runtime integration needs an index/cache with pinning and streaming, not whole-store preload. Not
-   wired into `manifest.json` or runtime yet.
+   duplicated: runtime integration needs an index/cache with pinning and streaming, not whole-store preload. A
+   standalone C++ reader (`source/platform/record_store.{hpp,cpp}`) with bounds/CRC/raw-length/zlib checks and host
+   test `tools/test/psp_record_store.cpp` exists (PSP cross-compile clean); it is not wired into GameData/World yet.
+   Not wired into `manifest.json` or runtime yet.
 2. PSP runtime loads only index/metadata at boot; implement bounded record cache + pin set; unit/host tests for
    eviction/pinning and save identity; measure boot heap delta on `out/full` (target: reduce resident game tables from
    ~11 MB toward base ~5.6 MB + index).

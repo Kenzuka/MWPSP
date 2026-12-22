@@ -117,6 +117,7 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror -Itools/test/psp_input_stub -Isource             tools/test/psp_input_game.cpp source/psp/input_game.cpp -o /tmp/psp-input && /tmp/psp-input
           g++ -std=c++11 -Wall -Wextra -Werror -DPSP -I source tools/test/psp_save_replace.cpp             source/mwstate/savemeta.cpp -o /tmp/mwpsp-save-replace && /tmp/mwpsp-save-replace
           g++ -std=c++11 -Wall -Wextra -Werror -I source tools/test/data_path_safety.cpp -lz             -o /tmp/mwpsp-data-path-safety && /tmp/mwpsp-data-path-safety
+          g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_record_store.cpp             source/platform/record_store.cpp -lz -o /tmp/mwpsp-record-store && /tmp/mwpsp-record-store
 
   build-psp:
     runs-on: ubuntu-latest

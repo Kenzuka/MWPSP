@@ -191,6 +191,8 @@ g++ -std=c++11 -Wall -Wextra -Werror -DPSP -I source tools/test/psp_save_replace
   source/mwstate/savemeta.cpp -o /tmp/mwpsp-save-replace && /tmp/mwpsp-save-replace
 g++ -std=c++11 -Wall -Wextra -Werror -I source tools/test/data_path_safety.cpp -lz \
   -o /tmp/mwpsp-data-path-safety && /tmp/mwpsp-data-path-safety
+g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_record_store.cpp \
+  source/platform/record_store.cpp -lz -o /tmp/mwpsp-record-store && /tmp/mwpsp-record-store
 ```
 
 Legacy checks (`tools/test/psp_collision_grid.cpp`, `psp_cell_load.cpp`, `psp_world_time.cpp`, `psp_cell_collision.py`,
