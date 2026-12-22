@@ -40,7 +40,12 @@ default level.
   `world: 17871 KB of heap used, biggest free block 32 KB`, `travel: failed to load Seyda Neen (linear free 32 KB)`,
   `notify: Could not load Seyda Neen (out of memory?). See log.txt.` and `loading: travel finished in 810.0 ms`.
   This quantifies P0-A: object/actor/dialogue/journal tables (~11 MB resident) alone must be streamed/evicted per
-  cell before exteriors can load; no release or package behaviour was changed in this measurement.
+  cell before exteriors can load; no release or package behaviour was changed in this measurement. A temporary
+  diagnostic build that skipped loading the dialogue/journal sections (saving ~1.2 MB, reverted) allowed the ship door
+  to enter `ext_m2_m9` (`travel: Seyda Neen in 989 ms, feet -8482 -73627 230`, 352 batches / 13 actors), but the cell
+  got only a **384 KB** texture budget (`200 deferred`, 14 within 400 units) and neighbours still waited for room
+  (`world: 17803 KB of heap used, biggest free block 160 KB`); it confirms dialogue/journal alone is insufficient and
+  object/actor streaming plus texture budgeting must be part of P0-A.
 - **Acceptance:** full-game package loads/travels without OOM; all main quest chapters and representative side quests
   are traversable; object/NPC/dialogue/journal counts reconcile against ESM; audit clean on every cell.
 

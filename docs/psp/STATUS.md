@@ -46,7 +46,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `chargen_shipdoor` -> `ext_m2_m9` fails to load: `world: failed to load ext_m2_m9`, `17871 KB heap used, biggest free
   block 32 KB`, `travel: failed to load Seyda Neen (linear free 32 KB)`, `notify: Could not load Seyda Neen (out of
   memory?)`. So full-island exteriors require streaming/evicting the ~11 MB object/actor/dialogue/journal tables
-  (P0-A); interior start cell boot is already possible in PPSSPP.
+  (P0-A); interior start cell boot is already possible in PPSSPP. Diagnostic build skipping dialogue/journal (~1.2 MB
+  saved, reverted) let the door enter `ext_m2_m9` in 989 ms (352 batches, 13 actors) but with only 384 KB texture
+  budget / 200 deferred textures and 160 KB biggest free block, confirming object/actor streaming is also required.
 
 ### PPSSPP L3 checks on the current code
 
