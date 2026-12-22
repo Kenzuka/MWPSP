@@ -263,8 +263,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 55 default hook/screen scenarios plus 26 location-specific ones
-  (81 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 56 default hook/screen scenarios plus 26 location-specific ones
+  (82 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
@@ -275,7 +275,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   add + actor relight), `light` (equipped lantern -> carried radius relight) and `werewolf` (forced change ->
   transformation + witnessed/reported state), `combat-swing` (held Cross attack -> `combat: swing hits nothing`),
   `message-long`, `message-short`, `hudfx`, `quick-keys` (Select-held quick-key overview), `quick-key-assign` (Select+Right assigns Iron Dagger), `quick-key-empty` (empty D-pad quick key notice), `quick-key-use` (assigned quick key equips Iron Dagger), `menu-pause` (START opens the game menu), and the character-creation/service screens `race`, `birth`, `classcreate`, `classlist`, `method`, `quiz`,
-  `review`, `spellmake`, `enchant`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use` (rebound Circle triggers Use in gameplay) and the location-specific `barter` (Arrille tradehouse buy offer -> `barter: deal`) and `barter-sell` (sell mode deal, player gets 1),
+  `review`, `spellmake`, `enchant`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use`, `options-reset` (Square restores tab defaults) (rebound Circle triggers Use in gameplay) and the location-specific `barter` (Arrille tradehouse buy offer -> `barter: deal`) and `barter-sell` (sell mode deal, player gets 1),
   `weather-rain` (exterior rain precipitation), `weather-ash` (exterior Ashstorm precipitation), `weather-thunder` (Thunderstorm sky/precipitation), `sky-noon` (exterior Clear noon sky texture), `sky-midnight` (stars/moons night sky), `sky-cloudy` (Cloudy sky texture), `door-travel`
   (Census office exit door -> Seyda Neen cell entry), `caius-orders` (Caius Cosades Orders topic response) and
   `join-mages` (Ranis Athrys -> Mages Guild join choice -> `faction: joined mages guild`), `join-fighters`
@@ -430,9 +430,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
 - `EBOOT.PBP`: 2,692,940 bytes, sha256
-  `840b905bd87b60776700db70f90703a567c28031c9c0986194a6cc8b75f50e0f`
+  `ec6d8749d526193fb5e9e61ab91b6718fcf02b470e974bc7722096f0f08610e5`
 - `EBOOT-profile.PBP`: 2,714,108 bytes, sha256
-  `693567b2b54b16adcecb758cf84cbed1aa782c1793a95b08d16e51f50fa71069`
+  `7768c05e71f6130af8c3fb9a394e1b16a5bd75797caf9a1477c807f8c3fcaf5d`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

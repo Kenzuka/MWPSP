@@ -2138,6 +2138,9 @@ void pspDefaultOptions(Session& session)
 	pspInputSetDeadZone(g_stickZonePct / 100.0f);
 	audioSetScales(session.effectsVolume / 100.0f, session.musicVolume / 100.0f);
 	session.saveSettings();
+#if defined(MWPSP_PROFILE)
+	logf("options: reset tab %d", s_optionsTab);
+#endif
 }
 
 void drawPspOptions()

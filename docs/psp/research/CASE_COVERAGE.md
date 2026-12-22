@@ -9,9 +9,9 @@ cover the same semantics without weakening assertions.
 
 - `tools/test/psp_runner.py`: private-root PPSSPP launcher with hook files, AUTOINPUT scripts, regex log expectations,
   log capture and process-group cleanup. Host-tested by `psp_runner_test.py`.
-- `tools/test/psp_smoke.py`: 55 default scenarios for the Census-office verification EBOOT plus 26 location-specific
-  scenarios (81 total), covering:
-  - screens/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls + key rebinding and rebound use),
+- `tools/test/psp_smoke.py`: 56 default scenarios for the Census-office verification EBOOT plus 26 location-specific
+  scenarios (82 total), covering:
+  - screens/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls + key rebinding, rebound use and reset),
     map, map-zoom, detect, detect-hud, dialogue, dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest,
     rest-wait / rest-wait-hours (one/two-hour wait advances world time), rest-cancel (Circle returns to play), arrest, death, end, message-long, message-short, hudfx, quick-keys,
     quick-key-assign, quick-key-empty, quick-key-use (equip via quick key), menu-pause;

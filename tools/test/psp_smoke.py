@@ -430,6 +430,11 @@ SCENARIOS = {
         "1400\n80 r\n150\n80 r\n150\n80 r\n150\n80 down\n100\n80 down\n100\n80 down\n100\n80 right\n400\n30000\n",
         [r"force-screen options", r"options: changed tab 3 row 3", r"frames/s \d+;"],
     ),
+    "options-reset": (
+        [("screen", "options")],
+        "1400\n80 r\n150\n80 r\n150\n80 r\n150\n80 square\n500\n30000\n",
+        [r"force-screen options", r"options: reset tab 3", r"frames/s \d+;"],
+    ),
     "options-binding-use": (
         [("screen", "options")],
         "1400\n80 r\n150\n80 r\n150\n80 r\n150\n80 down\n100\n80 down\n100\n80 down\n100\n80 right\n400\n80 circle\n800\n80 start\n800\n80 circle\n800\n30000\n",
