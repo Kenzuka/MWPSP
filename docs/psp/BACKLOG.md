@@ -18,6 +18,10 @@ default level.
 - **Work:** add bounded ESM/cell object+actor streaming and shared-world persistence so all cells/objects can load on
   demand; extend converter/cell scope to the full island; validate every cell and main-quest chain. Preserve save state
   and object identity. No asset data in git.
+- **Streaming design:** evidence and proposed incremental slices (on-demand object/actor record streaming with a
+  compact package index, plus alternatives and open questions) are in
+  [research/P0A_STREAMING_PROPOSAL.md](research/P0A_STREAMING_PROPOSAL.md). Maintainer/architecture review is required
+  before implementing the record-store/manifest change; it is not claimed implemented.
 - **Progress (2026-12-22):** full-island package conversion now completes locally (not committed): `MW3DS_PROFILE=psp
   MW3DS_OUT=out/full python3 tools/convert/level.py --world --max-tex 128 --jobs 8` produced 3,290 cell files:
   all **2,538** ESM `CELL` records (1,134 interiors + 1,404 exteriors, 0 missing) plus 752 generated exterior grid
