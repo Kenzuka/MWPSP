@@ -83,6 +83,7 @@ VPATH = source/psp
 CORE_OBJS = $(BUILD)/physicssystem.o $(BUILD)/playerphysics.o $(BUILD)/cellarena.o $(BUILD)/memstat.o $(BUILD)/console.o \
 	$(BUILD)/profile.o $(BUILD)/log_bridge.o $(BUILD)/input_game.o $(BUILD)/threadid.o $(BUILD)/esmstore.o \
 	$(BUILD)/zfile.o $(BUILD)/paths.o $(BUILD)/cardslices.o $(BUILD)/cardtext.o $(BUILD)/scriptstore.o \
+	$(BUILD)/cardfile.o \
 	$(BUILD)/atom.o $(BUILD)/objects.o $(BUILD)/linear_psp.o $(BUILD)/new_psp.o $(BUILD)/psp_texture.o $(BUILD)/cell_renderer.o \
 	$(BUILD)/interpreter.o $(BUILD)/globals.o $(BUILD)/localscripts.o $(BUILD)/levelledlist.o $(BUILD)/pathfinding.o \
 	$(BUILD)/aipackage.o $(BUILD)/formulas.o $(BUILD)/activespells.o $(BUILD)/weaponpriority.o \
@@ -246,7 +247,10 @@ $(BUILD)/cell_renderer.o: source/psp/cell_renderer.cpp source/psp/cell_renderer.
 	source/mwrender/npcanimation.hpp source/components/debug/log.hpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
 
-$(BUILD)/cardtext.o: source/components/misc/cardtext.cpp source/components/misc/cardtext.hpp source/platform/mutex.hpp source/platform/paths.hpp | $(BUILD)
+$(BUILD)/cardfile.o: source/platform/cardfile.cpp source/platform/cardfile.hpp source/platform/mutex.hpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
+
+$(BUILD)/cardtext.o: source/components/misc/cardtext.cpp source/components/misc/cardtext.hpp source/platform/mutex.hpp source/platform/paths.hpp source/platform/cardfile.hpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
 
 $(BUILD)/scriptstore.o: source/mwscript/scriptstore.cpp source/components/misc/cardslices.hpp source/platform/paths.hpp | $(BUILD)
@@ -284,7 +288,7 @@ $(BUILD)/worldimp.o: source/mwworld/worldimp.cpp source/platform/time.hpp source
 $(BUILD)/asset_manifest.o: source/platform/asset_manifest.cpp source/platform/asset_manifest.hpp \
 	source/extern/cjson/cJSON.h source/components/debug/log.hpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -Isource -c $< -o $@
-$(BUILD)/record_store.o: source/platform/record_store.cpp source/platform/record_store.hpp | $(BUILD)
+$(BUILD)/record_store.o: source/platform/record_store.cpp source/platform/record_store.hpp source/platform/cardfile.hpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -Isource -c source/platform/record_store.cpp -o $@
 
 

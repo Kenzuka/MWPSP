@@ -229,7 +229,9 @@ Copy to `ms0:/PSP/GAME/MWPSP/`:
 3. Preserve existing `saves/` and `logs/`; logs are `ms0:/PSP/GAME/MWPSP/logs/boot.log` and `boot.previous.log`.
 
 Current local package is `out/world/` (616 MiB); the Memory Stick (when mounted at
-`/run/media/kenzuka/disk/PSP/GAME/MWPSP/`) carries the full `out/full/` package (24,231 files, ~1.42 GiB payload),
-while the latest EBOOTs (`MEMSIZE=1`) and full `tex.pak` are staged in `/tmp/mwpsp-psp-import/` for the next mount.
-The physical Memory Stick mounts at `/run/media/kenzuka/disk/`; the installed app is at
-`/run/media/kenzuka/disk/PSP/GAME/MWPSP/` (full package + current EBOOTs, saves/logs preserved).
+`/run/media/kenzuka/disk/PSP/GAME/MWPSP/`) carries the full `out/full/` package (24,231 files, ~1.42 GiB payload) and
+the current EBOOTs (`MEMSIZE=1`, release `4e47d0…` / profile `23461738…`, installed 2026-12-22; saves/logs preserved).
+The same EBOOTs and full `tex.pak` are staged in `/tmp/mwpsp-psp-import/`; the card is unmounted between runs.
+The physical Memory Stick mounts at `/run/media/kenzuka/disk/`. Hardware diagnostics from a run include
+`open-file probe ms0:.../manifest.json: opened N more, next error ...` (actual limit), `title music: playing`, and
+`card: open failed ...` (should be absent).

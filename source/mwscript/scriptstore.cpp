@@ -19,6 +19,9 @@
 #include "components/misc/cardslices.hpp"
 #include "platform/cellarena.hpp"
 #include "platform/paths.hpp"
+#if defined(PSP)
+#include "platform/cardfile.hpp"
+#endif
 
 namespace
 {
@@ -32,8 +35,10 @@ char* s_pool = nullptr;
 size_t s_poolUsed = 0, s_poolSize = 0;
 std::vector<std::pair<char*, size_t>> s_pools;
 unsigned s_tick = 1;
+#if !defined(PSP)
 FILE* s_read = nullptr;
 char s_readBuf[8 * 1024];             // (static: a FILE's own buffer would come out of the heap)
+#endif
 
 void put(std::vector<u8>& b, const void* p, size_t n)
 {
@@ -151,11 +156,15 @@ void scriptsSpillBegin()
 	for (const Script* s : s_loaded)
 		s->loaded = false;
 	s_loaded.clear();
+#if defined(PSP)
+	cardFilesCloseAll();
+#else
 	if (s_read)
 	{
 		fclose(s_read);
 		s_read = nullptr;
 	}
+#endif
 	s_spilled = 0;
 	s_spilling = s_file.begin();
 	if (s_spilling)
@@ -198,24 +207,36 @@ const Node& scriptBody(const Script& s)
 	s.lastRun = s_tick;
 	if (!s.spilled || s.loaded)
 		return s.body;
+	std::vector<u8> slice(s.spillLen);
+#if defined(PSP)
+	if (!cardFileReadAt(kPath.c_str(), s.spillOff, slice.data(), slice.size()))
+	{
+		monitorOnce("scriptread", "scripts: %s's tree couldn't be read from the card", s.name.c_str());
+		return s.body;
+	}
+#else
 	if (!s_read)
 	{
 		s_read = fopen(kPath.c_str(), "rb");
 		if (s_read)
 			setvbuf(s_read, s_readBuf, _IOFBF, sizeof(s_readBuf));
 	}
-	std::vector<u8> slice(s.spillLen);
 	if (!s_read || fseek(s_read, s.spillOff, SEEK_SET) != 0 || fread(slice.data(), 1, slice.size(), s_read) != slice.size())
 	{
 		monitorOnce("scriptread", "scripts: %s's tree couldn't be read from the card", s.name.c_str());
 		return s.body;
 	}
+#endif
 	// (not what was put there: the next start writes the file again)
 	if (CardSlices::check(slice.data(), (u32)slice.size()) != s.spillCheck)
 	{
 		monitorOnce("scriptdamaged", "scripts: %s's tree on the card is damaged", s.name.c_str());
+#if defined(PSP)
+		cardFilesCloseAll();
+#else
 		fclose(s_read);
 		s_read = nullptr;
+#endif
 		s_file.damaged();
 		return s.body;
 	}

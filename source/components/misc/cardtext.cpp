@@ -11,6 +11,9 @@
 #include "components/misc/types.hpp"
 #include "platform/mutex.hpp"
 #include "platform/paths.hpp"
+#if defined(PSP)
+#include "platform/cardfile.hpp"
+#endif
 
 namespace
 {
@@ -30,10 +33,14 @@ uint64_t s_hash = 0;
 uint32_t s_parseNext = 0;
 uint64_t s_parseHash = 0;
 FILE* s_write = nullptr;
+#if !defined(PSP)
 FILE* s_read = nullptr;
+#endif
 // (static buffers: a FILE's own would come out of the heap these texts are kept out of)
 char s_writeBuf[16 * 1024];
+#if !defined(PSP)
 char s_readBuf[2 * 1024];
+#endif
 // The texts kept in the heap (no card file, or made after the load): by where they would start in the file
 std::vector<std::pair<uint32_t, const char*>> s_heap;
 size_t s_heapBytes = 0;
@@ -93,6 +100,16 @@ bool finishWrite()
 
 bool openRead()
 {
+#if defined(PSP)
+	char magic[4];
+	uint32_t head[2];
+	uint64_t hash;
+	const bool read = cardFileReadAt(kPath.c_str(), 0, magic, 4)
+		&& cardFileReadAt(kPath.c_str(), 4, head, sizeof(head))
+		&& cardFileReadAt(kPath.c_str(), 12, &hash, sizeof(hash));
+	if (!read || memcmp(magic, "MWTX", 4) != 0 || head[0] != kVersion || head[1] != s_next || hash != s_hash)
+		return false;
+#else
 	s_read = fopen(kPath.c_str(), "rb");
 	if (!s_read)
 		return false;
@@ -108,6 +125,7 @@ bool openRead()
 		s_read = nullptr;
 		return false;
 	}
+#endif
 	s_fileEnd = s_next;
 	return true;
 }
@@ -154,6 +172,29 @@ std::string CardText::str() const
 			s_lock.unlock();
 			return out;
 		}
+#if defined(PSP)
+	if (off_ < s_fileEnd)
+	{
+		uint32_t n = 0;
+		bool ok = cardFileReadAt(kPath.c_str(), off_, &n, sizeof(n)) && n <= s_fileEnd - off_;
+		if (ok)
+		{
+			out.resize(n);
+			ok = n == 0 || cardFileReadAt(kPath.c_str(), off_ + 4, &out[0], n);
+		}
+		if (!ok)
+		{
+			out.clear();
+			logf("texts: cannot read the text at %lu of %s", (unsigned long)off_, kPath.c_str());
+		}
+		else
+		{
+			s_recent[s_recentNext].off = off_;
+			s_recent[s_recentNext].text = out;
+			s_recentNext = (s_recentNext + 1) % 4;
+		}
+	}
+#else
 	if (s_read && off_ < s_fileEnd)
 	{
 		uint32_t n = 0;
@@ -175,6 +216,7 @@ std::string CardText::str() const
 			s_recentNext = (s_recentNext + 1) % 4;
 		}
 	}
+#endif
 	else
 	{
 		auto it = std::lower_bound(s_heap.begin(), s_heap.end(), off_,
@@ -200,9 +242,13 @@ bool CardText::loadBegin()
 	s_lock.lock();
 #endif
 	logf("texts: load begin lock acquired");
+#if defined(PSP)
+	cardFilesCloseAll();
+#else
 	if (s_read)
 		fclose(s_read);
 	s_read = nullptr;
+#endif
 	s_fileEnd = 0;
 	startWalk();
 	// A file there: the parse checks it (it is written again only if the data changed). None: written as the parse goes
@@ -229,10 +275,20 @@ bool CardText::loadEnd()
 	s_parseNext = s_next;
 	s_parseHash = s_hash;
 	bool ok = true;
+#if defined(PSP)
+	if (s_mode == WRITE)
+	{
+		cardFilesCloseAll();
+		ok = finishWrite() && openRead();
+	}
+	else if (s_mode == CHECK)
+		ok = openRead();
+#else
 	if (s_mode == WRITE)
 		ok = finishWrite() && openRead();
 	else if (s_mode == CHECK)
 		ok = openRead();
+#endif
 	s_lock.unlock();
 	if (s_mode == HEAP)
 		logf("texts: no cache file (%s), the texts stay in the heap", kPath.c_str());
@@ -246,6 +302,9 @@ bool CardText::loadEnd()
 void CardText::rewriteBegin()
 {
 	s_lock.lock();
+#if defined(PSP)
+	cardFilesCloseAll();
+#endif
 	bool failedBefore = s_mode == WRITE;      // (a write that failed: the heap this time)
 	startWalk();
 	s_mode = !failedBefore && openWrite() ? WRITE : HEAP;
@@ -258,8 +317,16 @@ bool CardText::rewriteEnd()
 	s_loading = false;
 	bool same = s_next == s_parseNext && s_hash == s_parseHash;
 	bool ok = true;
+#if defined(PSP)
+	if (s_mode == WRITE)
+	{
+		cardFilesCloseAll();
+		ok = finishWrite() && openRead();
+	}
+#else
 	if (s_mode == WRITE)
 		ok = finishWrite() && openRead();
+#endif
 	s_lock.unlock();
 	if (!same)
 		logf("texts: the second walk didn't find the parse's texts (%lu / %lu bytes): dialogue and books will be wrong",

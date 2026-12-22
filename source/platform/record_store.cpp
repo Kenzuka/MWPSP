@@ -1,5 +1,9 @@
 #include "platform/record_store.hpp"
 
+#if defined(PSP)
+#include "platform/cardfile.hpp"
+#endif
+
 #include <cstring>
 #include <limits>
 
@@ -50,6 +54,9 @@ RecordStore& RecordStore::operator=(RecordStore&& other) noexcept
 		close();
 		file_ = other.file_;
 		other.file_ = nullptr;
+		path_ = std::move(other.path_);
+		open_ = other.open_;
+		other.open_ = false;
 		index_ = std::move(other.index_);
 		entries_ = std::move(other.entries_);
 		payloadOffset_ = other.payloadOffset_;
@@ -65,6 +72,8 @@ void RecordStore::close()
 	if (file_)
 		std::fclose(file_);
 	file_ = nullptr;
+	path_.clear();
+	open_ = false;
 	entries_.clear();
 	index_.clear();
 	payloadOffset_ = 0;
@@ -181,7 +190,14 @@ bool RecordStore::open(const std::string& path)
 		std::fclose(f);
 		return false;
 	}
+#if defined(PSP)
+	std::fclose(f);
+	file_ = nullptr;
+	path_ = path;
+#else
 	file_ = f;
+#endif
+	open_ = true;
 	index_ = std::move(idBytes);
 	entries_ = std::move(entries);
 	payloadOffset_ = payloadOffset;
@@ -206,7 +222,7 @@ int RecordStore::compareLower(uint32_t index, const std::string& lowerKey) const
 
 bool RecordStore::read(const std::string& id, std::string& out) const
 {
-	if (!file_)
+	if (!open_)
 		return false;
 	const std::string key = lowerAscii(id);
 	std::size_t lo = 0, hi = entries_.size();
@@ -223,13 +239,18 @@ bool RecordStore::read(const std::string& id, std::string& out) const
 	const Entry& e = entries_[lo];
 	if (e.offset < payloadOffset_ || static_cast<uint64_t>(e.offset) + e.length > fileSize_ || e.length > (16u << 20))
 		return false;
+	std::vector<unsigned char> blob(e.length);
+#if defined(PSP)
+	if (!cardFileReadAt(path_.c_str(), e.offset, blob.data(), blob.size()))
+		return false;
+#else
 	if (e.offset > static_cast<uint32_t>(std::numeric_limits<long>::max()))
 		return false;
 	if (std::fseek(file_, static_cast<long>(e.offset), SEEK_SET) != 0)
 		return false;
-	std::vector<unsigned char> blob(e.length);
 	if (!readExact(file_, blob.data(), blob.size()))
 		return false;
+#endif
 	uLong crc = crc32(0L, Z_NULL, 0);
 	crc = crc32(crc, blob.data(), static_cast<uInt>(blob.size()));
 	if (static_cast<uint32_t>(crc) != e.crc)

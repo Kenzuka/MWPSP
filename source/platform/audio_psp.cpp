@@ -7,6 +7,8 @@
 #include <pspthreadman.h>
 #include <psputils.h>
 
+#include "components/debug/log.hpp"
+
 namespace
 {
 constexpr int kVoiceCount = 23;
@@ -136,7 +138,14 @@ int audioThread(SceSize, void*)
 			for (int i = 0; i < kVoiceCount; ++i)
 				if (s_voices[i].active)
 					activeMask |= 1u << i;
-			if (activeMask || s_streamActive)
+			bool loopActive = false;
+			for (int li = 0; li < PSP_AUDIO_LOOP_SLOTS; ++li)
+				if (s_loopState[li].active)
+				{
+					loopActive = true;
+					break;
+				}
+			if (activeMask || s_streamActive || loopActive)
 			{
 				for (unsigned frame = chunk; frame < chunkEnd; ++frame)
 				{
@@ -248,6 +257,7 @@ int audioThread(SceSize, void*)
 		const int result = sceAudioOutputBlocking(s_outputChannel, PSP_AUDIO_VOLUME_MAX, s_output);
 		if (result < 0)
 		{
+			logf("audio: PSP output stopped (0x%08x)", (unsigned)result);
 			s_running = false;
 			break;
 		}

@@ -20,7 +20,7 @@ public:
 	RecordStore& operator=(RecordStore&& other) noexcept;
 	bool open(const std::string& path);
 	void close();
-	bool isOpen() const { return file_ != nullptr; }
+	bool isOpen() const { return open_; }
 	std::size_t count() const { return entries_.size(); }
 
 	// Case-insensitive id lookup. Returns the decompressed JSON/bytes (validated against raw length and CRC32).
@@ -38,6 +38,8 @@ private:
 	};
 	int compareLower(uint32_t index, const std::string& lowerKey) const;
 	FILE* file_ = nullptr;
+	std::string path_;
+	bool open_ = false;
 	std::vector<unsigned char> index_;
 	std::vector<Entry> entries_;
 	uint32_t payloadOffset_ = 0;

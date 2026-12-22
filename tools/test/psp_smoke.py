@@ -345,13 +345,16 @@ SCENARIOS = {
         [("save-load", "")],
         None,
         [r"force-save-load armed", r"save: loaded .*Imperial Prison Ship",
-         r"world: entered Imperial Prison Ship", r"frames/s \d+;"],
+         r"world: entered Imperial Prison Ship", r"audio: music music_",
+         r"audio: streaming loop sound_fx_envrn_", r"frames/s \d+;"],
     ),
     "full-ship-door": (
         [("door", "chargen_shipdoor")],
         None,
         [r"world: entered Imperial Prison Ship", r"world: outside in Seyda Neen",
-         r"cell: ext_m2_m9\.cel: .*\(0 missing, 0 deferred\)", r"frames/s \d+;"],
+         r"cell: ext_m2_m9\.cel: .*\(0 missing, 0 deferred\)",
+         r"audio: music music_", r"audio: streaming loop sound_fx_envrn_",
+         r"travel: Seyda Neen", r"profile body: swim 0 ground 1", r"frames/s \d+;"],
     ),
     "full-seyda-neen": (
         [],
@@ -698,6 +701,10 @@ def run_scenarios(eboot, data, names, timeout=20.0, log_dir=None, emulator=None,
         missing = psp_runner.missing_expectations(log_text, expectations)
         if name == "full-exterior-save-load" and "memory: no block of" in log_text:
             missing.append("reload without allocation failures")
+        if "card: open failed" in log_text:
+            missing.append("card cache opened every data file")
+        if "audio: music open failed" in log_text:
+            missing.append("music descriptor opened")
         results.append((name, ok and not missing, missing))
     return results
 

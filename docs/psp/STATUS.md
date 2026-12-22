@@ -29,7 +29,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Package size ~616 MiB (cells 70 MiB, `tex/` 36 MiB, `tex.pak` 29 MiB, `snd/` 341 MiB, `music/` 102 MiB).
 - `python3 tools/test/psp_render_audit.py --data out/world`: **RENDER AUDIT: NO ISSUES FOUND**.
 
-### Full-island conversion package (local only; streaming runtime landed, neighbour/cache pending)
+### Full-island conversion package (local only; streaming runtime landed; bounded eviction open)
 
 - `out/full` (converted local-only, not staged, no game data in git): `--world --max-tex 128 --jobs 8` completed in
   956 s, 1.5 GiB on disk. Contains 3,290 cell files: every one of the **2,538** ESM `CELL` records (1,134 interiors +
@@ -42,18 +42,32 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - `python3 tools/test/psp_render_audit.py --data out/full`: `NO ISSUES FOUND`.
 - **Current streaming runtime (ADR 0001 Option A, slice 2 landed):** PPSSPP `out/full` with `record_store` manifest
   loads both interiors and exteriors:
-  - `imperial_prison_ship`: `world: entered Imperial Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`;
-    `chargen_shipdoor` → `ext_m2_m9`: `textures 2750 KB (0 missing, 0 deferred)`, 60 fps; ship save/load round-trip
-    succeeds (`Imperial Prison Ship at 61 -135 -105`).
-  - direct exterior start in matching spawn cell `ext_m2_m10`: `0 missing, 0 deferred`, `5024 KB linear free`, 60 fps.
-  - door travel into `ext_m2_m9`: `0 missing, 0 deferred`, `560 KB linear free`, 60 fps.
-  - `out/world` on `ms0:/PSP/GAME/MWPSP/data`: background worker loaded `ext_m2_m9` + neighbour `ext_m2_m10` with
-    `0 missing, 0 deferred`, 1792 KB linear free, 60 fps.
-  Remaining P0-A/P2-G limits: full-package neighbour load beside the current cell still exhausts heap (lowering
-  `streamMinFree` 8 MB → 4 MB gave 992 KB textures / 138 deferred and OOM, reverted); loaded object/actor records are
-  not yet evicted. Pre-streaming measurements were: interior 57–60 fps with 74–127 KB heap free and 0-mesh viewmodel;
-  ship door failed `world: failed to load ext_m2_m9` at 32 KB free. Those failures are resolved by the streaming
-  slice above; the neighbour/cache limits remain open.
+  - `imperial_prison_ship`: `world: entered Imperial Prison Ship (262 refs), textures 1196 KB, linear free 40,992 KB`
+    (64 MB mode); `chargen_shipdoor` → `ext_m2_m9`: `textures 2750 KB (0 missing, 0 deferred)`, 5 cells loaded,
+    `travel: Seyda Neen ... feet -8482 -73627 230`, `profile body: swim 0 ground 1`, 60 fps; ship save/load round-trip
+    succeeds (`Imperial Prison Ship at 61 -135 -105`) with `audio: music music_explore_...` and streamed ambient loop.
+  - direct exterior start in matching spawn cell `ext_m2_m10`: `0 missing, 0 deferred`, 36,432 KB linear free; with
+    the ship save-load and repeated reloads (`save-load=4`) 19,584–19,824 KB with 9 neighbours.
+  - `out/world` on `ms0:/PSP/GAME/MWPSP/data`: background worker streamed `ext_m2_m9` and neighbours at 60 fps;
+    PPSSPP L3 logs `world: streamed ext_m2_m9 ... (in the background)`.
+  - Remaining P0-A/P2-G limits: bounded per-cell object/actor record eviction/pinning is still open; the 24 MB
+    fallback leaves ~1.2–3 MB (warns and remains playable); physical hardware L4/L5 deferred.
+- **Memory Stick open-file limit + audio fix (current branch, PPSSPP L3; physical retest pending):** the user's hardware
+  log for the pre-64 MB EBOOT (`f0d407…`) showed `viewmodel: no ms0:/PSP/GAME/MWPSP/data/fp/skeletons.skl` even though
+  the file exists, no music opening, and the log stopped at 38.6 s (one transient `sceIoSync` failure disabled logging
+  for the rest of the run). The full package adds five persistent `.mwrs` record-store descriptors plus `texts.bin`,
+  `scripts.bin`, `dialogue.bin`, `tex.pak`, log and loop/music handles; the PSP allows only ~9–11 simultaneous opens
+  (`SCE_KERNEL_ERROR_MFILE`, `0x80020320`), which PPSSPP's 60 handles hid. Fix: `source/platform/cardfile.*` is a
+  two-slot PSP Memory Stick handle cache used by `RecordStore`, `CardText`, `scriptstore`, `topicstore` and the long
+  ambient loop reader (host0 verification builds keep a game-thread loop descriptor because PPSSPP cannot chdir
+  `host0:` in worker threads; `ms0:` uses the cache); `audio: music open failed` retries after releasing cached data
+  handles; dirty cache files invalidate cached handles; boot now probes and logs `open-file probe ... opened N more`.
+  Also fixed: title music now starts on the PSP title screen and streams via `audioUpdate()`; loop streams are mixed
+  even when no music/voice is active; loop refills read full blocks instead of hundreds of tiny reads; `pspLogFlush`
+  retries a failed sync instead of disabling the log; mixer output errors log once. PPSSPP L3: release/profile title
+  screens log `title music: playing` + `audio: music music_special_morrowind_title.snd`; `full-ship-door`,
+  `full-ship-save-load`, `full-exterior-save-load`, `full-seyda-neen` PASS with no `card: open failed`; legacy
+  `out/world` opening-duties/dialogue-topic/book/scroll/menu-save/menu-load 6/6 PASS. Physical L4 retest required.
 
 ### PPSSPP L3 checks on the current code
 
@@ -469,10 +483,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 3,169,951 bytes, sha256
-  `e9f8af9d680147f17913849302c70c4d5f9e9482f927c5075ae530119bbd809c` (`MEMSIZE=1`, 64 MB mode)
-- `EBOOT-profile.PBP`: 3,194,383 bytes, sha256
-  `0086600bc5fa987df4666dcad8bd512c4aa3ed4b6cb1e5b302c820739edbf520` (`MEMSIZE=1`)
+- `EBOOT.PBP`: 3,175,151 bytes, sha256
+  `4e47d0ce6d16616c622929f0bbddebe821b4e0ae0b833bf1aba81fbdb340b551` (`MEMSIZE=1`, 64 MB mode)
+- `EBOOT-profile.PBP`: 3,199,391 bytes, sha256
+  `23461738b8968eec1dc61ce89066c7e5a2eeda514c7a6913b3895559ed9576e8` (`MEMSIZE=1`)
 - `tex.pak` (matching installed full package): 44,146,832 bytes, sha256
   `6a901df78173a0f6bbd84625374b7059028945c487ffa6f45372c0cb909c6438`
 - XMB menu art (committed under `tools/build/psp/`): `ICON0.PNG` 144x80 still icon, `ICON1.PMF` 144x80 PSMF/H.264
@@ -480,13 +494,14 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   EBOOT title `MWPSP`, `DISC_ID=MWPSP0001`. Source art is the project's own MW3DS emblem plus OFL Cinzel lettering
   (no game art); `tools/build/make_psp_art.py` regenerates deterministic assets. `python3 tools/test/psp_art_test.py
   --check-eboot build/psp/EBOOT.PBP` passes; release hook scan is `RELEASE_CLEAN`.
-- Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` was last installed with the full `out/full` package (24,231
-  files, 1,522,336,081 bytes, record-store streaming manifest; all sizes and SHA-256 checks verified with 0 mismatches)
-  and the previous EBOOTs (`f0d407…` / `5aff88…`, before the 64 MB mode and memory work). The card was then safely
-  ejected/unmounted and is not present now; the current `EBOOT.PBP`/`EBOOT-profile.PBP` (`e9f8af…` / `008660…`,
-  `MEMSIZE=1`) are staged in `/tmp/mwpsp-psp-import/` for the next card mount. Existing `saves/` (`save_001.json`) and
-  `logs/` are preserved. PPSSPP release-EBOOT boot from the full package reaches `PSP original main menu ready for
-  ms0:/PSP/GAME/MWPSP/data; no cell loaded yet`. Physical PSP L4/L5 remains pending user hardware testing.
+- Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` carries the full `out/full` package (24,231 files,
+  1,522,336,081 bytes, record-store streaming manifest; all sizes and SHA-256 checks verified) and the current EBOOTs
+  `4e47d0…` / `23461738…` (`MEMSIZE=1`), installed on 2026-12-22 after installing `e9f8af…` / `008660…`; existing
+  `saves/` (`save_001.json` + `.meta`), `logs/` and card caches are preserved. Card was safely unmounted after install
+  and is not present now; staged copies in `/tmp/mwpsp-psp-import/` carry the same hashes. PPSSPP release-EBOOT boot
+  from the full package on `ms0:` reaches `PSP original main menu ready for ms0:/PSP/GAME/MWPSP/data; no cell loaded
+  yet`, `title music: playing`, `audio: music music_special_morrowind_title.snd`. Physical PSP L4/L5 remains pending
+  user hardware testing.
 
 - P2-E decision: no optional renderer/audio follow-up applied; PPSSPP profiles show frames vblank-limited at
   16.6 ms with draw CPU ~2.9–4.3 ms and update ~0.6–0.8 ms (GE sync 0.01 ms). Levers are documented for revisit only
@@ -512,12 +527,21 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (36,416 KB after two full-package cells, 19,824 KB with 9 neighbours); the 24 MB fallback leaves 3,648 KB after
   entry and 2,928 KB after reload and logs a warning. Full-world 2,538-cell content uses streamed record stores and
   precached static geometry. See [MEMORY_BUDGET.md](MEMORY_BUDGET.md).
-- **Audio:** SND1 PCM16 for PSP; game thread opens/validates music descriptors for the reader thread (PSP threads have
-  no CWD); reader stack 32 KiB; `pumpMusic()` is called unconditionally each loop and opens the next track after track
-  end; `audioUpdate()` checks/restarts a stopped reader and logs bounded starvation messages. Long looping effects
-  (>=128 KB, `loop && pitch≈1`) stream from pre-opened SND1 descriptors through four 8192-sample audio-driver loop rings
-  mixed like extra mono voices with pan/volume/scales; the sound cache holds only short loops/effects/voices (~44 KB on
-  `ext_m2_m9` vs 866 KB before).
+- **Audio:** SND1 PCM16 for PSP. Title music plays on the title screen via `startTitleMusic` equivalent
+  (`pspStartTitleMusic` + `audioUpdate()` in the title loop); game-thread descriptor handshake for the reader thread
+  (new PSP threads need a device cwd; `cardfile` also retries `SCE_KERNEL_ERROR_NOCWD`); reader stack 32 KiB;
+  `pumpMusic()` unconditional and opens the next track after track end; `audioUpdate()` checks/restarts a stopped
+  reader and logs bounded starvation messages. Long looping effects (>=128 KB, `loop && pitch≈1`) stream through four
+  8192-sample audio-driver loop rings (mixed like extra mono voices, including when no music/voice is active; refilled
+  one 4096-sample block at a time through the two-slot card handle cache on `ms0:`, or a game-thread descriptor on
+  `host0:` verification runs; the sound cache holds only short loops/effects/voices, ~44 KB on `ext_m2_m9` vs 866 KB
+  before). `audio: music open failed` retries once after dropping cached data handles; mixer output failure logs
+  `audio: PSP output stopped`.
+- **Card file handles:** `source/platform/cardfile.*` keeps a two-slot LRU of raw `sceIoOpen` descriptors on PSP for
+  `RecordStore`, `CardText`, `scriptstore`, `topicstore` and streamed loops instead of one per file. It is mutex
+  protected, evicts on open failure, retries once after releasing the other slot, and establishes a thread cwd on
+  `NOCWD`. `CardSlices`/cache writers close cached handles before rewriting; `pspLogFlush` no longer disables logging
+  on a transient `sceIoSync` failure. Boot logs `open-file probe ... opened N more, next error ...`.
 - **Weather precipitation:** Rain/Thunderstorm streaks, snow flakes, ash/blight flakes, dust clouds, two far-rain rings
   and landing splashes implemented in `source/psp/cell_renderer.cpp` with the same 3DS boxes/densities/wind/fade/storm
   rules; bounded 64-quad scratch batch drawn through `drawBatch` (frame arena, no per-frame heap), `rainExtras=true`
@@ -539,11 +563,11 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   and `host0:/mwpsp-force-*.txt` are compiled out of release. Check the release EBOOT has zero hook strings before
   staging.
 - **Full game gap:** the default `out/world` package covers 167 cells; the full-island package `out/full` converts
-  locally (all 2,538 ESM cells plus 752 generated terrain tiles, 0 missing, render audit clean, 1.5 GiB) but does not
-  fit the PSP heap: its interior start cell runs 57–60 fps, exterior travel to `ext_m2_m9` fails with ~32 KB free.
-  Bounded ESM/cell object+actor streaming and texture budgeting (P0-A), a hardware headroom reserve (P2-G), and full
-  case-language/quest/faction/barter/AI/escort verification coverage (P3) remain open; see [BACKLOG.md](BACKLOG.md).
-  Carried-light relighting (world, actors, cached doors, pieces, viewmodel), werewolf view/claw, dynamic sky/caustics,
-  weather precipitation and projectile/shadow/item paths are implemented and PPSSPP-verified above.
+  locally (all 2,538 ESM cells plus 752 generated terrain tiles, 0 missing, render audit clean, 1.5 GiB) and now loads
+  both interiors and streamed exteriors in 64 MB mode (4 MiB reserve met in PPSSPP L3; 24 MB fallback warns and leaves
+  ~1.2–3 MB). Bounded per-cell object/actor record eviction/pinning (P0-A), a physical L4/L5 verification pass and
+  broader quest/faction/escort scenario coverage (P3-B) remain open; see [BACKLOG.md](BACKLOG.md). Carried-light
+  relighting (world, actors, cached doors, pieces, viewmodel), werewolf view/claw, dynamic sky/caustics, weather
+  precipitation and projectile/shadow/item paths are implemented and PPSSPP-verified above.
 - **L4/L5** remain explicitly set aside until physical hardware is available; never infer hardware timings from
   PPSSPP.

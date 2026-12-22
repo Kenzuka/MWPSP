@@ -5,6 +5,7 @@
 #include <pspgu.h>
 #include <pspkernel.h>
 #include <pspmodulemgr.h>
+#include <pspiofilemgr.h>
 #include <psppower.h>
 #include <pspmoduleinfo.h>
 #include <psptypes.h>
@@ -182,6 +183,29 @@ static unsigned int probe_user_partition_block(void)
 	return 0;
 }
 
+// The Memory Stick allows only ~9 simultaneous open files (SCE_KERNEL_ERROR_MFILE) once a log is open; PPSSPP
+// allows ~60. Record the actual limit on this firmware/card before the game opens its persistent reads.
+static void probe_open_files(void)
+{
+	static const char *path = MWPSP_DATA_ROOT "/manifest.json";
+	SceUID fds[32];
+	int opened = 0;
+	int lastError = 0;
+	while (opened < (int)(sizeof(fds) / sizeof(fds[0])))
+	{
+		SceUID fd = sceIoOpen(path, PSP_O_RDONLY, 0);
+		if (fd < 0)
+		{
+			lastError = fd;
+			break;
+		}
+		fds[opened++] = fd;
+	}
+	for (int i = 0; i < opened; ++i)
+		sceIoClose(fds[i]);
+	pspLogf("open-file probe %s: opened %d more, next error 0x%08x", path, opened, (unsigned)lastError);
+}
+
 static int exit_callback(int arg1, int arg2, void *common)
 {
 	(void)arg1;
@@ -258,6 +282,8 @@ int main(void)
 	setup_callbacks();
 	const int log_ready = pspLogInit();
 	pspLogf("MWPSP bootstrap start; build %s %s", __DATE__, __TIME__);
+	if (log_ready)
+		probe_open_files();
 	{
 		SceKernelThreadInfo ti;
 		memset(&ti, 0, sizeof(ti));

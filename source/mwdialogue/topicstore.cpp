@@ -24,6 +24,9 @@
 #include "platform/memstat.hpp"
 #include "platform/paths.hpp"
 #include "platform/time.hpp"
+#if defined(PSP)
+#include "platform/cardfile.hpp"
+#endif
 
 namespace
 {
@@ -32,7 +35,9 @@ CardSlices s_file(kPath.c_str(), 1);         // (1: putInfo's layout)
 
 std::vector<Topic*> s_loaded;        // spilled topics read back for a talk
 size_t s_loadedBytes = 0;
+#if !defined(PSP)
 FILE* s_read = nullptr;
+#endif
 // The file read a window at a time: a talk reads back the topics it asks in their order in the file (by name), so the
 // next is mostly in the window already. Read one by one, each a seek and a read of the card, an Old 3DS stood still a
 // second a talk for 141 topics. (static: out of the heap)
@@ -51,6 +56,9 @@ bool openRead()
 {
 	if (!s_all.empty())
 		return true;
+#if defined(PSP)
+	return true;
+#else
 	if (!s_read)
 	{
 		s_read = fopen(kPath.c_str(), "rb");
@@ -59,6 +67,7 @@ bool openRead()
 		s_winLen = 0;
 	}
 	return s_read != nullptr;
+#endif
 }
 
 bool sameText(const char* s, u32 n, const std::string& t)
@@ -73,6 +82,18 @@ const u8* readSlice(u32 off, u32 len, std::vector<u8>& big)
 		return (size_t)off + len <= s_all.size() ? s_all.data() + off : nullptr;
 	if (off >= s_winOff && off + len <= s_winOff + s_winLen)
 		return s_win + (off - s_winOff);
+#if defined(PSP)
+	s_talkReads++;
+	if (len > sizeof(s_win))
+	{
+		big.resize(len);
+		return cardFileReadAt(kPath.c_str(), off, big.data(), len) ? big.data() : nullptr;
+	}
+	s_winLen = 0;
+	s_winOff = off;
+	s_winLen = (u32)cardFileReadPartial(kPath.c_str(), off, s_win, sizeof(s_win));
+	return s_winLen >= len ? s_win : nullptr;
+#else
 	s_talkReads++;
 	if (len > sizeof(s_win))
 	{
@@ -85,6 +106,7 @@ const u8* readSlice(u32 off, u32 len, std::vector<u8>& big)
 	s_winOff = off;
 	s_winLen = (u32)fread(s_win, 1, sizeof(s_win), s_read);
 	return s_winLen >= len ? s_win : nullptr;
+#endif
 }
 
 
@@ -305,12 +327,20 @@ bool topicMayAnswer(World& w, const Topic& t, int ref)
 void topicsSpillBegin()
 {
 	topicsRelease();                 // (the data loaded again: nothing read back points into the old topics)
+#if defined(PSP)
+	cardFilesCloseAll();
+#else
 	if (s_read)
 	{
 		fclose(s_read);
 		s_read = nullptr;
 	}
+#endif
 	std::vector<u8>().swap(s_all);
+#if defined(PSP)
+	s_winOff = 0;
+	s_winLen = 0;
+#endif
 	s_spilled = 0;
 	std::vector<TopicGate>().swap(s_gates);
 	s_gates.reserve(6144);           // (Bloodmoon's data: 4,202; reserved once, not grown in steps through the load)
@@ -363,6 +393,10 @@ void topicsSpillEnd()
 			fclose(f);
 		}
 	}
+#if defined(PSP)
+	s_winOff = 0;
+	s_winLen = 0;
+#endif
 	logf("dialogue: %d topics' responses on the card (%u KB, %u KB written)%s", s_spilled, (unsigned)(s_file.size() / 1024),
 		(unsigned)(s_file.written() / 1024), s_all.empty() ? "" : ", held in memory too");
 }
@@ -383,8 +417,12 @@ const std::vector<Info>& topicInfos(World& w, const Topic& t)
 	if (CardSlices::check(slice, t.spillLen) != t.spillCheck)
 	{
 		monitorOnce("topicdamaged", "dialogue: %s's responses on the card are damaged", t.name.c_str());
+#if defined(PSP)
+		cardFilesCloseAll();
+#else
 		fclose(s_read);
 		s_read = nullptr;
+#endif
 		s_winLen = 0;
 		s_file.damaged();
 		return t.infos;
@@ -456,8 +494,12 @@ int topicProbe(World& w, const Topic& t, int ref, const std::function<int(const 
 	if (CardSlices::check(slice, t.spillLen) != t.spillCheck)
 	{
 		monitorOnce("topicdamaged", "dialogue: %s's responses on the card are damaged", t.name.c_str());
+#if defined(PSP)
+		cardFilesCloseAll();
+#else
 		fclose(s_read);
 		s_read = nullptr;
+#endif
 		s_winLen = 0;
 		s_file.damaged();
 		return 0;
@@ -565,11 +607,13 @@ void topicsRelease()
 		std::vector<Info>().swap(t->infos);
 	s_loaded.clear();
 	s_loadedBytes = 0;
+#if !defined(PSP)
 	if (s_read)
 	{
 		fclose(s_read);
 		s_read = nullptr;
 	}
+#endif
 }
 
 size_t topicsLoadedBytes()

@@ -248,6 +248,23 @@ cell-geometry LOD, viewmodel/PlayerBody fp-piece pre-expansion, sprite-ring sizi
 cache tuning. Applying them now would trade memory/complexity against a cost not measurable in PPSSPP; revisit each
 only with L5 physical-hardware profiles (backlog P2-A/L4-L5). Sprite ring remains at 400 quads/frame.
 
+### P2-I Memory Stick open-file exhaustion, audio and ship-exit fall — DONE (PPSSPP; physical retest pending)
+The pre-64 MB EBOOT hardware log (`f0d407…`) showed `viewmodel: no ms0:/PSP/GAME/MWPSP/data/fp/skeletons.skl`, no
+music opening and a log ending at the first `sceIoSync` failure. Full-package streaming held five `.mwrs` record-store
+descriptors plus texts/scripts/topics/tex.pak/log/loops/music; the PSP allows only ~9–11 simultaneous opens
+(`SCE_KERNEL_ERROR_MFILE`), while PPSSPP allows ~60, hiding it in L3. New `source/platform/cardfile.*` is a two-slot
+PSP card-handle LRU shared by `RecordStore`, `CardText`, `scriptstore`, `topicstore` and loop streaming (reopens on
+eviction, releases the other slot and retries on open failure, retries once after setting a thread device root on
+`NOCWD`); cache files close cached handles before rewrite; host0 verification loops keep their game-thread descriptor
+because PPSSPP cannot give worker threads a `host0:` cwd; music open retries after dropping cache handles. Also fixed
+title-screen music (`pspStartTitleMusic` + `audioUpdate` in the title loop), loop mixing when no music/voice is active,
+4096-sample loop refills, transient `pspLogFlush` sync errors no longer disabling the log, and a boot `open-file probe`.
+PPSSPP L3: release/profile title boot logs `title music: playing` / `audio: music music_special_morrowind_title.snd`;
+`full-ship-door` PASS with `travel: Seyda Neen`, `profile body: swim 0 ground 1`, ship loop and music; `full-ship-save-load`,
+`full-exterior-save-load`, `full-seyda-neen` PASS with no `card: open failed`; legacy `out/world` opening/dialogue/book/
+scroll/menu-save/menu-load 6/6 PASS. Host tests and release hook scan pass. Physical PSP L4 validation (probe count,
+audible title/game music, ship door landing) remains pending user hardware test.
+
 ### P2-H Dropped items / projectiles residual — DONE (PPSSPP)
 Base dropped-item and arrow/bolt/thrown-item fp-piece drawing is implemented and verified in PPSSPP
 (`force-worlditem`). Spell bolts with no model draw a bounded untextured additive glow fallback with a short fading

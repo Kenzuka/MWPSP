@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <sys/stat.h>
 #include <new>
 #include <utility>
 
@@ -7943,6 +7944,20 @@ void pspTitleFocusDefault()
 			s_titleFocus = i;
 }
 
+static bool s_titleMusicStarted;
+void pspStartTitleMusic()
+{
+	if (s_titleMusicStarted || s_dataRoot.empty())
+		return;
+	struct stat st;
+	const std::string path = s_dataRoot + "/music/music_special_morrowind_title.snd";
+	if (stat(path.c_str(), &st) != 0)
+		return;
+	logf("title music: playing");
+	audioMusicPlay({ "music_special_morrowind_title.snd" }, 0.3f, false);
+	s_titleMusicStarted = true;
+}
+
 // The original in-game Quit returns to the start screen rather than closing the application.
 void pspBackToTitle()
 {
@@ -7965,6 +7980,8 @@ void pspBackToTitle()
 	pspLoadMenuTexture();
 	pspLoadTitleLogo();
 	pspTitleFocusDefault();
+	s_titleMusicStarted = false;
+	pspStartTitleMusic();
 	logf("menu: returned to the title screen");
 }
 
@@ -8153,6 +8170,7 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 	pspLoadMenuTexture();
 	pspLoadTitleLogo();
 	pspTitleFocusDefault();
+	pspStartTitleMusic();
 	logf("psp runtime: original main menu ready (%d saves)", (int)s_saveChoices.size());
 	return 2;
 #else
@@ -8192,6 +8210,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	if (!s_loaded)
 	{
 		pspUpdateTitle(pad);
+		audioUpdate();         // the title music streams while no session updates yet
 		pspUiThemeTick();      // a sub-screen opened this frame gets its textures before the draw
 		return 1;
 	}
