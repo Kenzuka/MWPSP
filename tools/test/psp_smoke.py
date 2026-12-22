@@ -59,6 +59,16 @@ SCENARIOS = {
         None,
         [r"force-screen dialog", r"frames/s \d+;"],
     ),
+    "magic-tooltip": (
+        [("screen", "magic")],
+        "1400\n80 select\n1500\n",
+        [r"force-screen magic", r"magic: effect tooltip"],
+    ),
+    "skill-tooltip": (
+        [("screen", "stats")],
+        "1400\n80 r\n150\n1500 select\n",
+        [r"force-screen stats", r"stats: skill tooltip"],
+    ),
 }
 
 
