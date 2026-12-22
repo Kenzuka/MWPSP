@@ -459,10 +459,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,741,908 bytes, sha256
-  `37b5d857ebde95d6cc1e0e6a650a5294720511e784b0fb8444660ba8618649a4`
-- `EBOOT-profile.PBP`: 2,763,156 bytes, sha256
-  `7a41710b77c07a32e8b83e4eee6418321008e0b444052014b4b96796e94278b7`
+- `EBOOT.PBP`: 2,742,084 bytes, sha256
+  `6583430704da489d6e1e5990e8dcb02d14a06c204efb4d0d01daf5435ef454a1`
+- `EBOOT-profile.PBP`: 2,763,396 bytes, sha256
+  `31c1125467b387f9cabb910c48b49c992f98f5e665c5a90e06184dc5966104f3`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

@@ -15,3 +15,4 @@ const Node& scriptBody(const Script& s);
 // Once a frame, never while a script runs: trees whose script hasn't run for ten seconds go again
 void scriptsTick();
 int scriptsLoaded();                 // trees read back and in the heap now (for the tests)
+void scriptsReleaseLoaded();         // free all read-back trees (world/session reload)

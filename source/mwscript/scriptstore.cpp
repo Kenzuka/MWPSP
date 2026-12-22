@@ -270,6 +270,13 @@ int scriptsLoaded()
 	return (int)s_loaded.size();
 }
 
+void scriptsReleaseLoaded()
+{
+	for (const Script* s : s_loaded)
+		freeTree(*s);
+	s_loaded.clear();
+}
+
 void* treePoolTake(size_t bytes)
 {
 	size_t at = (s_poolUsed + 7) & ~(size_t)7;

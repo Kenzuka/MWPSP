@@ -606,6 +606,8 @@ void GameData::dropStreamedCaches()
 			++it;
 	std::unordered_map<std::string, LeveledList>().swap(leveled);
 	carriedLights.clear();
+	topicsRelease();
+	scriptsReleaseLoaded();
 }
 
 const ActorDef* GameData::actor(const std::string& id) const
