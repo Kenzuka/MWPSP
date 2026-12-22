@@ -111,7 +111,8 @@ configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `
 
 `tools/test/psp_smoke.py` runs a small screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`,
 `map-zoom`, `detect`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`,
-`nighteye`, `light`, `werewolf`, `combat-swing`, `magic-tooltip`, `skill-tooltip`, `options-video`, `book`, `scroll`,
+`nighteye`, `light`, `werewolf`, `combat-swing`, `message-long`, `hudfx`, `race`, `birth`, `classlist`, `method`,
+`quiz`, `review`, `spellmake`, `enchant`, `magic-tooltip`, `skill-tooltip`, `options-video`, `book`, `scroll`,
 `levelup`, `rest`, `arrest`, `death`, `end`) against one AUTOINPUT verification EBOOT and a local package, using
 `psp_runner.py` under
 the hood and printing per-scenario PASS/FAIL plus `--keep-log DIR` boot logs. Start the matrix EBOOT in

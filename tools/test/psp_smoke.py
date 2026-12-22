@@ -118,6 +118,56 @@ SCENARIOS = {
         "600\n1000 cross\n500\n1000 cross\n500\n30000\n",
         [r"combat: swing hits nothing", r"frames/s \d+;"],
     ),
+    "message-long": (
+        [("message", "")],
+        None,
+        [r"force-message long", r"frames/s \d+;"],
+    ),
+    "hudfx": (
+        [("hudfx", "")],
+        None,
+        [r"force-hudfx: hit indicator and hurt flash on", r"frames/s \d+;"],
+    ),
+    "race": (
+        [("screen", "race")],
+        None,
+        [r"force-screen race", r"frames/s \d+;"],
+    ),
+    "birth": (
+        [("screen", "birth")],
+        None,
+        [r"force-screen birth", r"frames/s \d+;"],
+    ),
+    "classlist": (
+        [("screen", "classlist")],
+        None,
+        [r"force-screen classlist", r"frames/s \d+;"],
+    ),
+    "method": (
+        [("screen", "method")],
+        None,
+        [r"force-screen method", r"frames/s \d+;"],
+    ),
+    "quiz": (
+        [("screen", "quiz")],
+        None,
+        [r"force-screen quiz", r"frames/s \d+;"],
+    ),
+    "review": (
+        [("screen", "review")],
+        None,
+        [r"force-screen review", r"frames/s \d+;"],
+    ),
+    "spellmake": (
+        [("screen", "spellmake")],
+        None,
+        [r"force-screen spellmake", r"frames/s \d+;"],
+    ),
+    "enchant": (
+        [("screen", "enchant")],
+        None,
+        [r"force-screen enchant", r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",

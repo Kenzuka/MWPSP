@@ -199,7 +199,8 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   private-root `tools/test/psp_runner.py` launcher (hook/input/expect/log capture, host-tested helpers) and
   `tools/test/psp_smoke.py` screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`, `map-zoom`, `detect`,
   `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`, `nighteye`, `light`,
-  `werewolf`, `combat-swing`, `magic-tooltip`, `skill-tooltip`, `options-video`, `book`, `scroll`, `levelup`, `rest`,
+  `werewolf`, `combat-swing`, `message-long`, `hudfx`, `race`, `birth`, `classlist`, `method`, `quiz`, `review`,
+  `spellmake`, `enchant`, `magic-tooltip`, `skill-tooltip`, `options-video`, `book`, `scroll`, `levelup`, `rest`,
   `arrest`, `death`, `end`; local
   package only) now exist; all 10 original scenarios passed on a fresh verification EBOOT and the 7 added screen
   scenarios passed 7/7 on another fresh build; `dialogue-topic` (open dialogue, select a real topic and get a second
@@ -208,8 +209,9 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   the guard -> pickup/theft/bounty 650/crime greeting), `persuasion` (open/greet -> Persuade -> Admire attempt with
   disposition change + response), `nighteye` (Night Eye active effect -> ambient add + actor relight), `light`
   (equipped lantern -> carried radius relight), `werewolf` (force werewolf -> transformation + witnessed/reported
-  state) and `combat-swing` (held Cross attack -> swing/empty-target combat log) added later; case-language
-  translation and full main-quest/faction scenario coverage remain open.
+  state), `combat-swing` (held Cross attack -> swing/empty-target combat log), `message-long`, `hudfx`, and the
+  character-creation/service screens `race`, `birth`, `classlist`, `method`, `quiz`, `review`, `spellmake`, `enchant`
+  added later; case-language translation and full main-quest/faction scenario coverage remain open.
 - Add/complete main-quest and Faction quest scenario coverage using local converted data; record findings in
   `docs/psp/`.
 - CI: reproducible PSPDEV cross-build + host tests + asset-free audit; public CI never uses game data. PSP host tests
