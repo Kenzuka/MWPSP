@@ -201,7 +201,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   private-root `tools/test/psp_runner.py` launcher (hook/input/expect/log capture, host-tested helpers) and
   `tools/test/psp_smoke.py` screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`, `map-zoom`, `detect`,
   `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`, `nighteye`, `light`,
-  `werewolf`, `combat-swing`, `message-long`, `hudfx`, `quick-keys`, `race`, `birth`, `classlist`, `method`, `quiz`, `review`,
+  `werewolf`, `combat-swing`, `message-long`, `hudfx`, `quick-keys`, `menu-pause`, `race`, `birth`, `classlist`, `method`, `quiz`, `review`,
   `spellmake`, `enchant`, `classcreate`, `door-travel`, `save-load`, `barter`, `weather-rain`, `sky-noon`, `caius-orders`, `join-mages`,
   `mages-quest`, `magic-tooltip`, `skill-tooltip`, `options-video`, `options-controls`, `book`, `scroll`, `levelup`, `rest`, `arrest`,
   `death`, `end`; local

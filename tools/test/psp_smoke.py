@@ -133,6 +133,11 @@ SCENARIOS = {
         "1400\n1500 select\n1500\n30000\n",
         [r"hud: quick key overview shown", r"frames/s \d+;"],
     ),
+    "menu-pause": (
+        [],
+        "1000\n80 start\n1200\n30000\n",
+        [r"menu: game menu opened", r"frames/s \d+;"],
+    ),
     "race": (
         [("screen", "race")],
         None,
