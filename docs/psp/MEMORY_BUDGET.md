@@ -5,8 +5,11 @@
 **No physical PSP-2000/3000 memory measurement is available (L4/L5 deferred).** PPSSPP values are emulator-only and
 must not be treated as hardware capacity. The 64 MiB figure is physical RAM; loader, firmware, executable
 configuration, VRAM reservations and fragmentation must be measured on target before an enforceable budget is set.
-Largest usable user heap observed in PPSSPP is about **18 MiB**; the default-level package already reaches ~16 MiB
-after an exterior load, which is why full-world ESM/cell streaming is required.
+Largest usable user heap observed in PPSSPP is about **18 MiB**. The full-island package now runs with ADR 0001
+streaming: retained game tables are **5,260 KB** on `out/full` (objects, actors, first-person items, enchantments and
+leveled lists streamed from compact `.mwrs` stores; distant terrain grid kept on card). Full-package two-cell exterior
+`ext_m2_m10` + `ext_m2_m9` loads with `0 missing, 0 deferred` textures and 60 fps in PPSSPP, but leaves only **160 KB**
+linear free after entry (**16 KB** after an exterior save/load reload), still well below the provisional 4 MiB reserve.
 
 ## Verified runtime budgets (PPSSPP L3, current profile)
 
@@ -30,7 +33,12 @@ after an exterior load, which is why full-world ESM/cell streaming is required.
   (measured `sounds 44 KB` vs 866 KB). Actor dynamic-light base colours are stored as RGB565 (2 B/vertex; ~84 KB for 42,078 actor vertices, saving ~84 KB from RGBA8888). Default package linear free after two cells measured **864 KB** on
   `ext_m2_m9` (was 32–64 KB), and re-measured **528 KB** on the current `out/world` `ext_m2_m9` -> `ext_m2_m10`
   noon Clear (`textures 3303, cells 3057, actors 1341, sounds 44 KB`, steady `heap free 29–106 KB`); still below the
-  provisional 4 MiB reserve, and full-world content needs object/NPC streaming.
+  provisional 4 MiB reserve; full-world content uses streamed record stores (see below).
+- Record streaming (PSP, manifest `record_store` present): compact `MWRS` indexes only (concatenated ids + 24-byte
+  metadata entries), bounded by loaded records for objects/actors/first-person items/enchantments/leveled lists;
+  no `CardText` heap for dialogue had been spilled; full-package retained tables measured **5,260 KB**. On world
+  reload (`dropStreamedCaches`) transient stream caches are released. Bounded eviction/pinning of loaded record
+  definitions is still open; the provisional 4 MiB reserve is not met.
 - Static framebuffer/depth/GE reservations are source-derived; current PPSSPP presentation uses PSP framebuffers and
   scratch buffers. Measure actual PSP VRAM/GE offsets before claiming capacity.
 
@@ -45,7 +53,9 @@ after an exterior load, which is why full-world ESM/cell streaming is required.
 | `music/` | ~102 MiB | streamed, not all resident |
 | Seyda Neen cell texture load | 0 missing/0 deferred | both `ext_m2_m9` and `ext_m2_m10` in current pack build |
 | Exterior linear free after 2-cell town | ~1 MB range | report actual `state:`/`cellmem` lines when profiling |
-| Default package runtime heap high water | ~16 MiB of ~18 MiB | PPSSPP only; reason full `--world` does not fit |
+| Default package runtime heap high water | ~16 MiB of ~18 MiB | PPSSPP only; full package now streams tables |
+| Full package (`out/full`) retained game tables | 5,260 KB | streamed objects/actors/items/enchantments/leveled |
+| Full package two-cell `ext_m2_m10` + `ext_m2_m9` | 0 missing/0 deferred, 160 KB linear free | 60 fps PPSSPP; reload 16 KB free |
 
 ## Required physical probe (when hardware available)
 
