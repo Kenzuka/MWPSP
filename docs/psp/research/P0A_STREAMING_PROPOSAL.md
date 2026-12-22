@@ -22,6 +22,12 @@ manifest yet, and nothing in this note is claimed implemented.
 - A temporary probe skipping dialogue/journal parsing (~1.2 MB saved, reverted) let `ext_m2_m9` load (989 ms travel,
   352 batches, 13 actors) but still only with 384 KB textures / 200 deferred textures and 160 KB largest free block.
   This shows trimming dialogue/journal alone cannot solve P0-A.
+- A temporary experimental object-store integration (object tables loaded lazily from `records_objects.mwrs`;
+  changes reverted, not committed) reduced boot game tables to `heap used 8812 KB` vs `11161 KB`, let `ext_m2_m9`
+  reach `textures 2223 KB (0 missing, 42 deferred)` vs 191 KB / 216 deferred, but still left `64 KB` linear free and
+  `world: failed to load ext_m2_m10`; the first frame did not complete in the test window. This confirms object
+  streaming helps materially but actors, eviction/pinning and neighbour streaming still need to be integrated
+  together.
 - Default `out/world` two-cell town route currently reports `528 KB` linear free (`textures 3303, cells 3057,
   actors 1341, sounds 44 KB`), below the provisional 4 MiB P2-G reserve. P2-G therefore shares the P0-A requirement.
 

@@ -23,7 +23,10 @@ default level.
   [research/P0A_STREAMING_PROPOSAL.md](research/P0A_STREAMING_PROPOSAL.md). Slice 1's standalone format prototype
   (`tools/convert/recordstore.py`, synthetic round-trip/checksum/determinism tests) is in CI and has an optional
   `MW3DS_RECORD_STORE=1` converter path (verified on `out/world`: 3,545 objects -> 1,221 KB, 274 actors -> 130 KB;
-  `out/full`: 9,972 objects -> 2,363 KB, 2,885 actors -> 1,417 KB; audit clean) and a standalone C++ reader
+  `out/full`: 9,972 objects -> 2,363 KB, 2,885 actors -> 1,417 KB; audit clean); a temporary uncommitted runtime
+  object-store probe cut boot tables to 8812 KB and raised ext_m2_m9 textures from 191 KB/216 deferred to
+  2223 KB/42 deferred, but neighbour ext_m2_m10 still failed at 64 KB free and first frame did not complete in the
+  test window (reverted). A standalone C++ reader
   (`source/platform/record_store.{hpp,cpp}` + `psp_record_store.cpp` host test, compact index ~0.8 MB for the full
   island) and a bounded LRU pin/evict cache prototype (`source/platform/record_cache.{hpp,cpp}` +
   `psp_record_cache.cpp`) but is not in the manifest/runtime yet; maintainer/architecture review is required before
