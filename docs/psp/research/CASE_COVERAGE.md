@@ -9,15 +9,15 @@ cover the same semantics without weakening assertions.
 
 - `tools/test/psp_runner.py`: private-root PPSSPP launcher with hook files, AUTOINPUT scripts, regex log expectations,
   log capture and process-group cleanup. Host-tested by `psp_runner_test.py`.
-- `tools/test/psp_smoke.py`: 43 default scenarios for the Census-office verification EBOOT plus 19 location-specific
-  scenarios (62 total), covering:
+- `tools/test/psp_smoke.py`: 45 default scenarios for the Census-office verification EBOOT plus 19 location-specific
+  scenarios (64 total), covering:
   - screens/HUD: inventory, stats, journal, options, options-video, options-controls, map, map-zoom, detect,
     dialogue, dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long,
     hudfx, quick-keys, menu-pause;
   - character creation: race, birth, classcreate, classlist, method, quiz, review;
-  - services: persuasion (Admire roll), spellmake, enchant, location-specific barter (Arrille deal), spell-shop
-    (Masalinie Merian spell purchase), training (Caius training), silt-strider (Darvame Hleran travel), repair
-    (Meldor), enchanting (Galbedir), spellmaking (Estirdalin);
+  - services: persuasion (Admire roll), spellmake, enchant, options tabs, location-specific barter (Arrille deal),
+    spell-shop (Masalinie Merian spell purchase), training (Caius training), silt-strider (Darvame Hleran travel),
+    repair (Meldor), enchanting (Galbedir), spellmaking (Estirdalin);
   - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, werewolf, nighteye, light, opening-duties,
     theft-crime (guard witness/bounty/crime greeting), door-travel, save-load (real save + reload), weather-rain,
     sky-noon;

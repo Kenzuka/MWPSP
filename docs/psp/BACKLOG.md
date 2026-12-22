@@ -196,51 +196,43 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 
 ## P3 — verification and release
 
-- Extend PPSSPP behavioral runner over inherited `tools/test/cases/` semantics (combat, magic, AI, dialogue,
-  persuasion/barter/services, crime/theft, escort, pathfinding, quest chains); do not weaken assertions. The
-  private-root `tools/test/psp_runner.py` launcher (hook/input/expect/log capture, host-tested helpers) and
-  `tools/test/psp_smoke.py` screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`, `map-zoom`, `detect`,
-  `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`, `nighteye`, `light`,
-  `werewolf`, `combat-swing`, `message-long`, `hudfx`, `quick-keys`, `menu-pause`, `race`, `birth`, `classlist`, `method`, `quiz`, `review`,
-  `spellmake`, `enchant`, `classcreate`, `door-travel`, `save-load`, `barter`, `weather-rain`, `weather-ash`, `sky-noon`, `caius-orders`, `join-mages`, `join-fighters`, `join-hlaalu`, `join-temple`, `join-thieves`,
-  `mages-quest`, `magic-tooltip`, `skill-tooltip`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `book`, `scroll`, `levelup`, `rest`, `arrest`,
-  `death`, `end`; local
-  package only) now exist; all 10 original scenarios passed on a fresh verification EBOOT and the 7 added screen
-  scenarios passed 7/7 on another fresh build; `dialogue-topic` (open dialogue, select a real topic and get a second
-  response + parchment history), `worlditem` (dropped dagger/arrow projectile path), `opening-duties` (`talk chargen
-  captain`, `topic duties` -> response, journal, 187 gold), `theft-crime` (take the owned limeware platter, seen by
-  the guard -> pickup/theft/bounty 650/crime greeting), `persuasion` (open/greet -> Persuade -> Admire attempt with
-  disposition change + response), `nighteye` (Night Eye active effect -> ambient add + actor relight), `light`
-  (equipped lantern -> carried radius relight), `werewolf` (force werewolf -> transformation + witnessed/reported
-  state), `combat-swing` (held Cross attack -> swing/empty-target combat log), `message-long`, `hudfx`, the
-  character-creation/service screens `race`, `birth`, `classlist`, `method`, `quiz`, `review`, `spellmake`, `enchant`,
-  and location-specific `barter` (Arrille tradehouse: open barter, select offer, confirm Triangle -> deal log) plus
-  exterior-cell `weather-rain` (`force-weather rain` -> sky/rain precipitation log), `weather-ash` (`force-weather
-  ashstorm` -> Ashstorm precipitation), `sky-noon` (`force-hour 12` +
-  Clear -> `tx_sky_clear.ptx loaded`), `door-travel` (Census office exit door -> `world: entered Seyda Neen`) and
-  `caius-orders` (Caius Cosades main-quest NPC -> `dialogue: [Orders]` response/history), `join-mages`
-  (Ranis Athrys -> `join the Mages Guild` topic + choice -> `faction: joined mages guild`), `join-fighters`
-  (Eydis Fire-Eye -> `join the Fighters Guild` -> `faction: fighters guild rank 0`), `join-hlaalu`
-  (Nileno Dorvayn -> `join House Hlaalu` -> `faction: joined hlaalu`), `join-temple` (Feldrelo Sadri ->
-  `join the Temple` -> `faction: temple rank 0`), `join-thieves` (Habasi -> `join the Thieves Guild` ->
-  `faction: joined thieves guild`), `morag-join` (Ethasi Rilvayn -> `join the Morag Tong` redirect to Eno Hlaalu), `walkto` (autoinput `goto`
-  walk to a world point -> `autoinput: arrived`), `repair-service` (Meldor repair screen opens), `enchant-service` (Galbedir enchanting screen), `spellmake-service` (Estirdalin spellmaking screen),
-  `mages-quest`
-  (join then Ajira `duties` response), `save-load` (real save write + reload of `save_001.json`) and `spell-shop`
-  (Masalinie Merian spells service -> `spells: bought ... for ...`), `silt-strider` (Darvame Hleran travel service
-  -> `travel: Balmora in ... ms`) and `training` (Caius Cosades training service -> `training: skill ... for ... gold`)
-  added later; case-language translation and full main-quest/faction scenario coverage remain open.
-- Add/complete main-quest and Faction quest scenario coverage using local converted data; record findings in
-  `docs/psp/`. Current mapping/gap analysis is in [research/CASE_COVERAGE.md](research/CASE_COVERAGE.md) (1,237
-  inherited cases vs 62 PSP scenarios; missing escort/pathfinding, full quest chapters, spell-cast/combat-hit and
-  menu save/load round-trips).
-- CI: reproducible PSPDEV cross-build + host tests + asset-free audit; public CI never uses game data. PSP host tests
-  now include the render-audit regression and synthetic weather-art suite alongside texture/profile and manifest checks;
-  the PSP and 3DS CI container images are pinned to index digests (`pspdev/pspdev@sha256:197b0f4e...`,
-  `devkitpro/devkitarm@sha256:116afba8...`, resolved 2026-12-22), so toolchain updates are explicit. Public CI also
-  compiles and runs the PSP host C++ tests (guard band, object-budget policy, effect render, UV animation, input
-  mapping, save replacement, data-path safety, asset-manifest validation, PTX1 texture pack/import and the smoke
-  scenario definition checks `psp_smoke_test.py`). A public
-  `psp-emulator-smoke` job now downloads a pinned PPSSPP v2.0.1 AppImage (sha256 `410bb04b...`), runs under Xvfb with
-  software OpenGL, and executes the release EBOOT with an empty data root (synthetic renderer fixture, no game data).
-  Emulator smoke is configured but has not yet run in GitHub Actions; it is not claimed green here.
+### P3-A PPSSPP behavioral runner and default-package smoke matrix — DONE (PPSSPP)
+- `tools/test/psp_runner.py` launches one EBOOT in a private PPSSPP root with read-only data symlink, hook files,
+  AUTOINPUT scripts, regex log expectations, log capture and process-group cleanup; host-tested by
+  `psp_runner_test.py` (3 tests, CI).
+- AUTOINPUT supports `<ms> [buttons...]`, `nub`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`,
+  `topic <name>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
+  from the old nub-move axis) and logs `autoinput: arrived`.
+- `tools/test/psp_smoke.py` has 45 default scenarios plus 19 location-specific ones (64 total; definitions checked by
+  `psp_smoke_test.py` in CI, 3 tests):
+  - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
+    dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, hudfx,
+    quick-keys, menu-pause, race, birth, classcreate, classlist, method, quiz, review, spellmake, enchant;
+  - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, werewolf, nighteye, light, opening-duties,
+    theft-crime (guard witness/bounty/crime greeting), persuasion, door-travel, save-load (real save + reload),
+    weather-rain, weather-ash, sky-noon, walkto (L-trigger goto steering -> arrival);
+  - services: spellmake/enchant screens, location-specific barter (Arrille deal), spell-shop (Masalinie Merian),
+    training (Caius Cosades), silt-strider travel (Darvame Hleran), repair screen (Meldor), enchanting screen
+    (Galbedir), spellmaking screen (Estirdalin);
+  - quests/factions: caius-orders (Caius Cosades), join-mages, mages-quest (Ajira duties), join-fighters,
+    join-hlaalu, join-temple, join-thieves, morag-join (Ethara Rilvayn redirect).
+- `psp_render_audit.py --data out/world` → `RENDER AUDIT: NO ISSUES FOUND`; host test suite (Python + C++ guard band,
+  object-budget policy, effect render, UV animation, input mapping, save replacement, data-path safety, asset manifest,
+  PTX1 pack/import) passes.
+
+### P3-B Full-content quest/faction/escort scenarios — OPEN (blocked by P0-A)
+- The inherited suite has 1,237 cases (`tools/test/cases/`). [research/CASE_COVERAGE.md](research/CASE_COVERAGE.md)
+  maps current coverage and gaps: escort/follow chains, engine pathfinding routes, full main-quest/faction chains
+  beyond the opening/Caius/Ajira steps, and spell-cast/combat-hit exchanges.
+- Full-game data/quest content does not load on PSP yet (P0-A), so representative full-quest playthrough validation
+  and complete case-semantics coverage remain open; do not weaken assertions when adding them.
+
+### P3-C CI and reproducible release — PARTIAL
+- CI builds strict release/profile PSP EBOOTs and the 3DS target; container images are pinned to index digests
+  (`pspdev/pspdev@sha256:197b0f4e...`, `devkitpro/devkitarm@sha256:116afba8...`, resolved 2026-12-22). Public CI runs
+  the asset-free host tests (Python and C++ including `psp_smoke_test.py`, asset manifest, PTX1 pack/import and
+  object-budget policy). No game data is used in public CI.
+- A `psp-emulator-smoke` job downloads pinned PPSSPP v2.0.1 AppImage (`sha256:410bb04b598ff084a469d9cd77885c1c03f190510e9b6875e6a4d9fecc534a78`),
+  runs under Xvfb with software OpenGL and executes the release EBOOT against an empty data root (synthetic renderer
+  fixture). Locally verified with the same AppImage (`frames/s 48`, `PSP asset manifest absent`); the GitHub Actions
+  job itself is **NOT RUN** yet and is not claimed green.
