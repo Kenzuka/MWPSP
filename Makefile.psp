@@ -1,9 +1,16 @@
 TARGET = build/psp/mwpsp-bootstrap
 BUILD = build/psp
 .DEFAULT_GOAL := all
-PSP_EBOOT_TITLE = MWPSP Bootstrap
+PSP_EBOOT_TITLE = MWPSP
+# Distinct product id so PPSSPP keeps per-game config for MWPSP.
+SFOFLAGS += -s DISC_ID=MWPSP0001
 PSP_EBOOT_SFO = $(BUILD)/PARAM.SFO
 PSP_EBOOT = EBOOT.PBP
+# XMB menu art (committed; regenerate with tools/build/make_psp_art.py).
+PSP_MENU_ART = tools/build/psp
+PSP_EBOOT_ICON = $(PSP_MENU_ART)/icon0.png
+PSP_EBOOT_ICON1 = $(PSP_MENU_ART)/icon1.pmf
+PSP_EBOOT_PIC1 = $(PSP_MENU_ART)/pic1.png
 
 PSPDEV ?= $(shell psp-config --pspdev-path)
 PSPSDK ?= $(shell psp-config --pspsdk-path)

@@ -108,6 +108,7 @@ jobs:
           python tools/test/psp_map_profile.py
           python tools/test/psp_smoke_test.py
           python tools/test/psp_recordstore_test.py
+          python tools/test/psp_art_test.py
           python tools/test/psp_smoke.py --help > /dev/null
       - name: PSP host C++ tests
         run: |
@@ -143,6 +144,13 @@ jobs:
             echo "verification hook string found in the release EBOOT"; exit 1
           fi
           ls -l build/psp/EBOOT.PBP
+      - name: EBOOT carries the XMB menu art
+        run: |
+          out=$(unpack-pbp build/psp/EBOOT.PBP)
+          echo "$out"
+          echo "$out" | grep -Eq '\[1\] +[1-9][0-9]+ bytes \| ICON0.PNG'
+          echo "$out" | grep -Eq '\[2\] +[1-9][0-9]+ bytes \| ICON1.PMF'
+          echo "$out" | grep -Eq '\[4\] +[1-9][0-9]+ bytes \| PIC1.PNG'
       - name: Upload release EBOOT for emulator smoke
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

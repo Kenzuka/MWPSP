@@ -467,15 +467,23 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,732,788 bytes, sha256
-  `43c8ffd4caab0b4f0cacf97dc52460fc0227701d6a37a6cd02eddbcc190e94fa`
-- `EBOOT-profile.PBP`: 2,753,796 bytes, sha256
-  `0697df48ba07f7a2dba4413c5975b6a90cb6bdc7141c688d3c0444099543b967`
-- `tex.pak`: 29,500,576 bytes, sha256
-  `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
-- Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
-  plus an older EBOOT and must be refreshed from `out/world/` and these EBOOTs when attached. Preserve `saves/` and
-  `logs/`.
+- `EBOOT.PBP`: 3,165,263 bytes, sha256
+  `f0d407bc3229247e683ba9d191938f62ab3228a9b2fa2ad207abb83a6cbacb52`
+- `EBOOT-profile.PBP`: 3,186,271 bytes, sha256
+  `5aff88ebab015373fd6d568e8d5b61c57e3724da707334a933314041d92d6b60`
+- `tex.pak` (matching installed full package): 44,146,832 bytes, sha256
+  `6a901df78173a0f6bbd84625374b7059028945c487ffa6f45372c0cb909c6438`
+- XMB menu art (committed under `tools/build/psp/`): `ICON0.PNG` 144x80 still icon, `ICON1.PMF` 144x80 PSMF/H.264
+  animated icon (75 frames, 3 s; version 0014; strict PSMF layout check passes) and `PIC1.PNG` 480x272 background;
+  EBOOT title `MWPSP`, `DISC_ID=MWPSP0001`. Source art is the project's own MW3DS emblem plus OFL Cinzel lettering
+  (no game art); `tools/build/make_psp_art.py` regenerates deterministic assets. `python3 tools/test/psp_art_test.py
+  --check-eboot build/psp/EBOOT.PBP` passes; release hook scan is `RELEASE_CLEAN`.
+- Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` now holds the full `out/full` package (24,231 files, 1,522,336,081
+  bytes, record-store streaming manifest; all 24,231 file sizes and SHA-256 checks verified with 0 mismatches) and the
+  current EBOOTs (card hashes match: release `f0d407…`, profile `5aff88…`). Existing `saves/` (`save_001.json`) and
+  `logs/` are preserved; the older package and stale root card caches were replaced. PPSSPP release-EBOOT boot from the
+  installed full package reaches `PSP original main menu ready for ms0:/PSP/GAME/MWPSP/data; no cell loaded yet`
+  (`frames/s` logged, no manifest/load errors). Physical PSP L4/L5 remains pending user hardware testing.
 
 - P2-E decision: no optional renderer/audio follow-up applied; PPSSPP profiles show frames vblank-limited at
   16.6 ms with draw CPU ~2.9–4.3 ms and update ~0.6–0.8 ms (GE sync 0.01 ms). Levers are documented for revisit only

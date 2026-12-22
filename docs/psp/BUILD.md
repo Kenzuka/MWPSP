@@ -58,6 +58,15 @@ make -j8 -f Makefile.psp PSP=1 BUILD=build/psp-profile \
 # -> build/psp-profile/EBOOT.PBP
 ```
 
+The EBOOT title is `MWPSP` with `DISC_ID=MWPSP0001`, and packs committed XMB menu art from `tools/build/psp/`:
+`ICON0.PNG` (144x80 still icon), `ICON1.PMF` (144x80 animated icon / quick video, PSMF version 0014) and
+`PIC1.PNG` (480x272 selection background). Verify the assets and the built PBP with:
+
+```sh
+python3 tools/test/psp_art_test.py --check-eboot build/psp/EBOOT.PBP
+python3 tools/build/make_psp_art.py   # only after changing the art; needs ffmpeg with libx264
+```
+
 Release build defaults: data root `ms0:/PSP/GAME/MWPSP/data`, start cell `imperial_prison_ship`, boot to title menu,
 256 KiB log cap. `MW3DS_PROFILE` and Make flags are build-time settings; `MWPSP_DATA_ROOT`, `MWPSP_START_CELL`,
 `MWPSP_BOOT_MENU`, etc. are for verification builds only. The inherited root `Makefile` remains the 3DS target and
@@ -214,5 +223,8 @@ Copy to `ms0:/PSP/GAME/MWPSP/`:
    `art/`, `music/`, `snd/`). Keep `data/tex.pak` beside `manifest.json` when using the packed build.
 3. Preserve existing `saves/` and `logs/`; logs are `ms0:/PSP/GAME/MWPSP/logs/boot.log` and `boot.previous.log`.
 
-Current local package is `out/world/` (616 MiB). Current staged EBOOTs/tex.pak are in `/tmp/mwpsp-psp-import/`.
-The physical Memory Stick is unmounted in this environment; do not write to it unless mounted.
+Current local package is `out/world/` (616 MiB); the mounted Memory Stick currently carries the full `out/full/`
+package (24,231 files, ~1.42 GiB payload) with the current EBOOTs. Current staged EBOOTs/full `tex.pak` are in
+`/tmp/mwpsp-psp-import/`.
+The physical Memory Stick mounts at `/run/media/kenzuka/disk/`; the installed app is at
+`/run/media/kenzuka/disk/PSP/GAME/MWPSP/` (full package + current EBOOTs, saves/logs preserved).
