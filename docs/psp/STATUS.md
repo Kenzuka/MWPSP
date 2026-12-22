@@ -267,8 +267,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   with the guard watching -> pickup/theft/bounty 650/crime greeting), `persuasion` (open dialogue with the guard,
   enter Persuade, attempt Admire -> roll/disposition log + response), `nighteye` (Night Eye active effect -> ambient
   add + actor relight) and `light` (equipped lantern -> carried radius relight) were added; all passed through
-  `psp_smoke.py`. Auto-input gained a `topic <name>` step and multi-word ids for `talk`/`topic`. Usage documented in
-  BUILD.md; CI checks `--help`.
+  `psp_smoke.py`. Auto-input gained a `topic <name>` step and multi-word ids for `talk`/`topic`/`goto npc`/`face npc`
+  (`persuasion` confirms `face npc chargen door guard`). Usage documented in BUILD.md; CI checks `--help`.
 - Focused-row bevels: `pspFocusRect` replaces flat `77,59,34` selection fills across service screens, lists,
   journal, inventory tabs and options with a thin gold bevel (bright top/left, dark bottom/right). PPSSPP runner forced
   Inventory: `force-screen inventory`, frames rendering, `psp_runner: PASS`; no allocation failures.

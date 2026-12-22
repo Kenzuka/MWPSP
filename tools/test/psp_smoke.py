@@ -90,8 +90,8 @@ SCENARIOS = {
     ),
     "persuasion": (
         [],
-        "600\ntalk chargen door guard\n800\n80 cross\n800\n80 cross\n2000\n30000\n",
-        [r"autoinput: talk to chargen door guard",
+        "600\nface npc chargen door guard\n1500\ntalk chargen door guard\n800\n80 cross\n800\n80 cross\n2000\n30000\n",
+        [r"autoinput: facing \d+ \d+", r"autoinput: talk to chargen door guard",
          r"persuade: 0 on chargen door guard, roll \d+, (success|fail), disposition \d+ -> \d+",
          r"dialogue: \[Admire (Fail|Success)\]", r"frames/s \d+;"],
     ),

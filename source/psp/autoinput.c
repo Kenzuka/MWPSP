@@ -149,8 +149,10 @@ int pspAutoInputLoad(const char *path)
 					{
 						scan += 4;
 						int n = 0;
-						while (*scan && *scan != ' ' && *scan != '\t' && *scan != '\r' && *scan != '\n' && n < (int)sizeof(step.target) - 1)
+						while (*scan && *scan != '\r' && *scan != '\n' && n < (int)sizeof(step.target) - 1)
 							step.target[n++] = *scan++;
+						while (n > 0 && (step.target[n - 1] == ' ' || step.target[n - 1] == '\t'))
+							--n;
 						step.target[n] = 0;
 						cursor = scan;
 					}
