@@ -44,7 +44,7 @@ default level.
 - **Acceptance:** full-game package loads/travels without OOM; all main quest chapters and representative side quests
   are traversable; object/NPC/dialogue/journal counts reconcile against ESM; audit clean on every cell.
 
-### P0-C Dynamic lights — PARTIAL
+### P0-C Dynamic lights — DONE (PPSSPP)
 Implemented on PSP for world/cell geometry: equipped light contribution (per-vertex OpenMW falloff, radius/colour ×0.8)
 and Night Eye (`0.7 × min(1, effectTotal(43)/100)`) baked into expanded/cached vertex colours. Carried light relights
 only cached batches/vertices inside the current/previous sphere and refreshes on ≥8-unit movement (57–58 fps PPSSPP
@@ -62,8 +62,12 @@ placement sphere test per door first), verified in the Census office walking wit
 body and `npcDress` dressed actors) and the first-person `ViewModel` now receive `dynamicActorTint` through the
 tinted `drawBatch`/`drawOrDefer` path; race preview relit 56 piece meshes (`light: piece meshes tinted 56`) at 60 fps,
 first-person night lantern tinted 32 viewmodel meshes (`light: piece meshes tinted 32`, 496 KB linear free with RGB565 actor bases, 60 fps
-steady / 57–58 walking), and `npcDress` frees library `baseColors` with its old meshes. Remaining: the 3DS per-pixel
-torch path (OpenMW per-vertex falloff is used on PSP).
+steady / 57–58 walking), and `npcDress` frees library `baseColors` with its old meshes. The 3DS renderer's per-pixel
+first-person torch path relies on a programmable fragment stage (light-ramp texture sampled by view depth); the PSP
+Graphics Engine is fixed-function and has no fragment shader or depth-texture sample, so OpenMW's per-vertex falloff
+is the final PSP path. This visual compromise is documented and does not hide gameplay-critical objects; Night Eye,
+equipped lights, actor lights, doors and viewmodel/piece lighting all use it. Verified by PPSSPP captures and the
+`nighteye`/`light` smoke scenarios.
 - **Acceptance:** torch/equipped light visibly lights nearby world, actors and doors; Night Eye brightens world and
   actors consistently; PPSSPP capture/logs + profile cost; no release-only hooks.
 

@@ -131,7 +131,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (magnitude 100) adds a real active effect: midnight Clear logs `force-nighteye magnitude 100`,
   `light: Night Eye ambient add 0.70`, `light: actors relit 312 meshes, 39174 verts`, 480 KB free, 60 fps
   (`/tmp/nighteye.png`). Door/shared-model carried-light relighting, dressed-piece and first-person held-torch tints,
-  per-pixel torch falloff and hardware cost measurement remain open; see P0-C. Cached swinging-door batches also
+  per-pixel torch falloff is not available on PSP fixed-function GE (3DS uses a fragment stage; OpenMW per-vertex
+  falloff is the final PSP path, recorded compromise; P0-C closed PPSSPP), and hardware cost measurement is deferred
+  with L4/L5. Cached swinging-door batches also
   relight through their composed door transform (`light: relit 1/2/4 cached door batches` walking to the Census office
   door with the lantern; 60 fps). Per-frame expanded piece meshes (race-preview/player body and `npcDress` dressed
   actors) now pass `dynamicActorTint` into `drawOrDefer`; PPSSPP forced race preview logged `playerbody: redguard
