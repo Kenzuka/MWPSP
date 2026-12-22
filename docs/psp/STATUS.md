@@ -353,8 +353,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   keep JSON loading; with the block, objects load on demand and actors use compact id placeholders/materialize on
   cell refs or spawns. PPSSPP out/world streaming boot: `actor placeholders loaded (274), heap used 3889 KB`,
   `object records streamed (3545), 415 long texts, heap used 3911 KB`, 60 fps; out/full door travel into `ext_m2_m9`:
-  `0 missing, 0 deferred` textures, 560 KB linear free, 60 fps; direct exterior `ext_m2_m9` has `0 missing, 0
-  deferred` but neighbour `ext_m2_m10` still OOMs (0 KB linear free), and loaded records are not yet evicted. Standalone C++
+  `0 missing, 0 deferred` textures, 560 KB linear free, 60 fps; direct exterior start in matching spawn cell
+  `ext_m2_m10`: `0 missing, 0 deferred`, 5024 KB linear free, 60 fps. Neighbour streaming still does not fit: a
+  4 MB `streamMinFree` probe loaded `ext_m2_m9` beside `ext_m2_m10` with only 992 KB textures/138 deferred and OOM at
+  start, so the 8 MB threshold was restored. Loaded records are not yet evicted. Standalone C++
   reader prototype `source/platform/record_store.{hpp,cpp}` (compact index: ~511 KB index bytes + ~308 KB entries
   for the full island, no per-id string allocation) + `tools/test/psp_record_store.cpp` passes (`PASS: PSP record
   store reader`) and a bounded LRU cache pair `source/platform/record_cache.{hpp,cpp}` +

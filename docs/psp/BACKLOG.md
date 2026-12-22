@@ -35,9 +35,11 @@ default level.
   `game: object records streamed (3545), 415 long texts, heap used 3911 KB` (legacy boot 6052 KB), 60 fps with
   save-load/combat/rest/dialogue scenarios passing. On `out/full` door travel into `ext_m2_m9`: `cell ... textures
   2750 KB (0 missing, 0 deferred)`, `world: outside in Seyda Neen ... linear free 560 KB`, 60 fps. Direct exterior
-  start on `out/full`: `0 missing, 0 deferred`, 1488 KB linear free, but neighbour `ext_m2_m10` still fails at 0 KB
-  linear free. Object/actor records are loaded on demand but not yet evicted (pinning/eviction slice open). A
-  standalone C++ reader
+  start in the matching spawn cell `ext_m2_m10`: `0 missing, 0 deferred`, `5024 KB linear free` after entry, 60 fps.
+  Neighbour streaming still does not fit: lowering the PSP `streamMinFree` threshold from 8 MB to 4 MB let
+  `ext_m2_m9` stream beside `ext_m2_m10`, but with only `992 KB` textures / `138 deferred` and an OOM at start; the
+  threshold was restored to 8 MB. Object/actor records are loaded on demand but not yet evicted (pinning/eviction
+  slice open). A standalone C++ reader
   (`source/platform/record_store.{hpp,cpp}` + `psp_record_store.cpp` host test, compact index ~0.8 MB for the full
   island) and a bounded LRU pin/evict cache prototype (`source/platform/record_cache.{hpp,cpp}` +
   `psp_record_cache.cpp`) but is not in the manifest/runtime yet; maintainer/architecture review is required before
