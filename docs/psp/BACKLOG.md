@@ -45,7 +45,12 @@ default level.
   to enter `ext_m2_m9` (`travel: Seyda Neen in 989 ms, feet -8482 -73627 230`, 352 batches / 13 actors), but the cell
   got only a **384 KB** texture budget (`200 deferred`, 14 within 400 units) and neighbours still waited for room
   (`world: 17803 KB of heap used, biggest free block 160 KB`); it confirms dialogue/journal alone is insufficient and
-  object/actor streaming plus texture budgeting must be part of P0-A.
+  object/actor streaming plus texture budgeting must be part of P0-A. Starting directly in exterior `ext_m2_m9` on
+  the unmodified full package also fails to sustain a cell set: `heap used 12563 KB` before entry, cell loads with
+  only `191 KB` textures (`216 deferred`, 19 within 400 units), `world: 64 KB of linear memory left`, neighbour
+  `ext_m2_m10` cannot load (`world: cannot read ...ext_m2_m10.json`, `world: failed to load ext_m2_m10`), and the
+  game holds the player in Seyda Neen; the full package therefore needs real object/actor streaming + texture
+  budgeting regardless of start cell.
 - **Acceptance:** full-game package loads/travels without OOM; all main quest chapters and representative side quests
   are traversable; object/NPC/dialogue/journal counts reconcile against ESM; audit clean on every cell.
 

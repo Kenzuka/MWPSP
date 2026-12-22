@@ -49,6 +49,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (P0-A); interior start cell boot is already possible in PPSSPP. Diagnostic build skipping dialogue/journal (~1.2 MB
   saved, reverted) let the door enter `ext_m2_m9` in 989 ms (352 batches, 13 actors) but with only 384 KB texture
   budget / 200 deferred textures and 160 KB biggest free block, confirming object/actor streaming is also required.
+  Direct exterior start on the unmodified full package (`ext_m2_m9`) still loads only 191 KB textures (216 deferred),
+  leaves 64 KB linear free, fails neighbour `ext_m2_m10` (`cannot read ...ext_m2_m10.json`) and holds the player in
+  Seyda Neen; P0-A remains blocked.
 
 ### PPSSPP L3 checks on the current code
 
