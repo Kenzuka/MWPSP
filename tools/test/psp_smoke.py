@@ -316,6 +316,13 @@ SCENARIOS = {
          r"You are now a member of House Hlaalu", r"faction: joined hlaalu",
          r"frames/s \d+;"],
     ),
+    "hlaalu-quest": (
+        [],
+        "600\ntalk nileno dorvayn\n1000\ntopic join House Hlaalu\n1000\n80 cross\n1000\n80 circle\n800\ntalk nileno dorvayn\n1000\ntopic alchemical formulas\n1000\n80 cross\n1000\n30000\n",
+        [r"faction: joined hlaalu", r"dialogue: \[alchemical formulas\] Go to Vivec, to the shop of Aurane Frernis",
+         r"notify: Your journal has been updated\.", r"autoinput: topic alchemical formulas -> response",
+         r"frames/s \d+;"],
+    ),
     "join-temple": (
         [],
         "600\ntalk feldrelo sadri\n1000\ntopic join the Temple\n1000\n80 cross\n1000\n30000\n",
@@ -519,6 +526,7 @@ LOCATION_SCENARIOS = {
     "join-fighters": "balmora__guild_of_fighters",
     "fighters-quest": "balmora__guild_of_fighters",
     "join-hlaalu": "balmora__hlaalu_council_manor",
+    "hlaalu-quest": "balmora__hlaalu_council_manor",
     "join-temple": "balmora__temple",
     "temple-quest": "balmora__temple",
     "join-thieves": "balmora__south_wall_cornerclub",
