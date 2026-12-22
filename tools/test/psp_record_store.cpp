@@ -82,6 +82,14 @@ int main(int argc, char** argv)
 	CHECK(s.read("iron_dagger", out) && out == "{\"id\":\"Iron_Dagger\",\"name\":\"Iron Dagger\"}");
 	CHECK(s.read("MISC_LW_PLATTER", out) && out.find("Limeware") != std::string::npos);
 	CHECK(!s.read("missing", out));
+	RecordStore moved(std::move(s));
+	CHECK(!s.isOpen());
+	CHECK(moved.isOpen() && moved.count() == 3 && moved.read("arrille", out));
+	RecordStore assigned;
+	assigned = std::move(moved);
+	CHECK(!moved.isOpen() && assigned.read("iron_dagger", out));
+	assigned.close();
+	s.open(path);
 	s.close();
 	CHECK(!s.open(std::string(dir) + "/absent.mwrs"));
 	// Truncated file rejected.

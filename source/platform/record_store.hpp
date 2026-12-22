@@ -13,6 +13,12 @@
 class RecordStore
 {
 public:
+	RecordStore() = default;
+	~RecordStore();
+	RecordStore(const RecordStore&) = delete;
+	RecordStore& operator=(const RecordStore&) = delete;
+	RecordStore(RecordStore&& other) noexcept;
+	RecordStore& operator=(RecordStore&& other) noexcept;
 	bool open(const std::string& path);
 	void close();
 	bool isOpen() const { return file_ != nullptr; }

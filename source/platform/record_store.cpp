@@ -33,6 +33,33 @@ char lowerChar(unsigned char c)
 }
 }
 
+RecordStore::~RecordStore()
+{
+	close();
+}
+
+RecordStore::RecordStore(RecordStore&& other) noexcept
+{
+	*this = std::move(other);
+}
+
+RecordStore& RecordStore::operator=(RecordStore&& other) noexcept
+{
+	if (this != &other)
+	{
+		close();
+		file_ = other.file_;
+		other.file_ = nullptr;
+		index_ = std::move(other.index_);
+		entries_ = std::move(other.entries_);
+		payloadOffset_ = other.payloadOffset_;
+		fileSize_ = other.fileSize_;
+		other.payloadOffset_ = 0;
+		other.fileSize_ = 0;
+	}
+	return *this;
+}
+
 void RecordStore::close()
 {
 	if (file_)
