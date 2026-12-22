@@ -9,8 +9,8 @@ cover the same semantics without weakening assertions.
 
 - `tools/test/psp_runner.py`: private-root PPSSPP launcher with hook files, AUTOINPUT scripts, regex log expectations,
   log capture and process-group cleanup. Host-tested by `psp_runner_test.py`.
-- `tools/test/psp_smoke.py`: 45 default scenarios for the Census-office verification EBOOT plus 21 location-specific
-  scenarios (66 total), covering:
+- `tools/test/psp_smoke.py`: 45 default scenarios for the Census-office verification EBOOT plus 24 location-specific
+  scenarios (69 total), covering:
   - screens/HUD: inventory, stats, journal, options, options-video, options-controls, map, map-zoom, detect,
     dialogue, dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long,
     hudfx, quick-keys, menu-pause;
@@ -21,8 +21,8 @@ cover the same semantics without weakening assertions.
   - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, werewolf, nighteye, light, opening-duties,
     theft-crime (guard witness/bounty/crime greeting), door-travel, save-load (real save + reload), weather-rain,
     sky-noon;
-  - location-specific quest/faction dialogue: caius-orders, join-mages, mages-quest, join-fighters, join-hlaalu,
-    join-temple, join-thieves, morag-join;
+  - location-specific quest/faction dialogue: caius-orders, join-mages, mages-quest, join-fighters, fighters-quest,
+    join-hlaalu, join-temple, temple-quest, join-thieves, thieves-quest, morag-join;
   - movement/path: walkto (L-trigger autoinput `goto` steering to a world coordinate -> `autoinput: arrived`);
   - weather/sky: weather-rain, weather-ash, sky-noon, sky-midnight, sky-cloudy.
 - AUTOINPUT gained scripted `talk <id>`, `topic <name>` and multi-word ids for `talk`/`topic`/`goto npc`/`face npc`.
