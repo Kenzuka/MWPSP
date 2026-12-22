@@ -298,8 +298,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 44 location-specific ones
-  (112 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 46 location-specific ones
+  (114 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
@@ -501,15 +501,15 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (unwitnessed and witnessed/confiscation) without emulator crash.
 
 - Inherited-case mapping: [research/CASE_COVERAGE.md](research/CASE_COVERAGE.md) records the 1,237 `tools/test/cases/`
-  suite composition, the 44 current PSP smoke scenarios, and remaining semantic gaps (escort/pathfinding, full
+  suite composition, the 114 current PSP smoke scenarios, and remaining semantic gaps (escort/pathfinding, full
   quest chapters, spell-cast/combat-hit exchanges, menu save/load round-trips, emulator smoke in CI).
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 3,181,567 bytes, sha256
-  `5a614b37820ee1160bfed4dcbeff68e3a9b487d869644e4dd55c4be6d64722d3` (`MEMSIZE=1`, 64 MB mode)
-- `EBOOT-profile.PBP`: 3,205,551 bytes, sha256
-  `65c08d677330fddcb68ad06bbee0eb00d6093d233a687f027e4ace0f4c51b9fe` (`MEMSIZE=1`)
+- `EBOOT.PBP`: 3,181,855 bytes, sha256
+  `5cf968b4ddebac121bacb2acd06b1a957886c3464fc29d9bd450b066871d4558` (`MEMSIZE=1`, 64 MB mode)
+- `EBOOT-profile.PBP`: 3,205,231 bytes, sha256
+  `d1a135c8a6116458632680e02dd8d925c2e4f975d2d2168b84bcba0f6900c371` (`MEMSIZE=1`)
 - `tex.pak` (matching installed full package): 44,146,832 bytes, sha256
   `6a901df78173a0f6bbd84625374b7059028945c487ffa6f45372c0cb909c6438`
 - XMB menu art (committed under `tools/build/psp/`): `ICON0.PNG` 144x80 still icon, `ICON1.PMF` 144x80 PSMF/H.264
@@ -521,8 +521,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   1,522,336,081 bytes, record-store streaming manifest; all sizes and SHA-256 checks verified) and the EBOOTs from
   `335090b` (`a42e15…` / `286b04…`, `MEMSIZE=1`), installed on 2026-12-22 after `4e47d0…` / `23461738…` and
   `e9f8af…` / `008660…`; existing `saves/` (`save_001.json` + `.meta`), `logs/` (including the 58,167-byte hardware
-  crash log from the `4e47d0…` run) and card caches are preserved. The bounded-record-cache EBOOTs `5a614b…` /
-  `65c08d…` are staged in `/tmp/mwpsp-psp-import/` for the next card mount (the card reader showed `/dev/sdb` 0 B /
+  crash log from the `4e47d0…` run) and card caches are preserved. The verification-setup/main-quest EBOOTs `5cf968…` /
+  `d1a135…` are staged in `/tmp/mwpsp-psp-import/` for the next card mount (the card reader showed `/dev/sdb` 0 B /
   absent when this build finished, so the install copy could not be re-verified; copy via `install-to-psp.sh` when
   mounted). PPSSPP release-EBOOT boot from the full package on `ms0:` reaches `PSP original main menu ready for
   ms0:/PSP/GAME/MWPSP/data; no cell loaded yet`, `title music: playing`,

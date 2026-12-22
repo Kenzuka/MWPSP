@@ -278,7 +278,7 @@ next error 0x80020320`, title/game music, viewmodel and ship-door landing, then 
 24 MB fallback (under 1 MiB free): `preloadRacePreview` now builds preview-only (6 meshes, not full 27), and PSP
 `openPendingMenu` drops non-current exterior neighbours + idle caches when opening the race menu under 2 MiB free
 (PPSSPP 24 MB fallback: 2 cells dropped, heap free 175 KB -> 4,167 KB, race screen renders; 64 MB `full-ship-race` PASS).
-Bounded-record-cache EBOOTs (`5a614b…` / `65c08d…`) are staged in `/tmp/mwpsp-psp-import/`; the card still carries the `a42e15…` / `286b04…` build until the next mount. Physical PSP retest remains pending. On hardware, the
+Verification-setup/main-quest EBOOTs (`5cf968…` / `d1a135…`) are staged in `/tmp/mwpsp-psp-import/`; the card still carries the `a42e15…` / `286b04…` build until the next mount. Physical PSP retest remains pending. On hardware, the
 firmware log still shows `64 MB mode not granted` for the 24 MB fallback; enabling the CFW extra-memory setting should
 grant `MEMSIZE=1` (64 MB mode) and remove the pressure altogether.
 
@@ -300,9 +300,9 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   AUTOINPUT scripts, regex log expectations, log capture and process-group cleanup; host-tested by
   `psp_runner_test.py` (3 tests, CI).
 - AUTOINPUT supports `<ms> [buttons...]`, `nub`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`,
-  `topic <name>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
+  `topic <name>`, `journal <quest>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
   from the old nub-move axis) and logs `autoinput: arrived`.
-- `tools/test/psp_smoke.py` has 68 default scenarios plus 44 location-specific ones (112 total; definitions checked by
+- `tools/test/psp_smoke.py` has 68 default scenarios plus 46 location-specific ones (114 total; definitions checked by
   `psp_smoke_test.py` in CI, 3 tests):
   - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
     dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, message-short, hudfx,
@@ -330,8 +330,11 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   `morag-join-vivec`, `stream-trim` are in the smoke matrix; broader quest/escort/pathfinding coverage remains open.
   New full-package faction scenarios: `redoran-quest` (join House Redoran, duties + hostile mudcrabs journal entry),
   `join-imperial-legion` (General Darius, chain cuirass), `join-imperial-cult` (Lalatia Varian, 50-gold pledge +
-  journal/For my Gods and Emperor) and `join-telvanni` (Raven Omayn, two-step confirmation). Do not weaken assertions
-  when adding cases.
+  journal/For my Gods and Emperor) and `join-telvanni` (Raven Omayn, two-step confirmation). The AUTOINPUT setup hook
+  (`mwpsp-force-setup.txt`) adds main-quest scenario coverage: `caius-chain` (report -> Blades join -> 200 gold orders
+  -> A1_2_AntabolisInformant stage 1) and `sharn-chain` (errand skull stages 10/15 -> Nerevarine cult notes stage 20),
+  with exact quest-stage assertions through the new `journal <quest>` AUTOINPUT step. Do not weaken assertions when
+  adding cases.
 
 ### P3-C CI and reproducible release — PARTIAL
 - CI builds strict release/profile PSP EBOOTs and the 3DS target; container images are pinned to index digests

@@ -10791,6 +10791,108 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		}
 	}
 #endif
+#if defined(MWPSP_AUTOINPUT)
+	// Verification route: host0:/mwpsp-force-setup.txt applies the testdrive setup vocabulary (GIVE, JOURNAL,
+	// JOIN, LEVEL, GLOBAL) once the starting cell is loaded, so full-content dialogue/quest runs start from the
+	// state a previous chapter or a manual playthrough would have reached. Verification builds only; never saved.
+	{
+		static bool forceSetupTried = false;
+		if (!forceSetupTried && s_loaded && s_session.w.current >= 0)
+		{
+			forceSetupTried = true;
+			if (FILE* f = fopen("host0:/mwpsp-force-setup.txt", "r"))
+			{
+				World& world = s_session.w;
+				char line[256];
+				while (fgets(line, sizeof(line), f))
+				{
+					size_t len = std::strlen(line);
+					while (len && (line[len - 1] == '\n' || line[len - 1] == '\r' || line[len - 1] == ' '))
+						line[--len] = 0;
+					if (!len || line[0] == '#')
+						continue;
+					char* rest = std::strchr(line, ':');
+					if (!rest)
+					{
+						logf("psp runtime: setup ignoring bad line %s", line);
+						continue;
+					}
+					*rest++ = 0;
+					const std::string cmd = lower(line);
+					const std::string arg = rest;
+					const size_t colon = arg.find(':');
+					const std::string first = colon == std::string::npos ? arg : arg.substr(0, colon);
+					const std::string second = colon == std::string::npos ? std::string() : arg.substr(colon + 1);
+					if (cmd == "give")
+					{
+						const Object* obj = world.game.object(first);
+						if (!obj)
+						{
+							std::string spaced = first;
+							for (char& ch : spaced)
+								if (ch == '_') ch = ' ';
+							obj = world.game.object(spaced);
+						}
+						if (!obj)
+						{
+							logf("psp runtime: setup no item %s", first.c_str());
+							continue;
+						}
+						const bool ammo = obj->recType == REC_WEAP && obj->subtype >= 12;
+						const int requested = second.empty() ? 0 : std::atoi(second.c_str());
+						const int want = requested > 0 ? requested : ammo ? 50 : 1;
+						if (want > 0)
+							world.addItem(obj->id, want);
+						const bool wearable = obj->recType == REC_WEAP || obj->recType == REC_ARMO
+							|| obj->recType == REC_CLOT || obj->recType == REC_LIGH;
+						for (size_t k = 0; k < world.inventory.size() && wearable; k++)
+							if (lower(world.inventory[k].id) == lower(obj->id))
+								s_session.equipItem(static_cast<int>(k), true);
+						logf("psp runtime: setup gave %s x%d%s", obj->id.c_str(), want, wearable ? " (equipped)" : "");
+					}
+					else if (cmd == "journal")
+					{
+						if (colon == std::string::npos)
+						{
+							logf("psp runtime: setup journal needs quest:index");
+							continue;
+						}
+						const int index = std::atoi(second.c_str());
+						world.setJournal(first, index);
+						logf("psp runtime: setup journal %s = %d", first.c_str(), index);
+					}
+					else if (cmd == "join")
+					{
+						const int rank = second.empty() ? 0 : std::atoi(second.c_str());
+						const std::string faction = lower(first);
+						world.pcRank[faction] = rank;
+						world.pcExpelled.erase(faction);
+						logf("psp runtime: setup joined %s at rank %d", faction.c_str(), rank);
+					}
+					else if (cmd == "level")
+					{
+						world.stats.level = std::atoi(first.c_str());
+						logf("psp runtime: setup level %d", world.stats.level);
+					}
+					else if (cmd == "global")
+					{
+						if (colon == std::string::npos)
+						{
+							logf("psp runtime: setup global needs name:value");
+							continue;
+						}
+						const float value = static_cast<float>(std::atof(second.c_str()));
+						world.setGlobal(lower(first), value);
+						logf("psp runtime: setup global %s = %g", first.c_str(), (double)value);
+					}
+					else
+						logf("psp runtime: setup ignoring directive %s", cmd.c_str());
+				}
+				fclose(f);
+			}
+		}
+	}
+#endif
 	s_session.update(actions, s_session.worldPaused() ? 0.0f : step);
 #if defined(MWPSP_AUTOINPUT)
 	if (forceWeather >= 0)
@@ -11003,6 +11105,16 @@ extern "C" int pspAutoInputTopic(const char* topic)
 		topic, responded ? "response" : "no response", s_session.dlg.history.size(),
 		s_session.w.journal.size(), s_session.w.itemCount("gold_001"));
 	return responded ? 1 : 0;
+}
+
+extern "C" int pspAutoInputJournal(const char* quest)
+{
+	if (!s_loaded || !quest || !*quest)
+		return 0;
+	const int stage = s_session.w.getJournal(quest);
+	const bool finished = s_session.w.questFinished.count(lower(quest)) != 0;
+	logf("autoinput: journal %s = %d%s", quest, stage, finished ? " (finished)" : "");
+	return stage;
 }
 
 extern "C" int pspCellRuntimeDraw(void)

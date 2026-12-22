@@ -129,7 +129,7 @@ configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `
 `map-zoom`, `detect`, `detect-hud`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`, `persuasion-intimidate`, `persuasion-bribe`, `persuasion-taunt`,
 `nighteye`, `light`, `werewolf`, `combat-swing`, `combat-hit`, `message-long`, `message-short`, `hudfx`, `quick-keys`, `quick-key-assign`, `quick-key-empty`, `quick-key-use`, `menu-pause`, `menu-inventory`, `menu-magic`, `menu-rest`, `menu-options`, `menu-map`, `menu-stats`, `menu-save`, `menu-load`, `race`, `birth`, `classlist`, `method`,
 `quiz`, `review`, `classcreate`, `spellmake`, `enchant`, `door-travel`, `barter`, `barter-sell`, `weather-rain`, `weather-ash`, `weather-thunder`, `sky-noon`, `sky-midnight`, `sky-cloudy`, `caius-orders`,
-`join-mages`, `join-fighters`, `fighters-quest`, `join-hlaalu`, `hlaalu-quest`, `hlaalu-advancement`, `redoran-quest`, `join-imperial-legion`, `join-imperial-cult`, `join-telvanni`, `join-temple`, `temple-quest`, `join-thieves`, `thieves-quest`, `morag-join`, `morag-join-vivec` (full package), `full-balmora`, `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load`, `stream-trim` (full package), `walkto`, `repair-service`, `enchant-service`, `spellmake-service`, `mages-quest`, `spell-shop`, `spell-cast`, `silt-strider`, `training`, `magic-tooltip`, `skill-tooltip`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use`, `options-reset`, `book`, `scroll`, `levelup`, `rest`, `rest-wait`, `rest-wait-hours`, `rest-cancel`,
+`caius-chain`, `sharn-chain`, `join-mages`, `join-fighters`, `fighters-quest`, `join-hlaalu`, `hlaalu-quest`, `hlaalu-advancement`, `redoran-quest`, `join-imperial-legion`, `join-imperial-cult`, `join-telvanni`, `join-temple`, `temple-quest`, `join-thieves`, `thieves-quest`, `morag-join`, `morag-join-vivec` (full package), `full-balmora`, `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load`, `stream-trim` (full package), `walkto`, `repair-service`, `enchant-service`, `spellmake-service`, `mages-quest`, `spell-shop`, `spell-cast`, `silt-strider`, `training`, `magic-tooltip`, `skill-tooltip`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use`, `options-reset`, `book`, `scroll`, `levelup`, `rest`, `rest-wait`, `rest-wait-hours`, `rest-cancel`,
 `arrest`, `death`, `end`) against one AUTOINPUT
 verification EBOOT and a local package, using
 `psp_runner.py` under the hood and printing per-scenario PASS/FAIL plus `--keep-log DIR` boot logs. Start the matrix
@@ -141,15 +141,15 @@ live actor). Location-specific scenarios are excluded from the default run: `--o
 `ebonheart__imperial_chapels`, `join-telvanni` `sadrith_mora__telvanni_council_house` (all require `out/full`), and
 `weather-rain`/`weather-ash`/`weather-thunder`/`sky-noon`/`sky-midnight`/`sky-cloudy` need an
 exterior-cell start (e.g. `MWPSP_START_CELL=ext_m2_m3`); `silt-strider` needs `MWPSP_START_CELL=ext_m2_m9`; `caius-orders` and `training` need
-`MWPSP_START_CELL=balmora__caius_cosades__house`; `join-mages` and `mages-quest` need
-`MWPSP_START_CELL=balmora__guild_of_mages`:
+`MWPSP_START_CELL=balmora__caius_cosades__house`; `join-mages`, `sharn-chain` and `mages-quest` need
+`MWPSP_START_CELL=balmora__guild_of_mages`; `caius-chain` uses `balmora__caius_cosades__house`:
 
 ```sh
 python3 tools/test/psp_smoke.py --eboot build/psp-test/EBOOT.PBP --data out/world --only map,detect,inventory
 ```
 
 Scripted input (`host0:/mwpsp-input.txt`, AUTOINPUT builds only): one step per line `<ms> [buttons...]`, plus
-`nub <x> <y>`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`, `topic <name>`, `tap`. Buttons: `up down
+`nub <x> <y>`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`, `topic <name>`, `journal <quest>`, `tap`. Buttons: `up down
 left right cross circle square triangle start select l r`. A step with no buttons releases the previous press. `talk`
 `talk`, `topic`, `goto npc` and `face npc` take the rest of the line as the id/name (spaces kept, e.g. `talk chargen
 captain`, `face npc chargen door guard` / `topic duties`), and `topic` logs the response, history length, journal size
@@ -166,7 +166,7 @@ synchronous neighbour path because PPSSPP cannot give a worker thread a `host0:`
 To exercise background streaming in PPSSPP, build with `MWPSP_DATA_ROOT=ms0:/PSP/GAME/MWPSP/data` and place/link the
 converted package at `$root/config/ppsspp/PSP/GAME/MWPSP/data`.
 
-Optional AUTOINPUT hooks (never release): `mwpsp-force-screen.txt` (`race`, `stats`, `birth`, `classcreate`,
+Optional AUTOINPUT hooks (never release): `mwpsp-force-setup.txt` (testdrive setup subset `GIVE:<id>[:count]`, `JOURNAL:<quest>:<index>`, `JOIN:<faction>[:rank]`, `LEVEL:<n>`, `GLOBAL:<name>:<value>`, applied once the starting cell loads; lines beginning `#` ignored), `mwpsp-force-screen.txt` (`race`, `stats`, `birth`, `classcreate`,
 `classlist`, `method`, `quiz`, `magic`, `map`, `dialog`, `journal`, `inventory`, `options`, `levelup`, `review`, `book`,
 `scroll`, `enchant`, `spellmake`), `mwpsp-force-door.txt` (one door id per line; activates each in order after the
 previous cell transition), `mwpsp-force-mapnote.txt`, `mwpsp-force-hudfx.txt`,
@@ -235,7 +235,7 @@ Copy to `ms0:/PSP/GAME/MWPSP/`:
 
 Current local package is `out/world/` (616 MiB); the Memory Stick (when mounted at
 `/run/media/kenzuka/disk/PSP/GAME/MWPSP/`) carries the full `out/full/` package (24,231 files, ~1.42 GiB payload) and
-the EBOOTs installed on 2026-12-22 (`MEMSIZE=1`, release `a42e15…` / profile `286b04…`; saves/logs preserved); the newer bounded-record-cache EBOOTs (`5a614b…` / `65c08d…`, also `MEMSIZE=1`) are staged for the next mount.
+the EBOOTs installed on 2026-12-22 (`MEMSIZE=1`, release `a42e15…` / profile `286b04…`; saves/logs preserved); the newer verification-setup/main-quest EBOOTs (`5cf968…` / `d1a135…`, also `MEMSIZE=1`) are staged for the next mount.
 The same EBOOTs and full `tex.pak` are staged in `/tmp/mwpsp-psp-import/`; the card is unmounted between runs.
 The physical Memory Stick mounts at `/run/media/kenzuka/disk/`. Hardware diagnostics from a run include
 `open-file probe ms0:.../manifest.json: opened N more, next error ...` (actual limit), `title music: playing`, and

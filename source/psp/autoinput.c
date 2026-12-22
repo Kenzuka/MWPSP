@@ -31,6 +31,7 @@ typedef struct
 	int face_step;
 	int talk_step;
 	int topic_step;         // (`topic <name>`: choose a dialogue topic in the open dialogue)
+	int journal_step;       // (`journal <quest>`: log the current quest stage for the test driving the run)
 	char target[64];        // (`goto npc <id>` / `face npc <id>`: resolved from the live actor each frame)
 	float goto_x, goto_y;
 } Step;
@@ -93,7 +94,7 @@ int pspAutoInputLoad(const char *path)
 	while (s_step_count < MAX_STEPS && fgets(line, (int)sizeof(line), input))
 	{
 		// (a step lasts 400 ms unless it gives its own length)
-		Step step = { 400000, 0, 0.0f, 0.0f, 0, 0, 0, 0, { 0 }, 0.0f, 0.0f };
+		Step step = { 400000, 0, 0.0f, 0.0f, 0, 0, 0, 0, 0, { 0 }, 0.0f, 0.0f };
 		bool has_length = false;
 		bool has_stick = false;
 		int field = 0;
@@ -159,12 +160,13 @@ int pspAutoInputLoad(const char *path)
 				}
 				continue;
 			}
-			if (strcmp(token, "talk") == 0 || strcmp(token, "topic") == 0)
+			if (strcmp(token, "talk") == 0 || strcmp(token, "topic") == 0 || strcmp(token, "journal") == 0)
 			{
 				// (`talk <id>`: Use on that person, wherever they stand; `topic <name>`: pick a topic in the open
-				// dialogue; dev harness steps, not player input). The rest of the line is the id/name, spaces kept
-				// (NPC ids and topic names can contain spaces).
+				// dialogue; `journal <quest>`: log the current quest stage; dev harness steps, not player input).
+				// The rest of the line is the id/name, spaces kept (NPC ids and topic names can contain spaces).
 				const bool topic = strcmp(token, "topic") == 0;
+				const bool journal = strcmp(token, "journal") == 0;
 				char *scan = cursor;
 				while (*scan == ' ' || *scan == '\t')
 					++scan;
@@ -174,7 +176,9 @@ int pspAutoInputLoad(const char *path)
 				while (n > 0 && (step.target[n - 1] == ' ' || step.target[n - 1] == '\t'))
 					--n;
 				step.target[n] = 0;
-				if (topic)
+				if (journal)
+					step.journal_step = n > 0;
+				else if (topic)
 					step.topic_step = n > 0;
 				else
 					step.talk_step = n > 0;
@@ -445,6 +449,16 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 		}
 		if (!step->topic_step && topiced == s_index)
 			topiced = -1;
+	}
+	{
+		static int journaled = -1;
+		if (step->journal_step && !s_finished && journaled != s_index)
+		{
+			journaled = s_index;
+			pspAutoInputJournal(step->target);
+		}
+		if (!step->journal_step && journaled == s_index)
+			journaled = -1;
 	}
 	unsigned int held = s_finished ? 0 : step->held;
 	if (gotoMove)
