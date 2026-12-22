@@ -8,12 +8,22 @@ MANIFEST_MAGIC = "MWPSP"
 MANIFEST_VERSION = 1
 
 
-def manifest(profile, max_texture_edge):
+def record_store_entry():
+    """Optional P0-A record-store block (ADR 0001); absence keeps JSON loading unchanged."""
+    return {
+        "version": 1,
+        "profile": "psp",
+        "objects": "records_objects.mwrs",
+        "actors": "records_actors.mwrs",
+    }
+
+
+def manifest(profile, max_texture_edge, record_store=None):
     if profile != "psp":
         return None
     if not 1 <= max_texture_edge <= 512:
         raise ValueError("PSP maximum texture edge must be between 1 and 512")
-    return {
+    data = {
         "magic": MANIFEST_MAGIC,
         "manifest_version": MANIFEST_VERSION,
         "profile": "psp",
@@ -24,11 +34,21 @@ def manifest(profile, max_texture_edge):
         "max_texture_edge": max_texture_edge,
         "audio_format": "SND1-PCM16",
     }
+    if record_store is not None:
+        if record_store.get("version") != 1 or record_store.get("profile") != "psp":
+            raise ValueError("unsupported PSP record store manifest entry")
+        for key in ("objects", "actors"):
+            name = record_store.get(key, "")
+            if (not isinstance(name, str) or not name.endswith(".mwrs") or "/" in name or "\\" in name
+                    or ".." in name):
+                raise ValueError(f"invalid PSP record store {key} file name")
+        data["record_store"] = dict(record_store)
+    return data
 
 
-def write_manifest(output_dir, profile, max_texture_edge):
+def write_manifest(output_dir, profile, max_texture_edge, record_store=None):
     path = Path(output_dir) / MANIFEST_NAME
-    data = manifest(profile, max_texture_edge)
+    data = manifest(profile, max_texture_edge, record_store)
     if data is None:
         if path.exists():
             path.unlink()

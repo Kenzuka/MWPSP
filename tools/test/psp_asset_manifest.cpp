@@ -52,6 +52,26 @@ int main(int argc, char** argv)
 	ok &= require(!pspAssetManifestValid(directory), "reject missing manifest");
 	ok &= require(writeManifest(dir, kValidManifest), "write valid manifest");
 	ok &= require(pspAssetManifestValid(directory), "accept supported PSP manifest");
+	const std::string recordStore =
+		"\"record_store\":{\"version\":1,\"profile\":\"psp\","
+		"\"objects\":\"records_objects.mwrs\",\"actors\":\"records_actors.mwrs\"}";
+	std::string withRecordStore = kValidManifest;
+	withRecordStore.insert(withRecordStore.size() - 2, "," + recordStore);
+	ok &= require(writeManifest(dir, withRecordStore), "write record-store manifest");
+	ok &= require(pspAssetManifestValid(directory), "accept supported PSP record_store block");
+	std::string badRecordVersion = withRecordStore;
+	badRecordVersion.replace(badRecordVersion.find("\"version\":1"), 11, "\"version\":2");
+	ok &= require(writeManifest(dir, badRecordVersion), "write bad record-store version");
+	ok &= require(!pspAssetManifestValid(directory), "reject unsupported record_store version");
+	std::string badRecordPath = withRecordStore;
+	badRecordPath.replace(badRecordPath.find("records_objects.mwrs"), 20, "../records_objects.mwr");
+	ok &= require(writeManifest(dir, badRecordPath), "write bad record-store path");
+	ok &= require(!pspAssetManifestValid(directory), "reject record_store path traversal");
+	std::string sameRecordFiles = withRecordStore;
+	sameRecordFiles.replace(sameRecordFiles.find("records_actors.mwrs"), 19, "records_objects.mwrs");
+	ok &= require(writeManifest(dir, sameRecordFiles), "write duplicate record-store filenames");
+	ok &= require(!pspAssetManifestValid(directory), "reject duplicate record_store files");
+	ok &= require(writeManifest(dir, kValidManifest), "restore valid manifest");
 	ok &= require(writeManifest(dir, std::string(kValidManifest) + "garbage"), "write trailing garbage case");
 	ok &= require(!pspAssetManifestValid(directory), "reject non-whitespace after JSON");
 	std::string incompatible = kValidManifest;

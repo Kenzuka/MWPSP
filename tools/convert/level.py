@@ -1111,14 +1111,17 @@ def main():
             p = OUT / f"game_{key}_{k}.json"
             p.write_bytes(json_text({key: dict(chunk) if isinstance(value, dict) else chunk}))
             split.append(p)
-    # Optional P0-A prototype: write random-access object/actor record stores when explicitly requested. Not part
-    # of the default manifest/runtime contract yet (see docs/psp/research/P0A_STREAMING_PROPOSAL.md).
-    if os.environ.get("MW3DS_RECORD_STORE") == "1":
+    # Optional P0-A record stores (ADR 0001): written only when explicitly requested; manifest block keeps the
+    # default JSON/runtime path unchanged when absent.
+    record_store = None
+    if os.environ.get("MW3DS_RECORD_STORE") == "1" and PROFILE == "psp":
+        from asset_manifest import record_store_entry
         from recordstore import write_record_store
         actor_records = {a["id"].lower(): a for a in full["actors"]}
         for name, records in (("objects", full["objects"]), ("actors", actor_records)):
             count, bytes_written = write_record_store(OUT / f"records_{name}.mwrs", records)
             print(f"  record store: {name} {count} records, {bytes_written // 1024} KB")
+        record_store = record_store_entry()
     # The largest texture edge: an Old 3DS refuses data converted for a New 3DS (source/main.cpp dataMaxTex)
     game["max_tex"] = args.max_tex
     (OUT / "game.json").write_bytes(json_text(game))
@@ -1132,7 +1135,7 @@ def main():
     before = sum(p.stat().st_size for p in packed)
     for p in packed:
         compress_file(p)
-    write_manifest(OUT, PROFILE, args.max_tex)
+    write_manifest(OUT, PROFILE, args.max_tex, record_store=record_store)
     if PROFILE == "psp":
         from pack_textures import build_pack
         pack, pack_count, pack_size = build_pack(OUT / "tex")

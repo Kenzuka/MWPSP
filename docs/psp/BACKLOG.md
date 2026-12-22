@@ -21,8 +21,9 @@ default level.
 - **Streaming design:** evidence and proposed incremental slices (on-demand object/actor record streaming with a
   compact package index, plus alternatives and open questions) are in
   [research/P0A_STREAMING_PROPOSAL.md](research/P0A_STREAMING_PROPOSAL.md); the concrete manifest/runtime
-  contract awaiting maintainer approval is recorded in
-  [decisions/0001-runtime-record-streaming.md](decisions/0001-runtime-record-streaming.md). Slice 1's standalone format prototype
+  contract is recorded in
+  [decisions/0001-runtime-record-streaming.md](decisions/0001-runtime-record-streaming.md) (approved by maintainer;
+  implementation in progress). Slice 1's standalone format prototype
   (`tools/convert/recordstore.py`, synthetic round-trip/checksum/determinism tests) is in CI and has an optional
   `MW3DS_RECORD_STORE=1` converter path (verified on `out/world`: 3,545 objects -> 1,221 KB, 274 actors -> 130 KB;
   `out/full`: 9,972 objects -> 2,363 KB, 2,885 actors -> 1,417 KB; audit clean); a temporary uncommitted runtime

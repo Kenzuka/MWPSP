@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "convert"))
 
-from asset_manifest import MANIFEST_NAME, write_manifest  # noqa: E402
+from asset_manifest import MANIFEST_NAME, record_store_entry, write_manifest  # noqa: E402
 
 
 class PspAssetManifestTest(unittest.TestCase):
@@ -26,6 +26,20 @@ class PspAssetManifestTest(unittest.TestCase):
             self.assertEqual(saved["texture_version"], 3)
             self.assertEqual(saved["max_texture_edge"], 128)
             self.assertEqual(saved["audio_format"], "SND1-PCM16")
+            self.assertNotIn("record_store", saved)
+
+    def test_psp_record_store_manifest_entry(self):
+        with tempfile.TemporaryDirectory(prefix="mwpsp-manifest-") as temporary:
+            entry = record_store_entry()
+            data = write_manifest(temporary, "psp", 128, record_store=entry)
+            saved = json.loads((Path(temporary) / MANIFEST_NAME).read_text(encoding="utf-8"))
+            self.assertEqual(data, saved)
+            self.assertEqual(saved["record_store"], entry)
+            for bad in ({**entry, "version": 2}, {**entry, "profile": "3ds"},
+                        {**entry, "objects": "../records_objects.mwrs"},
+                        {**entry, "actors": "records.txt"}):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    write_manifest(temporary, "psp", 128, record_store=bad)
 
     def test_3ds_profile_removes_stale_psp_manifest(self):
         with tempfile.TemporaryDirectory(prefix="mwpsp-manifest-") as temporary:

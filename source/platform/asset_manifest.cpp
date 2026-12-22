@@ -14,6 +14,43 @@ bool manifestInteger(const cJSON* root, const char* key, double expected)
 	const cJSON* value = cJSON_GetObjectItemCaseSensitive(root, key);
 	return cJSON_IsNumber(value) && value->valuedouble == expected;
 }
+
+bool recordStoreName(const cJSON* root, const char* key)
+{
+	const cJSON* value = cJSON_GetObjectItemCaseSensitive(root, key);
+	if (!cJSON_IsString(value) || !value->valuestring)
+		return false;
+	const char* name = value->valuestring;
+	const size_t length = std::strlen(name);
+	const char* suffix = ".mwrs";
+	const size_t suffixLength = std::strlen(suffix);
+	if (length <= suffixLength || length > 127 || std::strcmp(name + length - suffixLength, suffix) != 0)
+		return false;
+	for (size_t i = 0; i < length; ++i)
+		if (name[i] == '/' || name[i] == '\\' || name[i] == '\0')
+			return false;
+	if (std::strstr(name, ".."))
+		return false;
+	return true;
+}
+
+// Optional P0-A record_store block (ADR 0001). Missing block = legacy JSON loading, still valid.
+bool recordStoreManifestValid(const cJSON* root)
+{
+	const cJSON* block = cJSON_GetObjectItemCaseSensitive(root, "record_store");
+	if (!block)
+		return true;
+	if (!cJSON_IsObject(block))
+		return false;
+	const cJSON* profile = cJSON_GetObjectItemCaseSensitive(block, "profile");
+	if (!manifestInteger(block, "version", 1.0)
+		|| !cJSON_IsString(profile) || std::strcmp(profile->valuestring, "psp") != 0
+		|| !recordStoreName(block, "objects") || !recordStoreName(block, "actors"))
+		return false;
+	const cJSON* objects = cJSON_GetObjectItemCaseSensitive(block, "objects");
+	const cJSON* actors = cJSON_GetObjectItemCaseSensitive(block, "actors");
+	return std::strcmp(objects->valuestring, actors->valuestring) != 0;
+}
 }
 
 bool pspAssetManifestValid(const char* dataDir)
@@ -68,7 +105,8 @@ bool pspAssetManifestValid(const char* dataDir)
 		&& cJSON_IsNumber(maxTextureEdge) && maxTextureEdge->valuedouble >= 1.0
 		&& maxTextureEdge->valuedouble <= 512.0
 		&& maxTextureEdge->valuedouble == static_cast<int>(maxTextureEdge->valuedouble)
-		&& cJSON_IsString(audioFormat) && std::strcmp(audioFormat->valuestring, "SND1-PCM16") == 0;
+		&& cJSON_IsString(audioFormat) && std::strcmp(audioFormat->valuestring, "SND1-PCM16") == 0
+		&& recordStoreManifestValid(root);
 	cJSON_Delete(root);
 	if (!valid)
 		logf("world: incompatible PSP asset manifest %s", path.c_str());

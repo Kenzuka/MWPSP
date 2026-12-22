@@ -1,6 +1,6 @@
 # ADR 0001: Runtime object/actor record streaming for the full-island package
 
-- Status: **Proposed — pending maintainer approval**
+- Status: **Approved** (maintainer said "proceed with the best option", 2026-12-22); implementation in progress, slice 1 manifest support landed
 - Date: 2026-12-22
 - Scope: P0-A (full-world content and bounded streaming), P2-G (reserve headroom), later P3-B coverage
 - Evidence: [research/P0A_STREAMING_PROPOSAL.md](../research/P0A_STREAMING_PROPOSAL.md)
