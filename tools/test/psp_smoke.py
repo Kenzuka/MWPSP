@@ -156,6 +156,12 @@ SCENARIOS = {
         "600\n80 right\n800\n30000\n",
         [r"notify: Quick key Right is empty\.", r"frames/s \d+;"],
     ),
+    "quick-key-use": (
+        [("screen", "inventory")],
+        "1400\n80 select right\n1000\n80 circle\n1000\n80 right\n1000\n30000\n",
+        [r"notify: Quick key RIGHT: Iron Dagger", r"notify: Iron Dagger equipped\.",
+         r"frames/s \d+;"],
+    ),
     "menu-pause": (
         [],
         "1000\n80 start\n1200\n30000\n",

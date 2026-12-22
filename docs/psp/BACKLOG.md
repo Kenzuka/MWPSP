@@ -221,11 +221,11 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - AUTOINPUT supports `<ms> [buttons...]`, `nub`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`,
   `topic <name>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
   from the old nub-move axis) and logs `autoinput: arrived`.
-- `tools/test/psp_smoke.py` has 50 default scenarios plus 25 location-specific ones (75 total; definitions checked by
+- `tools/test/psp_smoke.py` has 52 default scenarios plus 25 location-specific ones (77 total; definitions checked by
   `psp_smoke_test.py` in CI, 3 tests):
   - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
     dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, message-short, hudfx,
-    quick-keys, quick-key-assign, quick-key-empty, menu-pause, race, birth, classcreate, classlist, method, quiz, review, spellmake, enchant;
+    quick-keys, quick-key-assign, quick-key-empty, quick-key-use, menu-pause, race, birth, classcreate, classlist, method, quiz, review, spellmake, enchant;
   - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, werewolf, nighteye, light, opening-duties,
     theft-crime (guard witness/bounty/crime greeting), persuasion, door-travel, save-load (real save + reload),
     weather-rain, weather-ash, sky-noon, walkto (L-trigger goto steering -> arrival);
