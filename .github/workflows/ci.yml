@@ -106,10 +106,15 @@ jobs:
           python tools/test/psp_runner_test.py
           python tools/test/psp_terrain_seam.py
           python tools/test/psp_smoke.py --help > /dev/null
-      - name: PSP object budget policy host test
+      - name: PSP host C++ tests
         run: |
-          g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_object_budget.cpp -o /tmp/psp-object-budget
-          /tmp/psp-object-budget
+          g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_guard_band.cpp -o /tmp/psp-guard && /tmp/psp-guard
+          g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_object_budget.cpp -o /tmp/psp-object-budget && /tmp/psp-object-budget
+          g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_effect_render.cpp -o /tmp/psp-effect && /tmp/psp-effect
+          g++ -std=c++11 -Wall -Wextra -Werror -Isource tools/test/psp_uv_animation.cpp -o /tmp/psp-uv && /tmp/psp-uv
+          g++ -std=c++11 -Wall -Wextra -Werror -Itools/test/psp_input_stub -Isource             tools/test/psp_input_game.cpp source/psp/input_game.cpp -o /tmp/psp-input && /tmp/psp-input
+          g++ -std=c++11 -Wall -Wextra -Werror -DPSP -I source tools/test/psp_save_replace.cpp             source/mwstate/savemeta.cpp -o /tmp/mwpsp-save-replace && /tmp/mwpsp-save-replace
+          g++ -std=c++11 -Wall -Wextra -Werror -I source tools/test/data_path_safety.cpp -lz             -o /tmp/mwpsp-data-path-safety && /tmp/mwpsp-data-path-safety
 
   build-psp:
     runs-on: ubuntu-latest
