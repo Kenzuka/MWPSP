@@ -310,6 +310,14 @@ SCENARIOS = {
          r"dialogue: \[jobs\] A good friend of Habasi wants a diamond",
          r"autoinput: topic jobs -> response", r"frames/s \d+;"],
     ),
+    "temple-quest": (
+        [],
+        "600\ntalk feldrelo sadri\n1000\ntopic join the Temple\n1000\n80 cross\n1000\n80 circle\n800\n"
+        "talk feldrelo sadri\n1000\ntopic duties\n1000\n80 cross\n1000\n30000\n",
+        [r"faction: temple rank 0", r"autoinput: talk to feldrelo sadri",
+         r"dialogue: \[duties\] Before I give you any other duties, you should prove your faith",
+         r"autoinput: topic duties -> response", r"frames/s \d+;"],
+    ),
     "spell-shop": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n30000\n",
@@ -428,6 +436,7 @@ LOCATION_SCENARIOS = {
     "fighters-quest": "balmora__guild_of_fighters",
     "join-hlaalu": "balmora__hlaalu_council_manor",
     "join-temple": "balmora__temple",
+    "temple-quest": "balmora__temple",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "morag-join": "balmora__morag_tong_guild",

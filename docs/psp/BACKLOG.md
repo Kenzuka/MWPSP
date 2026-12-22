@@ -215,7 +215,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
     training (Caius Cosades), silt-strider travel (Darvame Hleran), repair screen (Meldor), enchanting screen
     (Galbedir), spellmaking screen (Estirdalin);
   - quests/factions: caius-orders (Caius Cosades), join-mages, mages-quest (Ajira duties), join-fighters, fighters-quest (Eydis orders contract),
-    join-hlaalu, join-temple, join-thieves, thieves-quest, morag-join (Ethasi Rilvayn redirect).
+    join-hlaalu, join-temple, temple-quest, join-thieves, thieves-quest, morag-join (Ethasi Rilvayn redirect).
 - `psp_render_audit.py --data out/world` → `RENDER AUDIT: NO ISSUES FOUND`; host test suite (Python + C++ guard band,
   object-budget policy, effect render, UV animation, input mapping, save replacement, data-path safety, asset manifest,
   PTX1 pack/import) passes.
