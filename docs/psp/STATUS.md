@@ -346,7 +346,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `tools/test/psp_object_budget.cpp`: `PASS: PSP object budget policy`. CI now builds/runs that plus the guard-band,
   effect-render, UV-animation, input-game, save-replacement, data-path-safety, asset-manifest and PTX1
   texture pack/import host tests, plus `psp_smoke_test.py` validating all scenario definitions/regexes and the
-  location/default split. CI also has a `psp-emulator-smoke` job: pinned PPSSPP v2.0.1 AppImage
+  location/default split, and `psp_recordstore_test.py` for the proposed P0-A random-access record-store format
+  (not wired into converter/runtime yet). CI also has a `psp-emulator-smoke` job: pinned PPSSPP v2.0.1 AppImage
   (sha256 `410bb04b598ff084a469d9cd77885c1c03f190510e9b6875e6a4d9fecc534a78`) under Xvfb/software GL running the
   release EBOOT against an empty data root (synthetic fixture). Locally verified with the same AppImage under Wayland
   (`frames/s 48`, `PSP asset manifest absent`), but the GitHub Actions job itself is NOT RUN yet. Public API check

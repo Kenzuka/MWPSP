@@ -1,6 +1,8 @@
 # P0-A full-world object/actor streaming — evidence and proposal
 
-Status: proposal for maintainer/architecture review. Nothing in this note is claimed implemented.
+Status: proposal for maintainer/architecture review. Slice 1's standalone record-store module/tests exist
+(`tools/convert/recordstore.py`, `tools/test/psp_recordstore_test.py`); nothing is wired into the converter/runtime or
+manifest yet, and nothing in this note is claimed implemented.
 
 ## Measured blocker (PPSSPP profile builds, `out/full`, 2026-12-22)
 
@@ -63,7 +65,9 @@ Status: proposal for maintainer/architecture review. Nothing in this note is cla
 ## Proposed implementation slices (incremental, each testable)
 
 1. Converter emits `records.bin` (+ index) for object and actor definitions; keep current JSON output unchanged;
-   add synthetic round-trip/checksum tests and manifest version validation.
+   add synthetic round-trip/checksum tests and manifest version validation. Prototype format/module and synthetic
+   round-trip/checksum/determinism tests are in `tools/convert/recordstore.py` + `tools/test/psp_recordstore_test.py`
+   (not wired into `level.py`/manifest/runtime pending approval).
 2. PSP runtime loads only index/metadata at boot; implement bounded record cache + pin set; unit/host tests for
    eviction/pinning and save identity; measure boot heap delta on `out/full` (target: reduce resident game tables from
    ~11 MB toward base ~5.6 MB + index).
