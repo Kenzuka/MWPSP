@@ -376,6 +376,13 @@ SCENARIOS = {
          r"dialogue: \[duties\] Before I give you any other duties, you should prove your faith",
          r"autoinput: topic duties -> response", r"frames/s \d+;"],
     ),
+    "spell-cast": (
+        [],
+        "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
+        "80 start\n500\n80 down\n150\n80 cross\n600\n80 down\n150\n80 down\n150\n80 cross\n800\n80 circle\n800\n80 circle\n1500\n30000\n",
+        [r"spells: bought bound dagger from masalinie merian", r"notify: Bound Dagger is ready",
+         r"magic: cast bound dagger", r"frames/s \d+;"],
+    ),
     "spell-shop": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n"
@@ -520,6 +527,7 @@ LOCATION_SCENARIOS = {
     "caius-orders": "balmora__caius_cosades__house",
     "join-mages": "balmora__guild_of_mages",
     "mages-quest": "balmora__guild_of_mages",
+    "spell-cast": "balmora__guild_of_mages",
     "spell-shop": "balmora__guild_of_mages",
     "silt-strider": "ext_m2_m9",
     "training": "balmora__caius_cosades__house",

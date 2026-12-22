@@ -114,6 +114,9 @@ void Session::castSpell()
 // the next cast waits a moment anyway
 void Session::beginCast(const SpellDef& sp, int school, bool animate)
 {
+#if defined(MWPSP_PROFILE)
+	logf("magic: cast %s", sp.id.c_str());
+#endif
 	playSound(-1, spellSound(sp, 0));
 	{
 		// The cast's visual is modelled around the caster's feet, its flames up the arms (OpenMW attaches it to the

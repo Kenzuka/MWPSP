@@ -263,8 +263,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 58 default hook/screen scenarios plus 27 location-specific ones
-  (85 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 58 default hook/screen scenarios plus 28 location-specific ones
+  (86 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
@@ -430,9 +430,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
 - `EBOOT.PBP`: 2,692,940 bytes, sha256
-  `ec6d8749d526193fb5e9e61ab91b6718fcf02b470e974bc7722096f0f08610e5`
-- `EBOOT-profile.PBP`: 2,714,108 bytes, sha256
-  `7768c05e71f6130af8c3fb9a394e1b16a5bd75797caf9a1477c807f8c3fcaf5d`
+  `a4275e0a93a8342b9f123767b7132cf031b4c8b497c88e233913a8a821abc0fe`
+- `EBOOT-profile.PBP`: 2,714,172 bytes, sha256
+  `5fda923176312f38e63dd3123ebd66b0c1dc10904a38f9b734ad7e13082db3e9`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
