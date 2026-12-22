@@ -129,14 +129,17 @@ configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `
 `map-zoom`, `detect`, `detect-hud`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`, `persuasion-intimidate`, `persuasion-bribe`, `persuasion-taunt`,
 `nighteye`, `light`, `werewolf`, `combat-swing`, `combat-hit`, `message-long`, `message-short`, `hudfx`, `quick-keys`, `quick-key-assign`, `quick-key-empty`, `quick-key-use`, `menu-pause`, `menu-inventory`, `menu-magic`, `menu-rest`, `menu-options`, `menu-map`, `menu-stats`, `menu-save`, `menu-load`, `race`, `birth`, `classlist`, `method`,
 `quiz`, `review`, `classcreate`, `spellmake`, `enchant`, `door-travel`, `barter`, `barter-sell`, `weather-rain`, `weather-ash`, `weather-thunder`, `sky-noon`, `sky-midnight`, `sky-cloudy`, `caius-orders`,
-`join-mages`, `join-fighters`, `fighters-quest`, `join-hlaalu`, `hlaalu-quest`, `hlaalu-advancement`, `join-temple`, `temple-quest`, `join-thieves`, `thieves-quest`, `morag-join`, `morag-join-vivec` (full package), `full-balmora`, `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load`, `stream-trim` (full package), `walkto`, `repair-service`, `enchant-service`, `spellmake-service`, `mages-quest`, `spell-shop`, `spell-cast`, `silt-strider`, `training`, `magic-tooltip`, `skill-tooltip`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use`, `options-reset`, `book`, `scroll`, `levelup`, `rest`, `rest-wait`, `rest-wait-hours`, `rest-cancel`,
+`join-mages`, `join-fighters`, `fighters-quest`, `join-hlaalu`, `hlaalu-quest`, `hlaalu-advancement`, `redoran-quest`, `join-imperial-legion`, `join-imperial-cult`, `join-telvanni`, `join-temple`, `temple-quest`, `join-thieves`, `thieves-quest`, `morag-join`, `morag-join-vivec` (full package), `full-balmora`, `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load`, `stream-trim` (full package), `walkto`, `repair-service`, `enchant-service`, `spellmake-service`, `mages-quest`, `spell-shop`, `spell-cast`, `silt-strider`, `training`, `magic-tooltip`, `skill-tooltip`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use`, `options-reset`, `book`, `scroll`, `levelup`, `rest`, `rest-wait`, `rest-wait-hours`, `rest-cancel`,
 `arrest`, `death`, `end`) against one AUTOINPUT
 verification EBOOT and a local package, using
 `psp_runner.py` under the hood and printing per-scenario PASS/FAIL plus `--keep-log DIR` boot logs. Start the matrix
 EBOOT in `seyda_neen__census_and_excise_office` (`opening-duties` needs Sellus Gravius, `theft-crime` the owned
 limeware platter and guard, and `persuasion` the guard in the Census office; `dialogue-topic` uses the cell's first
 live actor). Location-specific scenarios are excluded from the default run: `--only barter` needs an EBOOT built with
-`MWPSP_START_CELL=seyda_neen__arrille_s_tradehouse` (Arrille service deal), and `weather-rain`/`weather-ash`/`weather-thunder`/`sky-noon`/`sky-midnight`/`sky-cloudy` need an
+`MWPSP_START_CELL=seyda_neen__arrille_s_tradehouse` (Arrille service deal); `redoran-quest` needs
+`ald_ruhn__redoran_council_entrance`, `join-imperial-legion` `gnisis__madach_tradehouse`, `join-imperial-cult`
+`ebonheart__imperial_chapels`, `join-telvanni` `sadrith_mora__telvanni_council_house` (all require `out/full`), and
+`weather-rain`/`weather-ash`/`weather-thunder`/`sky-noon`/`sky-midnight`/`sky-cloudy` need an
 exterior-cell start (e.g. `MWPSP_START_CELL=ext_m2_m3`); `silt-strider` needs `MWPSP_START_CELL=ext_m2_m9`; `caius-orders` and `training` need
 `MWPSP_START_CELL=balmora__caius_cosades__house`; `join-mages` and `mages-quest` need
 `MWPSP_START_CELL=balmora__guild_of_mages`:
