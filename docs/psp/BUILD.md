@@ -12,13 +12,13 @@ The converter only reads the user's installation and writes into a separate outp
 ```sh
 # Default documented level (opening + Seyda Neen/Balmora/Arkngthand, 167 cells currently):
 MW3DS_PROFILE=psp MW3DS_OUT=out/world python3 tools/convert/level.py --max-tex 128 --jobs 8
-# Optional P0-A prototype (not part of the runtime/manifest contract yet): add random-access record stores:
+# Optional ADR 0001 streamed record stores (PSP full-package runtime reads objects/actors/items/enchantments/leveled):
 MW3DS_RECORD_STORE=1 MW3DS_PROFILE=psp MW3DS_OUT=out/world python3 tools/convert/level.py --max-tex 128 --jobs 8
 
 # Smaller opening-only package:
 MW3DS_PROFILE=psp MW3DS_OUT=out/opening python3 tools/convert/level.py --towns 'Seyda Neen' --interiors office --margin 0 --max-tex 128
 
-# Full island conversion (not loadable in current heap yet; needs ESM streaming work):
+# Full island conversion (with MW3DS_RECORD_STORE=1 emits the streamed record stores):
 MW3DS_PROFILE=psp MW3DS_OUT=out/full --world --max-tex 128 --jobs 8
 ```
 

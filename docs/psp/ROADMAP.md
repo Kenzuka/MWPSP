@@ -28,7 +28,7 @@ eye-relative transforms, cached doors/sea/distant terrain, depth-state correctne
 native PSP runtime. Opening ship → Census Office → Seyda Neen transitions, doors, saves/loads, cell borders, minimap
 and dialogue/services work in PPSSPP with fixed-residency textures and bounded memory. Async neighbour streaming,
 transition latency, compressed-neighbour inflate retry, object-budget policy, and terrain-seam conversion are
-implemented and PPSSPP-verified (P2-A/B/C/D); full-world ESM/NPC object+actor streaming (P0-A) remains.
+implemented and PPSSPP-verified (P2-A/B/C/D); ADR 0001 streaming (P0-A) is implemented for full-package objects/actors/items/enchantments/leveled plus distant-grid-on-card, with bounded eviction/pinning and reserve work remaining.
 
 ## M4 — Playable opening
 **L3 PASS for controller/scripted opening; L4 deferred.** Character creation (name/race/stats/class/birthsign/review),
@@ -41,7 +41,7 @@ companion share), save/load and title/game menus are wired and exercised in PPSS
 ## M5 — Vanilla gameplay and full quests
 **PARTIAL.** Shared mechanics/scripts link and opening/main-quest start works. Full-island conversion completes
 locally (`out/full`: all 2,538 ESM cells + generated terrain tiles, 1.5 GiB, audit clean) but PSP cannot load its
-exteriors yet; bounded object/actor streaming and headroom (P0-A/P2-G) are required. Dynamic sky/clouds, weather
+exteriors; full-package streaming and two-cell exteriors now run at 60 fps PPSSPP, while bounded cache policy and headroom (P0-A/P2-G) remain open. Dynamic sky/clouds, weather
 precipitation, carried/actor/door/viewmodel lights, enchantment caustics and werewolf view/claw are implemented and
 PPSSPP-verified (P0-C closed with PSP fixed-function per-vertex falloff compromise). Still required: PSP streaming
 for full-world content and representative quest/main-quest/faction playthrough validation with a scenario adapter
@@ -56,7 +56,7 @@ device is available; never treat PPSSPP numbers as hardware results.
 
 ## Immediate sequence
 1. Design/implement bounded ESM+cell object/actor streaming and texture budgeting so the full-island package can load
-   and travel through exteriors/quests on PSP without OOM (P0-A), together with the headroom reserve target (P2-G).
+   and travel through exteriors/quests on PSP without OOM (P0-A), bounded record cache policy, and the headroom reserve target (P2-G).
 2. Extend PPSSPP behavioral/quest validation toward the inherited case semantics (escort/pathfinding, full quest/
    faction chains, remaining service flows) and add reproducible emulator smoke coverage in CI (P3).
 3. Return to hardware L4/L5 timing, memory/VRAM and soak when a physical PSP is available; keep PPSSPP numbers
