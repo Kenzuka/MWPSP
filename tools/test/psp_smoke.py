@@ -145,6 +145,12 @@ SCENARIOS = {
         "1400\n1500 select\n1500\n30000\n",
         [r"hud: quick key overview shown", r"frames/s \d+;"],
     ),
+    "quick-key-assign": (
+        [("screen", "inventory")],
+        "1400\n80 select right\n1000\n80 circle\n1000\n30000\n",
+        [r"notify: Quick key RIGHT: Iron Dagger", r"hud: quick key slots 1 assigned \(U R D L\)",
+         r"frames/s \d+;"],
+    ),
     "menu-pause": (
         [],
         "1000\n80 start\n1200\n30000\n",
