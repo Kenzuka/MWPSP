@@ -226,6 +226,12 @@ SCENARIOS = {
          r"dialogue: \[duties\] Yes, Ajira has duties for you",
          r"autoinput: topic duties -> response", r"frames/s \d+;"],
     ),
+    "spell-shop": (
+        [],
+        "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n30000\n",
+        [r"autoinput: talk to masalinie merian",
+         r"spells: bought .* from masalinie merian for \d+", r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",
@@ -293,6 +299,7 @@ LOCATION_SCENARIOS = {
     "caius-orders": "balmora__caius_cosades__house",
     "join-mages": "balmora__guild_of_mages",
     "mages-quest": "balmora__guild_of_mages",
+    "spell-shop": "balmora__guild_of_mages",
 }
 
 
