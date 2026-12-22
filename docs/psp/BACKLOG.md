@@ -202,7 +202,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   `tools/test/psp_smoke.py` screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`, `map-zoom`, `detect`,
   `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`, `nighteye`, `light`,
   `werewolf`, `combat-swing`, `message-long`, `hudfx`, `race`, `birth`, `classlist`, `method`, `quiz`, `review`,
-  `spellmake`, `enchant`, `classcreate`, `door-travel`, `barter`, `weather-rain`, `sky-noon`, `caius-orders`, `join-mages`,
+  `spellmake`, `enchant`, `classcreate`, `door-travel`, `save-load`, `barter`, `weather-rain`, `sky-noon`, `caius-orders`, `join-mages`,
   `mages-quest`, `magic-tooltip`, `skill-tooltip`, `options-video`, `options-controls`, `book`, `scroll`, `levelup`, `rest`, `arrest`,
   `death`, `end`; local
   package only) now exist; all 10 original scenarios passed on a fresh verification EBOOT and the 7 added screen
@@ -217,10 +217,10 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   and location-specific `barter` (Arrille tradehouse: open barter, select offer, confirm Triangle -> deal log) plus
   exterior-cell `weather-rain` (`force-weather rain` -> sky/rain precipitation log), `sky-noon` (`force-hour 12` +
   Clear -> `tx_sky_clear.ptx loaded`), `door-travel` (Census office exit door -> `world: entered Seyda Neen`) and
-  `caius-orders` (Caius Cosades main-quest NPC -> `dialogue: [Orders]` response/history) and `join-mages`
-  (Ranis Athrys -> `join the Mages Guild` topic + choice -> `faction: joined mages guild`) and `mages-quest`
-  (join then Ajira `duties` response) added later; case-language translation and full main-quest/faction scenario
-  coverage remain open.
+  `caius-orders` (Caius Cosades main-quest NPC -> `dialogue: [Orders]` response/history), `join-mages`
+  (Ranis Athrys -> `join the Mages Guild` topic + choice -> `faction: joined mages guild`), `mages-quest`
+  (join then Ajira `duties` response) and `save-load` (real save write + reload of `save_001.json`) added later;
+  case-language translation and full main-quest/faction scenario coverage remain open.
 - Add/complete main-quest and Faction quest scenario coverage using local converted data; record findings in
   `docs/psp/`. Current mapping/gap analysis is in [research/CASE_COVERAGE.md](research/CASE_COVERAGE.md) (1,237
   inherited cases vs 44 PSP scenarios; missing escort/pathfinding, full quest chapters, spell-cast/combat-hit and

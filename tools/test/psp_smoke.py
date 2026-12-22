@@ -179,6 +179,13 @@ SCENARIOS = {
         [r"force-door: activating chargen door exit",
          r"world: entered Seyda Neen", r"frames/s \d+;"],
     ),
+    "save-load": (
+        [("save-load", "")],
+        None,
+        [r"force-save-load armed", r"menu: saved .*save_\d+\.json",
+         r"save: loaded .*save_\d+\.json, Seyda Neen, Census and Excise Office",
+         r"frames/s \d+;"],
+    ),
     "barter": (
         [],
         "600\ntalk arrille\n800\n80 down\n200\n80 cross\n1200\n80 cross\n600\n80 triangle\n1200\n30000\n",

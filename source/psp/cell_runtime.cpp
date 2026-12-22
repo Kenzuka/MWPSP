@@ -8251,6 +8251,32 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 				shot.item.c_str(), (double)shot.pos[0], (double)shot.pos[1], (double)shot.pos[2]);
 		}
 	}
+	// Verification route: host0:/mwpsp-force-save-load.txt performs one real save and immediately reloads that save
+	// (AUTOINPUT builds only; never saved/released). Exercises the save writer and the load/reload path in PPSSPP.
+	static bool forceSaveLoadTried = false, forceSaveLoadPending = false;
+	if (!forceSaveLoadTried)
+	{
+		forceSaveLoadTried = true;
+		if (FILE* f = fopen("host0:/mwpsp-force-save-load.txt", "r"))
+		{
+			fclose(f);
+			forceSaveLoadPending = true;
+			logf("psp runtime: force-save-load armed");
+		}
+	}
+	if (forceSaveLoadPending && s_loaded && s_session.screen == SCR_NONE && s_session.messages.empty()
+		&& !s_session.dlg.open && !pspCellRuntimeLoadingPending())
+	{
+		forceSaveLoadPending = false;
+		if (pspPerformSave())
+		{
+			const std::string path = s_ownedSavePath;
+			logf("psp runtime: force-save-load reloading %s", path.c_str());
+			pspRequestStartGame(path.c_str());
+		}
+		else
+			logf("psp runtime: force-save-load save failed");
+	}
 	// Verification route: host0:/mwpsp-force-light.txt equips a light item (default light_com_lantern_01_128) so the
 	// carried-light path can be captured (AUTOINPUT builds only; never saved and never in a release build).
 	static bool forceLightTried = false;
