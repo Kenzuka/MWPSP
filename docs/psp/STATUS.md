@@ -246,8 +246,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `ms0:/PSP/GAME/MWPSP/data`: `world: streamed ext_m2_m9 in 2593 ms (in the background)`, frames rendered, no crash;
   door travel to Seyda Neen with the same ms0 package measured `loading: travel finished in 1935.9 ms (cell Seyda
   Neen)`, 60 fps after load; its neighbour did not stream there because the post-travel heap had only 3184 KB linear
-  free (< streamMinFree), which is reported explicitly. Remaining P2-A evidence is A→B→A reclamation/latency
-  comparison and physical hardware timing.
+  free (< streamMinFree), which is reported explicitly. Multi-door A→B→A→B route (Office → Seyda Neen → Fine-Mouth's
+  Shack → Seyda Neen → Office) completed with cell unloads (`cellmem: unloaded ...`), travel loads 1938.6 / 1187.2 /
+  2765.9 / 558.8 ms, office re-entry 268 refs and 60 fps, no crash/allocation failure. Remaining P2-A evidence is
+  async-vs-sync latency comparison and physical hardware timing.
 - Load timing baseline: profile builds log `loading: <start|restart|travel> finished in N ms (cell ...)` around
   `pspCellRuntimeBeginLoad`. PPSSPP runner `force-door=chargen door exit` (Census office → Seyda Neen):
   `loading: travel finished in 1929.4 ms (cell Seyda Neen)`, 60 fps after load; P2-A remains PARTIAL pending a
@@ -341,9 +343,9 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
 - `EBOOT.PBP`: 2,691,628 bytes, sha256
-  `d98942d7838b90f9d7c604fb43f5a4df5a507bc2e26f386cb7adf7fdf15d8e4a`
+  `edf09f51e4ce9690fccfa24c4254975bffd60e23211e530dc58eee6ad798c379`
 - `EBOOT-profile.PBP`: 2,712,508 bytes, sha256
-  `ea8b58bc09cf9ae6e42c2b2f05059d46812ee01000afd2fdc2d0917bb81a9ba2`
+  `68b39eb1c28836f22f5de7ea72612da5d2a9847ec91d7d4c66ecd9ae9cca5c3c`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

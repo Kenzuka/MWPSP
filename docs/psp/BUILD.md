@@ -135,7 +135,8 @@ converted package at `$root/config/ppsspp/PSP/GAME/MWPSP/data`.
 
 Optional AUTOINPUT hooks (never release): `mwpsp-force-screen.txt` (`race`, `stats`, `birth`, `classcreate`,
 `classlist`, `method`, `quiz`, `magic`, `map`, `dialog`, `journal`, `inventory`, `options`, `levelup`, `review`, `book`,
-`scroll`, `enchant`, `spellmake`), `mwpsp-force-door.txt`, `mwpsp-force-mapnote.txt`, `mwpsp-force-hudfx.txt`,
+`scroll`, `enchant`, `spellmake`), `mwpsp-force-door.txt` (one door id per line; activates each in order after the
+previous cell transition), `mwpsp-force-mapnote.txt`, `mwpsp-force-hudfx.txt`,
 `mwpsp-force-play.txt`, `mwpsp-force-skipchargen.txt`, `mwpsp-force-light.txt` (equips a light item id, default
 `light_com_lantern_01_128`), `mwpsp-force-worlditem.txt` (drops an iron dagger and launches an iron arrow ahead),
 `mwpsp-force-weather.txt` (`Clear`, `Cloudy`, `Foggy`,

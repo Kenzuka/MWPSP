@@ -64,8 +64,8 @@ bool s_quickKeyOverview = false;
 #if defined(MWPSP_AUTOINPUT)
 bool s_forcePlay;
 int s_forceHudTarget = -1;
-std::string s_forceDoorId;
-bool s_forceDoorDone;
+std::vector<std::string> s_forceDoors;
+size_t s_forceDoorIndex;
 int s_forceMapNoteDelay;
 #endif
 bool s_runtimeInitialized;
@@ -8505,15 +8505,17 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 		if (FILE* f = fopen("host0:/mwpsp-force-door.txt", "r"))
 		{
 			char door[64] = {};
-			if (fgets(door, sizeof(door), f))
+			while (fgets(door, sizeof(door), f))
 			{
 				size_t len = std::strlen(door);
 				while (len && (door[len - 1] == '\n' || door[len - 1] == '\r' || door[len - 1] == ' '))
 					door[--len] = 0;
-				s_forceDoorId = door;
-				logf("psp runtime: force-door %s", s_forceDoorId.c_str());
+				if (len)
+					s_forceDoors.emplace_back(door);
 			}
 			fclose(f);
+			for (const std::string& id : s_forceDoors)
+				logf("psp runtime: force-door %s", id.c_str());
 		}
 		// Verification route: host0:/mwpsp-force-mapnote.txt adds one Tribunal map note at the player's spot in the
 		// current cell, so the HUD/map note markers can be captured (AUTOINPUT builds only; never saved). A short
@@ -10622,18 +10624,18 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	s_dbgLookX = actions.lookX;
 	s_dbgLookY = actions.lookY;
 #if defined(MWPSP_AUTOINPUT)
-	if (!s_forceDoorDone && !s_forceDoorId.empty() && s_loaded && s_session.screen == SCR_NONE
+	if (s_forceDoorIndex < s_forceDoors.size() && s_loaded && s_session.screen == SCR_NONE
 		&& s_session.messages.empty() && s_session.travelCell < 0)
 	{
-		const int ref = s_session.w.findRefAnywhere(s_forceDoorId);
-		s_forceDoorDone = true;
+		const std::string id = s_forceDoors[s_forceDoorIndex++];
+		const int ref = s_session.w.findRefAnywhere(id);
 		if (ref >= 0)
 		{
-			logf("force-door: activating %s ref %d", s_forceDoorId.c_str(), ref);
+			logf("force-door: activating %s ref %d", id.c_str(), ref);
 			s_session.playerActivate(ref);
 		}
 		else
-			logf("force-door: no reference %s", s_forceDoorId.c_str());
+			logf("force-door: no reference %s", id.c_str());
 	}
 #endif
 #if defined(MWPSP_AUTOINPUT)

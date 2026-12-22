@@ -77,7 +77,11 @@ Texture-cache, texture-pack and linear-heap locks were added for worker/main con
 door travel to Seyda Neen with the ms0 package measured `loading: travel finished in 1935.9 ms (cell Seyda Neen)`,
 60 fps after load, with the neighbour explicitly waiting for room (3184 KB linear free < streamMinFree). Profile
 builds log `loading: <start|restart|travel> finished in N ms (cell ...)`; baseline door travel was 1929.4 ms in
-PPSSPP. Remaining: A→B→A reclamation/soak evidence, latency comparison after async, and physical hardware timing.
+PPSSPP. Multi-door verification (`mwpsp-force-door.txt` now accepts one door id per line, activated after each cell
+transition) ran Office → Seyda Neen → Fine-Mouth's Shack → Seyda Neen → Office in PPSSPP: each travel logged
+`loading: travel finished` (1938.6 ms, 1187.2 ms, 2765.9 ms, 558.8 ms), old cells were unloaded
+(`cellmem: unloaded ...`), office re-entered at 268 refs with 60 fps and no crash/allocation failure. Remaining:
+async-vs-sync latency comparison on target and physical hardware timing; A→B→A reclamation now has PPSSPP evidence.
 - **Acceptance:** transition latency measured before/after; no unbounded queue or memory growth; A→B→A reclamation.
 
 ### P2-B Object/shared-placement budget — PARTIAL
