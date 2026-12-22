@@ -88,6 +88,13 @@ SCENARIOS = {
          r"dialogue: \[\] You violated the law",
          r"frames/s \d+;"],
     ),
+    "persuasion": (
+        [],
+        "600\ntalk chargen door guard\n800\n80 cross\n800\n80 cross\n2000\n30000\n",
+        [r"autoinput: talk to chargen door guard",
+         r"persuade: 0 on chargen door guard, roll \d+, (success|fail), disposition \d+ -> \d+",
+         r"dialogue: \[Admire (Fail|Success)\]", r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",
