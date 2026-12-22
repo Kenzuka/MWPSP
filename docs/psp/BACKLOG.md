@@ -28,6 +28,19 @@ default level.
   script or dialogue reference are unreachable and omitted). `psp_render_audit.py --data out/full` reports
   `NO ISSUES FOUND`. Remaining blocker is unchanged: the full package is far over the PSP heap and needs ESM/cell
   object+actor streaming before it can load/travel on PSP; quest-chain playthrough coverage is still open.
+- **Runtime blocker measured (2026-12-22, PPSSPP profile build, `MWPSP_DATA_ROOT=host0:/data`, `out/full`):** the
+  interior start cell `imperial_prison_ship` now loads and renders at **57–60 fps** (`world: 3290 cells, game data in
+  11373 ms`, `game: 9972 objects, 632 scripts, 1721 topics, 620 journals ... heap used 11161 KB`, cell entered with
+  262 refs / 1196 KB textures / linear free 720 KB, steady `heap free 74–127 KB`). Under that pressure several
+  viewmodel/hand-piece compressed reads fail (`zfile: compressed stream out of memory ... spending reserve and
+  retrying` / `inflate failed (-4)`) and the assembled viewmodel reports 0 meshes. The ship door `chargen_shipdoor`
+  unloads the interior and enters exterior `ext_m2_m9` but the cell fails to load:
+  `cellmem: enterCell exterior ext_m2_m9 ... heap used 14482 KB, biggest block 1056 KB`,
+  `cellmem stage: after cellLoad free 1172 KB`, then `world: failed to load ext_m2_m9`,
+  `world: 17871 KB of heap used, biggest free block 32 KB`, `travel: failed to load Seyda Neen (linear free 32 KB)`,
+  `notify: Could not load Seyda Neen (out of memory?). See log.txt.` and `loading: travel finished in 810.0 ms`.
+  This quantifies P0-A: object/actor/dialogue/journal tables (~11 MB resident) alone must be streamed/evicted per
+  cell before exteriors can load; no release or package behaviour was changed in this measurement.
 - **Acceptance:** full-game package loads/travels without OOM; all main quest chapters and representative side quests
   are traversable; object/NPC/dialogue/journal counts reconcile against ESM; audit clean on every cell.
 

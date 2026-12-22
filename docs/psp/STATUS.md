@@ -40,8 +40,13 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   runtime dialogue topics / 20,883 speaker-filtered responses and 620 journal quests; unreachable data omitted (5
   placeholder/`Alarm` topics; 12 journal quests with no script or dialogue reference).
 - `python3 tools/test/psp_render_audit.py --data out/full`: `NO ISSUES FOUND`.
-- Not runnable on PSP: full package exceeds the heap; bounded ESM/cell object+actor streaming (P0-A) is still the
-  blocker.
+- PPSSPP profile run on `out/full`: interior `imperial_prison_ship` loads (3290 cells, game data 11,373 ms, 262
+  refs, 1196 KB textures, heap used 11,161 KB after tables) and runs **57–60 fps** with only 74–127 KB heap free;
+  some viewmodel/hand compressed reads hit `zfile: ... out of memory` and the viewmodel assembles 0 meshes. Door
+  `chargen_shipdoor` -> `ext_m2_m9` fails to load: `world: failed to load ext_m2_m9`, `17871 KB heap used, biggest free
+  block 32 KB`, `travel: failed to load Seyda Neen (linear free 32 KB)`, `notify: Could not load Seyda Neen (out of
+  memory?)`. So full-island exteriors require streaming/evicting the ~11 MB object/actor/dialogue/journal tables
+  (P0-A); interior start cell boot is already possible in PPSSPP.
 
 ### PPSSPP L3 checks on the current code
 
