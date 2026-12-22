@@ -110,7 +110,8 @@ python3 tools/test/psp_runner.py --eboot build/psp-test/EBOOT.PBP --data out/wor
 configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `--root`/`--keep` preserve the run root.
 
 `tools/test/psp_smoke.py` runs a small screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`,
-`map-zoom`, `detect`, `dialogue`, `magic-tooltip`, `skill-tooltip`) against one AUTOINPUT verification EBOOT and a local package, using `psp_runner.py`
+`map-zoom`, `detect`, `dialogue`, `magic-tooltip`, `skill-tooltip`, `book`, `scroll`, `levelup`, `rest`, `arrest`,
+`death`, `end`) against one AUTOINPUT verification EBOOT and a local package, using `psp_runner.py`
 under the hood and printing per-scenario PASS/FAIL plus `--keep-log DIR` boot logs:
 
 ```sh

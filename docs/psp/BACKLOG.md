@@ -137,7 +137,9 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   persuasion/barter/services, crime/theft, escort, pathfinding, quest chains); do not weaken assertions. The
   private-root `tools/test/psp_runner.py` launcher (hook/input/expect/log capture, host-tested helpers) and
   `tools/test/psp_smoke.py` screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`, `map-zoom`, `detect`,
-  `dialogue`, `magic-tooltip`, `skill-tooltip`; local package only) now exist and pass 10/10 on a fresh verification EBOOT; case-language
+  `dialogue`, `magic-tooltip`, `skill-tooltip`, `book`, `scroll`, `levelup`, `rest`, `arrest`, `death`, `end`; local
+  package only) now exist; all 10 original scenarios passed on a fresh verification EBOOT and the 7 added screen
+  scenarios passed 7/7 on another fresh build; case-language
   translation and gameplay/quest scenario coverage remain open.
 - Add/complete main-quest and Faction quest scenario coverage using local converted data; record findings in
   `docs/psp/`.

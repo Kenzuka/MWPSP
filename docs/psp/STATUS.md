@@ -223,10 +223,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs ten hook/screen scenarios through `psp_runner` (including
-  magic/skill tooltip SELECT holds) and asserts force-screen/detection/marker/tooltip/frame log lines; verified
-  against real verification EBOOTs (`map`, `detect` PASS, 2/2; tooltip scenarios added and validated in the
-  individual runner runs). Usage documented in BUILD.md; CI checks `--help`.
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs seventeen hook/screen scenarios through `psp_runner` (including
+  book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
+  force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
+  verification EBOOTs. Usage documented in BUILD.md; CI checks `--help`.
 - Focused-row bevels: `pspFocusRect` replaces flat `77,59,34` selection fills across service screens, lists,
   journal, inventory tabs and options with a thin gold bevel (bright top/left, dark bottom/right). PPSSPP runner forced
   Inventory: `force-screen inventory`, frames rendering, `psp_runner: PASS`; no allocation failures.

@@ -69,6 +69,41 @@ SCENARIOS = {
         "1400\n80 r\n150\n1500 select\n",
         [r"force-screen stats", r"stats: skill tooltip"],
     ),
+    "book": (
+        [("screen", "book bk_abcs")],
+        None,
+        [r"force-screen book", r"frames/s \d+;"],
+    ),
+    "scroll": (
+        [("screen", "scroll bk_guide_to_vvardenfell")],
+        None,
+        [r"force-screen scroll", r"frames/s \d+;"],
+    ),
+    "levelup": (
+        [("screen", "levelup")],
+        None,
+        [r"force-screen levelup", r"levelup: draw class"],
+    ),
+    "rest": (
+        [("screen", "rest")],
+        None,
+        [r"force-screen rest", r"frames/s \d+;"],
+    ),
+    "arrest": (
+        [("screen", "arrest")],
+        None,
+        [r"force-screen arrest", r"frames/s \d+;"],
+    ),
+    "death": (
+        [("screen", "death")],
+        None,
+        [r"force-screen death", r"frames/s \d+;"],
+    ),
+    "end": (
+        [("screen", "end")],
+        None,
+        [r"force-screen end", r"frames/s \d+;"],
+    ),
 }
 
 
