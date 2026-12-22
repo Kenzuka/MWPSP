@@ -69,7 +69,10 @@ manifest yet, and nothing in this note is claimed implemented.
    round-trip/checksum/determinism tests are in `tools/convert/recordstore.py` + `tools/test/psp_recordstore_test.py`.
    An optional `MW3DS_RECORD_STORE=1` path is wired in `level.py` (off by default; not in the manifest/runtime
    contract, pending approval) and was verified locally on `out/world`: 3,545 objects -> 1,221 KB, 274 actors -> 130 KB;
-   the package audit remained clean. Not wired into `manifest.json` or runtime yet.
+   on `out/full`: 9,972 objects -> 2,363 KB, 2,885 actors -> 1,417 KB; the package audit remained clean. The full
+   object/actor record blobs are ~3.8 MB on disk, confirming that the resident 11.2 MB JSON tables cannot simply be
+   duplicated: runtime integration needs an index/cache with pinning and streaming, not whole-store preload. Not
+   wired into `manifest.json` or runtime yet.
 2. PSP runtime loads only index/metadata at boot; implement bounded record cache + pin set; unit/host tests for
    eviction/pinning and save identity; measure boot heap delta on `out/full` (target: reduce resident game tables from
    ~11 MB toward base ~5.6 MB + index).

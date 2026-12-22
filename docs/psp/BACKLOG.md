@@ -22,9 +22,9 @@ default level.
   compact package index, plus alternatives and open questions) are in
   [research/P0A_STREAMING_PROPOSAL.md](research/P0A_STREAMING_PROPOSAL.md). Slice 1's standalone format prototype
   (`tools/convert/recordstore.py`, synthetic round-trip/checksum/determinism tests) is in CI and has an optional
-  `MW3DS_RECORD_STORE=1` converter path (verified on `out/world`: objects 3,545 -> 1,221 KB, actors 274 -> 130 KB;
-  audit clean) but is not in the manifest/runtime yet; maintainer/architecture review is required before that
-  contract change.
+  `MW3DS_RECORD_STORE=1` converter path (verified on `out/world`: 3,545 objects -> 1,221 KB, 274 actors -> 130 KB;
+  `out/full`: 9,972 objects -> 2,363 KB, 2,885 actors -> 1,417 KB; audit clean) but is not in the manifest/runtime
+  yet; maintainer/architecture review is required before that contract change.
 - **Progress (2026-12-22):** full-island package conversion now completes locally (not committed): `MW3DS_PROFILE=psp
   MW3DS_OUT=out/full python3 tools/convert/level.py --world --max-tex 128 --jobs 8` produced 3,290 cell files:
   all **2,538** ESM `CELL` records (1,134 interiors + 1,404 exteriors, 0 missing) plus 752 generated exterior grid
