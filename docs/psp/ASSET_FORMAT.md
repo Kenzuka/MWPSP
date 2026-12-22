@@ -50,11 +50,12 @@ profile additionally writes `records_objects.mwrs` and `records_actors.mwrs` (MW
 sorted lowercase ids) and a bounded `record_store` manifest block:
 
 ```json
-"record_store":{"version":1,"profile":"psp","objects":"records_objects.mwrs","actors":"records_actors.mwrs"}
+"record_store":{"version":1,"profile":"psp","objects":"records_objects.mwrs","actors":"records_actors.mwrs","firstperson_items":"records_fp_items.mwrs"}
 ```
 
 Absent block keeps the legacy all-JSON loading path; present block must name safe `.mwrs` basenames, version 1 and
-profile `psp`, and the runtime rejects missing/corrupt stores explicitly. Runtime loads object records on demand and
+profile `psp`, and the runtime rejects missing/corrupt stores explicitly. Optional `firstperson_items` (absent means
+the in-memory JSON items path) streams first-person item records on demand. Runtime loads object records on demand and
 keeps actor records behind compact id placeholders (`ActorCollection`), materializing refs/spawn actors as needed.
 `actor` JSON order is preserved as the original actor-record index.
 

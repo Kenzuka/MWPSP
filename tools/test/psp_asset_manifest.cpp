@@ -54,15 +54,16 @@ int main(int argc, char** argv)
 	ok &= require(pspAssetManifestValid(directory), "accept supported PSP manifest");
 	const std::string recordStore =
 		"\"record_store\":{\"version\":1,\"profile\":\"psp\","
-		"\"objects\":\"records_objects.mwrs\",\"actors\":\"records_actors.mwrs\"}";
+		"\"objects\":\"records_objects.mwrs\",\"actors\":\"records_actors.mwrs\","
+		"\"firstperson_items\":\"records_fp_items.mwrs\"}";
 	std::string withRecordStore = kValidManifest;
 	withRecordStore.insert(withRecordStore.size() - 2, "," + recordStore);
 	ok &= require(writeManifest(dir, withRecordStore), "write record-store manifest");
 	ok &= require(pspAssetManifestValid(directory), "accept supported PSP record_store block");
-	std::string objectPath, actorPath;
-	ok &= require(pspRecordStoreConfig(directory, objectPath, actorPath), "read PSP record_store config");
-	ok &= require(objectPath == dir + "/records_objects.mwrs" && actorPath == dir + "/records_actors.mwrs",
-		"record_store config paths match manifest");
+	std::string objectPath, actorPath, fpItemsPath;
+	ok &= require(pspRecordStoreConfig(directory, objectPath, actorPath, fpItemsPath), "read PSP record_store config");
+	ok &= require(objectPath == dir + "/records_objects.mwrs" && actorPath == dir + "/records_actors.mwrs"
+		&& fpItemsPath == dir + "/records_fp_items.mwrs", "record_store config paths match manifest");
 	std::string badRecordVersion = withRecordStore;
 	badRecordVersion.replace(badRecordVersion.find("\"version\":1"), 11, "\"version\":2");
 	ok &= require(writeManifest(dir, badRecordVersion), "write bad record-store version");
@@ -76,7 +77,7 @@ int main(int argc, char** argv)
 	ok &= require(writeManifest(dir, sameRecordFiles), "write duplicate record-store filenames");
 	ok &= require(!pspAssetManifestValid(directory), "reject duplicate record_store files");
 	ok &= require(writeManifest(dir, kValidManifest), "restore valid manifest");
-	ok &= require(!pspRecordStoreConfig(directory, objectPath, actorPath), "legacy manifest has no record_store config");
+	ok &= require(!pspRecordStoreConfig(directory, objectPath, actorPath, fpItemsPath), "legacy manifest has no record_store config");
 	ok &= require(writeManifest(dir, std::string(kValidManifest) + "garbage"), "write trailing garbage case");
 	ok &= require(!pspAssetManifestValid(directory), "reject non-whitespace after JSON");
 	std::string incompatible = kValidManifest;

@@ -193,10 +193,10 @@ void PlayerBody::rebuild(World& w, bool weaponOut, bool previewOnly)
 				if (const Object* o = w.game.object(it))
 					if (o->recType == REC_WEAP && o->subtype < WEAP_ARROW)
 					{
-						auto fit = w.game.firstPerson.items.find(w.game.modelId(it.id));
-						if (fit != w.game.firstPerson.items.end() && fit->second.hasSlot(SLOT_WEAPON))
+						const FpItem* fit = w.game.firstPersonItem(w.game.modelId(it.id));
+						if (fit && fit->hasSlot(SLOT_WEAPON))
 						{
-							part[SLOT_WEAPON] = fit->second.slot(SLOT_WEAPON)->first;
+							part[SLOT_WEAPON] = fit->slot(SLOT_WEAPON)->first;
 							glow[SLOT_WEAPON] = w.game.enchantGlow(it.id);
 						}
 						break;
@@ -219,10 +219,10 @@ void PlayerBody::rebuild(World& w, bool weaponOut, bool previewOnly)
 						twoHanded |= o->subtype == 2 || o->subtype == 4 || o->subtype == 5 || o->subtype == 6
 							|| o->subtype == 8 || o->subtype == WEAP_BOW || o->subtype == WEAP_CROSSBOW;
 				}
-		auto fit = light.empty() ? w.game.firstPerson.items.end() : w.game.firstPerson.items.find(w.game.modelId(light));
-		if (fit != w.game.firstPerson.items.end() && fit->second.hasSlot(SLOT_SHIELD) && !(weaponOut && twoHanded))
+		const FpItem* fit = light.empty() ? nullptr : w.game.firstPersonItem(w.game.modelId(light));
+		if (fit && fit->hasSlot(SLOT_SHIELD) && !(weaponOut && twoHanded))
 		{
-			part[SLOT_SHIELD] = fit->second.slot(SLOT_SHIELD)->first;
+			part[SLOT_SHIELD] = fit->slot(SLOT_SHIELD)->first;
 			torchOut = true;
 		}
 	}
@@ -750,11 +750,11 @@ void npcGear(World& w, LoadedCell& l, Actor& a, const Ref& r)
 	std::vector<ActorMesh> made;
 	if (weapon && !r.weapon.empty())
 	{
-		auto fit = w.game.firstPerson.items.find(w.game.modelId(r.weapon.str()));
-		if (fit != w.game.firstPerson.items.end() && fit->second.hasSlot(SLOT_WEAPON))
+		const FpItem* fit = w.game.firstPersonItem(w.game.modelId(r.weapon.str()));
+		if (fit && fit->hasSlot(SLOT_WEAPON))
 		{
 			size_t first = made.size();
-			if (takePiece(w, l, sk, fit->second.slot(SLOT_WEAPON)->first.str(), w.game.enchantGlow(r.weapon.str()), false, made))
+			if (takePiece(w, l, sk, fit->slot(SLOT_WEAPON)->first.str(), w.game.enchantGlow(r.weapon.str()), false, made))
 				for (size_t k = first; k < made.size(); k++)
 					made[k].flags |= ACTOR_MESH_WEAPON;
 		}

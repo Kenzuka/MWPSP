@@ -2782,10 +2782,10 @@ bool drawDroppedAndProjectiles(Session& session, World& world, const RenderCamer
 		const float dx = r.pos[0] - camera.pos[0], dy = r.pos[1] - camera.pos[1];
 		if (dx * dx + dy * dy > 3000.0f * 3000.0f)
 			continue;
-		auto it = world.game.firstPerson.items.find(world.game.modelId(std::string(r.idLower.c_str())));
-		if (it == world.game.firstPerson.items.end())
+		const FpItem* item = world.game.firstPersonItem(world.game.modelId(std::string(r.idLower.c_str())));
+		if (!item)
 			continue;
-		FpPiece* piece = session.vm.piece(world, std::string(it->second.model.c_str()));
+		FpPiece* piece = session.vm.piece(world, std::string(item->model.c_str()));
 		if (!piece)
 			continue;
 		float off[3];
@@ -2816,9 +2816,9 @@ bool drawDroppedAndProjectiles(Session& session, World& world, const RenderCamer
 		}
 		else if (!p.item.empty())
 		{
-			auto it = world.game.firstPerson.items.find(world.game.modelId(p.item));
-			if (it != world.game.firstPerson.items.end())
-				piece = session.vm.piece(world, std::string(it->second.model.c_str()));
+			const FpItem* item = world.game.firstPersonItem(world.game.modelId(p.item));
+			if (item)
+				piece = session.vm.piece(world, std::string(item->model.c_str()));
 			glow = world.game.enchantGlow(p.item);
 		}
 		const float l2 = p.vel[0] * p.vel[0] + p.vel[1] * p.vel[1] + p.vel[2] * p.vel[2];

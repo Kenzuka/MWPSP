@@ -448,6 +448,22 @@ static Object parseObjectRecord(const cJSON* it, CardText text)
 	return o;
 }
 
+static FpItem parseFpItem(const cJSON* item)
+{
+	FpItem fi;
+	fi.model = str(item, "model");
+	fi.ammo = str(item, "ammo");
+	const cJSON* row;
+	cJSON_ArrayForEach(row, cJSON_GetObjectItem(item, "arrow"))
+		for (int k = 0; k < 12; k++)
+			fi.arrow.push_back((float)cJSON_GetArrayItem(row, k)->valuedouble);
+	const cJSON* slot;
+	cJSON_ArrayForEach(slot, cJSON_GetObjectItem(item, "slots"))
+		fi.slots.push_back({ atoi(slot->string), { Atom(cJSON_GetArrayItem(slot, 0)->valuestring),
+			Atom(cJSON_GetArrayItem(slot, 1)->valuestring) } });
+	return fi;
+}
+
 #if defined(PSP)
 static void applyAutoCalc(const GameData& g, ActorDef& a)
 {
@@ -506,6 +522,33 @@ const ActorDef* GameData::actor(const std::string& id) const
 		if (lower(actors.idAt(i).str()) == lowerId)
 			return &actors[i];
 	return nullptr;
+}
+
+const FpItem* GameData::firstPersonItem(const std::string& id) const
+{
+	const std::string key = lower(id);
+	if (!fpItemsStreaming)
+	{
+		auto it = firstPerson.items.find(key);
+		return it == firstPerson.items.end() ? nullptr : &it->second;
+	}
+	std::lock_guard<std::mutex> lock(recordLock());
+	auto cached = fpItemsCache.find(key);
+	if (cached != fpItemsCache.end())
+		return &cached->second;
+	std::string json;
+	if (!fpItemsStore.read(key, json))
+		return nullptr;
+	cJSON* rec = cJSON_Parse(json.c_str());
+	if (!rec)
+	{
+		logf("game: firstperson item record %s is not valid JSON", key.c_str());
+		return nullptr;
+	}
+	FpItem parsed = parseFpItem(rec);
+	cJSON_Delete(rec);
+	auto inserted = fpItemsCache.emplace(key, std::move(parsed));
+	return &inserted.first->second;
 }
 
 bool GameData::ensureActor(int index) const
@@ -852,20 +895,24 @@ bool gameLoad(GameData& g, const char* path)
 	const cJSON* it;
 #if defined(PSP)
 	{
-		std::string objectPath, actorPath;
-		if (pspRecordStoreConfig(s_dataDir.c_str(), objectPath, actorPath))
+		std::string objectPath, actorPath, fpItemsPath;
+		if (pspRecordStoreConfig(s_dataDir.c_str(), objectPath, actorPath, fpItemsPath))
 		{
-			if (!g.objectStore.open(objectPath) || !g.actorStore.open(actorPath))
+			if (!g.objectStore.open(objectPath) || !g.actorStore.open(actorPath)
+				|| (!fpItemsPath.empty() && !g.fpItemsStore.open(fpItemsPath)))
 			{
-				logf("game: cannot open record stores %s / %s", objectPath.c_str(), actorPath.c_str());
+				logf("game: cannot open record stores %s / %s / %s", objectPath.c_str(), actorPath.c_str(),
+					fpItemsPath.c_str());
 				cJSON_Delete(root);
 				return false;
 			}
 			g.objectStreaming = g.objectStore.count() > 0;
 			g.actorStreaming = g.actorStore.count() > 0;
+			g.fpItemsStreaming = !fpItemsPath.empty() && g.fpItemsStore.count() > 0;
 			g.recordLock();
-			logf("game: record stores objects %s (%u), actors %s (%u)", objectPath.c_str(),
-				(unsigned)g.objectStore.count(), actorPath.c_str(), (unsigned)g.actorStore.count());
+			logf("game: record stores objects %s (%u), actors %s (%u), fp items %s (%u)", objectPath.c_str(),
+				(unsigned)g.objectStore.count(), actorPath.c_str(), (unsigned)g.actorStore.count(),
+				fpItemsPath.empty() ? "-" : fpItemsPath.c_str(), (unsigned)g.fpItemsStore.count());
 		}
 	}
 #endif
@@ -1494,20 +1541,11 @@ bool gameLoad(GameData& g, const char* path)
 					slots[atoi(slot->string)] = { cJSON_GetArrayItem(slot, 0)->valuestring, cJSON_GetArrayItem(slot, 1)->valuestring };
 			}
 		}
-		const cJSON* item;
-		cJSON_ArrayForEach(item, cJSON_GetObjectItem(fp, "items"))
+		if (!g.fpItemsStreaming)
 		{
-			FpItem& fi = g.firstPerson.items[lower(item->string)];
-			fi.model = str(item, "model");
-			fi.ammo = str(item, "ammo");
-			const cJSON* row;
-			cJSON_ArrayForEach(row, cJSON_GetObjectItem(item, "arrow"))
-				for (int k = 0; k < 12; k++)
-					fi.arrow.push_back((float)cJSON_GetArrayItem(row, k)->valuedouble);
-			const cJSON* slot;
-			cJSON_ArrayForEach(slot, cJSON_GetObjectItem(item, "slots"))
-				fi.slots.push_back({ atoi(slot->string), { Atom(cJSON_GetArrayItem(slot, 0)->valuestring),
-					Atom(cJSON_GetArrayItem(slot, 1)->valuestring) } });
+			const cJSON* item;
+			cJSON_ArrayForEach(item, cJSON_GetObjectItem(fp, "items"))
+				g.firstPerson.items[lower(item->string)] = parseFpItem(item);
 		}
 	}
 

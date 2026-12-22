@@ -8211,10 +8211,10 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			int loaded = 0;
 			for (const char* id : commonItems)
 			{
-				auto it = s_session.w.game.firstPerson.items.find(s_session.w.game.modelId(id));
-				if (it == s_session.w.game.firstPerson.items.end() || it->second.model.empty())
+				const FpItem* item = s_session.w.game.firstPersonItem(s_session.w.game.modelId(id));
+				if (!item || item->model.empty())
 					continue;
-				if (s_session.vm.piece(s_session.w, it->second.model))
+				if (s_session.vm.piece(s_session.w, item->model))
 					++loaded;
 			}
 #if defined(MWPSP_PROFILE)

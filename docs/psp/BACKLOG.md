@@ -40,8 +40,9 @@ default level.
   `ext_m2_m9` stream beside `ext_m2_m10`, but with only `992 KB` textures / `138 deferred` and an OOM at start; the
   threshold was restored to 8 MB. Spilling all 1,721 dialogue topics (including the 7 Voice topics' 4,596 responses)
   to the card reduced full-package retained game tables from 7077 KB to 6626 KB; compacting first-person item
-  slot maps to vectors reduced it further to 6508 KB. Dialogue/perception/opening and out/world combat voice paths
-  still pass. On `out/full` interior start `imperial_prison_ship`: `world: entered Imperial
+  slot maps to vectors reduced it further to 6508 KB; streaming first-person items from `records_fp_items.mwrs`
+  (3,063 items, 303 KB on card) reduced it to 6287 KB and raised ship linear free to 5408 KB. Dialogue/perception/
+  opening, out/world combat voice and quick-key-equip viewmodel paths still pass. On `out/full` interior start `imperial_prison_ship`: `world: entered Imperial
   Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; the ship door
   (`chargen_shipdoor`) then enters `ext_m2_m9` on `out/full` with `textures 2750 KB (0 missing, 0 deferred)` and
   60 fps. Full-package ship save/load round-trip also succeeds (`save: ...save_001.json written (Imperial Prison

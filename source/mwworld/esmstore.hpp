@@ -231,8 +231,9 @@ struct GameData
 	mutable std::unordered_map<Atom, Object, AtomKeyHash, AtomKeyEq> objects;   // lowercase id (interned: object() looks one up by text)
 #if defined(PSP)
 	// P0-A record streaming (ADR 0001), enabled only by a manifest record_store block.
-	mutable bool objectStreaming = false, actorStreaming = false;
-	mutable RecordStore objectStore, actorStore;
+	mutable bool objectStreaming = false, actorStreaming = false, fpItemsStreaming = false;
+	mutable RecordStore objectStore, actorStore, fpItemsStore;
+	mutable std::unordered_map<std::string, FpItem> fpItemsCache;
 	mutable std::unique_ptr<std::mutex> recordStreamLock;
 	std::mutex& recordLock() const
 	{
@@ -243,6 +244,7 @@ struct GameData
 	mutable std::unordered_map<Atom, uint32_t, AtomKeyHash, AtomKeyEq> objectTextOffsets;
 	bool ensureActor(int index) const;
 	const ActorDef* actor(const std::string& id) const;
+	const FpItem* firstPersonItem(const std::string& id) const;
 #endif
 	std::unordered_map<std::string, Script> scripts;       // lowercase name
 	std::vector<Topic> topics;

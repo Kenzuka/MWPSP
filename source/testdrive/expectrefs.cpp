@@ -219,7 +219,7 @@ std::optional<bool> numberOfRefs(Session& s, const std::string& what, const std:
 		v = 0.0f;
 		for (int i : w.spawned)
 			if (w.refs[i].dropped)
-				v = w.game.firstPerson.items.count(w.game.modelId(w.refs[i].idLower)) ? 1.0f : 0.0f;
+				v = w.game.firstPersonItem(w.game.modelId(w.refs[i].idLower)) ? 1.0f : 0.0f;
 		return true;
 	}
 	if (what == "dropz")              // the height the item dropped last lies at
@@ -248,8 +248,8 @@ std::optional<bool> numberOfRefs(Session& s, const std::string& what, const std:
 		for (int i : w.spawned)
 			if (w.refs[i].dropped)
 			{
-				auto it = w.game.firstPerson.items.find(w.game.modelId(w.refs[i].idLower));
-				if (FpPiece* piece = it != w.game.firstPerson.items.end() ? s.vm.piece(w, it->second.model) : nullptr)
+				const FpItem* item = w.game.firstPersonItem(w.game.modelId(w.refs[i].idLower));
+				if (FpPiece* piece = item ? s.vm.piece(w, item->model) : nullptr)
 				{
 					float off[3];
 					dropDrawOffset(*piece, off);

@@ -771,8 +771,8 @@ void Session::drawExtras(const float eye[3], bool secondEye, bool arms)
 			}
 			continue;
 		}
-		auto it = w.game.firstPerson.items.find(w.game.modelId(p.item));
-		FpPiece* piece = it != w.game.firstPerson.items.end() ? vm.piece(w, it->second.model) : nullptr;
+		const FpItem* item = w.game.firstPersonItem(w.game.modelId(p.item));
+		FpPiece* piece = item ? vm.piece(w, item->model) : nullptr;
 		if (!piece)
 			continue;
 		// The model's +Y points along the flight
@@ -795,8 +795,8 @@ void Session::drawExtras(const float eye[3], bool secondEye, bool arms)
 		float dx = r.pos[0] - eye[0], dy = r.pos[1] - eye[1];
 		if (dx * dx + dy * dy > 3000.0f * 3000.0f)
 			continue;
-		auto it = w.game.firstPerson.items.find(w.game.modelId(r.idLower));
-		FpPiece* piece = it != w.game.firstPerson.items.end() ? vm.piece(w, it->second.model) : nullptr;
+		const FpItem* item = w.game.firstPersonItem(w.game.modelId(r.idLower));
+		FpPiece* piece = item ? vm.piece(w, item->model) : nullptr;
 		if (!piece)
 			continue;
 		float off[3];

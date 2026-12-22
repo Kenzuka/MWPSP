@@ -37,7 +37,8 @@ class PspAssetManifestTest(unittest.TestCase):
             self.assertEqual(saved["record_store"], entry)
             for bad in ({**entry, "version": 2}, {**entry, "profile": "3ds"},
                         {**entry, "objects": "../records_objects.mwrs"},
-                        {**entry, "actors": "records.txt"}):
+                        {**entry, "actors": "records.txt"},
+                        {**entry, "firstperson_items": "../fp.mwrs"}):
                 with self.subTest(bad=bad), self.assertRaises(ValueError):
                     write_manifest(temporary, "psp", 128, record_store=bad)
 

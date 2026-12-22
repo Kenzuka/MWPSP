@@ -55,7 +55,14 @@ bool recordStoreManifestValid(const cJSON* root)
 		return false;
 	const cJSON* objects = cJSON_GetObjectItemCaseSensitive(block, "objects");
 	const cJSON* actors = cJSON_GetObjectItemCaseSensitive(block, "actors");
-	return std::strcmp(objects->valuestring, actors->valuestring) != 0;
+	if (std::strcmp(objects->valuestring, actors->valuestring) == 0)
+		return false;
+	const cJSON* fp = cJSON_GetObjectItemCaseSensitive(block, "firstperson_items");
+	if (fp && (!recordStoreName(block, "firstperson_items")
+		|| std::strcmp(fp->valuestring, objects->valuestring) == 0
+		|| std::strcmp(fp->valuestring, actors->valuestring) == 0))
+		return false;
+	return true;
 }
 }
 
@@ -104,7 +111,8 @@ cJSON* readManifest(const char* dataDir, std::string& path, bool logErrors)
 }
 }
 
-bool pspRecordStoreConfig(const char* dataDir, std::string& objectsPath, std::string& actorsPath)
+bool pspRecordStoreConfig(const char* dataDir, std::string& objectsPath, std::string& actorsPath,
+	std::string& fpItemsPath)
 {
 	std::string manifestPath;
 	cJSON* root = readManifest(dataDir, manifestPath, false);
@@ -117,6 +125,8 @@ bool pspRecordStoreConfig(const char* dataDir, std::string& objectsPath, std::st
 		const std::string base = std::string(dataDir ? dataDir : "") + "/";
 		objectsPath = base + recordStoreNameValue(block, "objects");
 		actorsPath = base + recordStoreNameValue(block, "actors");
+		const cJSON* fp = cJSON_GetObjectItemCaseSensitive(block, "firstperson_items");
+		fpItemsPath = fp ? base + recordStoreNameValue(block, "firstperson_items") : std::string();
 	}
 	else
 		ok = false;

@@ -504,10 +504,10 @@ void ViewModel::rebuild(World& w, const std::string& weaponId, const std::string
 					part[s].clear();
 					glow[s] = 0;
 				}
-			auto fit = fp.items.find(w.game.modelId(it.id));
-			if (fit == fp.items.end())
+			const FpItem* fit = w.game.firstPersonItem(w.game.modelId(it.id));
+			if (!fit)
 				continue;
-			for (auto& s : fit->second.slots)
+			for (auto& s : fit->slots)
 				if (s.first >= 0 && s.first < 32 && s.first != 25 && s.first != 10)
 				{
 					// A part the item names without a model still covers that slot: the bare wrist goes under a
@@ -519,19 +519,19 @@ void ViewModel::rebuild(World& w, const std::string& weaponId, const std::string
 		}
 	if (!weaponId.empty())
 	{
-		auto fit = fp.items.find(w.game.modelId(weaponId));
-		if (fit != fp.items.end() && fit->second.hasSlot(25))
+		const FpItem* fit = w.game.firstPersonItem(w.game.modelId(weaponId));
+		if (fit && fit->hasSlot(25))
 		{
-			part[25] = fit->second.slot(25)->first;
+			part[25] = fit->slot(25)->first;
 			glow[25] = w.game.enchantGlow(weaponId);
 		}
 	}
 	if (!shieldId.empty())
 	{
-		auto fit = fp.items.find(w.game.modelId(shieldId));
-		if (fit != fp.items.end() && fit->second.hasSlot(10))
+		const FpItem* fit = w.game.firstPersonItem(w.game.modelId(shieldId));
+		if (fit && fit->hasSlot(10))
 		{
-			part[10] = fit->second.slot(10)->first;
+			part[10] = fit->slot(10)->first;
 			glow[10] = w.game.enchantGlow(shieldId);
 		}
 	}
@@ -540,11 +540,12 @@ void ViewModel::rebuild(World& w, const std::string& weaponId, const std::string
 	std::string ammoPiece;
 	if (!ammoId.empty() && !part[25].empty())
 	{
-		auto wit = fp.items.find(w.game.modelId(weaponId)), ait = fp.items.find(w.game.modelId(ammoId));
-		if (wit != fp.items.end() && ait != fp.items.end() && !wit->second.arrow.empty() && !ait->second.ammo.empty())
+		const FpItem* wit = w.game.firstPersonItem(w.game.modelId(weaponId));
+		const FpItem* ait = w.game.firstPersonItem(w.game.modelId(ammoId));
+		if (wit && ait && !wit->arrow.empty() && !ait->ammo.empty())
 		{
-			arrowTrack = &wit->second.arrow;
-			ammoPiece = ait->second.ammo;
+			arrowTrack = &wit->arrow;
+			ammoPiece = ait->ammo;
 		}
 	}
 	std::string key;
@@ -599,15 +600,14 @@ void ViewModel::warm(World& w, const std::string& weaponId, const std::string& s
 {
 	if (!ready)
 		return;
-	const FirstPersonDef& fp = w.game.firstPerson;
 	// (the slots rebuild takes them from: 25 the weapon bone, 10 the shield)
 	for (auto [id, slot] : { std::pair<const std::string*, int>{ &weaponId, 25 }, { &shieldId, 10 } })
 	{
 		if (id->empty())
 			continue;
-		auto fit = fp.items.find(w.game.modelId(*id));
-		if (fit != fp.items.end() && fit->second.hasSlot(slot))
-			piece(w, fit->second.slot(slot)->first);
+		const FpItem* fit = w.game.firstPersonItem(w.game.modelId(*id));
+		if (fit && fit->hasSlot(slot))
+			piece(w, fit->slot(slot)->first);
 	}
 }
 
