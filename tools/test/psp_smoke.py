@@ -172,6 +172,11 @@ SCENARIOS = {
         "1400\n80 start\n400\n80 right\n100\n80 down\n100\n80 cross\n400\n80 right\n100\n80 cross\n1500\n30000\n",
         [r"menu: game action 2 \(enabled\)", r"menu: saved .*save_001\.json", r"frames/s \d+;"],
     ),
+    "menu-load": (
+        [],
+        "1400\n80 start\n400\n80 right\n100\n80 down\n100\n80 cross\n400\n80 right\n100\n80 cross\n1200\n80 down\n150\n80 cross\n700\n80 cross\n2200\n30000\n",
+        [r"menu: saved .*save_001\.json", r"menu: game action 3 \(enabled\)", r"save: loaded .*save_001\.json, Seyda Neen, Census and Excise Office", r"loading: start finished", r"frames/s \d+;"],
+    ),
     "race": (
         [("screen", "race")],
         None,
