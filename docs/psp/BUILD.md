@@ -113,7 +113,7 @@ configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `
 `map-zoom`, `detect`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `theft-crime`, `persuasion`,
 `nighteye`, `light`, `werewolf`, `combat-swing`, `message-long`, `hudfx`, `race`, `birth`, `classlist`, `method`,
 `quiz`, `review`, `classcreate`, `spellmake`, `enchant`, `door-travel`, `barter`, `weather-rain`, `sky-noon`, `caius-orders`,
-`join-mages`, `mages-quest`, `spell-shop`, `magic-tooltip`, `skill-tooltip`, `options-video`, `options-controls`, `book`, `scroll`, `levelup`, `rest`,
+`join-mages`, `mages-quest`, `spell-shop`, `silt-strider`, `magic-tooltip`, `skill-tooltip`, `options-video`, `options-controls`, `book`, `scroll`, `levelup`, `rest`,
 `arrest`, `death`, `end`) against one AUTOINPUT
 verification EBOOT and a local package, using
 `psp_runner.py` under the hood and printing per-scenario PASS/FAIL plus `--keep-log DIR` boot logs. Start the matrix
@@ -121,7 +121,7 @@ EBOOT in `seyda_neen__census_and_excise_office` (`opening-duties` needs Sellus G
 limeware platter and guard, and `persuasion` the guard in the Census office; `dialogue-topic` uses the cell's first
 live actor). Location-specific scenarios are excluded from the default run: `--only barter` needs an EBOOT built with
 `MWPSP_START_CELL=seyda_neen__arrille_s_tradehouse` (Arrille service deal), and `weather-rain`/`sky-noon` need an
-exterior-cell start (e.g. `MWPSP_START_CELL=ext_m2_m3`); `caius-orders` needs
+exterior-cell start (e.g. `MWPSP_START_CELL=ext_m2_m3`); `silt-strider` needs `MWPSP_START_CELL=ext_m2_m9`; `caius-orders` needs
 `MWPSP_START_CELL=balmora__caius_cosades__house`; `join-mages` and `mages-quest` need
 `MWPSP_START_CELL=balmora__guild_of_mages`:
 

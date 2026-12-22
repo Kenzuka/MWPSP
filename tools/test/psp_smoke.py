@@ -232,6 +232,13 @@ SCENARIOS = {
         [r"autoinput: talk to masalinie merian",
          r"spells: bought .* from masalinie merian for \d+", r"frames/s \d+;"],
     ),
+    "silt-strider": (
+        [],
+        "600\ntalk darvame hleran\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1500\n30000\n",
+        [r"autoinput: talk to darvame hleran",
+         r"travel: Darvame Hleran to Balmora for 15 gold",
+         r"travel: Balmora in \d+ ms", r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",
@@ -300,6 +307,7 @@ LOCATION_SCENARIOS = {
     "join-mages": "balmora__guild_of_mages",
     "mages-quest": "balmora__guild_of_mages",
     "spell-shop": "balmora__guild_of_mages",
+    "silt-strider": "ext_m2_m9",
 }
 
 
