@@ -664,6 +664,7 @@ bool World::load(const char* dir, const std::string& startCell, const float* res
 		cell.interior = true;
 		game.cells.push_back(std::move(cell));
 	}
+	cells.reserve(game.cells.size());
 	for (auto& c : game.cells)
 	{
 		LevelCell lc;

@@ -347,7 +347,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   zero over-budget/eviction logs, 57–60 fps. Policy extracted to `psp_object_budget.hpp` with host test
   `tools/test/psp_object_budget.cpp`: `PASS: PSP object budget policy`. CI now builds/runs that plus the guard-band,
   effect-render, UV-animation, input-game, save-replacement, data-path-safety, asset-manifest and PTX1
-  texture pack/import host tests, plus `psp_smoke_test.py` validating all scenario definitions/regexes and the
+  texture pack/import host tests, plus `psp_collision_grid.py` in CI and `psp_smoke_test.py` validating all scenario definitions/regexes and the
   location/default split, and `psp_recordstore_test.py` for the proposed P0-A random-access record-store format.
   `MW3DS_RECORD_STORE=1` optionally emits `records_objects.mwrs`/`records_actors.mwrs` (out/world: 3,545 objects ->
   1,221 KB, 274 actors -> 130 KB; out/full: 9,972 objects -> 2,363 KB, 2,885 actors -> 1,417 KB). ADR 0001 Option A
@@ -356,12 +356,13 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   cell refs or spawns. PPSSPP out/world streaming boot: `actor placeholders loaded (274), heap used 3889 KB`,
   `object records streamed (3545), 415 long texts, heap used 3911 KB`, 60 fps; out/full door travel into `ext_m2_m9`:
   `0 missing, 0 deferred` textures, 560 KB linear free, 60 fps; direct exterior start in matching spawn cell
-  `ext_m2_m10`: `0 missing, 0 deferred`, 5024 KB linear free, 60 fps. Neighbour streaming still does not fit: a
-  4 MB `streamMinFree` probe loaded `ext_m2_m9` beside `ext_m2_m10` with only 992 KB textures/138 deferred and OOM at
-  start, so the 8 MB threshold was restored. On PSP, distant terrain now keeps its grid on the card (reads one
-  cell's samples on cache miss instead of holding ~1.1 MB in the game heap); with the streamed record stores and
-  dialogue/enchantment/leveled data, a 4 MB `streamMinFree` threshold loads full-package `ext_m2_m10` + neighbour
-  `ext_m2_m9` with `0 missing, 0 deferred` textures, 60 fps, 160 KB linear free after entry (P2-G reserve still open).
+  `ext_m2_m10`: `0 missing, 0 deferred`, 5024 KB linear free, 60 fps. An earlier 4 MB `streamMinFree` probe loaded
+  `ext_m2_m9` beside `ext_m2_m10` with only 992 KB textures/138 deferred and OOM at start, so the 8 MB threshold was
+  restored. On PSP, distant terrain now keeps its grid on the card (reads one cell's samples on cache miss instead of
+  holding ~1.1 MB in the game heap); with the streamed record stores and dialogue/enchantment/leveled data, a 4 MB
+  `streamMinFree` threshold now loads full-package `ext_m2_m10` + neighbour `ext_m2_m9` with `0 missing, 0 deferred`
+  textures, 60 fps, 736 KB linear free after entry normally and 688/592/576/592 KB across repeated reloads (P2-G
+  reserve still open).
   All 1,721 dialogue topics (including the 7 Voice topics' 4,596
   responses) are now spilled to the card; retained full-package game tables dropped from 7077 KB to 6626 KB, and
   compacting first-person item slot maps dropped them further to 6508 KB; streaming first-person item records
@@ -373,8 +374,15 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (`records_leveled.mwrs`) reduced them to 5260 KB. A non-default full-island interior (`vivec__arena_hidden_area`)
   loads with 274 refs / 6 actors, `0 missing, 0 deferred`, 5664 KB linear free after entry, 60 fps; Balmora
   exterior `ext_m2_m2` streams through `ext_m2_m1`/`ext_m3_m3` neighbours with `0 missing, 0 deferred`, 2768 KB
-  linear free after entry and 60 fps. Full-package exterior save/load reloads `ext_m2_m10` + `ext_m2_m9` at 60 fps after `dropStreamedCaches()` (reload first frame is
-  tight at 16 KB linear free with one non-fatal 190 KB allocation miss). On
+  linear free after entry and 60 fps. Collision load now reserves its nine hidden-triangle floats up front (fixing the
+  exact-size collision-array reallocation during reload), the PSP cell arena is 1664 KiB, the UI theme ownership is
+  transferred without retaining a duplicate, the texture-pack index capacity is released on teardown, and the known
+  cell table is reserved once. Full-package `ext_m2_m10` + `ext_m2_m9`: normal two-cell load is `0 missing, 0
+  deferred`, 1952 KB linear free before first-frame viewmodel work / 736 KB after entry; one save/load reload leaves
+  688 KB after entry; four repeated reloads (`save-load=4`) leave 688, 592, 576, 592 KB, all with `0 missing, 0
+  deferred` and no allocation failures/OOM, 60 fps in PPSSPP. The provisional 4 MiB reserve remains unmet. Default
+  `out/world` legacy `walkto`, save-load, rest-cancel, combat-hit, menu save/load, inventory and dialogue-topic
+  scenarios also pass. On
   `out/full` interior start `imperial_prison_ship`: `world: entered
   Imperial Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; its
   `chargen_shipdoor` enters `ext_m2_m9` with 2750 KB textures and 0 missing/0 deferred, 60 fps; full-package ship
@@ -459,10 +467,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,742,084 bytes, sha256
-  `6583430704da489d6e1e5990e8dcb02d14a06c204efb4d0d01daf5435ef454a1`
-- `EBOOT-profile.PBP`: 2,763,396 bytes, sha256
-  `31c1125467b387f9cabb910c48b49c992f98f5e665c5a90e06184dc5966104f3`
+- `EBOOT.PBP`: 2,732,788 bytes, sha256
+  `43c8ffd4caab0b4f0cacf97dc52460fc0227701d6a37a6cd02eddbcc190e94fa`
+- `EBOOT-profile.PBP`: 2,753,796 bytes, sha256
+  `0697df48ba07f7a2dba4413c5975b6a90cb6bdc7141c688d3c0444099543b967`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package

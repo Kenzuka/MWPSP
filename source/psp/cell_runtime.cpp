@@ -8,6 +8,7 @@
 #include <cstring>
 #include <iterator>
 #include <new>
+#include <utility>
 
 #include "mwrender/animation.hpp"
 #include "mwrender/npcanimation.hpp"
@@ -774,25 +775,25 @@ void pspFreeMenuOver()
 	s_menuOverName.clear();
 }
 
+bool hasUiTheme(const UiThemeDef& theme)
+{
+	return !theme.fontFile.empty() || !theme.atlasFile.empty() || !theme.menuFile.empty();
+}
+
 bool pspEnsureUiTheme()
 {
-	if (!s_uiTheme.fontFile.empty() || !s_uiTheme.atlasFile.empty() || !s_uiTheme.menuFile.empty())
+	if (hasUiTheme(s_uiTheme))
 		return true;
 	if (s_loaded)
 	{
-		// (only once, before the cell's memory is gone: pspUiThemeTick calls this on the first frame)
-		if (s_session.w.game.ui.fontFile.empty() && s_session.w.game.ui.atlasFile.empty()
-			&& s_session.w.game.ui.menuFile.empty())
+		// Direct start. The PSP UI is the sole consumer and outlives the session.
+		if (!hasUiTheme(s_session.w.game.ui))
 			return false;
-		s_uiTheme = s_session.w.game.ui;
+		s_uiTheme = std::move(s_session.w.game.ui);
 		return true;
 	}
 	const std::string gameJson = s_dataRoot + "/game.json";
-	if (!gameLoadUiTheme(gameJson.c_str(), s_uiTheme))
-		return false;
-	if (s_uiTheme.fontFile.empty() && s_uiTheme.atlasFile.empty() && s_uiTheme.menuFile.empty())
-		return false;
-	return true;
+	return gameLoadUiTheme(gameJson.c_str(), s_uiTheme) && hasUiTheme(s_uiTheme);
 }
 
 void pspBindUiTexture(const PlatformTexture& texture)
@@ -7785,6 +7786,10 @@ bool pspStartGame(const char* savePath)
 		pspTitleFocusDefault();
 		return false;
 	}
+	// A title start already owns the same package's theme. Keep that copy (and any font
+	// pointers into it) and release the duplicate parsed by the shared loader.
+	if (hasUiTheme(s_uiTheme))
+		s_session.w.game.ui = UiThemeDef{};
 #if defined(MWPSP_CHARGEN_DONE)
 	if (!savePath)
 	{
@@ -8121,12 +8126,10 @@ extern "C" int pspCellRuntimeInit(const char* dataRoot, const char* cellFile)
 	s_nameBuffer.clear();
 	s_nameCursor = 0;
 	s_session.dataDir = s_dataRoot.c_str();
-	// (the cells' arena: a cell read's blocks go here and go with the cell, as on the 3DS - platform/new_psp.cpp. 2 MB:
-	// only 610 KB of it is in use, but at 1 MB the blocks that no longer fit come from the heap and fragment it, which
-	// cost more than the megabyte it freed (measured: two exterior cells left 48 KB free with 2 MB and 0 KB with 1 MB,
-	// and the game stopped before drawing a frame). Textures still come from the heap: the GE wants them 64-byte
-	// aligned and the arena aligns to 8)
-	cellArenaInit(1536u << 10);
+	// Leave a contiguous MiB for neighbour collision after ext_m2_m10. At 1536 KiB,
+	// fragmented reloads failed the existing cellLoadHasRoom check despite ample total
+	// free space. This arena and the GE-aligned texture allocations share one heap.
+	cellArenaInit(1664u << 10);
 	// (before the cell: the water surface's frames need 164 KB and after a cell there are tens of KB free)
 	pspRendererLoadWaterFrames(dataRoot);
 	pspRendererLoadWeatherTextures(dataRoot);
@@ -8276,23 +8279,29 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 				shot.item.c_str(), (double)shot.pos[0], (double)shot.pos[1], (double)shot.pos[2]);
 		}
 	}
-	// Verification route: host0:/mwpsp-force-save-load.txt performs one real save and immediately reloads that save
-	// (AUTOINPUT builds only; never saved/released). Exercises the save writer and the load/reload path in PPSSPP.
-	static bool forceSaveLoadTried = false, forceSaveLoadPending = false;
+	// AUTOINPUT only. An empty hook runs once. A single digit 2..4 repeats after the
+	// previous reload has had time to draw and report its settled cell memory.
+	static bool forceSaveLoadTried = false;
+	static int reloadsLeft = 0;
+	static float reloadDelay = 0.0f;
 	if (!forceSaveLoadTried)
 	{
 		forceSaveLoadTried = true;
 		if (FILE* f = fopen("host0:/mwpsp-force-save-load.txt", "r"))
 		{
+			const int digit = fgetc(f);
 			fclose(f);
-			forceSaveLoadPending = true;
+			reloadsLeft = digit >= '2' && digit <= '4' ? digit - '0' : 1;
 			logf("psp runtime: force-save-load armed");
 		}
 	}
-	if (forceSaveLoadPending && s_loaded && s_session.screen == SCR_NONE && s_session.messages.empty()
+	if (reloadsLeft && reloadDelay > 0.0f)
+		reloadDelay -= dt;
+	if (reloadsLeft && reloadDelay <= 0.0f && s_loaded && s_session.screen == SCR_NONE && s_session.messages.empty()
 		&& !s_session.dlg.open && !pspCellRuntimeLoadingPending())
 	{
-		forceSaveLoadPending = false;
+		--reloadsLeft;
+		reloadDelay = 2.5f;
 		if (pspPerformSave())
 		{
 			const std::string path = s_ownedSavePath;
@@ -8300,7 +8309,10 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 			pspRequestStartGame(path.c_str());
 		}
 		else
+		{
+			reloadsLeft = 0;
 			logf("psp runtime: force-save-load save failed");
+		}
 	}
 	// Verification route: host0:/mwpsp-force-light.txt equips a light item (default light_com_lantern_01_128) so the
 	// carried-light path can be captured (AUTOINPUT builds only; never saved and never in a release build).

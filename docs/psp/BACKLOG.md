@@ -41,7 +41,7 @@ default level.
   threshold was restored to 8 MB. Objectpaging now keeps the distant grid on the card on PSP (reading only one
   cell's 9x9 samples when it is built/cached); with that, plus the streamed stores and dialogue/enchantment/leveled
   data, dropping `streamMinFree` to 4 MB lets `ext_m2_m10` load neighbour `ext_m2_m9`: both cells `0 missing, 0
-  deferred`, 60 fps, 160 KB linear free after entry (reserve target still open). Spilling all 1,721 dialogue topics (including the 7 Voice topics' 4,596 responses)
+  deferred`, 60 fps, 736 KB linear free after entry and 688/592/576/592 KB across repeated reloads (reserve target still open). Spilling all 1,721 dialogue topics (including the 7 Voice topics' 4,596 responses)
   to the card reduced full-package retained game tables from 7077 KB to 6626 KB; compacting first-person item
   slot maps to vectors reduced it further to 6508 KB; streaming first-person items from `records_fp_items.mwrs`
   (3,063 items, 303 KB on card) reduced it to 6287 KB and raised ship linear free to 5408 KB; deferring third-person
@@ -53,8 +53,11 @@ default level.
   (`vivec__arena_hidden_area`) loads with 274 refs / 6 actors, `0 missing, 0 deferred`, 5664 KB linear free after
   entry and 60 fps; Balmora exterior `ext_m2_m2` streams through `ext_m2_m1`/`ext_m3_m3` neighbours with `0 missing,
   0 deferred`, 2768 KB linear free after entry and 60 fps; full-package exterior save/load (`ext_m2_m10` + `ext_m2_m9`) writes/reloads the save and
-  runs at 60 fps after dropping transient stream caches (`dropStreamedCaches`), though reload leaves only ~16 KB
-  linear free after first-frame viewmodel load (one non-fatal 190 KB allocation miss logged). Dialogue/perception/
+  runs at 60 fps after dropping transient stream caches (`dropStreamedCaches`). Collision load now reserves nine
+  hidden-triangle floats up front, the cell arena is 1664 KiB, UI theme ownership is transferred, packed-texture index
+  capacity is released, and the cell table is reserved once; normal two-cell load leaves 736 KB linear free after
+  entry, one reload 688 KB, and four repeated reloads 688/592/576/592 KB with `0 missing, 0 deferred` and no allocation
+  failures/OOM. Dialogue/perception/
   opening, out/world combat voice and quick-key-equip viewmodel paths still pass. On `out/full` interior start `imperial_prison_ship`: `world: entered Imperial
   Prison Ship (262 refs), textures 1196 KB, linear free 4208 KB`, 0 missing/0 deferred, 60 fps; the ship door
   (`chargen_shipdoor`) then enters `ext_m2_m9` on `out/full` with `textures 2750 KB (0 missing, 0 deferred)` and
@@ -220,9 +223,12 @@ save/load/weather work, and open-menu theme-copy crash is gone. Still short of a
 short of full-world ESM/NPC streaming (~6 MB game tables + cells/textures).
 - **Work:** reclaim/stream enough resident data (cell/object caches, distant stats, adaptive load policies) for a safe
   reserve on physical PSP; do not silently drop gameplay/quest state. ADR 0001 streaming now runs two full-package
-  Seyda Neen cells (`ext_m2_m10` + `ext_m2_m9`) at 60 fps with `0 missing, 0 deferred`, leaving `160 KB` linear free
-  after entry (`16 KB` after exterior save/load reload); streamed tables are `5260 KB` and distant grid stays on card.
-  The provisional 4 MiB reserve is still unmet. Weather art lazy-load first-frame hitch and
+  Seyda Neen cells (`ext_m2_m10` + `ext_m2_m9`) at 60 fps with `0 missing, 0 deferred`: 736 KB linear free after
+  normal entry, 688 KB after one reload, and 688/592/576/592 KB over four repeated reloads (`save-load=4`), with no
+  allocation failures/OOM; streamed tables are `5260 KB` and distant grid stays on card. Collision-array reallocation
+  on hiding triangles is fixed by reserving nine floats at load; cell arena 1664 KiB, duplicate UI-theme transfer
+  fixed, packed-texture index capacity released, and cell table reserved once. The provisional 4 MiB reserve is still
+  unmet. Weather art lazy-load first-frame hitch and
   dynamic sky/caustics still need headroom budgeting. Reading-screen art and the Century Gothic font are now released
   when leaving a book, journal or dialogue and when opening the paused menu (lazily reloaded next use), so they no
   longer sit resident during normal exploration. World-map textures (`map.ptx`, 257 KB, and loaded detail tiles up to

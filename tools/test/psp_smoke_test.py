@@ -3,6 +3,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "test"))
@@ -12,6 +13,25 @@ import psp_smoke  # noqa: E402
 
 
 class PspSmokeDefinitionTest(unittest.TestCase):
+    def test_exterior_reload_needs_both_cells_and_post_load_play(self):
+        name = "full-exterior-save-load"
+        cells = ("cell: ext_m2_m10.cel: textures (0 missing, 0 deferred)\n"
+                 "cell: ext_m2_m9.cel: textures (0 missing, 0 deferred)\n"
+                 "world: outside in Seyda Neen (2 cells loaded)\n")
+        start = cells + "force-save-load armed\nworld: game data kept from the last session\n"
+        splash = "save: loaded save_001.json, Seyda Neen\nframes/s 1;\n"
+        played = "cellmem: Seyda Neen entered, 480 KB linear free\nframes/s 42;\n"
+
+        def passes(log):
+            with patch.object(psp_runner, "run_ppsspp", return_value=(True, log, None)):
+                return psp_smoke.run_scenarios("test", "data", [name])[0][1]
+
+        self.assertTrue(passes(start + cells + splash + played))
+        self.assertFalse(passes(start + splash + played))
+        self.assertFalse(passes(start + cells.replace("0 deferred", "1 deferred") + splash + played))
+        self.assertFalse(passes(start + cells + splash))
+        self.assertFalse(passes(start + cells + splash + "memory: no block of 227 KB\n" + played))
+
     def test_scenario_definitions_are_well_formed(self):
         for name, spec in psp_smoke.SCENARIOS.items():
             with self.subTest(scenario=name):

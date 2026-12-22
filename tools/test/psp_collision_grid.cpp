@@ -29,6 +29,50 @@ bool cadenceOn(int) { return true; }
 
 namespace
 {
+// A loaded mesh has little room to grow once textures and actors are resident. Hiding the first
+// reference must keep the original vertex allocation, including after a mesh is read again.
+bool checkHiddenTriangle()
+{
+	FILE* file = std::tmpfile();
+	if (!file)
+		return false;
+	// Format 6, four welded vertices, two triangles in one grid square, narrow indices.
+	const u32 vertices = 4;
+	const float transform[] = { 0, 0, 0, 1, 1, 1 };
+	const s16 points[] = { 0, 0, 0, 10, 0, 0, 0, 10, 0, 10, 10, 0 };
+	const u32 header[] = { 2, 0x0202 };
+	const u16 triangles[] = { 0, 1, 2, 1, 3, 2 };
+	const float grid[] = { 0, 0, 128 };
+	const u32 buckets[] = { 1, 1, 0, 2 };
+	const u16 members[] = { 0, 1 };
+	auto write = [file](const auto& data) { return std::fwrite(&data, sizeof(data), 1, file) == 1; };
+	bool ok = write(vertices) && write(transform) && write(points) && write(header) && write(triangles)
+		&& write(grid) && write(buckets) && write(members);
+	const long bytes = std::ftell(file);
+	CollisionMesh m;
+	for (int pass = 0; ok && bytes > 0 && pass < 2; ++pass)
+	{
+		std::rewind(file);
+		BoundedFileReader reader(file, bytes);
+		ok = collisionRead(m, reader, 6) && !reader.remaining() && m.verts.size() == 12 && !m.farVert;
+		if (!ok)
+			break;
+		const float* base = m.verts.data();
+		std::vector<u32> saved;
+		float z;
+		auto floorAt = [&](float x) { return collisionFloor(m, x, x, 1, -1, &z); };
+		ok = floorAt(2) && floorAt(8);
+		collisionHideTris(m, 0, 1, saved);
+		ok = ok && base == m.verts.data() && m.verts.size() == 21 && !floorAt(2) && floorAt(8);
+		collisionShowTris(m, 0, 1, saved);
+		ok = ok && saved.empty() && floorAt(2) && floorAt(8);
+		for (size_t i = 0; i < m.tris.size(); ++i)
+			ok = ok && m.tris[i] == triangles[i];
+	}
+	std::fclose(file);
+	return ok && bytes > 0;
+}
+
 // A grid at `cell` units, as tools/convert/convert_cell.py's build_grid makes it: every triangle in every cell its XY
 // bounds touch, ascending triangle index within a cell.
 void buildGrid(CollisionMesh& m, float cell)
@@ -156,6 +200,13 @@ void ask(CollisionMesh& m, Answers& out)
 
 int main()
 {
+	if (!checkHiddenTriangle())
+	{
+		std::puts("FAIL: hiding/restoring collision changed the vertex allocation or query results");
+		return 1;
+	}
+	std::puts("PASS: collision hide/show preserves vertex storage and restores the original triangles");
+	g_collisionTrisVisited = 0;
 	CollisionMesh coarse;
 	buildRoom(coarse);
 	buildGrid(coarse, 128.0f);

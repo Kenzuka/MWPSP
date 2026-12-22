@@ -301,6 +301,11 @@ void Session::monitorCellChanged()
 	});
 	std::vector<unsigned long>& m = cellMemory[w.cellName()];
 	unsigned long freeKb = linearSpaceFree() / 1024;
+#if defined(PSP) && defined(MWPSP_PROFILE)
+	const struct mallinfo heap = mallinfo();
+	logf("cellmem: settled heap used %d KB, free %d KB within newlib, cell arena used %u KB",
+		heap.uordblks / 1024, heap.fordblks / 1024, (unsigned)(cellArenaUsed() / 1024));
+#endif
 	// what holds linear memory: textures, loaded cells' geometry, their people, distant land, decoded sounds (the rest:
 	// the GPU's command buffer, the UI, sky, effects)
 	u32 geometry = 0, actorBytes = 0;

@@ -8,11 +8,18 @@ configuration, VRAM reservations and fragmentation must be measured on target be
 Largest usable user heap observed in PPSSPP is about **18 MiB**. The full-island package now runs with ADR 0001
 streaming: retained game tables are **5,260 KB** on `out/full` (objects, actors, first-person items, enchantments and
 leveled lists streamed from compact `.mwrs` stores; distant terrain grid kept on card). Full-package two-cell exterior
-`ext_m2_m10` + `ext_m2_m9` loads with `0 missing, 0 deferred` textures and 60 fps in PPSSPP, but leaves only **160 KB**
-linear free after entry (**16 KB** after an exterior save/load reload), still well below the provisional 4 MiB reserve.
+`ext_m2_m10` + `ext_m2_m9` loads with `0 missing, 0 deferred` textures and 60 fps in PPSSPP: **736 KB** linear free
+after entry on a normal load, **688 KB** after one save/load reload, and **688 / 592 / 576 / 592 KB** across four
+repeated reloads (`save-load=4`), with no allocation failures or OOM. This resolves the previous reload failure, but
+remains well below the provisional 4 MiB reserve.
 
 ## Verified runtime budgets (PPSSPP L3, current profile)
 
+- Cell transient arena: **1,664 KiB** (`source/psp/cell_runtime.cpp`); collision load reserves the nine hidden-triangle
+  floats up front so hiding/showing triangles never reallocates an exact-size collision vertex array. The cell table is
+  reserved once, the UI theme ownership is transferred instead of duplicated, and the packed-texture index capacity is
+  released on cache teardown. This removed the full-package reload allocation failures; measured reload results are
+  above.
 - Texture budget per cell: **6,144 KiB** (`source/platform/console.cpp`), fixed-residency: runtime streaming is
   disabled on PSP (`cellTextureStreaming = false`); each cell loads nearest textures within budget and frees on cell
   unload. Explicit release fallback remains under memory pressure.
@@ -55,7 +62,7 @@ linear free after entry (**16 KB** after an exterior save/load reload), still we
 | Exterior linear free after 2-cell town | ~1 MB range | report actual `state:`/`cellmem` lines when profiling |
 | Default package runtime heap high water | ~16 MiB of ~18 MiB | PPSSPP only; full package now streams tables |
 | Full package (`out/full`) retained game tables | 5,260 KB | streamed objects/actors/items/enchantments/leveled |
-| Full package two-cell `ext_m2_m10` + `ext_m2_m9` | 0 missing/0 deferred, 160 KB linear free | 60 fps PPSSPP; reload 16 KB free |
+| Full package two-cell `ext_m2_m10` + `ext_m2_m9` | 0 missing/0 deferred, 736 KB linear free normal / 688 KB after reload / 576–592 KB repeated reloads | 60 fps PPSSPP; no allocation failures; still below 4 MiB reserve |
 
 ## Required physical probe (when hardware available)
 

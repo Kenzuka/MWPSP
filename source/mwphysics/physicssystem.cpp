@@ -68,16 +68,24 @@ static void nextQuery(CollisionMesh& m)
 	}
 }
 
+// collisionHideTris appends one shared triangle below the world on the first disable.
+static constexpr float kHiddenTriangle[] = { 0, 0, -1e6f, 1, 0, -1e6f, 0, 1, -1e6f };
+static constexpr size_t kHiddenFloats = sizeof(kHiddenTriangle) / sizeof(float);
+
 bool collisionRead(CollisionMesh& m, BoundedFileReader& f, u32 version)
 {
 	bool packed = version >= 6, planar = version >= 7;
 	u32 numVerts = 0, numTris = 0;
 	size_t vertCount = 0;
-	if (!readU32(f, numVerts) || !checkedProduct(numVerts, 3, vertCount) || vertCount > m.verts.max_size()
+	if (!readU32(f, numVerts) || !checkedProduct(numVerts, 3, vertCount) || vertCount > m.verts.max_size() - kHiddenFloats
 		|| vertCount > f.remaining() / (packed ? sizeof(s16) : sizeof(float)))
 		return false;
-	if (!tryResize(m.verts, vertCount))
+	// Reserve the nine floats at load time. Appending them to an exact-size vector otherwise
+	// doubles the entire mesh after the cell's textures have consumed the remaining large blocks.
+	if (vertCount && !tryReserve(m.verts, vertCount + kHiddenFloats))
 		return false;
+	m.verts.resize(vertCount);
+	m.farVert = 0;
 	if (packed)
 	{
 		// Cell format 6: welded vertices as s16 on one grid (offset + value * scale), narrow indices
@@ -615,8 +623,7 @@ void collisionHideTris(CollisionMesh& m, u32 first, u32 count, std::vector<u32>&
 	if (!m.farVert)
 	{
 		m.farVert = m.verts.size() / 3;
-		const float far[9] = { 0, 0, -1e6f, 1, 0, -1e6f, 0, 1, -1e6f };
-		m.verts.insert(m.verts.end(), far, far + 9);
+		m.verts.insert(m.verts.end(), kHiddenTriangle, kHiddenTriangle + kHiddenFloats);
 	}
 	saved.resize(count * 3);
 	for (u32 k = 0; k < count * 3; k++)

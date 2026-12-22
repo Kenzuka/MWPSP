@@ -334,7 +334,12 @@ SCENARIOS = {
         [("save-load", "")],
         None,
         [r"force-save-load armed", r"save: loaded .*Seyda Neen",
-         r"world: outside in Seyda Neen \(2 cells loaded\)", r"frames/s \d+;"],
+         r"world: outside in Seyda Neen \(2 cells loaded\)", r"frames/s \d+;",
+         # The loading splash itself reports frames/s before the first post-load update.
+         r"world: game data kept[\s\S]*?cell: ext_m2_m10\.cel: .*\(0 missing, 0 deferred\)"
+         r"[\s\S]*?cell: ext_m2_m9\.cel: .*\(0 missing, 0 deferred\)"
+         r"[\s\S]*?world: outside in Seyda Neen \(2 cells loaded\)[\s\S]*?save: loaded .*Seyda Neen"
+         r"[\s\S]*?cellmem: Seyda Neen entered, \d+ KB linear free[\s\S]*?frames/s \d+;"],
     ),
     "full-ship-save-load": (
         [("save-load", "")],
@@ -691,6 +696,8 @@ def run_scenarios(eboot, data, names, timeout=20.0, log_dir=None, emulator=None,
             eboot, data, hooks=hooks, expectations=expectations, timeout=timeout,
             emulator=emulator, log_out=log_out, input_text=input_text, config_dir=config_dir)
         missing = psp_runner.missing_expectations(log_text, expectations)
+        if name == "full-exterior-save-load" and "memory: no block of" in log_text:
+            missing.append("reload without allocation failures")
         results.append((name, ok and not missing, missing))
     return results
 

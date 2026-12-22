@@ -250,7 +250,9 @@ void pspTexturePackRelease()
 	if (s_packFile)
 		std::fclose(s_packFile);
 	s_packFile = nullptr;
-	s_packEntries.clear();
+	// The first size lookup can allocate the index inside a cell scope. Release its
+	// capacity now so it cannot split the cell arena until the next pack is opened.
+	std::vector<PackEntry>().swap(s_packEntries);
 	s_packTried = false;
 	s_packLock.unlock();
 }
