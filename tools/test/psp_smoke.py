@@ -107,6 +107,12 @@ SCENARIOS = {
         [r"force-light light_com_lantern_01_128 \(radius 128",
          r"light: carried radius 128", r"light: actors relit \d+ meshes", r"frames/s \d+;"],
     ),
+    "werewolf": (
+        [("werewolf", "1")],
+        None,
+        [r"force-werewolf on", r"werewolf: the player becomes a werewolf",
+         r"werewolf: the change seen and reported", r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",
