@@ -93,7 +93,7 @@ Current native screens exist and are reachable, but several still use port layou
 
 ## P2 — memory, streaming, rendering performance and converter
 
-### P2-A Async cell streaming and transition latency — PARTIAL
+### P2-A Async cell streaming and transition latency — DONE (PPSSPP; L4/L5 hardware timing deferred)
 PSP cell loads are synchronous under the loading splash; exterior neighbour streaming now uses a bounded single-job
 worker thread when the package is on `ms0:` (real PSP path): `startStreamJob` creates a 64 KB `MWPSP cell stream`
 thread, the worker sets `ms0:/` as its thread I/O cwd (new PSP threads otherwise get `SCE_KERNEL_ERROR_NOCWD`) and
@@ -112,8 +112,9 @@ async-vs-sync comparison in PPSSPP (start `ext_m2_m10` -> neighbour `ext_m2_m9`,
 `host0:` synchronous path now logs `world: streamed ext_m2_m9 in 2591 ms (synchronous), textures 3278 KB, linear free
 1840 KB, heap used 16150 KB`; the `ms0:` worker path logs `world: streamed ext_m2_m9 in 2592 ms (in the background),
 textures 3278 KB, linear free 1504 KB, heap used 16480 KB`. Read duration is equivalent within emulator noise (the
-worker adds a 64 KB stack/overhead, 1 ms difference); PPSSPP timing is not hardware timing. Remaining: physical
-hardware timing and soak on target; A→B→A reclamation now has PPSSPP evidence.
+worker adds a 64 KB stack/overhead, 1 ms difference); PPSSPP timing is not hardware timing. Acceptance is met at L3:
+bounded single-job stream queue, A→B→A reclamation verified, transition/stream latency measured before/after; physical
+PSP timing and soak remain deferred L4/L5 validation in STATUS/ROADMAP rather than open implementation work.
 - **Acceptance:** transition latency measured before/after; no unbounded queue or memory growth; A→B→A reclamation.
 
 ### P2-B Object/shared-placement budget — DONE (PPSSPP)
