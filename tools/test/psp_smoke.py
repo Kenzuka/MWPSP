@@ -71,6 +71,13 @@ SCENARIOS = {
         [r"psp runtime: force-worlditem", r"viewmodel: preloaded 2 common item pieces",
          r"projectile: (additive glow fallback|modelled bolt)", r"frames/s \d+;"],
     ),
+    "opening-duties": (
+        [],
+        "600\ntalk chargen captain\n800\ntopic duties\n30000\n",
+        [r"autoinput: talk to chargen captain", r"dialogue: \[duties\]",
+         r"autoinput: topic duties -> response \(history \d+, journal [1-9]\d*, gold [1-9]\d*\)",
+         r"frames/s \d+;"],
+    ),
     "magic-tooltip": (
         [("screen", "magic")],
         "1400\n80 select\n1500\n",

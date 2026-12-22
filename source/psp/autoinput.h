@@ -31,6 +31,7 @@ int pspAutoInputPose(float *x, float *y, float *yaw);
 int pspAutoInputTarget(const char *id, float *x, float *y);
 // The Use action on a named reference (the harness's way into a dialogue without a lucky aim)
 int pspAutoInputTalk(const char *id);
+int pspAutoInputTopic(const char *topic);
 
 #ifdef __cplusplus
 }

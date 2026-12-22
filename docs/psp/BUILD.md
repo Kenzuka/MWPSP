@@ -110,17 +110,21 @@ python3 tools/test/psp_runner.py --eboot build/psp-test/EBOOT.PBP --data out/wor
 configuration. `--emulator`/`$PPSSPP_BIN` overrides the Flatpak PPSSPP binary; `--root`/`--keep` preserve the run root.
 
 `tools/test/psp_smoke.py` runs a small screen/hook matrix (`inventory`, `stats`, `journal`, `options`, `map`,
-`map-zoom`, `detect`, `dialogue`, `dialogue-topic`, `worlditem`, `magic-tooltip`, `skill-tooltip`, `options-video`,
-`book`, `scroll`, `levelup`, `rest`, `arrest`, `death`, `end`) against one AUTOINPUT verification EBOOT and a local
-package, using `psp_runner.py` under the hood and printing per-scenario PASS/FAIL plus `--keep-log DIR` boot logs:
+`map-zoom`, `detect`, `dialogue`, `dialogue-topic`, `worlditem`, `opening-duties`, `magic-tooltip`, `skill-tooltip`,
+`options-video`, `book`, `scroll`, `levelup`, `rest`, `arrest`, `death`, `end`) against one AUTOINPUT verification
+EBOOT and a local package, using `psp_runner.py` under the hood and printing per-scenario PASS/FAIL plus
+`--keep-log DIR` boot logs. Start the matrix EBOOT in `seyda_neen__census_and_excise_office` (`opening-duties` needs
+Sellus Gravius in the Census office; `dialogue-topic` uses the cell's first live actor):
 
 ```sh
 python3 tools/test/psp_smoke.py --eboot build/psp-test/EBOOT.PBP --data out/world --only map,detect,inventory
 ```
 
 Scripted input (`host0:/mwpsp-input.txt`, AUTOINPUT builds only): one step per line `<ms> [buttons...]`, plus
-`nub <x> <y>`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk`, `tap`. Buttons: `up down left right cross
-circle square triangle start select l r`. A step with no buttons releases the previous press. Example:
+`nub <x> <y>`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`, `topic <name>`, `tap`. Buttons: `up down
+left right cross circle square triangle start select l r`. A step with no buttons releases the previous press. `talk`
+and `topic` take the rest of the line as the id/name (spaces kept, e.g. `talk chargen captain` / `topic duties`), and
+`topic` logs the response, history length, journal size and gold after choosing it. Example:
 
 ```text
 1000

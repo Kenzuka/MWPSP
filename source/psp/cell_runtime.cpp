@@ -10864,6 +10864,24 @@ extern "C" int pspAutoInputTalk(const char* id)
 	return 1;
 }
 
+extern "C" int pspAutoInputTopic(const char* topic)
+{
+	if (!s_loaded || !topic || !*topic)
+		return 0;
+	if (!s_session.dlg.open)
+	{
+		logf("autoinput: topic %s: no dialogue open", topic);
+		return 0;
+	}
+	const size_t history = s_session.dlg.history.size();
+	dialogueTopic(s_session.dlg, s_session.w, s_session, topic);
+	const bool responded = s_session.dlg.history.size() != history;
+	logf("autoinput: topic %s -> %s (history %zu, journal %zu, gold %d)",
+		topic, responded ? "response" : "no response", s_session.dlg.history.size(),
+		s_session.w.journal.size(), s_session.w.itemCount("gold_001"));
+	return responded ? 1 : 0;
+}
+
 extern "C" int pspCellRuntimeDraw(void)
 {
 	if (!s_loaded)

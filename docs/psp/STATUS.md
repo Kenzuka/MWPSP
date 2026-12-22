@@ -256,12 +256,14 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs nineteen hook/screen scenarios through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs twenty hook/screen scenarios through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
-  parchment history) and `worlditem` (dropped iron dagger + arrow/bolt projectile path) were added and passed through
-  `psp_smoke.py`. Usage documented in BUILD.md; CI checks `--help`.
+  parchment history), `worlditem` (dropped iron dagger + arrow/bolt projectile path) and `opening-duties` (`talk
+  chargen captain` + `topic duties`, response + journal + 187 gold) were added; all three passed through `psp_smoke.py`.
+  Auto-input gained a `topic <name>` step and multi-word ids for `talk`/`topic`. Usage documented in BUILD.md; CI
+  checks `--help`.
 - Focused-row bevels: `pspFocusRect` replaces flat `77,59,34` selection fills across service screens, lists,
   journal, inventory tabs and options with a thin gold bevel (bright top/left, dark bottom/right). PPSSPP runner forced
   Inventory: `force-screen inventory`, frames rendering, `psp_runner: PASS`; no allocation failures.
@@ -372,10 +374,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 2,691,948 bytes, sha256
-  `42e82de3b654bcb4292b33864a3332d1bd45b82547bb14b5431ba5fe529e0781`
-- `EBOOT-profile.PBP`: 2,712,764 bytes, sha256
-  `0727ec94da921cb1298c73bd0fd515cdcd2586e1c589f5df5db0f70fcab3599e`
+- `EBOOT.PBP`: 2,691,756 bytes, sha256
+  `7f645c7f69c62f9632ab02858208ceb48e30e8581183ee189bbc50ababc70e6e`
+- `EBOOT-profile.PBP`: 2,712,908 bytes, sha256
+  `40bbc804fafb6b32658b01be565740638045a4e69239acbfaed58b82d268eeed`
 - `tex.pak`: 29,500,576 bytes, sha256
   `31e405533aa13331903caf92bb24f34b73c3f858b559fd8d5c8e22a153ac39c3`
 - Memory Stick `/run/media/kenzuka/disk/PSP/GAME/MWPSP/` is unmounted; it still holds the older quick 57-cell package
