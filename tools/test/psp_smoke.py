@@ -2296,6 +2296,15 @@ SCENARIOS = {
          r"dialogue: \[Four Corners\] You have finished the Pilgrimages of the Four Corners of the House of Troubles\. I may have",
          r"frames/s \d+;"],
     ),
+    "temple-gambol": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_AldDaedroth:100\n")],
+        "600\ntalk tholer saryoni\n1000\ntopic Gambolpuddy\n1200\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_AldDaedroth = 100",
+         r"autoinput: talk to tholer saryoni",
+         r"dialogue: \[Gambolpuddy\] Yes, you found it and returned it to Sheogorath\. The pact has been renewed\.",
+         r"frames/s \d+;"],
+    ),
     "temple-fourstart": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk tholer saryoni\n1000\ntopic Four Corners\n1200\njournal TT_DagonFel\n1000\n30000\n",
@@ -2834,6 +2843,7 @@ LOCATION_SCENARIOS = {
     "temple-foursecond": "vivec__high_fane (requires out/full package)",
     "temple-fourfourth": "vivec__high_fane (requires out/full package)",
     "temple-fourdone": "vivec__high_fane (requires out/full package)",
+    "temple-gambol": "vivec__high_fane (requires out/full package)",
     "temple-fourstart": "vivec__high_fane (requires out/full package)",
     "temple-false": "ald_ruhn__temple (requires out/full package)",
     "temple-maargan": "ald_ruhn__temple (requires out/full package)",
