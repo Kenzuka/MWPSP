@@ -3140,6 +3140,17 @@ SCENARIOS = {
          r"dialogue: \[history books\] Good work, Stranger\.",
          r"autoinput: journal TG_SS_Plutocrats = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "thieves-corruptstart": (
+        [("setup", "JOIN:thieves guild:0\nJOURNAL:TG_SS_Generosity1:100\n"
+                   "GIVE:Common_Glove_R_BalMolagmer\nGIVE:Common_Glove_L_BalMolagmer\n")],
+        "600\ntalk stacey\n1000\ntopic corruption\n1200\njournal TG_SS_Yngling\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"psp runtime: setup journal TG_SS_Generosity1 = 100",
+         r"autoinput: talk to stacey",
+         r"dialogue: \[corruption\] Yngling Half-Troll is corrupt\. Many know this, but no one dares act\. The Bal Molagmer brin",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TG_SS_Yngling = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3876,6 +3887,7 @@ LOCATION_SCENARIOS = {
     "thieves-bitterdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterfail": "vivec__simine_fralinie__bookseller (requires out/full package)",
+    "thieves-corruptstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-plutodone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-plutostart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-slaverdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
