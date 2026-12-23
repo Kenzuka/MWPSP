@@ -1459,6 +1459,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal FG_AlofsFarm = 10", r"frames/s \d+;"],
     ),
+    "fighters-durastart": (
+        [("setup", "JOIN:fighters guild:0\n")],
+        "600\ntalk eydis fire-eye\n1000\ntopic Dura gra-Bol\n1200\njournal FG_OrcBounty\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"autoinput: talk to eydis fire-eye",
+         r"dialogue: \[Dura gra-Bol\] This Orc is an outlaw, living openly in a house here in Balmora\.",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal FG_OrcBounty = 10", r"frames/s \d+;"],
+    ),
     "join-hlaalu": (
         [],
         "600\ntalk nileno dorvayn\n1000\ntopic join House Hlaalu\n1000\n80 cross\n1000\n30000\n",
@@ -2931,6 +2940,7 @@ LOCATION_SCENARIOS = {
     "fighters-orcs": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-orcsstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-dura": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
+    "fighters-durastart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-poachers": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-agents": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-hunger": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
