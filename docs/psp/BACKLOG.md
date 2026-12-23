@@ -314,7 +314,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
     training (Caius Cosades), silt-strider travel (Darvame Hleran), repair screen (Meldor), enchanting screen
     (Galbedir), spellmaking screen (Estirdalin);
   - quests/factions: caius-orders (Caius Cosades), join-mages, mages-quest (Ajira duties), mages-mushrooms (Ajira mushroom hand-in -> `MG_BCShrooms` 100 finished), join-fighters, fighters-quest (Eydis orders contract),
-    join-hlaalu, join-temple, temple-quest, join-thieves, thieves-quest, morag-join (Ethasi Rilvayn redirect).
+    join-hlaalu, join-temple, temple-quest, join-thieves, thieves-quest, `thieves-diamond` (Habasi diamond hand-in -> `TG_Diamonds` 100 finished + Exclusive Invisibility), morag-join (Ethasi Rilvayn redirect).
 - Fresh verification EBOOT run of the full default matrix after key rebinding: **50/50 passed**
   (`psp_smoke.py --data out/world`, 2026-12-22; location scenarios verified individually on their start-cell EBOOTs).
 - `psp_render_audit.py --data out/world` → `RENDER AUDIT: NO ISSUES FOUND`; host test suite (Python + C++ guard band,
