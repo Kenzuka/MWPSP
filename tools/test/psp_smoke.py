@@ -3440,6 +3440,14 @@ SCENARIOS = {
          r"dialogue: \[\] Then go get it\. I'm tired of waiting\.",
          r"autoinput: journal HH_RentCollector = 10", r"frames/s \d+;"],
     ),
+    "redoran-shurinstart": (
+        [("setup", "JOIN:redoran:0\n")],
+        "600\ntalk athyn sarethi\n1000\ntopic Shurinbaal\n1200\njournal HR_Shurinbaal\n1000\n30000\n",
+        [r"psp runtime: setup joined redoran at rank 0",
+         r"autoinput: talk to athyn sarethi",
+         r"dialogue: \[Shurinbaal\] Shurinbaal is a cave southwest of Gnaar Mok\. I'll mark this town on your map\. I have heard",
+         r"autoinput: journal HR_Shurinbaal = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4117,6 +4125,7 @@ LOCATION_SCENARIOS = {
     "redoran-persius": "ald_ruhn__guild_of_fighters (requires out/full package)",
     "redoran-persius2": "ald_ruhn__guild_of_fighters (requires out/full package)",
     "redoran-shurin": "ald_ruhn__sarethi_manor (requires out/full package; setup KILL)",
+    "redoran-shurinstart": "ald_ruhn__sarethi_manor (requires out/full package)",
     "redoran-slander": "ald_ruhn__sarethi_manor (requires out/full package)",
     "redoran-varvur": "ald_ruhn__sarethi_manor (requires out/full package)",
     "redoran-clear": "ald_ruhn__sarethi_manor (requires out/full package)",
