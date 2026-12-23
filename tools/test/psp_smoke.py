@@ -3165,6 +3165,18 @@ SCENARIOS = {
          r"notify: Yngling's Ledger has been removed from your inventory\.",
          r"autoinput: journal TG_SS_Yngling = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "thieves-enamorstart": (
+        [("setup", "JOIN:thieves guild:0\nJOURNAL:TG_SS_Generosity2:100\n"
+                   "GIVE:Common_Glove_R_BalMolagmer\nGIVE:Common_Glove_L_BalMolagmer\n")],
+        "600\ntalk stacey\n1000\ntopic Enamor\n1200\njournal TG_SS_Enamor\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"psp runtime: setup journal TG_SS_Generosity2 = 100",
+         r"autoinput: talk to stacey",
+         r"dialogue: \[Enamor\] This is Enamor\. A Guild member stole it from Salyn Sarethi, a noble and generous Buoyant A",
+         r"notify: Note to Salyn Sarethi has been added to your inventory\.",
+         r"notify: Enamor has been added to your inventory\.",
+         r"autoinput: journal TG_SS_Enamor = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3901,6 +3913,7 @@ LOCATION_SCENARIOS = {
     "thieves-bitterdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterfail": "vivec__simine_fralinie__bookseller (requires out/full package)",
+    "thieves-enamorstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-corruptdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-corruptstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-plutodone": "vivec__simine_fralinie__bookseller (requires out/full package)",
