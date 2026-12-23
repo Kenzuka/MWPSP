@@ -3003,6 +3003,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TT_LlothisCrosier = 10", r"frames/s \d+;"],
     ),
+    "temple-cleaverstart": (
+        [("setup", "JOIN:temple:5\n")],
+        "600\ntalk uvoo llaren\n1000\ntopic Cleaver of St. Felms\n1200\njournal TT_FelmsCleaver\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 5",
+         r"autoinput: talk to uvoo llaren",
+         r"dialogue: \[Cleaver of St\. Felms\] Mendel Eves carried the Cleaver of St\. Felms the Bold\. He was a brave and honorable Buoyan",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TT_FelmsCleaver = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3707,6 +3716,7 @@ LOCATION_SCENARIOS = {
     "temple-sanctusstart": "vivec__high_fane (requires out/full package)",
     "temple-shoesstart": "vivec__high_fane (requires out/full package)",
     "temple-crosierstart": "ghostgate__temple (requires out/full package)",
+    "temple-cleaverstart": "ghostgate__temple (requires out/full package)",
     "temple-lette": "molag_mar__temple (requires out/full package)",
     "temple-galomsstart": "molag_mar__temple (requires out/full package)",
     "temple-lettestart": "molag_mar__temple (requires out/full package)",
