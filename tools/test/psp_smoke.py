@@ -1594,6 +1594,20 @@ SCENARIOS = {
          r"faction: hlaalu rank 2",
          r"autoinput: journal HH_WinCamonna = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "hlaalu-rent": (
+        [("setup", "JOIN:hlaalu:0\nJOURNAL:HH_RentCollector:10\nGIVE:gold_001:100\n")],
+        "600\ntalk odral helvi\n1000\ntopic rent and taxes\n800\nchoice 1\n1000\n"
+        "journal HH_RentCollector\n1000\n30000\n",
+        [r"psp runtime: setup joined hlaalu at rank 0",
+         r"psp runtime: setup journal HH_RentCollector = 10",
+         r"psp runtime: setup gave Gold_001 x100",
+         r"autoinput: talk to odral helvi",
+         r"dialogue: \[rent and taxes\] Do you have the hundred drakes from  +Manat Varnan-Adda and Llovyn Andus\?",
+         r"autoinput: choice value 1 \(Yes, here it is\.\)",
+         r"dialogue: \[\] Hm\. I must admit I did not think you could actually get the rent, Stranger\.",
+         r"notify: 100 Gold has been removed from your inventory\.",
+         r"autoinput: journal HH_RentCollector = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "redoran-quest": (
         [],
         "600\ntalk neminda\n1000\ntopic join House Redoran\n1000\n80 cross\n1500\ntopic duties\n1500\ntopic hostile mudcrabs\n1500\n30000\n",
@@ -2150,6 +2164,7 @@ LOCATION_SCENARIOS = {
     "hlaalu-bero-support": "vivec__curio_manor (requires out/full package)",
     "hlaalu-papers": "balmora__hlaalu_council_manor (requires out/full package)",
     "hlaalu-camonna": "ebonheart__grand_council_chambers (requires out/full package)",
+    "hlaalu-rent": "caldera__governor_s_hall (requires out/full package)",
     "hlaalu-advancement": "balmora__hlaalu_council_manor",
     "redoran-quest": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "redoran-courier": "ald_ruhn__redoran_council_entrance (requires out/full package)",
