@@ -3681,6 +3681,18 @@ SCENARIOS = {
          r"notify: Odral's Land Deed has been added to your inventory\.",
          r"autoinput: journal HH_ReplaceDocs = 10", r"frames/s \d+;"],
     ),
+    "hlaalu-disgstart": (
+        [("setup", "JOIN:hlaalu:0\n")],
+        "600\ntalk nileno dorvayn\n1000\ntopic say that again\n800\nchoice 1\n1200\n"
+        "journal HH_DisguisedArmor\n1000\n30000\n",
+        [r"psp runtime: setup joined hlaalu at rank 0",
+         r"autoinput: talk to nileno dorvayn",
+         r"dialogue: \[say that again\] How fortunate! Your voice sounds almost like the Redoran Felsen Sethandus who died\.\.\. um,",
+         r"autoinput: choice value 1 \(Yes\.\)",
+         r"dialogue: \[\] Good\. Take this helm and speak with Neminda at the Redoran Council\. Take a silt strider to",
+         r"notify: Native Gah-Julan Bonemold Helm has been added to your inventory\.",
+         r"autoinput: journal HH_DisguisedArmor = 1[01]", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4335,6 +4347,7 @@ LOCATION_SCENARIOS = {
     "hlaalu-replacedocs": "caldera__governor_s_hall (requires out/full package)",
     "hlaalu-replstart": "caldera__governor_s_hall (requires out/full package)",
     "hlaalu-disguise": "balmora__hlaalu_council_manor (requires out/full package)",
+    "hlaalu-disgstart": "balmora__hlaalu_council_manor (requires out/full package)",
     "hlaalu-velfred": "vivec__curio_manor (requires out/full package)",
     "hlaalu-bero-support": "vivec__curio_manor (requires out/full package)",
     "hlaalu-papers": "balmora__hlaalu_council_manor (requires out/full package)",
