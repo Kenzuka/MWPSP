@@ -2281,6 +2281,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TG_ManorKey = 10", r"frames/s \d+;"],
     ),
+    "thieves-vintagestart": (
+        [("setup", "JOIN:thieves guild:0\n")],
+        "600\ntalk habasi\n1000\ntopic Vintage Brandy\n1200\njournal TG_VintageBrandy\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"autoinput: talk to habasi",
+         r"dialogue: \[Vintage Brandy\] The Vintage Brandy is in Hlaalo Manor\. Bring this brandy to Habasi\.",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TG_VintageBrandy = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -2948,6 +2957,7 @@ LOCATION_SCENARIOS = {
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-vintage": "balmora__south_wall_cornerclub (requires out/full package)",
+    "thieves-vintagestart": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-nerano": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-neranostart": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-overdue": "balmora__south_wall_cornerclub (requires out/full package)",
