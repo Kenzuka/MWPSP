@@ -3488,6 +3488,18 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal HR_FindDalobar = 10", r"frames/s \d+;"],
     ),
+    "redoran-madmilkstart": (
+        [("setup", "JOIN:redoran:0\nJOURNAL:HR_Shurinbaal:100\n")],
+        "600\ntalk athyn sarethi\n1000\ntopic Arethan Mandas\n800\nchoice 1\n1200\n"
+        "journal HR_MadMilk\n1000\n30000\n",
+        [r"psp runtime: setup joined redoran at rank 0",
+         r"psp runtime: setup journal HR_Shurinbaal = 100",
+         r"autoinput: talk to athyn sarethi",
+         r"dialogue: \[Arethan Mandas\] You can find him in the cavern of Milk\. On the Ald'ruhn-Caldera Road, west of Ald'ruhn, tw",
+         r"autoinput: choice value 1 \(Continue\)",
+         r"dialogue: \[\] I would prefer that Arethan Mandas be cured of his madness, rather than killed\. You might",
+         r"autoinput: journal HR_MadMilk = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4156,6 +4168,7 @@ LOCATION_SCENARIOS = {
     "redoran-dalobar": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "redoran-dalobarstart": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "redoran-madmilk": "ald_ruhn__sarethi_manor (requires out/full package)",
+    "redoran-madmilkstart": "ald_ruhn__sarethi_manor (requires out/full package)",
     "redoran-stronghold": "ald_ruhn__galsa_gindu_s_house (requires out/full package)",
     "redoran-build": "ald_ruhn__galsa_gindu_s_house (requires out/full package)",
     "redoran-build2": "ald_ruhn__galsa_gindu_s_house (requires out/full package)",
