@@ -2478,6 +2478,20 @@ SCENARIOS = {
          r"notify: 1000 Gold has been added to your inventory\.",
          r"autoinput: journal MT_WritBemis = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "morag-brilnosu": (
+        [("setup", "JOIN:morag tong:0\nJOURNAL:MT_WritBrilnosu:80\n"
+                   "KILL:brilnosu llarys\nTP:-1400:1300:0:180\n")],
+        "600\ntalk eno hlaalu\n1000\ntopic Brilnosu Llarys\n1200\njournal MT_WritBrilnosu\n1000\n30000\n",
+        [r"psp runtime: setup joined morag tong at rank 0",
+         r"psp runtime: setup journal MT_WritBrilnosu = 80",
+         r"combat: brilnosu llarys died \(Death1\)",
+         r"psp runtime: setup killed brilnosu llarys ref \d+",
+         r"psp runtime: setup tp -1400 1300 0 yaw 180",
+         r"autoinput: talk to eno hlaalu",
+         r"dialogue: \[Brilnosu Llarys\] I heard that you executed Brilnosu Llarys\. The honor and payment are yours\.",
+         r"notify: 1000 Gold has been added to your inventory\.",
+         r"autoinput: journal MT_WritBrilnosu = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3187,6 +3201,7 @@ LOCATION_SCENARIOS = {
     "morag-galasa": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "morag-mavon": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "morag-bemis": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
+    "morag-brilnosu": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "walkto": "ext_m2_m3",
     "repair-service": "balmora__meldor__armorer",
     "enchant-service": "balmora__guild_of_mages",
