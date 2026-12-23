@@ -298,8 +298,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 125 location-specific ones
-  (193 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 126 location-specific ones
+  (194 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
@@ -313,7 +313,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   `review`, `spellmake`, `enchant`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use`, `options-reset` (Square restores tab defaults) (rebound Circle triggers Use in gameplay) and the location-specific `barter` (Arrille tradehouse buy offer -> `barter: deal`) and `barter-sell` (sell mode deal, player gets 1),
   `weather-rain` (exterior rain precipitation), `weather-ash` (exterior Ashstorm precipitation), `weather-thunder` (Thunderstorm sky/precipitation), `sky-noon` (exterior Clear noon sky texture), `sky-midnight` (stars/moons night sky), `sky-cloudy` (Cloudy sky texture), `door-travel`
   (Census office exit door -> Seyda Neen cell entry), `caius-orders` (Caius Cosades Orders topic response) and
-  `join-mages` (Ranis Athrys -> Mages Guild join choice -> `faction: joined mages guild`), `mages-mushrooms` (Ajira mushroom sample hand-in choice -> `MG_BCShrooms` 100 finished + 4 Cheap Restore Health), `mages-reports` (Ajira stolen reports hand-in -> `MG_StolenReport` 100 finished + shield potions/spell absorption), `join-fighters`
+  `join-mages` (Ranis Athrys -> Mages Guild join choice -> `faction: joined mages guild`), `mages-mushrooms` (Ajira mushroom sample hand-in choice -> `MG_BCShrooms` 100 finished + 4 Cheap Restore Health), `mages-reports` (Ajira stolen reports hand-in -> `MG_StolenReport` 100 finished + shield potions/spell absorption), `mages-bowl` (Ajira ceramic bowl hand-in -> `MG_Bowl` 100 finished), `join-fighters`
   (Eydis Fire-Eye -> `faction: fighters guild rank 0`), `fighters-quest` (Eydis orders contract), `join-hlaalu` (Nileno Dorvayn ->
   `faction: joined hlaalu`), `join-temple` (Feldrelo Sadri -> `faction: temple rank 0`), `temple-quest` (Pilgrimages duties),
    `join-thieves` (Habasi -> `faction: joined
@@ -501,7 +501,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (unwitnessed and witnessed/confiscation) without emulator crash.
 
 - Inherited-case mapping: [research/CASE_COVERAGE.md](research/CASE_COVERAGE.md) records the 1,237 `tools/test/cases/`
-  suite composition, the 193 current PSP smoke scenarios, and remaining semantic gaps (escort/pathfinding, full
+  suite composition, the 194 current PSP smoke scenarios, and remaining semantic gaps (escort/pathfinding, full
   quest chapters, ranged/spell combat exchanges (melee exchange now covered), menu save/load round-trips, emulator smoke in CI).
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
