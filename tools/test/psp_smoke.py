@@ -4232,6 +4232,15 @@ SCENARIOS = {
          r"dialogue: \[\] It is wise to know your limitations\. But we are disappointed\. We are granted only so many",
          r"autoinput: journal IC4_scrib_not = 1 \(finished\)", r"frames/s \d+;"],
     ),
+    "fighters-tenimstart": (
+        [("setup", "JOIN:fighters guild:0\n")],
+        "600\ntalk hrundi\n1000\ntopic Rels Tenim\n1200\njournal FG_TenimBounty\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"autoinput: talk to hrundi",
+         r"dialogue: \[Rels Tenim\] Rels Tenim is a murderer who has escaped from justice\. He was last seen near Vos\.",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal FG_TenimBounty = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4867,6 +4876,7 @@ LOCATION_SCENARIOS = {
     "fighters-agentsstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-hunger": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-verethi": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
+    "fighters-tenimstart": "sadrith_mora__wolverine_hall (requires out/full package)",
     "fighters-suranstart": "ald_ruhn__guild_of_fighters (requires out/full package)",
     "fighters-vasstart": "ald_ruhn__guild_of_fighters (requires out/full package)",
     "fighters-beneranstart": "ald_ruhn__guild_of_fighters (requires out/full package)",
