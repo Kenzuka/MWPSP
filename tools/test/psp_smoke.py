@@ -170,6 +170,14 @@ SCENARIOS = {
          r"combat: iron arrow at mudcrab, chance \d+%, (hit|glance|crit)",
          r"combat: player hits mudcrab for [0-9.]+", r"frames/s \d+;"],
     ),
+    "spell-damage": (
+        [("setup", "SPELL:vampire touch\n")],
+        "600\ngoto npc mudcrab\n800\nface npc mudcrab\n300\n80 circle\n800\n80 circle\n800\n"
+        "80 circle\n800\n80 circle\n800\n80 circle\n800\n15000\n",
+        [r"psp runtime: setup spell vampire touch \(known 1, selected vampire touch\)",
+         r"autoinput: facing", r"magic: cast vampire touch",
+         r"combat: mudcrab died \(Death1\)", r"frames/s \d+;"],
+    ),
     "message-long": (
         [("message", "")],
         None,
@@ -1585,6 +1593,7 @@ LOCATION_SCENARIOS = {
     "silt-strider": "ext_m2_m9",
     "combat-exchange": "ext_m2_m10",
     "combat-ranged": "ext_m2_m10 (requires out/full package)",
+    "spell-damage": "ext_m2_m10 (requires out/full package)",
     "training": "balmora__caius_cosades__house",
     "full-balmora": "ext_m2_m2 (requires out/full package)",
     "full-sadrith-mora": "ext_17_4 (requires out/full package)",

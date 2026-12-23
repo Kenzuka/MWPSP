@@ -10850,6 +10850,27 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 								s_session.equipItem(static_cast<int>(k), true);
 						logf("psp runtime: setup gave %s x%d%s", obj->id.c_str(), want, wearable ? " (equipped)" : "");
 					}
+					else if (cmd == "spell")
+					{
+						auto it = world.game.spells.find(lower(first));
+						if (it == world.game.spells.end())
+							it = world.game.spells.find(first);
+						if (it == world.game.spells.end())
+						{
+							logf("psp runtime: setup no spell %s", first.c_str());
+							continue;
+						}
+						bool known = false;
+						for (const std::string& id : world.stats.spells)
+							if (lower(id) == lower(it->first))
+								known = true;
+						if (!known)
+							world.stats.spells.push_back(it->first);
+						if (world.stats.selectedSpell.empty())
+							world.stats.selectedSpell = it->first;
+						logf("psp runtime: setup spell %s (known %zu, selected %s)", it->first.c_str(),
+							world.stats.spells.size(), world.stats.selectedSpell.c_str());
+					}
 					else if (cmd == "journal")
 					{
 						if (colon == std::string::npos)
