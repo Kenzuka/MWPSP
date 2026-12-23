@@ -189,6 +189,17 @@ SCENARIOS = {
          r"magic: feather_en cast from feather belt[\s\S]*magic: feather_en cast from feather belt",
          r"frames/s \d+;"],
     ),
+    "lockpick-chest": (
+        [("setup", "SKILL:security:100\nGIVE:pick_master\nTP:-296:-119:-128:0\n"
+                   "AIM:chest_small_01_ingredie\n")],
+        "1200\n1000 cross\n1200\n30000\n",
+        [r"psp runtime: setup skill Security = 100",
+         r"psp runtime: setup gave pick_master x1 \(equipped\)",
+         r"psp runtime: setup tp -296 -119 -128 yaw 0",
+         r"psp runtime: setup aim chest_small_01_ingredie ref \d+",
+         r"security: pick_master on chest_small_01_ingredie \(level 15\), chance \d+%, done",
+         r"notify: Lock pick success!", r"frames/s \d+;"],
+    ),
     "alchemy-brew": (
         [("setup", "SKILL:alchemy:100\nGIVE:apparatus_m_mortar_01\nGIVE:ingred_russula_01\n"
                    "GIVE:ingred_coprinus_01\n"), ("screen", "inventory")],
@@ -1629,6 +1640,7 @@ LOCATION_SCENARIOS = {
     "alchemy-brew": "balmora__guild_of_mages (requires out/full package; setup + force inventory screen)",
     "scroll-cast": "ext_m2_m10 (requires out/full package; setup + force magic screen)",
     "enchanted-item-cast": "balmora__guild_of_mages (requires out/full package; setup + force magic screen)",
+    "lockpick-chest": "balmora__guild_of_mages (requires out/full package; setup TP + AIM)",
     "training": "balmora__caius_cosades__house",
     "full-balmora": "ext_m2_m2 (requires out/full package)",
     "full-sadrith-mora": "ext_17_4 (requires out/full package)",

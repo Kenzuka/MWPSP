@@ -10844,7 +10844,8 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 						if (want > 0)
 							world.addItem(obj->id, want);
 						const bool wearable = obj->recType == REC_WEAP || obj->recType == REC_ARMO
-							|| obj->recType == REC_CLOT || obj->recType == REC_LIGH;
+							|| obj->recType == REC_CLOT || obj->recType == REC_LIGH
+							|| obj->recType == REC_LOCK || obj->recType == REC_PROB;
 						for (size_t k = 0; k < world.inventory.size() && wearable; k++)
 							if (lower(world.inventory[k].id) == lower(obj->id))
 								s_session.equipItem(static_cast<int>(k), true);
@@ -10870,6 +10871,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 						}
 						const int value = std::atoi(second.c_str());
 						world.stats.skills[index] = value;
+						world.stats.skillBonus[index] = value - world.stats.skillCreation[index];
 						logf("psp runtime: setup skill %s = %d", skillName(world, index).c_str(), value);
 					}
 					else if (cmd == "spell")
@@ -10946,6 +10948,26 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 						p.fallTop = p.feet[2];
 						p.landedFall = 0.0f;
 						logf("psp runtime: setup tp %.0f %.0f %.0f yaw %.0f", x, y, z, yawDeg);
+					}
+					else if (cmd == "aim")
+					{
+						const int ref = world.findRefAnywhere(first);
+						if (ref < 0)
+						{
+							logf("psp runtime: setup no reference %s", first.c_str());
+							continue;
+						}
+						const Ref& r = world.refs[ref];
+						Player& p = world.player;
+						const float eye[3] = { p.feet[0], p.feet[1], playerEyeZ(p) };
+						const float cx = 0.5f * (r.boxMin[0] + r.boxMax[0]);
+						const float cy = 0.5f * (r.boxMin[1] + r.boxMax[1]);
+						const float cz = 0.5f * (r.boxMin[2] + r.boxMax[2]);
+						const float dx = cx - eye[0], dy = cy - eye[1], dz = cz - eye[2];
+						p.yaw = std::atan2(dx, dy);
+						p.pitch = std::atan2(dz, std::sqrt(dx * dx + dy * dy));
+						logf("psp runtime: setup aim %s ref %d yaw %.0f pitch %.0f", first.c_str(), ref,
+							p.yaw * 180.0f / 3.14159265f, p.pitch * 180.0f / 3.14159265f);
 					}
 					else if (cmd == "god")
 					{
