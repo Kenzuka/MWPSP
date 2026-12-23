@@ -3340,6 +3340,19 @@ SCENARIOS = {
          r"dialogue: \[\] I am disappointed by your loyalty\. And by your lack of faith\.",
          r"autoinput: journal TT_FelmsCleaver = 10", r"frames/s \d+;"],
     ),
+    "temple-shoeskeep": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_RilmsShoes:10\nGIVE:Shoes of St. Rilms\n")],
+        "600\ntalk endryn llethan\n1000\ntopic Shoes of St. Rilms\n800\nchoice 2\n1200\n"
+        "journal TT_RilmsShoes\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_RilmsShoes = 10",
+         r"psp runtime: setup gave shoes of st\. rilms x1 \(equipped\)",
+         r"autoinput: talk to endryn llethan",
+         r"dialogue: \[Shoes of St\. Rilms\] Yes, these are the Shoes of St\. Rilms\. Will you return them to their proper place in the T",
+         r"autoinput: choice value 2 \(Keep shoes\)",
+         r"dialogue: \[\] Perhaps you do not understand the importance of this priceless relic\.",
+         r"autoinput: journal TT_RilmsShoes = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4047,6 +4060,7 @@ LOCATION_SCENARIOS = {
     "temple-hassourstart": "ald_ruhn__temple (requires out/full package)",
     "temple-sanctusstart": "vivec__high_fane (requires out/full package)",
     "temple-shoesstart": "vivec__high_fane (requires out/full package)",
+    "temple-shoeskeep": "vivec__high_fane (requires out/full package)",
     "temple-crosierstart": "ghostgate__temple (requires out/full package)",
     "temple-crosierkeep": "ghostgate__temple (requires out/full package)",
     "temple-cleaverstart": "ghostgate__temple (requires out/full package)",
