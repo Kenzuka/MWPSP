@@ -2989,6 +2989,17 @@ SCENARIOS = {
          r"notify: 2 Bargain Fortify Personality has been added to your inventory\.",
          r"autoinput: journal IC_8_Nord_alms = 50 \(finished\)", r"frames/s \d+;"],
     ),
+    "cult-almsfail": (
+        [("setup", "JOIN:imperial cult:0\nJOURNAL:IC_8_Nord_alms:1\n")],
+        "600\ntalk iulus truptor\n800\nchoice 2\n1200\njournal IC_8_Nord_alms_not\n1000\n30000\n",
+        [r"psp runtime: setup joined imperial cult at rank 0",
+         r"psp runtime: setup journal IC_8_Nord_alms = 1",
+         r"autoinput: talk to iulus truptor",
+         r"autoinput: choice value 2 \(I'm sorry, but I can't seem to raise the gold\.\)",
+         r"dialogue: \[\] You're not trying hard enough, Stranger\. We are disappointed\. We all need to do our part f",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal IC_8_Nord_alms_not = 1 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -3309,6 +3320,7 @@ LOCATION_SCENARIOS = {
     "cult-scrib": "ebonheart__imperial_chapels (requires out/full package)",
     "cult-alms": "ebonheart__imperial_chapels (requires out/full package)",
     "cult-almshalf": "ebonheart__imperial_chapels (requires out/full package)",
+    "cult-almsfail": "ebonheart__imperial_chapels (requires out/full package)",
     "join-telvanni": "sadrith_mora__telvanni_council_house (requires out/full package)",
     "join-temple": "balmora__temple",
     "temple-quest": "balmora__temple",
