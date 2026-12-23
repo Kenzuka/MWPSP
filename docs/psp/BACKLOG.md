@@ -237,7 +237,7 @@ full-island package:
 - four repeated `save-load=4` reloads: **19,584 / 19,712 / 19,584 KB** linear free, `0 missing, 0 deferred`, no
   allocation failures/OOM.
 The provisional 4 MiB reserve is met in this configuration (PPSSPP L3; physical L4/L5 validation remains pending, and
-the PSP CFW extra-memory setting must be enabled). Evidence: `full-exterior-save-load`, `full-seyda-neen` and repeated
+the PSP CFW extra-memory setting must be enabled). Evidence: `full-exterior-save-load and save-quest-state (setup journal/global/equipped item persisted across save-load)`, `full-seyda-neen` and repeated
 save-load runs on `out/full`; `full-ship-save-load`/`full-ship-door` (40,864 KB free on the ship); legacy
 `out/world` save-load/rest/combat/menu/inventory/dialogue/walkto scenarios pass.
 The earlier 24 MB fallback (CFW extra memory off / `MEMSIZE=2` / unsupported PSP-1000) still boots and now leaves
@@ -302,7 +302,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - AUTOINPUT supports `<ms> [buttons...]`, `nub`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`,
   `topic <name>`, `journal <quest>`, `choice <value>`, `persuade <kind>`, `setjournal <quest>:<index>`, `equip <id>`, `global <name>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
   from the old nub-move axis) and logs `autoinput: arrived`.
-- `tools/test/psp_smoke.py` has 68 default scenarios plus 114 location-specific ones (182 total; definitions checked by
+- `tools/test/psp_smoke.py` has 68 default scenarios plus 115 location-specific ones (183 total; definitions checked by
   `psp_smoke_test.py` in CI, 3 tests):
   - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
     dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, message-short, hudfx,

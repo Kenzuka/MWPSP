@@ -75,7 +75,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   even when no music/voice is active; loop refills read full blocks instead of hundreds of tiny reads; `pspLogFlush`
   retries a failed sync instead of disabling the log; mixer output errors log once. PPSSPP L3: release/profile title
   screens log `title music: playing` + `audio: music music_special_morrowind_title.snd`; `full-ship-door`,
-  `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load`, `full-seyda-neen` PASS with no `card: open failed`;
+  `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load` and `save-quest-state` (setup journal/global/equipped item persisted across save-load), `full-seyda-neen` PASS with no `card: open failed`;
   legacy `out/world` opening-duties/dialogue-topic/book/scroll/menu-save/menu-load 6/6 PASS. Physical L4 retest required.
   **Hardware follow-up log (2026-12-22, release `4e47d0…`, 24 MB fallback):** `open-file probe ... opened 9 more, next
   error 0x80020320` confirmed the PSP open-file limit; title music played, viewmodel loaded 12 meshes, ship door landed
@@ -298,8 +298,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 114 location-specific ones
-  (182 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 115 location-specific ones
+  (183 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
@@ -501,7 +501,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (unwitnessed and witnessed/confiscation) without emulator crash.
 
 - Inherited-case mapping: [research/CASE_COVERAGE.md](research/CASE_COVERAGE.md) records the 1,237 `tools/test/cases/`
-  suite composition, the 182 current PSP smoke scenarios, and remaining semantic gaps (escort/pathfinding, full
+  suite composition, the 183 current PSP smoke scenarios, and remaining semantic gaps (escort/pathfinding, full
   quest chapters, ranged/spell combat exchanges (melee exchange now covered), menu save/load round-trips, emulator smoke in CI).
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)

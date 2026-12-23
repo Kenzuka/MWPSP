@@ -359,6 +359,20 @@ SCENARIOS = {
          r"[\s\S]*?world: outside in Seyda Neen \(2 cells loaded\)[\s\S]*?save: loaded .*Seyda Neen"
          r"[\s\S]*?cellmem: Seyda Neen entered, \d+ KB linear free[\s\S]*?frames/s \d+;"],
     ),
+    "save-quest-state": (
+        [("setup", "JOIN:hlaalu:3\nJOURNAL:HH_IndEsp1:100\nGLOBAL:heartdestroyed:1\n"
+                   "GIVE:iron longsword\n"), ("save-load", "")],
+        "7000\njournal HH_IndEsp1\n500\nglobal heartdestroyed\n500\nequip iron longsword\n1000\n15000\n",
+        [r"psp runtime: setup joined hlaalu at rank 3",
+         r"psp runtime: setup journal HH_IndEsp1 = 100",
+         r"psp runtime: setup global heartdestroyed = 1",
+         r"psp runtime: setup gave iron longsword x1 \(equipped\)",
+         r"force-save-load armed", r"psp runtime: force-save-load reloading",
+         r"save: loaded .*Balmora, Temple",
+         r"autoinput: journal HH_IndEsp1 = 100 \(finished\)",
+         r"autoinput: global heartdestroyed = 1",
+         r"autoinput: equip iron longsword -> inventory \d+ \(ok\)", r"frames/s \d+;"],
+    ),
     "full-ship-save-load": (
         [("save-load", "")],
         None,
@@ -1581,6 +1595,7 @@ LOCATION_SCENARIOS = {
     "full-ship-race": "imperial_prison_ship (requires out/full package; ship door then race menu)",
     "stream-trim": "imperial_prison_ship (requires out/full package; ship door then bounded record-cache trim)",
     "full-ship-save-load": "imperial_prison_ship (requires out/full package; save-load hook)",
+    "save-quest-state": "balmora__temple (requires out/full package; setup + save-load hook; timeout 55)",
     "full-exterior-save-load": "ext_m2_m10 (requires out/full package; save-load hook)",
     "morag-join-vivec": "vivec__arena_hidden_area (requires out/full package)",
     "vivec-addhiranirr": "vivec__st__olms_underworks (requires out/full package)",

@@ -8302,7 +8302,7 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 	// previous reload has had time to draw and report its settled cell memory.
 	static bool forceSaveLoadTried = false;
 	static int reloadsLeft = 0;
-	static float reloadDelay = 0.0f;
+	static float reloadDelay = 1.0f; // let host0 setup state apply before the first verification save
 	if (!forceSaveLoadTried)
 	{
 		forceSaveLoadTried = true;
