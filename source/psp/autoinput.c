@@ -34,6 +34,8 @@ typedef struct
 	int journal_step;       // (`journal <quest>`: log the current quest stage for the test driving the run)
 	int choice_step;        // (`choice <value>`: pick a dialogue choice by its script value)
 	int choice_value;
+	int persuade_step;      // (`persuade <kind>`: 0 admire, 1 intimidate, 2 taunt, 3..5 bribe)
+	int persuade_kind;
 	char target[64];        // (`goto npc <id>` / `face npc <id>`: resolved from the live actor each frame)
 	float goto_x, goto_y;
 } Step;
@@ -96,7 +98,7 @@ int pspAutoInputLoad(const char *path)
 	while (s_step_count < MAX_STEPS && fgets(line, (int)sizeof(line), input))
 	{
 		// (a step lasts 400 ms unless it gives its own length)
-		Step step = { 400000, 0, 0.0f, 0.0f, 0, 0, 0, 0, 0, 0, 0, { 0 }, 0.0f, 0.0f };
+		Step step = { 400000, 0, 0.0f, 0.0f, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 }, 0.0f, 0.0f };
 		bool has_length = false;
 		bool has_stick = false;
 		int field = 0;
@@ -170,6 +172,20 @@ int pspAutoInputLoad(const char *path)
 				{
 					step.choice_step = 1;
 					step.choice_value = (int)value;
+					cursor = end;
+				}
+				step.duration_us = 400000;
+				has_length = true;
+				continue;
+			}
+			if (strcmp(token, "persuade") == 0)
+			{
+				char *end = NULL;
+				long kind = strtol(cursor, &end, 10);
+				if (end != cursor)
+				{
+					step.persuade_step = 1;
+					step.persuade_kind = (int)kind;
 					cursor = end;
 				}
 				step.duration_us = 400000;
@@ -485,6 +501,16 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 		}
 		if (!step->choice_step && chosen == s_index)
 			chosen = -1;
+	}
+	{
+		static int persuaded = -1;
+		if (step->persuade_step && !s_finished && persuaded != s_index)
+		{
+			persuaded = s_index;
+			pspAutoInputPersuade(step->persuade_kind);
+		}
+		if (!step->persuade_step && persuaded == s_index)
+			persuaded = -1;
 	}
 	unsigned int held = s_finished ? 0 : step->held;
 	if (gotoMove)

@@ -36,6 +36,8 @@ int pspAutoInputTopic(const char *topic);
 int pspAutoInputJournal(const char *quest);
 // Pick one dialogue choice by script value (the harness's `choice <value>` step; mirrors testdrive CHOICE:value)
 int pspAutoInputChoice(int value);
+// Run one persuasion action in the open dialogue (0 admire, 1 intimidate, 2 taunt, 3..5 bribe 10/100/1000)
+int pspAutoInputPersuade(int kind);
 
 #ifdef __cplusplus
 }

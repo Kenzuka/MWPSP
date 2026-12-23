@@ -11147,6 +11147,20 @@ extern "C" int pspAutoInputJournal(const char* quest)
 	return stage;
 }
 
+extern "C" int pspAutoInputPersuade(int kind)
+{
+	if (!s_loaded)
+		return 0;
+	if (!s_session.dlg.open)
+	{
+		logf("autoinput: persuade %d: no dialogue open", kind);
+		return 0;
+	}
+	s_session.persuade(kind);
+	logf("autoinput: persuade %d -> disposition %d", kind, s_session.w.refs[s_session.dlg.ref].disposition);
+	return 1;
+}
+
 extern "C" int pspAutoInputChoice(int value)
 {
 	if (!s_loaded)
