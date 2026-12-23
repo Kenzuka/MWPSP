@@ -3954,6 +3954,15 @@ SCENARIOS = {
          r"notify: 80 Gold has been added to your inventory\.",
          r"autoinput: journal IC2_Muck = 1", r"frames/s \d+;"],
     ),
+    "cult-argonianstart": (
+        [("setup", "JOIN:imperial cult:0\nJOURNAL:IC_8_Nord_alms:50\n")],
+        "600\ntalk iulus truptor\n1200\njournal IC9_Argonian_alms\n1000\n30000\n",
+        [r"psp runtime: setup joined imperial cult at rank 0",
+         r"psp runtime: setup journal IC_8_Nord_alms = 50",
+         r"autoinput: talk to iulus truptor",
+         r"dialogue: \[\] Go ask the Argonian Mission in Ebonheart for alms for the poor\. Their province is not so r",
+         r"autoinput: journal IC9_Argonian_alms = 1", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4681,6 +4690,7 @@ LOCATION_SCENARIOS = {
     "join-imperial-legion": "gnisis__madach_tradehouse (requires out/full package)",
     "join-imperial-cult": "ebonheart__imperial_chapels (requires out/full package)",
     "cult-scrib": "ebonheart__imperial_chapels (requires out/full package)",
+    "cult-argonianstart": "ebonheart__imperial_chapels (requires out/full package)",
     "cult-marshmerrowstart": "ebonheart__imperial_chapels (requires out/full package)",
     "cult-muckstart": "ebonheart__imperial_chapels (requires out/full package)",
     "cult-alms": "ebonheart__imperial_chapels (requires out/full package)",
