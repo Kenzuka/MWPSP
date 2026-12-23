@@ -4312,6 +4312,15 @@ SCENARIOS = {
          r"notify: 500 Gold has been added to your inventory\.",
          r"autoinput: journal FG_TongueToad = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "fighters-magistratestart": (
+        [("setup", "JOIN:fighters guild:0\n")],
+        "600\ntalk lorbumol gro-aglakh\n1000\ntopic Rufinus Alleius\n1200\njournal FG_SilenceMagistrate\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"autoinput: talk to lorbumol gro-aglakh",
+         r"dialogue: \[Rufinus Alleius\] One of the Magistrates has been giving our client trouble\. Go to the Grand Council in Ebon",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal FG_SilenceMagistrate = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4948,6 +4957,7 @@ LOCATION_SCENARIOS = {
     "fighters-hunger": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-verethi": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-tonguestart": "vivec__guild_of_fighters (requires out/full package)",
+    "fighters-magistratestart": "vivec__guild_of_fighters (requires out/full package)",
     "fighters-tonguedone": "vivec__guild_of_fighters (requires out/full package)",
     "fighters-tenimstart": "sadrith_mora__wolverine_hall (requires out/full package)",
     "fighters-dissapladone": "sadrith_mora__wolverine_hall (requires out/full package)",
