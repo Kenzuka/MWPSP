@@ -3199,6 +3199,17 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TG_SS_ChurchPolice = 10", r"frames/s \d+;"],
     ),
+    "thieves-gobletdone": (
+        [("setup", "JOIN:thieves guild:0\nJOURNAL:TG_SS_ChurchPolice:50\n"
+                   "GIVE:Common_Glove_R_BalMolagmer\nGIVE:Common_Glove_L_BalMolagmer\n")],
+        "600\ntalk stacey\n1000\ntopic Dwemer goblet\n1200\njournal TG_SS_ChurchPolice\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"psp runtime: setup journal TG_SS_ChurchPolice = 50",
+         r"autoinput: talk to stacey",
+         r"dialogue: \[Dwemer goblet\] Good\. Danso Indules can sell that goblet and do more good than Berel Sala and the Ordinato",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TG_SS_ChurchPolice = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3935,6 +3946,7 @@ LOCATION_SCENARIOS = {
     "thieves-bitterdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterfail": "vivec__simine_fralinie__bookseller (requires out/full package)",
+    "thieves-gobletdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-gobletstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-corruptfail": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-enamorstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
