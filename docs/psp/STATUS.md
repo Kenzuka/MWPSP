@@ -298,8 +298,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 102 location-specific ones
-  (170 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 103 location-specific ones
+  (171 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
@@ -308,7 +308,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   with the guard watching -> pickup/theft/bounty 650/crime greeting), `persuasion`/`persuasion-intimidate`/`persuasion-bribe`/`persuasion-taunt` (open dialogue with the guard,
   enter Persuade, attempt Admire -> roll/disposition log + response), `nighteye` (Night Eye active effect -> ambient
   add + actor relight), `light` (equipped lantern -> carried radius relight) and `werewolf` (forced change ->
-  transformation + witnessed/reported state), `combat-swing` (held Cross attack -> `combat: swing hits nothing`), `combat-exchange` (Seyda Neen mudcrab: player hit/damage and creature hit/damage), `dagoth-gares-dialogue` (Ilunibi TP/ENABLE dialogue stages 40/48/49), `caius-corprus-orders`/`divayth-fyr-corprus`/`yagrum-boots`/`divayth-fyr-potion`/`caius-promotion` (corprus cure stages 5/15/20/25/40/50 + promotion), `milo-note`/`mehra-escape-scroll`/`holamayan-prophecy` (Milo arc stages 10/20/50), `nibani-incarnate`/`sulmatuul-third-trial`/`sulmatuul-third-trial-tokens` (Incarnate stages 1/10/15), `cavern-moon-and-star` (Moon-and-Star pickup, Nerevarine faction, stage 50), `urshilaku-hortator`/`zainab-nerevarine`/`zainab-bride`/`zainab-counsel`/`ahemmusa-safe-place`/`erabenimsun-wise-woman`/`han-ammu-ashkhan`/`erabenimsun-seizing` (tribal Nerevarine stages B1/B2/B3/B4), `redoran-sarethi`/`redoran-arobar`/`redoran-llethri`/`redoran-morvayn`/`redoran-ramoran`/`redoran-venim`/`redoran-hortator` (Redoran Hortator B5 stages 30/50/70), `hlaalu-omani`/`hlaalu-ules`/`hlaalu-hortator`/`hlaalu-bero`/`hlaalu-yngling` (Hlaalu Hortator B6 stages 50/65/50), `telvanni-aryon`/`telvanni-baladas`/`telvanni-dratha`/`telvanni-neloth`/`telvanni-therana`/`telvanni-hortator` (Telvanni Hortator via persuade + choice, final robe), `assembly-danso`/`assembly-saryoni`/`assembly-vivec` (final assembly stages 5/30/50/55 + Wraithguard/plan), `dagoth-ur-final-questions` (C3_DestroyDagoth stage 5), `heart-equip` (Wraithguard/Sunder/Keening equip + wraithguard global),
+  transformation + witnessed/reported state), `combat-swing` (held Cross attack -> `combat: swing hits nothing`), `combat-exchange` (Seyda Neen mudcrab: player hit/damage and creature hit/damage), `dagoth-gares-dialogue` (Ilunibi TP/ENABLE dialogue stages 40/48/49), `caius-corprus-orders`/`divayth-fyr-corprus`/`yagrum-boots`/`divayth-fyr-potion`/`caius-promotion` (corprus cure stages 5/15/20/25/40/50 + promotion), `milo-note`/`mehra-escape-scroll`/`holamayan-prophecy` (Milo arc stages 10/20/50), `nibani-incarnate`/`sulmatuul-third-trial`/`sulmatuul-third-trial-tokens` (Incarnate stages 1/10/15), `cavern-moon-and-star` (Moon-and-Star pickup, Nerevarine faction, stage 50), `urshilaku-hortator`/`zainab-nerevarine`/`zainab-bride`/`zainab-counsel`/`ahemmusa-safe-place`/`erabenimsun-wise-woman`/`han-ammu-ashkhan`/`erabenimsun-seizing` (tribal Nerevarine stages B1/B2/B3/B4), `redoran-sarethi`/`redoran-arobar`/`redoran-llethri`/`redoran-morvayn`/`redoran-ramoran`/`redoran-venim`/`redoran-hortator` (Redoran Hortator B5 stages 30/50/70), `hlaalu-omani`/`hlaalu-ules`/`hlaalu-hortator`/`hlaalu-bero`/`hlaalu-yngling` (Hlaalu Hortator B6 stages 50/65/50), `telvanni-aryon`/`telvanni-baladas`/`telvanni-dratha`/`telvanni-neloth`/`telvanni-therana`/`telvanni-hortator` (Telvanni Hortator via persuade + choice, final robe), `assembly-danso`/`assembly-saryoni`/`assembly-vivec` (final assembly stages 5/30/50/55 + Wraithguard/plan), `dagoth-ur-final-questions` (C3_DestroyDagoth stage 5), `heart-equip` (Wraithguard/Sunder/Keening equip + wraithguard global), `azura-ending` (Azura spirit ending to C3_DestroyDagoth 50),
   `message-long`, `message-short`, `hudfx`, `quick-keys` (Select-held quick-key overview), `quick-key-assign` (Select+Right assigns Iron Dagger), `quick-key-empty` (empty D-pad quick key notice), `quick-key-use` (assigned quick key equips Iron Dagger), `menu-pause` (START opens the game menu), and the character-creation/service screens `race`, `birth`, `classcreate`, `classlist`, `method`, `quiz`,
   `review`, `spellmake`, `enchant`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use`, `options-reset` (Square restores tab defaults) (rebound Circle triggers Use in gameplay) and the location-specific `barter` (Arrille tradehouse buy offer -> `barter: deal`) and `barter-sell` (sell mode deal, player gets 1),
   `weather-rain` (exterior rain precipitation), `weather-ash` (exterior Ashstorm precipitation), `weather-thunder` (Thunderstorm sky/precipitation), `sky-noon` (exterior Clear noon sky texture), `sky-midnight` (stars/moons night sky), `sky-cloudy` (Cloudy sky texture), `door-travel`
@@ -501,15 +501,15 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (unwitnessed and witnessed/confiscation) without emulator crash.
 
 - Inherited-case mapping: [research/CASE_COVERAGE.md](research/CASE_COVERAGE.md) records the 1,237 `tools/test/cases/`
-  suite composition, the 170 current PSP smoke scenarios, and remaining semantic gaps (escort/pathfinding, full
+  suite composition, the 171 current PSP smoke scenarios, and remaining semantic gaps (escort/pathfinding, full
   quest chapters, ranged/spell combat exchanges (melee exchange now covered), menu save/load round-trips, emulator smoke in CI).
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
-- `EBOOT.PBP`: 3,181,263 bytes, sha256
-  `dd5cccdacd359da3b9f8aca29ffa092b65f18d1b7037135e755c9469bc0e6583` (`MEMSIZE=1`, 64 MB mode)
-- `EBOOT-profile.PBP`: 3,204,831 bytes, sha256
-  `939bd68e732e652fc156c1ae288326b790505e49d10fb102476ac281e7da423d` (`MEMSIZE=1`)
+- `EBOOT.PBP`: 3,181,199 bytes, sha256
+  `065e4cfb7414e235c98c90e865a84b486d6fcdcb3bb117b3d03d69162d230cc0` (`MEMSIZE=1`, 64 MB mode)
+- `EBOOT-profile.PBP`: 3,204,895 bytes, sha256
+  `4331fe5129954398ddfe9b153289ba48e30d767f39225f6d74c8d53651fbb2e4` (`MEMSIZE=1`)
 - `tex.pak` (matching installed full package): 44,146,832 bytes, sha256
   `6a901df78173a0f6bbd84625374b7059028945c487ffa6f45372c0cb909c6438`
 - XMB menu art (committed under `tools/build/psp/`): `ICON0.PNG` 144x80 still icon, `ICON1.PMF` 144x80 PSMF/H.264
@@ -521,8 +521,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   1,522,336,081 bytes, record-store streaming manifest; all sizes and SHA-256 checks verified) and the EBOOTs from
   `335090b` (`a42e15…` / `286b04…`, `MEMSIZE=1`), installed on 2026-12-22 after `4e47d0…` / `23461738…` and
   `e9f8af…` / `008660…`; existing `saves/` (`save_001.json` + `.meta`), `logs/` (including the 58,167-byte hardware
-  crash log from the `4e47d0…` run) and card caches are preserved. The heart-equip/endgame EBOOTs `dd5ccc…` /
-  `939bd6…` are staged in `/tmp/mwpsp-psp-import/` for the next card mount (the card reader showed `/dev/sdb` 0 B /
+  crash log from the `4e47d0…` run) and card caches are preserved. The Azura-ending/endgame EBOOTs `065e4c…` /
+  `4331fe…` are staged in `/tmp/mwpsp-psp-import/` for the next card mount (the card reader showed `/dev/sdb` 0 B /
   absent when this build finished, so the install copy could not be re-verified; copy via `install-to-psp.sh` when
   mounted). PPSSPP release-EBOOT boot from the full package on `ms0:` reaches `PSP original main menu ready for
   ms0:/PSP/GAME/MWPSP/data; no cell loaded yet`, `title music: playing`,

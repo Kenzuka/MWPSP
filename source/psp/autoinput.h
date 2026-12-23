@@ -41,6 +41,8 @@ int pspAutoInputPersuade(int kind);
 // Equip a carried inventory item by id, and log one world global (verification helpers)
 int pspAutoInputEquip(const char *id);
 int pspAutoInputGlobal(const char *name);
+// Set a quest journal stage (verification helper: mirrors testdrive JOURNAL:<quest>:<index>)
+int pspAutoInputSetJournal(const char *quest, int index);
 
 #ifdef __cplusplus
 }

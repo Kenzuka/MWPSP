@@ -11194,6 +11194,15 @@ extern "C" int pspAutoInputGlobal(const char* name)
 	return static_cast<int>(value);
 }
 
+extern "C" int pspAutoInputSetJournal(const char* quest, int index)
+{
+	if (!s_loaded || !quest || !*quest)
+		return 0;
+	s_session.w.setJournal(quest, index);
+	logf("autoinput: setjournal %s = %d", quest, index);
+	return 1;
+}
+
 extern "C" int pspAutoInputChoice(int value)
 {
 	if (!s_loaded)
