@@ -1488,6 +1488,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal FG_Telvanni_agents = 1", r"frames/s \d+;"],
     ),
+    "fighters-debtstart": (
+        [("setup", "JOIN:fighters guild:0\n")],
+        "600\ntalk eydis fire-eye\n1000\ntopic debt money\n1200\njournal FG_DeseleDebt\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"autoinput: talk to eydis fire-eye",
+         r"dialogue: \[debt money\] Helviane Desele runs a cornerclub in Suran\. She owes Manos Othreleth",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal FG_DeseleDebt = 10", r"frames/s \d+;"],
+    ),
     "join-hlaalu": (
         [],
         "600\ntalk nileno dorvayn\n1000\ntopic join House Hlaalu\n1000\n80 cross\n1000\n30000\n",
@@ -2955,6 +2964,7 @@ LOCATION_SCENARIOS = {
     "fighters-rats": "balmora__drarayne_thelas__house (requires out/full package)",
     "fighters-ratsstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-debt": "balmora__guild_of_fighters (requires out/full package)",
+    "fighters-debtstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-codebook": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-codebookstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-orcs": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
