@@ -2679,6 +2679,20 @@ SCENARIOS = {
          r"notify: Belt of Sanguine Fleetness has been removed from your inventory\.",
          r"autoinput: journal MT_S_Fleetness = 100", r"frames/s \d+;"],
     ),
+    "morag-hornyfist": (
+        [("setup", "JOIN:morag tong:0\nGIVE:SanguineRGloveHornyFist\nTP:-1400:1300:0:180\n")],
+        "600\ntalk eno hlaalu\n1000\ntopic Sanguine Horny Fist\n800\nchoice 1\n1200\n"
+        "journal MT_S_HornyFist\n1000\n30000\n",
+        [r"psp runtime: setup joined morag tong at rank 0",
+         r"psp runtime: setup gave sanguinerglovehornyfist x1 \(equipped\)",
+         r"psp runtime: setup tp -1400 1300 0 yaw 180",
+         r"autoinput: talk to eno hlaalu",
+         r"dialogue: \[Sanguine Horny Fist\] So you have found the Glove of Sanguine Horny Fist\. Is it time for this glove to be reunit",
+         r"autoinput: choice value 1 \(Yes, here it is\)",
+         r"dialogue: \[\] So the Threads return to us one by one\.",
+         r"notify: Glove of Sanguine Horny Fist has been removed from your inventory\.",
+         r"autoinput: journal MT_S_HornyFist = 100", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3410,6 +3424,7 @@ LOCATION_SCENARIOS = {
     "morag-darys": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-fleetness": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-grandmaster": "vivec__arena_hidden_area (requires out/full package; setup TP)",
+    "morag-hornyfist": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-ienith": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "morag-baladas": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + C3_DestroyDagoth)",
     "morag-therana": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + C3_DestroyDagoth)",
