@@ -2757,6 +2757,22 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal MT_DB_Contact = 10", r"frames/s \d+;"],
     ),
+    "morag-fleetkeep": (
+        [("setup", "JOIN:morag tong:0\nJOURNAL:MT_DB_Contact:100\nJOURNAL:MT_S_Fleetness:10\n"
+                   "GIVE:SanguineBeltFleetness\nTP:-1400:1300:0:180\n")],
+        "600\ntalk eno hlaalu\n1000\ntopic Sanguine Fleetness\n800\nchoice 2\n1200\n"
+        "journal MT_S_Fleetness\n1000\n30000\n",
+        [r"psp runtime: setup joined morag tong at rank 0",
+         r"psp runtime: setup journal MT_DB_Contact = 100",
+         r"psp runtime: setup journal MT_S_Fleetness = 10",
+         r"psp runtime: setup gave sanguinebeltfleetness x1 \(equipped\)",
+         r"psp runtime: setup tp -1400 1300 0 yaw 180",
+         r"autoinput: talk to eno hlaalu",
+         r"dialogue: \[Sanguine Fleetness\] You have the Belt of Sanguine Fleetness, one of the Threads of the Webspinner\. Now then, r",
+         r"autoinput: choice value 2 \(Keep it\)",
+         r"dialogue: \[\] So\. You do not truly care for our cause\.",
+         r"autoinput: journal MT_S_Fleetness = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3488,6 +3504,7 @@ LOCATION_SCENARIOS = {
     "morag-carecalmo": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-darys": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-fleetness": "vivec__arena_hidden_area (requires out/full package; setup TP)",
+    "morag-fleetkeep": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-fleetnessstart": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-grandmaster": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-hornyfist": "vivec__arena_hidden_area (requires out/full package; setup TP)",
