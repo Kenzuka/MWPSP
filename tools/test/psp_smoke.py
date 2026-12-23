@@ -3098,6 +3098,17 @@ SCENARIOS = {
          r"dialogue: \[forged land deed\] I heard you gave the land deed to Indrele Rathryon\. Maybe Velanda Omani will leave her alo",
          r"autoinput: journal TG_SS_Generosity2 = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "thieves-slaverstart": (
+        [("setup", "JOIN:thieves guild:0\nJOURNAL:TG_SS_Enamor:100\n"
+                   "GIVE:Common_Glove_R_BalMolagmer\nGIVE:Common_Glove_L_BalMolagmer\n")],
+        "600\ntalk stacey\n1000\ntopic Bal Molagmer\n1200\njournal TG_SS_GreedySlaver\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"psp runtime: setup journal TG_SS_Enamor = 100",
+         r"autoinput: talk to stacey",
+         r"dialogue: \[Bal Molagmer\] Unlike most Dunmer, the Bal Molagmer opposed slavery\. I want you to steal Brallion's ring\.",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TG_SS_GreedySlaver = 5", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3834,6 +3845,7 @@ LOCATION_SCENARIOS = {
     "thieves-bitterdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterfail": "vivec__simine_fralinie__bookseller (requires out/full package)",
+    "thieves-slaverstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-deeddone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-deedstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-hlervukill": "vivec__simine_fralinie__bookseller (requires out/full package)",
