@@ -2080,6 +2080,17 @@ SCENARIOS = {
          r"notify: Shoes of St. Rilms has been removed from your inventory\.",
          r"autoinput: journal TT_RilmsShoes = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-lette": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_CuringTouch:50\n")],
+        "600\ntalk tharer rotheloth\n1000\ntopic Lette\n1200\njournal TT_CuringTouch\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_CuringTouch = 50",
+         r"autoinput: talk to tharer rotheloth",
+         r"dialogue: \[Lette\] Has Lette been cured\? You are indeed worthy of the Tribunal's praise\.",
+         r"notify: Your journal has been updated\.",
+         r"notify: 2920, Rain's Hand has been added to your inventory\.",
+         r"autoinput: journal TT_CuringTouch = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2380,6 +2391,7 @@ LOCATION_SCENARIOS = {
     "temple-cleaver": "ghostgate__temple (requires out/full package)",
     "temple-hairshirt": "ghostgate__temple (requires out/full package)",
     "temple-shoes": "vivec__high_fane (requires out/full package)",
+    "temple-lette": "molag_mar__temple (requires out/full package)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
