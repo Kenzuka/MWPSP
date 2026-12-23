@@ -2603,6 +2603,20 @@ SCENARIOS = {
          r"notify: 2000 Gold has been added to your inventory\.",
          r"autoinput: journal MT_DB_Assernerairan = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "morag-aldsotha": (
+        [("setup", "JOIN:morag tong:0\nJOURNAL:MT_DB_Assernerairan:100\n"
+                   "KILL:severa magia\nTP:-1400:1300:0:180\n")],
+        "600\ntalk eno hlaalu\n1000\ntopic Ald Sotha\n1200\njournal MT_DB_AldSotha\n1000\n30000\n",
+        [r"psp runtime: setup joined morag tong at rank 0",
+         r"psp runtime: setup journal MT_DB_Assernerairan = 100",
+         r"combat: severa magia died \(Death1\)",
+         r"psp runtime: setup killed severa magia ref \d+",
+         r"psp runtime: setup tp -1400 1300 0 yaw 180",
+         r"autoinput: talk to eno hlaalu",
+         r"dialogue: \[Ald Sotha\] The Night Mother is already dead\? You have done well, Stranger\. This ritual dagger has bee",
+         r"notify: Black Hands Dagger has been added to your inventory\.",
+         r"autoinput: journal MT_DB_AldSotha = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3316,6 +3330,7 @@ LOCATION_SCENARIOS = {
     "morag-brilnosu": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "morag-brotherhood": "vivec__arena_hidden_area (requires out/full package)",
     "morag-assernerairan": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + MT_S_Sublime)",
+    "morag-aldsotha": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + MT_DB_Assernerairan)",
     "morag-ienith": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "morag-baladas": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + C3_DestroyDagoth)",
     "morag-therana": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + C3_DestroyDagoth)",
