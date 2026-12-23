@@ -2299,6 +2299,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TG_OverduePayments = 10", r"frames/s \d+;"],
     ),
+    "thieves-bragorstart": (
+        [("setup", "JOIN:thieves guild:0\n")],
+        "600\ntalk habasi\n1000\ntopic New-Shoes Bragor\n1200\njournal TG_BrotherBragor\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"autoinput: talk to habasi",
+         r"dialogue: \[New-Shoes Bragor\] Habasi knows a way to free New-Shoes\. Mebestien Ence in Pelagiad",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TG_BrotherBragor = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -2972,6 +2981,7 @@ LOCATION_SCENARIOS = {
     "thieves-overdue": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-overduestart": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-bragor": "balmora__south_wall_cornerclub (requires out/full package)",
+    "thieves-bragorstart": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-southwall": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-bitter": "balmora__guild_of_fighters (requires out/full package)",
     "thieves-bitterdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
