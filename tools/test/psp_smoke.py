@@ -2425,6 +2425,20 @@ SCENARIOS = {
          r"notify: 500 Gold has been added to your inventory\.",
          r"autoinput: journal MT_WritYasalmibaal = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "morag-vendu": (
+        [("setup", "JOIN:morag tong:0\nJOURNAL:MT_WritVendu:80\nKILL:ethal seloth\n"
+                   "KILL:idroso vendu\nTP:-1400:1300:0:180\n")],
+        "600\ntalk eno hlaalu\n1000\ntopic Idroso Vendu\n1200\njournal MT_WritVendu\n1000\n30000\n",
+        [r"psp runtime: setup joined morag tong at rank 0",
+         r"psp runtime: setup journal MT_WritVendu = 80",
+         r"combat: ethal seloth died \(Death1\)",
+         r"combat: idroso vendu died \(Death1\)",
+         r"psp runtime: setup tp -1400 1300 0 yaw 180",
+         r"autoinput: talk to eno hlaalu",
+         r"dialogue: \[Idroso Vendu\] I heard how to brought justice to Ethal Seloth and Idroso Vendu\. You deserve the payment",
+         r"notify: 1000 Gold has been added to your inventory\.",
+         r"autoinput: journal MT_WritVendu = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3130,6 +3144,7 @@ LOCATION_SCENARIOS = {
     "morag-writ": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "morag-saren": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "morag-yasalmibaal": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
+    "morag-vendu": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "walkto": "ext_m2_m3",
     "repair-service": "balmora__meldor__armorer",
     "enchant-service": "balmora__guild_of_mages",
