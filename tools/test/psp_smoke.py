@@ -2639,6 +2639,19 @@ SCENARIOS = {
          r"notify: 1000 Gold has been added to your inventory\.",
          r"autoinput: journal MT_DB_Darys = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "morag-grandmaster": (
+        [("setup", "JOIN:morag tong:8\nTP:-1400:1300:0:180\n")],
+        "600\ntalk eno hlaalu\n1000\ntopic Grandmaster\n800\nchoice 1\n1200\n"
+        "journal MT_Grandmaster\n1000\n30000\n",
+        [r"psp runtime: setup joined morag tong at rank 8",
+         r"psp runtime: setup tp -1400 1300 0 yaw 180",
+         r"autoinput: talk to eno hlaalu",
+         r"dialogue: \[Grandmaster\] Traditionally, the Grandmaster of the Morag Tong is honorably executed by the new Grandmas",
+         r"autoinput: choice value 1 \(Allow him to retire\.\)",
+         r"dialogue: \[\] So be it\. I will leave here soon\. You are the new Grandmaster of the Morag Tong\.",
+         r"faction: morag tong rank 9",
+         r"autoinput: journal MT_Grandmaster = 110 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3355,6 +3368,7 @@ LOCATION_SCENARIOS = {
     "morag-aldsotha": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + MT_DB_Assernerairan)",
     "morag-carecalmo": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-darys": "vivec__arena_hidden_area (requires out/full package; setup TP)",
+    "morag-grandmaster": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-ienith": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "morag-baladas": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + C3_DestroyDagoth)",
     "morag-therana": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + C3_DestroyDagoth)",
