@@ -2205,6 +2205,20 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TG_BalmoraDefenses = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "thieves-bitter": (
+        [("setup", "JOIN:thieves guild:0\nJOURNAL:TG_BitterBribe:10\nGIVE:Artifact_bittercup_01\n")],
+        "600\ntalk eydis fire-eye\n1000\ntopic Bitter Cup\n800\nchoice 1\n1200\n"
+        "journal TG_BitterBribe\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"psp runtime: setup journal TG_BitterBribe = 10",
+         r"psp runtime: setup gave artifact_bittercup_01 x1",
+         r"autoinput: talk to eydis fire-eye",
+         r"dialogue: \[Bitter Cup\] So you think you can bribe me to betray Sjoring Hard-Heart\?",
+         r"autoinput: choice value 1 \(Give her the cup\)",
+         r"dialogue: \[\] So be it\. I take this Bitter Cup and pledge to support you against Sjoring Hard-Heart\.",
+         r"notify: Bittercup has been removed from your inventory\.",
+         r"autoinput: journal TG_BitterBribe = 50", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -2835,6 +2849,7 @@ LOCATION_SCENARIOS = {
     "thieves-overdue": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-bragor": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-southwall": "balmora__south_wall_cornerclub (requires out/full package)",
+    "thieves-bitter": "balmora__guild_of_fighters (requires out/full package)",
     "morag-join": "balmora__morag_tong_guild",
     "walkto": "ext_m2_m3",
     "repair-service": "balmora__meldor__armorer",
