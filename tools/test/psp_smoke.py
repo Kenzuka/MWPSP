@@ -1965,6 +1965,17 @@ SCENARIOS = {
          r"notify: The Pilgrim's Path has been added to your inventory\.",
          r"autoinput: journal TT_SevenGraces = 10", r"frames/s \d+;"],
     ),
+    "temple-false": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_FalseIncarnate:50\n")],
+        "600\ntalk tuls valen\n1000\ntopic False Incarnate\n1200\njournal TT_FalseIncarnate\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_FalseIncarnate = 50",
+         r"autoinput: talk to tuls valen",
+         r"dialogue: \[False Incarnate\] Elvil Vidron will do penance for his errors, but I am glad you did not kill him\.",
+         r"notify: Your journal has been updated\.",
+         r"notify: 3 Exclusive Restore Health has been added to your inventory\.",
+         r"autoinput: journal TT_FalseIncarnate = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2257,6 +2268,7 @@ LOCATION_SCENARIOS = {
     "join-temple": "balmora__temple",
     "temple-quest": "balmora__temple",
     "temple-graces": "balmora__temple (requires out/full package)",
+    "temple-false": "ald_ruhn__temple (requires out/full package)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
