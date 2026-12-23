@@ -9,8 +9,8 @@ cover the same semantics without weakening assertions.
 
 - `tools/test/psp_runner.py`: private-root PPSSPP launcher with hook files, AUTOINPUT scripts, regex log expectations,
   log capture and process-group cleanup. Host-tested by `psp_runner_test.py`.
-- `tools/test/psp_smoke.py`: 68 default scenarios for the Census-office verification EBOOT plus 117 location-specific
-  scenarios (185 total), covering:
+- `tools/test/psp_smoke.py`: 68 default scenarios for the Census-office verification EBOOT plus 118 location-specific
+  scenarios (186 total), covering:
   - screens/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls + key rebinding, rebound use and reset),
     map, map-zoom, detect, detect-hud, dialogue, dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest,
     rest-wait / rest-wait-hours (one/two-hour wait advances world time), rest-cancel (Circle returns to play), arrest, death, end, message-long, message-short, hudfx, quick-keys,
@@ -19,7 +19,7 @@ cover the same semantics without weakening assertions.
   - services: persuasion (Admire roll), persuasion-intimidate (Intimidate roll), persuasion-bribe (Bribe roll), persuasion-taunt (Taunt roll), spellmake, enchant, options tabs (+ key-binding change), location-specific
     barter (Arrille deal) and barter-sell, spell-shop (Masalinie Merian spell purchase), spell-cast (buy a spell, select it on the Magic screen, cast it via Circle), training (Caius training),
     silt-strider (Darvame Hleran travel), repair (Meldor), enchanting (Galbedir), spellmaking (Estirdalin);
-  - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, combat-hit (swing at guard, crime report), combat-exchange (Seyda Neen mudcrab melee exchange: player hit/damage and creature hit/damage), combat-ranged (Long Bow + iron arrows: fire, projectile hit and damage), spell-damage (setup-selected Vampire Touch casts at a mudcrab and kills it), alchemy-brew (inventory apparatus -> alchemy screen -> select two shared-effect ingredients -> brew Drain Fatigue Potion), werewolf, nighteye, light, opening-duties,
+  - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, combat-hit (swing at guard, crime report), combat-exchange (Seyda Neen mudcrab melee exchange: player hit/damage and creature hit/damage), combat-ranged (Long Bow + iron arrows: fire, projectile hit and damage), spell-damage (setup-selected Vampire Touch casts at a mudcrab and kills it), alchemy-brew (inventory apparatus -> alchemy screen -> select two shared-effect ingredients -> brew Drain Fatigue Potion), scroll-cast (Magic screen selects Scroll of Hellfire -> cast kills mudcrab, scroll consumed), werewolf, nighteye, light, opening-duties,
     theft-crime (guard witness/bounty/crime greeting), door-travel, save-load (real save + reload), weather-rain,
     sky-noon;
   - location-specific quest/faction dialogue: caius-orders, join-mages, mages-quest, mages-mushrooms (Ajira mushroom samples -> `MG_BCShrooms` 100 finished), mages-reports (Ajira stolen reports hand-in -> `MG_StolenReport` 100 finished + shield potions/spell absorption), join-fighters, fighters-quest, fighters-rats (Drarayne Thelas cave rat topic -> `FG_RatHunt` 50 + Storage Key),
