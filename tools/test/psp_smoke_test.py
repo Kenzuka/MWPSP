@@ -69,6 +69,17 @@ class PspSmokeDefinitionTest(unittest.TestCase):
             with self.subTest(name=names[0]):
                 self.assertEqual(len(keys), len(set(keys)), "duplicate scenario keys in " + names[0])
 
+    def test_docs_report_current_scenario_counts(self):
+        total = len(psp_smoke.SCENARIOS)
+        location = len(psp_smoke.LOCATION_SCENARIOS)
+        default = total - location
+        for rel in ("docs/psp/STATUS.md", "docs/psp/BACKLOG.md", "docs/psp/research/CASE_COVERAGE.md"):
+            text = (ROOT / rel).read_text()
+            with self.subTest(doc=rel):
+                self.assertIn(f"{default} default", text)
+                self.assertIn(f"{location} location-specific", text)
+                self.assertIn(f"{total} total", text)
+
     def test_location_scenarios_are_marked(self):
         for name, requirement in psp_smoke.LOCATION_SCENARIOS.items():
             with self.subTest(scenario=name):
