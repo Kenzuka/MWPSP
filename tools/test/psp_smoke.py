@@ -1555,7 +1555,7 @@ SCENARIOS = {
          r"notify: 1000 Gold has been added to your inventory\.",
          r"autoinput: journal HH_NordSmugglers = 100 \(finished\)", r"frames/s \d+;"],
     ),
-    "hlaalu-bero": (
+    "hlaalu-bero-support": (
         [("setup", "JOIN:hlaalu:0\nJOURNAL:HH_BeroSupport:70\n")],
         "600\ntalk crassius curio\n1000\ntopic Dram Bero\n1200\njournal HH_BeroSupport\n1000\n30000\n",
         [r"psp runtime: setup joined hlaalu at rank 0",
@@ -2135,7 +2135,7 @@ LOCATION_SCENARIOS = {
     "hlaalu-replacedocs": "caldera__governor_s_hall (requires out/full package)",
     "hlaalu-disguise": "balmora__hlaalu_council_manor (requires out/full package)",
     "hlaalu-velfred": "vivec__curio_manor (requires out/full package)",
-    "hlaalu-bero": "vivec__curio_manor (requires out/full package)",
+    "hlaalu-bero-support": "vivec__curio_manor (requires out/full package)",
     "hlaalu-papers": "balmora__hlaalu_council_manor (requires out/full package)",
     "hlaalu-advancement": "balmora__hlaalu_council_manor",
     "redoran-quest": "ald_ruhn__redoran_council_entrance (requires out/full package)",
