@@ -170,6 +170,13 @@ SCENARIOS = {
          r"combat: iron arrow at mudcrab, chance \d+%, (hit|glance|crit)",
          r"combat: player hits mudcrab for [0-9.]+", r"frames/s \d+;"],
     ),
+    "spell-fail": (
+        [("setup", "SPELL:fire bite\n")],
+        "600\ngoto npc mudcrab\n800\nface npc mudcrab\n300\n80 circle\n800\n80 circle\n800\n30000\n",
+        [r"psp runtime: setup spell fire bite \(known 1, selected fire bite\)",
+         r"magic: cast fire bite",
+         r"notify: You failed casting the spell\.", r"frames/s \d+;"],
+    ),
     "scroll-cast": (
         [("setup", "GIVE:sc_hellfire\n"), ("screen", "magic")],
         "1400\n80 down\n200\n80 down\n200\n80 cross\n1000\ngoto npc mudcrab\n800\n"
@@ -4327,6 +4334,7 @@ LOCATION_SCENARIOS = {
     "combat-exchange": "ext_m2_m10",
     "combat-ranged": "ext_m2_m10 (requires out/full package)",
     "spell-damage": "ext_m2_m10 (requires out/full package)",
+    "spell-fail": "ext_m2_m10 (requires out/full package)",
     "alchemy-brew": "balmora__guild_of_mages (requires out/full package; setup + force inventory screen)",
     "scroll-cast": "ext_m2_m10 (requires out/full package; setup + force magic screen)",
     "enchanted-item-cast": "balmora__guild_of_mages (requires out/full package; setup + force magic screen)",
