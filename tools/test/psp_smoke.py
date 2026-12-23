@@ -2430,6 +2430,15 @@ SCENARIOS = {
          r"notify: 36 Lessons of Vivec, Sermon 27 has been added to your inventory\.",
          r"autoinput: journal TT_SanctusShrine = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-ebonystart": (
+        [("setup", "JOIN:temple:8\n")],
+        "600\ntalk tholer saryoni\n1000\ntopic Ebony Mail\n1200\njournal TT_Assarnibibi\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 8",
+         r"autoinput: talk to tholer saryoni",
+         r"dialogue: \[Ebony Mail\] The Ebony Mail may be found on Mount Assarnibibi, which is north of Molag Mar\.",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TT_Assarnibibi = 10", r"frames/s \d+;"],
+    ),
     "temple-ebonymail": (
         [("setup", "JOIN:temple:8\nJOURNAL:TT_Assarnibibi:100\nGIVE:ebon_plate_cuirass_unique\n")],
         "600\ntalk tholer saryoni\n1000\ntopic Ebony Mail\n800\nchoice 1\n1200\n"
@@ -2814,6 +2823,7 @@ LOCATION_SCENARIOS = {
     "temple-disease": "vivec__high_fane (requires out/full package)",
     "temple-sanctus": "vivec__high_fane (requires out/full package)",
     "temple-ebonymail": "vivec__high_fane (requires out/full package)",
+    "temple-ebonystart": "vivec__high_fane (requires out/full package)",
     "temple-galomdeus": "molag_mar__temple (requires out/full package; setup KILL)",
     "temple-hassour": "ald_ruhn__temple (requires out/full package; setup KILL)",
     "temple-ihini": "vivec__high_fane (requires out/full package; setup KILL)",
