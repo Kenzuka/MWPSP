@@ -2565,6 +2565,17 @@ SCENARIOS = {
          r"notify: 3000 Gold has been added to your inventory\.",
          r"autoinput: journal MT_WritBero = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "morag-writstart": (
+        [],
+        "700\ntalk eno hlaalu\n1000\ntopic join the Morag Tong\n1000\n80 cross\n1200\n"
+        "journal MT_WritOran\n1000\n30000\n",
+        [r"autoinput: talk to eno hlaalu",
+         r"dialogue: \[join the Morag Tong\] The Morag Tong has been watching you",
+         r"dialogue: \[\] I will let you join as a probationer\. To gain full membership, you must pass a test\.",
+         r"notify: Honorable Writ of Execution has been added to your inventory\.",
+         r"faction: joined morag tong",
+         r"autoinput: journal MT_WritOran = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3268,6 +3279,7 @@ LOCATION_SCENARIOS = {
     "thieves-bitterfail": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "morag-join": "balmora__morag_tong_guild",
     "morag-writ": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
+    "morag-writstart": "vivec__arena_hidden_area (requires out/full package)",
     "morag-saren": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "morag-yasalmibaal": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "morag-vendu": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
