@@ -3151,6 +3151,20 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TG_SS_Yngling = 10", r"frames/s \d+;"],
     ),
+    "thieves-corruptdone": (
+        [("setup", "JOIN:thieves guild:0\nJOURNAL:TG_SS_Yngling:50\nGIVE:bk_YnglingLedger\n"
+                   "GIVE:Common_Glove_R_BalMolagmer\nGIVE:Common_Glove_L_BalMolagmer\n")],
+        "600\ntalk stacey\n1000\ntopic corruption\n800\nchoice 1\n1200\njournal TG_SS_Yngling\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"psp runtime: setup journal TG_SS_Yngling = 50",
+         r"psp runtime: setup gave bk_ynglingledger x1",
+         r"autoinput: talk to stacey",
+         r"dialogue: \[corruption\] Yes, this is the ledger I was looking for\. Give it to me now so that I can publish the tru",
+         r"autoinput: choice value 1 \(Give Stacey the ledger\.\)",
+         r"dialogue: \[\] I knew he was misusing some of the money, but it looks like he took almost all of it\. Why,",
+         r"notify: Yngling's Ledger has been removed from your inventory\.",
+         r"autoinput: journal TG_SS_Yngling = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3887,6 +3901,7 @@ LOCATION_SCENARIOS = {
     "thieves-bitterdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterfail": "vivec__simine_fralinie__bookseller (requires out/full package)",
+    "thieves-corruptdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-corruptstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-plutodone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-plutostart": "vivec__simine_fralinie__bookseller (requires out/full package)",
