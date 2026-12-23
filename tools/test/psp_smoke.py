@@ -1327,6 +1327,19 @@ SCENARIOS = {
          r"dialogue: \[jobs\] A good friend of Habasi wants a diamond",
          r"autoinput: topic jobs -> response", r"frames/s \d+;"],
     ),
+    "thieves-diamond": (
+        [("setup", "JOIN:thieves guild:0\nJOURNAL:TG_Diamonds:10\nGIVE:ingred_diamond_01\n")],
+        "600\ntalk habasi\n1000\ntopic diamond\n800\nchoice 1\n1000\njournal TG_Diamonds\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"autoinput: talk to habasi",
+         r"dialogue: \[diamond\] You have a diamond for Habasi\?",
+         r"autoinput: choice value 1 \(Yes, here it is\.\)",
+         r"dialogue: \[\] Yes, a diamond\. Habasi will take care of everything",
+         r"notify: Your journal has been updated\.",
+         r"notify: Diamond has been removed from your inventory\.",
+         r"notify: Exclusive Invisibility has been added to your inventory\.",
+         r"autoinput: journal TG_Diamonds = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-quest": (
         [],
         "600\ntalk feldrelo sadri\n1000\ntopic join the Temple\n1000\n80 cross\n1000\n80 circle\n800\n"
@@ -1580,6 +1593,7 @@ LOCATION_SCENARIOS = {
     "temple-quest": "balmora__temple",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
+    "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
     "morag-join": "balmora__morag_tong_guild",
     "walkto": "ext_m2_m3",
     "repair-service": "balmora__meldor__armorer",
