@@ -2898,6 +2898,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal FG_HungerLoose = 10", r"frames/s \d+;"],
     ),
+    "temple-diseasestart": (
+        [("setup", "JOIN:temple:0\n")],
+        "600\ntalk endryn llethan\n1000\ntopic leave Vivec City\n1200\njournal TT_DiseaseCarrier\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"autoinput: talk to endryn llethan",
+         r"dialogue: \[leave Vivec City\] Tanusea Veloth is a holy Pilgrim and well loved by the people\. Do not kill her unless ther",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TT_DiseaseCarrier = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3578,6 +3587,7 @@ LOCATION_SCENARIOS = {
     "join-temple": "balmora__temple",
     "temple-quest": "balmora__temple",
     "temple-graces": "balmora__temple (requires out/full package)",
+    "temple-diseasestart": "vivec__high_fane (requires out/full package)",
     "temple-graces-complete": "balmora__temple (requires out/full package)",
     "temple-fourcorners": "vivec__high_fane (requires out/full package)",
     "temple-foursecond": "vivec__high_fane (requires out/full package)",
