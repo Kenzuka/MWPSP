@@ -2994,6 +2994,15 @@ SCENARIOS = {
          r"notify: 2 Quality Potion of Invisibility has been added to your inventory\.",
          r"autoinput: journal TT_RilmsShoes = 10", r"frames/s \d+;"],
     ),
+    "temple-crosierstart": (
+        [("setup", "JOIN:temple:0\n")],
+        "600\ntalk uvoo llaren\n1000\ntopic Crosier of St. Llothis\n1200\njournal TT_LlothisCrosier\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"autoinput: talk to uvoo llaren",
+         r"dialogue: \[Crosier of St\. Llothis\] The former captain of the Buoyant Armigers, Voruse Bethrimo, fought against the terrible c",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TT_LlothisCrosier = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3697,6 +3706,7 @@ LOCATION_SCENARIOS = {
     "temple-hassourstart": "ald_ruhn__temple (requires out/full package)",
     "temple-sanctusstart": "vivec__high_fane (requires out/full package)",
     "temple-shoesstart": "vivec__high_fane (requires out/full package)",
+    "temple-crosierstart": "ghostgate__temple (requires out/full package)",
     "temple-lette": "molag_mar__temple (requires out/full package)",
     "temple-galomsstart": "molag_mar__temple (requires out/full package)",
     "temple-lettestart": "molag_mar__temple (requires out/full package)",
