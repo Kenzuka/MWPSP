@@ -2944,6 +2944,15 @@ SCENARIOS = {
          r"notify: Potion of Cure Blight Disease has been added to your inventory\.",
          r"autoinput: journal TT_Compassion = 10", r"frames/s \d+;"],
     ),
+    "temple-falsestart": (
+        [("setup", "JOIN:temple:0\n")],
+        "600\ntalk tuls valen\n1000\ntopic False Incarnate\n1200\njournal TT_FalseIncarnate\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"autoinput: talk to tuls valen",
+         r"dialogue: \[False Incarnate\] Elvil Vidron in Suran claims to be the Nerevarine and makes prophecies of doom\. Clearly he",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TT_FalseIncarnate = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3643,6 +3652,7 @@ LOCATION_SCENARIOS = {
     "temple-heathenstart": "ghostgate__temple (requires out/full package)",
     "temple-maarganstart": "ald_ruhn__temple (requires out/full package)",
     "temple-compassionstart": "ald_ruhn__temple (requires out/full package)",
+    "temple-falsestart": "ald_ruhn__temple (requires out/full package)",
     "temple-lette": "molag_mar__temple (requires out/full package)",
     "temple-lettestart": "molag_mar__temple (requires out/full package)",
     "temple-kand": "molag_mar__temple (requires out/full package)",
