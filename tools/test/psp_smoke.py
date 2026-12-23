@@ -4252,6 +4252,15 @@ SCENARIOS = {
          r"notify: 200 Gold has been added to your inventory\.",
          r"autoinput: journal FG_TenimBounty = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "fighters-engaerstart": (
+        [("setup", "JOIN:fighters guild:0\n")],
+        "600\ntalk hrundi\n1000\ntopic Engaer\n1200\njournal FG_EngaerBounty\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"autoinput: talk to hrundi",
+         r"dialogue: \[Engaer\] Engaer is a Bosmer mercenary for Master Neloth\. One of our clients wants him dead\. Engaer",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal FG_EngaerBounty = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4888,6 +4897,7 @@ LOCATION_SCENARIOS = {
     "fighters-hunger": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-verethi": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-tenimstart": "sadrith_mora__wolverine_hall (requires out/full package)",
+    "fighters-engaerstart": "sadrith_mora__wolverine_hall (requires out/full package)",
     "fighters-tenimdone": "sadrith_mora__wolverine_hall (requires out/full package)",
     "fighters-suranstart": "ald_ruhn__guild_of_fighters (requires out/full package)",
     "fighters-vasstart": "ald_ruhn__guild_of_fighters (requires out/full package)",
