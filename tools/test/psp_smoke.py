@@ -2091,6 +2091,16 @@ SCENARIOS = {
          r"notify: 2920, Rain's Hand has been added to your inventory\.",
          r"autoinput: journal TT_CuringTouch = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-kand": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_MountKand:100\n")],
+        "600\ntalk tharer rotheloth\n1000\ntopic Mount Kand\n1200\njournal TT_MountKand\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_MountKand = 100",
+         r"autoinput: talk to tharer rotheloth",
+         r"dialogue: \[Mount Kand\] Yes, I heard you defeated the Daedra at Mount Kand in a contest of riddles",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TT_MountKand = 110 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2392,6 +2402,7 @@ LOCATION_SCENARIOS = {
     "temple-hairshirt": "ghostgate__temple (requires out/full package)",
     "temple-shoes": "vivec__high_fane (requires out/full package)",
     "temple-lette": "molag_mar__temple (requires out/full package)",
+    "temple-kand": "molag_mar__temple (requires out/full package)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
