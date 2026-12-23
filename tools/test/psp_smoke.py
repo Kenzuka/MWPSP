@@ -3130,6 +3130,16 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TG_SS_Plutocrats = 10", r"frames/s \d+;"],
     ),
+    "thieves-plutodone": (
+        [("setup", "JOIN:thieves guild:0\nJOURNAL:TG_SS_Plutocrats:50\n"
+                   "GIVE:Common_Glove_R_BalMolagmer\nGIVE:Common_Glove_L_BalMolagmer\n")],
+        "600\ntalk stacey\n1000\ntopic history books\n1200\njournal TG_SS_Plutocrats\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"psp runtime: setup journal TG_SS_Plutocrats = 50",
+         r"autoinput: talk to stacey",
+         r"dialogue: \[history books\] Good work, Stranger\.",
+         r"autoinput: journal TG_SS_Plutocrats = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3866,6 +3876,7 @@ LOCATION_SCENARIOS = {
     "thieves-bitterdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterfail": "vivec__simine_fralinie__bookseller (requires out/full package)",
+    "thieves-plutodone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-plutostart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-slaverdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-slaverstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
