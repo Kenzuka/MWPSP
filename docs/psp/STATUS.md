@@ -298,8 +298,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 60 location-specific ones
-  (128 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 61 location-specific ones
+  (129 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
@@ -308,7 +308,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   with the guard watching -> pickup/theft/bounty 650/crime greeting), `persuasion`/`persuasion-intimidate`/`persuasion-bribe`/`persuasion-taunt` (open dialogue with the guard,
   enter Persuade, attempt Admire -> roll/disposition log + response), `nighteye` (Night Eye active effect -> ambient
   add + actor relight), `light` (equipped lantern -> carried radius relight) and `werewolf` (forced change ->
-  transformation + witnessed/reported state), `combat-swing` (held Cross attack -> `combat: swing hits nothing`), `combat-exchange` (Seyda Neen mudcrab: player hit/damage and creature hit/damage),
+  transformation + witnessed/reported state), `combat-swing` (held Cross attack -> `combat: swing hits nothing`), `combat-exchange` (Seyda Neen mudcrab: player hit/damage and creature hit/damage), `dagoth-gares-dialogue` (Ilunibi TP/ENABLE dialogue stages 40/48/49),
   `message-long`, `message-short`, `hudfx`, `quick-keys` (Select-held quick-key overview), `quick-key-assign` (Select+Right assigns Iron Dagger), `quick-key-empty` (empty D-pad quick key notice), `quick-key-use` (assigned quick key equips Iron Dagger), `menu-pause` (START opens the game menu), and the character-creation/service screens `race`, `birth`, `classcreate`, `classlist`, `method`, `quiz`,
   `review`, `spellmake`, `enchant`, `options-prefs`, `options-audio`, `options-video`, `options-controls`, `options-binding`, `options-binding-use`, `options-reset` (Square restores tab defaults) (rebound Circle triggers Use in gameplay) and the location-specific `barter` (Arrille tradehouse buy offer -> `barter: deal`) and `barter-sell` (sell mode deal, player gets 1),
   `weather-rain` (exterior rain precipitation), `weather-ash` (exterior Ashstorm precipitation), `weather-thunder` (Thunderstorm sky/precipitation), `sky-noon` (exterior Clear noon sky texture), `sky-midnight` (stars/moons night sky), `sky-cloudy` (Cloudy sky texture), `door-travel`
@@ -501,15 +501,15 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (unwitnessed and witnessed/confiscation) without emulator crash.
 
 - Inherited-case mapping: [research/CASE_COVERAGE.md](research/CASE_COVERAGE.md) records the 1,237 `tools/test/cases/`
-  suite composition, the 128 current PSP smoke scenarios, and remaining semantic gaps (escort/pathfinding, full
+  suite composition, the 129 current PSP smoke scenarios, and remaining semantic gaps (escort/pathfinding, full
   quest chapters, ranged/spell combat exchanges (melee exchange now covered), menu save/load round-trips, emulator smoke in CI).
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
 
 - `EBOOT.PBP`: 3,181,775 bytes, sha256
-  `288615db663f78354b2c8072a073486bb421d7eebd5faa1beb4608a73e62f33b` (`MEMSIZE=1`, 64 MB mode)
+  `661367e36fc9f6462a225503d9d16b57eba18c4b6d79ee276b128b6c2d1ade2f` (`MEMSIZE=1`, 64 MB mode)
 - `EBOOT-profile.PBP`: 3,205,423 bytes, sha256
-  `15994549d9a63d71290c1184829cfcc11473f7a2763845e89e771da47ce3d434` (`MEMSIZE=1`)
+  `c6e04db56c1b809bfc8d3dc9cf302abe7cd3ba4558fd07520500f2a71af6d02c` (`MEMSIZE=1`)
 - `tex.pak` (matching installed full package): 44,146,832 bytes, sha256
   `6a901df78173a0f6bbd84625374b7059028945c487ffa6f45372c0cb909c6438`
 - XMB menu art (committed under `tools/build/psp/`): `ICON0.PNG` 144x80 still icon, `ICON1.PMF` 144x80 PSMF/H.264
@@ -521,8 +521,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   1,522,336,081 bytes, record-store streaming manifest; all sizes and SHA-256 checks verified) and the EBOOTs from
   `335090b` (`a42e15…` / `286b04…`, `MEMSIZE=1`), installed on 2026-12-22 after `4e47d0…` / `23461738…` and
   `e9f8af…` / `008660…`; existing `saves/` (`save_001.json` + `.meta`), `logs/` (including the 58,167-byte hardware
-  crash log from the `4e47d0…` run) and card caches are preserved. The choice-step/main-quest EBOOTs `288615…` /
-  `159945…` are staged in `/tmp/mwpsp-psp-import/` for the next card mount (the card reader showed `/dev/sdb` 0 B /
+  crash log from the `4e47d0…` run) and card caches are preserved. The TP/ENABLE-setup EBOOTs `661367…` /
+  `c6e04d…` are staged in `/tmp/mwpsp-psp-import/` for the next card mount (the card reader showed `/dev/sdb` 0 B /
   absent when this build finished, so the install copy could not be re-verified; copy via `install-to-psp.sh` when
   mounted). PPSSPP release-EBOOT boot from the full package on `ms0:` reaches `PSP original main menu ready for
   ms0:/PSP/GAME/MWPSP/data; no cell loaded yet`, `title music: playing`,

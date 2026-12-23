@@ -10885,6 +10885,36 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 						world.setGlobal(lower(first), value);
 						logf("psp runtime: setup global %s = %g", first.c_str(), (double)value);
 					}
+					else if (cmd == "tp")
+					{
+						float x = 0.0f, y = 0.0f, z = 0.0f, yawDeg = 0.0f;
+						if (std::sscanf(arg.c_str(), "%f:%f:%f:%f", &x, &y, &z, &yawDeg) < 3)
+						{
+							logf("psp runtime: setup tp needs x:y:z[:yaw]");
+							continue;
+						}
+						Player& p = world.player;
+						p.feet[0] = x;
+						p.feet[1] = y;
+						p.feet[2] = z;
+						p.yaw = yawDeg * 3.14159265f / 180.0f;
+						p.pitch = 0.0f;
+						p.vz = 0.0f;
+						p.fallTop = p.feet[2];
+						p.landedFall = 0.0f;
+						logf("psp runtime: setup tp %.0f %.0f %.0f yaw %.0f", x, y, z, yawDeg);
+					}
+					else if (cmd == "enable")
+					{
+						const int ref = world.findRefAnywhere(first);
+						if (ref < 0)
+						{
+							logf("psp runtime: setup no reference %s", first.c_str());
+							continue;
+						}
+						world.setEnabled(ref, true);
+						logf("psp runtime: setup enabled %s ref %d", first.c_str(), ref);
+					}
 					else
 						logf("psp runtime: setup ignoring directive %s", cmd.c_str());
 				}
