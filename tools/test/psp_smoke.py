@@ -3373,6 +3373,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal HH_EggMine = 10", r"frames/s \d+;"],
     ),
+    "hlaalu-retalstart": (
+        [("setup", "JOIN:hlaalu:0\n")],
+        "600\ntalk nileno dorvayn\n1000\ntopic Ralen Hlaalo\n1200\njournal HH_Retaliation\n1000\n30000\n",
+        [r"psp runtime: setup joined hlaalu at rank 0",
+         r"autoinput: talk to nileno dorvayn",
+         r"dialogue: \[Ralen Hlaalo\] Ralen Hlaalo was a noble who lived here in Balmora\. When you find out who murdered Ralen H",
+         r"notify: Hlaalo Manor Key has been added to your inventory\.",
+         r"autoinput: journal HH_Retaliation = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4026,6 +4035,7 @@ LOCATION_SCENARIOS = {
     "hlaalu-eggmine": "balmora__hlaalu_council_manor (requires out/full package; setup KILL)",
     "hlaalu-eggminestart": "balmora__hlaalu_council_manor (requires out/full package)",
     "hlaalu-retaliation": "balmora__hlaalu_council_manor (requires out/full package; setup KILL)",
+    "hlaalu-retalstart": "balmora__hlaalu_council_manor (requires out/full package)",
     "hlaalu-advancement": "balmora__hlaalu_council_manor",
     "redoran-quest": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "thieves-enemypercius": "ald_ruhn__guild_of_fighters (requires out/full package)",
