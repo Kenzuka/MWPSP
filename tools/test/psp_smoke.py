@@ -1322,6 +1322,20 @@ SCENARIOS = {
          r"notify: Storage Key has been added to your inventory\.",
          r"autoinput: journal FG_RatHunt = 50", r"frames/s \d+;"],
     ),
+    "fighters-debt": (
+        [("setup", "JOIN:fighters guild:0\nJOURNAL:FG_DeseleDebt:30\nGIVE:gold_001:200\n")],
+        "600\ntalk eydis fire-eye\n1000\ntopic debt money\n800\nchoice 1\n1000\n"
+        "journal FG_DeseleDebt\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"psp runtime: setup gave Gold_001 x200",
+         r"autoinput: talk to eydis fire-eye",
+         r"dialogue: \[debt money\] Do you have the 200 septims Desele owes our client\?",
+         r"autoinput: choice value 1 \(Yes, here it is\)",
+         r"dialogue: \[\] Good work, Stranger\. Here's your share\.",
+         r"notify: 200 Gold has been removed from your inventory\.",
+         r"notify: 100 Gold has been added to your inventory\.",
+         r"autoinput: journal FG_DeseleDebt = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "join-hlaalu": (
         [],
         "600\ntalk nileno dorvayn\n1000\ntopic join House Hlaalu\n1000\n80 cross\n1000\n30000\n",
@@ -1797,6 +1811,7 @@ LOCATION_SCENARIOS = {
     "join-fighters": "balmora__guild_of_fighters",
     "fighters-quest": "balmora__guild_of_fighters",
     "fighters-rats": "balmora__drarayne_thelas__house (requires out/full package)",
+    "fighters-debt": "balmora__guild_of_fighters (requires out/full package)",
     "join-hlaalu": "balmora__hlaalu_council_manor",
     "hlaalu-quest": "balmora__hlaalu_council_manor",
     "hlaalu-formulas": "balmora__hlaalu_council_manor (requires out/full package)",
