@@ -1358,6 +1358,20 @@ SCENARIOS = {
          r"dialogue: \[duties\] Before I give you any other duties, you should prove your faith",
          r"autoinput: topic duties -> response", r"frames/s \d+;"],
     ),
+    "thieves-vintage": (
+        [("setup", "JOIN:thieves guild:0\nJOURNAL:TG_VintageBrandy:10\nGIVE:p_vintagecomberrybrandy1\n")],
+        "600\ntalk habasi\n1000\ntopic Vintage Brandy\n800\nchoice 1\n1000\n"
+        "journal TG_VintageBrandy\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"autoinput: talk to habasi",
+         r"dialogue: \[Vintage Brandy\] Do you have the Vintage Brandy for Habasi\?",
+         r"autoinput: choice value 1 \(Yes, here it is\.\)",
+         r"dialogue: \[\] Yes, this is fine brandy\. Habasi gives you a fair price\. 1000 drakes\.",
+         r"notify: Your journal has been updated\.",
+         r"notify: Vintage Brandy has been removed from your inventory\.",
+         r"notify: 1000 Gold has been added to your inventory\.",
+         r"autoinput: journal TG_VintageBrandy = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -1616,6 +1630,7 @@ LOCATION_SCENARIOS = {
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
+    "thieves-vintage": "balmora__south_wall_cornerclub (requires out/full package)",
     "morag-join": "balmora__morag_tong_guild",
     "walkto": "ext_m2_m3",
     "repair-service": "balmora__meldor__armorer",

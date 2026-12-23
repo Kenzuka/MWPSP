@@ -302,7 +302,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - AUTOINPUT supports `<ms> [buttons...]`, `nub`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`,
   `topic <name>`, `journal <quest>`, `choice <value>`, `persuade <kind>`, `setjournal <quest>:<index>`, `equip <id>`, `global <name>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
   from the old nub-move axis) and logs `autoinput: arrived`.
-- `tools/test/psp_smoke.py` has 68 default scenarios plus 111 location-specific ones (179 total; definitions checked by
+- `tools/test/psp_smoke.py` has 68 default scenarios plus 112 location-specific ones (180 total; definitions checked by
   `psp_smoke_test.py` in CI, 3 tests):
   - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
     dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, message-short, hudfx,
@@ -314,7 +314,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
     training (Caius Cosades), silt-strider travel (Darvame Hleran), repair screen (Meldor), enchanting screen
     (Galbedir), spellmaking screen (Estirdalin);
   - quests/factions: caius-orders (Caius Cosades), join-mages, mages-quest (Ajira duties), mages-mushrooms (Ajira mushroom hand-in -> `MG_BCShrooms` 100 finished), join-fighters, fighters-quest (Eydis orders contract), `fighters-rats` (Drarayne Thelas cave rat topic -> `FG_RatHunt` 50 + Storage Key),
-    join-hlaalu, join-temple, temple-quest, `temple-graces` (Feldrelo Seven Graces topic -> `TT_SevenGraces` 10 + The Pilgrim's Path), join-thieves, thieves-quest, `thieves-diamond` (Habasi diamond hand-in -> `TG_Diamonds` 100 finished + Exclusive Invisibility), morag-join (Ethasi Rilvayn redirect).
+    join-hlaalu, join-temple, temple-quest, `temple-graces` (Feldrelo Seven Graces topic -> `TT_SevenGraces` 10 + The Pilgrim's Path), join-thieves, thieves-quest, `thieves-diamond` (Habasi diamond hand-in -> `TG_Diamonds` 100 finished + Exclusive Invisibility), `thieves-vintage` (Habasi Vintage Brandy hand-in -> `TG_VintageBrandy` 100 finished + 1000 gold), morag-join (Ethasi Rilvayn redirect).
 - Fresh verification EBOOT run of the full default matrix after key rebinding: **50/50 passed**
   (`psp_smoke.py --data out/world`, 2026-12-22; location scenarios verified individually on their start-cell EBOOTs).
 - `psp_render_audit.py --data out/world` → `RENDER AUDIT: NO ISSUES FOUND`; host test suite (Python + C++ guard band,
