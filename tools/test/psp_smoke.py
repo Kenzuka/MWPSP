@@ -220,6 +220,15 @@ SCENARIOS = {
          r"security: probe_grandmaster on de_p_chest_02_Caius \(level 75\), chance \d+%, done",
          r"notify: Trap disarmed!", r"frames/s \d+;"],
     ),
+    "probe-fail": (
+        [("setup", "GIVE:probe_grandmaster\nTP:-189:-239:64:0\nAIM:de_p_chest_02_Caius\nROLL:99\n")],
+        "1200\n1000 cross\n1200\n30000\n",
+        [r"psp runtime: setup gave probe_grandmaster x1 \(equipped\)",
+         r"psp runtime: setup aim de_p_chest_02_Caius ref \d+",
+         r"psp runtime: setup roll 99",
+         r"security: probe_grandmaster on de_p_chest_02_Caius \(level 75\), chance 23%, failed",
+         r"notify: Disarm trap failed\.", r"frames/s \d+;"],
+    ),
     "pickpocket-take": (
         [("setup", "SKILL:sneak:100\nROLL:0\nTP:3575:6643:224:180\n")],
         "600\n1000 circle\n500\ntalk baladas demnevanni\n1000\n80 cross\n1200\n80 circle\n1000\n30000\n",
@@ -4091,6 +4100,7 @@ LOCATION_SCENARIOS = {
     "enchanted-item-cast": "balmora__guild_of_mages (requires out/full package; setup + force magic screen)",
     "lockpick-chest": "balmora__guild_of_mages (requires out/full package; setup TP + AIM)",
     "probe-trap": "balmora__caius_cosades__house (requires out/full package; setup TP + AIM)",
+    "probe-fail": "balmora__caius_cosades__house (requires out/full package)",
     "pickpocket-take": "gnisis__arvs_drelen (requires out/full package; setup TP + ROLL)",
     "pickpocket-caught": "gnisis__arvs_drelen (requires out/full package; setup TP + ROLL)",
     "training": "balmora__caius_cosades__house",
