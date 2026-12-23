@@ -2632,6 +2632,19 @@ SCENARIOS = {
          r"notify: Shoes of Conviction has been added to your inventory\.",
          r"autoinput: journal IC_8_Nord_alms = 60 \(finished\)", r"frames/s \d+;"],
     ),
+    "cult-almshalf": (
+        [("setup", "JOIN:imperial cult:0\nJOURNAL:IC_8_Nord_alms:1\nGIVE:gold_001:100\n")],
+        "600\ntalk iulus truptor\n800\nchoice 3\n1200\njournal IC_8_Nord_alms\n1000\n30000\n",
+        [r"psp runtime: setup joined imperial cult at rank 0",
+         r"psp runtime: setup journal IC_8_Nord_alms = 1",
+         r"psp runtime: setup gave Gold_001 x100",
+         r"autoinput: talk to iulus truptor",
+         r"autoinput: choice value 3 \(Yes, I've reached our goal\.\)",
+         r"dialogue: \[\] Very good, Stranger\. This gold will help us serve our community of faith\. Congratulations\.",
+         r"notify: 100 Gold has been removed from your inventory\.",
+         r"notify: 2 Bargain Fortify Personality has been added to your inventory\.",
+         r"autoinput: journal IC_8_Nord_alms = 50 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2943,6 +2956,7 @@ LOCATION_SCENARIOS = {
     "join-imperial-cult": "ebonheart__imperial_chapels (requires out/full package)",
     "cult-scrib": "ebonheart__imperial_chapels (requires out/full package)",
     "cult-alms": "ebonheart__imperial_chapels (requires out/full package)",
+    "cult-almshalf": "ebonheart__imperial_chapels (requires out/full package)",
     "join-telvanni": "sadrith_mora__telvanni_council_house (requires out/full package)",
     "join-temple": "balmora__temple",
     "temple-quest": "balmora__temple",
