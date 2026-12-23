@@ -2880,6 +2880,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal MG_StolenReport = 10", r"frames/s \d+;"],
     ),
+    "fighters-verethistart": (
+        [("setup", "JOIN:fighters guild:0\n")],
+        "600\ntalk eydis fire-eye\n1000\ntopic Verethi Gang\n1200\njournal FG_VerethiGang\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"autoinput: talk to eydis fire-eye",
+         r"dialogue: \[Verethi Gang\] Our client wants the leader of the Verethi Gang, Dovres Verethi, killed\. The Verethi Gang",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal FG_VerethiGang = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3499,6 +3508,7 @@ LOCATION_SCENARIOS = {
     "fighters-agentsstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-hunger": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-verethi": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
+    "fighters-verethistart": "balmora__guild_of_fighters (requires out/full package)",
     "join-hlaalu": "balmora__hlaalu_council_manor",
     "hlaalu-quest": "balmora__hlaalu_council_manor",
     "hlaalu-formulas": "balmora__hlaalu_council_manor (requires out/full package)",
