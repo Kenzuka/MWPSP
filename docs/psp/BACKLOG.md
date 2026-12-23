@@ -302,7 +302,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - AUTOINPUT supports `<ms> [buttons...]`, `nub`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`,
   `topic <name>`, `journal <quest>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
   from the old nub-move axis) and logs `autoinput: arrived`.
-- `tools/test/psp_smoke.py` has 68 default scenarios plus 46 location-specific ones (114 total; definitions checked by
+- `tools/test/psp_smoke.py` has 68 default scenarios plus 49 location-specific ones (117 total; definitions checked by
   `psp_smoke_test.py` in CI, 3 tests):
   - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
     dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, message-short, hudfx,
@@ -333,7 +333,9 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   journal/For my Gods and Emperor) and `join-telvanni` (Raven Omayn, two-step confirmation). The AUTOINPUT setup hook
   (`mwpsp-force-setup.txt`) adds main-quest scenario coverage: `caius-chain` (report -> Blades join -> 200 gold orders
   -> A1_2_AntabolisInformant stage 1) and `sharn-chain` (errand skull stages 10/15 -> Nerevarine cult notes stage 20),
-  with exact quest-stage assertions through the new `journal <quest>` AUTOINPUT step. Do not weaken assertions when
+  with exact quest-stage assertions through the new `journal <quest>` AUTOINPUT step. The Vivec informant branches
+  are also covered in the full package: `vivec-addhiranirr` (stages 15 -> 30 -> 45 finished), `vivec-duvianus`
+  (stage 12 -> 15 via the first dialogue choice) and `vivec-huleeya` (stages 1 -> 2). Do not weaken assertions when
   adding cases.
 
 ### P3-C CI and reproducible release — PARTIAL
