@@ -3468,6 +3468,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal HR_RescueSarethi = 10", r"frames/s \d+;"],
     ),
+    "redoran-clearstart": (
+        [("setup", "JOIN:redoran:0\n")],
+        "600\ntalk athyn sarethi\n1000\ntopic Bralen Carvaren\n1200\njournal HR_ClearSarethi\n1000\n30000\n",
+        [r"psp runtime: setup joined redoran at rank 0",
+         r"autoinput: talk to athyn sarethi",
+         r"dialogue: \[Bralen Carvaren\] Bralen Carvaren was one of Varvur Sarethi's friends\. I cannot believe that my son would do",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal HR_ClearSarethi = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4151,6 +4160,7 @@ LOCATION_SCENARIOS = {
     "redoran-varvur": "ald_ruhn__sarethi_manor (requires out/full package)",
     "redoran-varvurstart": "ald_ruhn__sarethi_manor (requires out/full package)",
     "redoran-clear": "ald_ruhn__sarethi_manor (requires out/full package)",
+    "redoran-clearstart": "ald_ruhn__sarethi_manor (requires out/full package)",
     "join-imperial-legion": "gnisis__madach_tradehouse (requires out/full package)",
     "join-imperial-cult": "ebonheart__imperial_chapels (requires out/full package)",
     "cult-scrib": "ebonheart__imperial_chapels (requires out/full package)",
