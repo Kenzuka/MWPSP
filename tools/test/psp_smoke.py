@@ -2721,6 +2721,20 @@ SCENARIOS = {
          r"notify: Belt of Sanguine Sureflight has been removed from your inventory\.",
          r"autoinput: journal MT_S_Sureflight = 100", r"frames/s \d+;"],
     ),
+    "morag-swiftblade": (
+        [("setup", "JOIN:morag tong:0\nGIVE:SanguineRGloveSwiftblade\nTP:-1400:1300:0:180\n")],
+        "600\ntalk eno hlaalu\n1000\ntopic Sanguine Swiftblade\n800\nchoice 1\n1200\n"
+        "journal MT_S_Swiftblade\n1000\n30000\n",
+        [r"psp runtime: setup joined morag tong at rank 0",
+         r"psp runtime: setup gave sanguinergloveswiftblade x1 \(equipped\)",
+         r"psp runtime: setup tp -1400 1300 0 yaw 180",
+         r"autoinput: talk to eno hlaalu",
+         r"dialogue: \[Sanguine Swiftblade\] You have the Glove of Sanguine Swiftblade one of the Threads of the Webspinner\. Return the",
+         r"autoinput: choice value 1 \(Here it is\)",
+         r"dialogue: \[\] The Glove of Sanguine Swiftblade will take its place with the rest of the Threads of the W",
+         r"notify: Glove of Sanguine Swiftblade has been removed from your inventory\.",
+         r"autoinput: journal MT_S_Swiftblade = 100", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3455,6 +3469,7 @@ LOCATION_SCENARIOS = {
     "morag-hornyfist": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-redwisdom": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-sureflight": "vivec__arena_hidden_area (requires out/full package; setup TP)",
+    "morag-swiftblade": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-ienith": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "morag-baladas": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + C3_DestroyDagoth)",
     "morag-therana": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + C3_DestroyDagoth)",
