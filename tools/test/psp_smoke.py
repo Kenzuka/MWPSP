@@ -2272,6 +2272,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TG_BitterBribe = 110 \(finished\)", r"frames/s \d+;"],
     ),
+    "thieves-neranostart": (
+        [("setup", "JOIN:thieves guild:0\n")],
+        "600\ntalk habasi\n1000\ntopic Nerano Manor\n1200\njournal TG_ManorKey\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"autoinput: talk to habasi",
+         r"dialogue: \[Nerano Manor\] Habasi wants the key to Nerano Manor\. Downstairs Manors are rarely locked",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TG_ManorKey = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -2940,6 +2949,7 @@ LOCATION_SCENARIOS = {
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-vintage": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-nerano": "balmora__south_wall_cornerclub (requires out/full package)",
+    "thieves-neranostart": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-overdue": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-bragor": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-southwall": "balmora__south_wall_cornerclub (requires out/full package)",
