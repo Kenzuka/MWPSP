@@ -1375,6 +1375,20 @@ SCENARIOS = {
          r"notify: 250 Gold has been added to your inventory\.",
          r"autoinput: journal FG_OrcBounty = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "fighters-poachers": (
+        [("setup", "JOIN:fighters guild:0\nJOURNAL:FG_Egg_Poachers:1\n"
+                   "KILL:sevilo othan\nKILL:daynila valas\n")],
+        "600\ntalk eydis fire-eye\n1000\ntopic egg poachers\n1200\njournal FG_Egg_Poachers\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"psp runtime: setup journal FG_Egg_Poachers = 1",
+         r"combat: Sevilo Othan died \(Death1\)",
+         r"combat: Daynila Valas died \(Death1\)",
+         r"autoinput: talk to eydis fire-eye",
+         r"dialogue: \[egg poachers\] You got both of them\? Good\. Here's your payment\. 100 septims\.",
+         r"notify: 100 Gold has been added to your inventory\.",
+         r"notify: 4 Quality Restore Fatigue has been added to your inventory\.",
+         r"autoinput: journal FG_Egg_Poachers = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "join-hlaalu": (
         [],
         "600\ntalk nileno dorvayn\n1000\ntopic join House Hlaalu\n1000\n80 cross\n1000\n30000\n",
@@ -2471,6 +2485,7 @@ LOCATION_SCENARIOS = {
     "fighters-codebook": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-orcs": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-dura": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
+    "fighters-poachers": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "join-hlaalu": "balmora__hlaalu_council_manor",
     "hlaalu-quest": "balmora__hlaalu_council_manor",
     "hlaalu-formulas": "balmora__hlaalu_council_manor (requires out/full package)",
