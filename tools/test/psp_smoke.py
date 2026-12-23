@@ -1389,6 +1389,22 @@ SCENARIOS = {
          r"notify: 4 Quality Restore Fatigue has been added to your inventory\.",
          r"autoinput: journal FG_Egg_Poachers = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "fighters-agents": (
+        [("setup", "JOIN:fighters guild:0\nJOURNAL:FG_Telvanni_agents:1\n"
+                   "KILL:alynu aralen\nKILL:sathasa nerothren\n"
+                   "KILL:fothyna herothran\nKILL:alveleg\n")],
+        "600\ntalk eydis fire-eye\n1000\ntopic Telvanni agents\n1200\njournal FG_Telvanni_agents\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"psp runtime: setup journal FG_Telvanni_agents = 1",
+         r"combat: Alynu Aralen died \(Death1\)",
+         r"combat: Sathasa Nerothren died \(Death1\)",
+         r"combat: Fothyna Herothran died \(Death1\)",
+         r"combat: alveleg died \(Death1\)",
+         r"autoinput: talk to eydis fire-eye",
+         r"dialogue: \[Telvanni agents\] You got all four\? Good\. That'll make some people at Caldera Mining Company very happy\.",
+         r"notify: 400 Gold has been added to your inventory\.",
+         r"autoinput: journal FG_Telvanni_agents = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "join-hlaalu": (
         [],
         "600\ntalk nileno dorvayn\n1000\ntopic join House Hlaalu\n1000\n80 cross\n1000\n30000\n",
@@ -2486,6 +2502,7 @@ LOCATION_SCENARIOS = {
     "fighters-orcs": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-dura": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-poachers": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
+    "fighters-agents": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "join-hlaalu": "balmora__hlaalu_council_manor",
     "hlaalu-quest": "balmora__hlaalu_council_manor",
     "hlaalu-formulas": "balmora__hlaalu_council_manor (requires out/full package)",
