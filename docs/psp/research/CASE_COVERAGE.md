@@ -9,8 +9,8 @@ cover the same semantics without weakening assertions.
 
 - `tools/test/psp_runner.py`: private-root PPSSPP launcher with hook files, AUTOINPUT scripts, regex log expectations,
   log capture and process-group cleanup. Host-tested by `psp_runner_test.py`.
-- `tools/test/psp_smoke.py`: 68 default scenarios for the Census-office verification EBOOT plus 49 location-specific
-  scenarios (117 total), covering:
+- `tools/test/psp_smoke.py`: 68 default scenarios for the Census-office verification EBOOT plus 52 location-specific
+  scenarios (120 total), covering:
   - screens/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls + key rebinding, rebound use and reset),
     map, map-zoom, detect, detect-hud, dialogue, dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest,
     rest-wait / rest-wait-hours (one/two-hour wait advances world time), rest-cancel (Circle returns to play), arrest, death, end, message-long, message-short, hudfx, quick-keys,
@@ -23,12 +23,12 @@ cover the same semantics without weakening assertions.
     theft-crime (guard witness/bounty/crime greeting), door-travel, save-load (real save + reload), weather-rain,
     sky-noon;
   - location-specific quest/faction dialogue: caius-orders, join-mages, mages-quest, join-fighters, fighters-quest,
-    join-hlaalu, hlaalu-quest (Nileno alchemical formulas quest), hlaalu-advancement (rank requirements dialogue), redoran-quest (join House Redoran + hostile mudcrabs journal), join-imperial-legion (General Darius), join-imperial-cult (Lalatia Varian), join-telvanni (Raven Omayn), morag-join-vivec (Eno Hlaalu full-package join), full-balmora, full-sadrith-mora, full-vivec-exterior, full-ald-ruhn, full-seyda-neen, full-ship-door (full-package ship → Seyda Neen door), full-ship-race (ship door then race menu), stream-trim (bounded record-cache eviction after ship travel), full-ship-save-load (full-package ship save/load), full-exterior-save-load (full-package Seyda Neen two-cell exterior save/load), join-temple, temple-quest, join-thieves, thieves-quest, morag-join, caius-chain, sharn-chain, vivec-addhiranirr, vivec-duvianus, vivec-huleeya;
+    join-hlaalu, hlaalu-quest (Nileno alchemical formulas quest), hlaalu-advancement (rank requirements dialogue), redoran-quest (join House Redoran + hostile mudcrabs journal), join-imperial-legion (General Darius), join-imperial-cult (Lalatia Varian), join-telvanni (Raven Omayn), morag-join-vivec (Eno Hlaalu full-package join), full-balmora, full-sadrith-mora, full-vivec-exterior, full-ald-ruhn, full-seyda-neen, full-ship-door (full-package ship → Seyda Neen door), full-ship-race (ship door then race menu), stream-trim (bounded record-cache eviction after ship travel), full-ship-save-load (full-package ship save/load), full-exterior-save-load (full-package Seyda Neen two-cell exterior save/load), join-temple, temple-quest, join-thieves, thieves-quest, morag-join, caius-chain, sharn-chain, vivec-addhiranirr, vivec-duvianus, vivec-huleeya, vivec-mehra-milo, zainsubani-form, zainsubani-gift;
   - movement/path: walkto (L-trigger autoinput `goto` steering to a world coordinate -> `autoinput: arrived`);
   - weather/sky: weather-rain, weather-ash, weather-thunder, sky-noon, sky-midnight, sky-cloudy.
 - AUTOINPUT gained scripted `talk <id>`, `topic <name>`, `journal <quest>` (logs `autoinput: journal <quest> = <stage>` for exact quest-stage assertions) and multi-word ids for `talk`/`topic`/`goto npc`/`face npc`.
 - AUTOINPUT verification setup hook `host0:/mwpsp-force-setup.txt` applies the testdrive setup subset (`GIVE`, `JOURNAL`, `JOIN`, `LEVEL`, `GLOBAL`) once the starting cell loads; compiled out of release builds.
-- Main-quest scenarios now cover the full Caius Cosades chapter transition (`caius-chain`: report to Caius -> Blades join -> 200 gold orders -> A1_2_AntabolisInformant stage 1), Sharn Gra-Muzgob's errand (`sharn-chain`: skull hand-in stages 10/15 -> Nerevarine cult notes stage 20), and the Vivec informant branches: `vivec-addhiranirr` (stages 15 -> 30 -> 45 finished), `vivec-duvianus` (stage 12 -> 15 via the first dialogue choice) and `vivec-huleeya` (stages 1 -> 2).
+- Main-quest scenarios now cover the full Caius Cosades chapter transition (`caius-chain`: report to Caius -> Blades join -> 200 gold orders -> A1_2_AntabolisInformant stage 1), Sharn Gra-Muzgob's errand (`sharn-chain`: skull hand-in stages 10/15 -> Nerevarine cult notes stage 20), the Vivec informant branches: `vivec-addhiranirr` (stages 15 -> 30 -> 45 finished), `vivec-duvianus` (stage 12 -> 15 via the first dialogue choice), `vivec-huleeya` (stages 1 -> 2) and `vivec-mehra-milo` (AI travel across the Library of Vivec to `GetPos Y > 1730`, stages 10 -> 20 -> 30 -> 50 finished; player steps aside so the NPC path is not blocked), plus the Ald-ruhn informant Hassour Zainsubani (`zainsubani-form` stage 20; `zainsubani-gift` book hand-in stage 31 -> Ashlanders notes stage 50 finished).
 
 ## Inherited suite composition (filename prefixes)
 
@@ -38,7 +38,7 @@ cover the same semantics without weakening assertions.
 
 ## Gaps and adapter direction
 
-- Not yet translated: escort/follow chains, engine pathfinding routes, the remaining main-quest chapters and
+- Not yet translated: escort/follow chains, broader engine pathfinding/escort routes (Mehra Milo's Library of Vivec AiTravel is now covered), the remaining main-quest chapters and
   faction quest chains beyond the opening/Vivec informant branches, complete spell-casting/combat-hit exchanges,
   and save/load through the in-game menu (the `save-load` scenario exercises the real save writer and reload path through a verification hook).
   Current combat coverage proves attack input/empty swing; crime/theft proves witness/report behavior; Mages Guild
