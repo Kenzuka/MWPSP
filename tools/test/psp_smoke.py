@@ -1220,6 +1220,18 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.", r"autoinput: topic alchemical formulas -> response",
          r"frames/s \d+;"],
     ),
+    "hlaalu-formulas": (
+        [("setup", "JOIN:hlaalu:0\nJOURNAL:HH_IndEsp1:10\nGIVE:bk_auranefrernis1\n")],
+        "600\ntalk nileno dorvayn\n1000\ntopic alchemical formulas\n800\nchoice 1\n1000\n"
+        "journal HH_IndEsp1\n1000\n30000\n",
+        [r"psp runtime: setup joined hlaalu at rank 0",
+         r"autoinput: talk to nileno dorvayn",
+         r"dialogue: \[alchemical formulas\] Do you have the formulas from Aurane Frernis\?",
+         r"autoinput: choice value 1 \(Yes, here they are\.\)",
+         r"dialogue: \[\] Yes, excellent\. You can keep the formulas",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal HH_IndEsp1 = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "redoran-quest": (
         [],
         "600\ntalk neminda\n1000\ntopic join House Redoran\n1000\n80 cross\n1500\ntopic duties\n1500\ntopic hostile mudcrabs\n1500\n30000\n",
@@ -1542,6 +1554,7 @@ LOCATION_SCENARIOS = {
     "fighters-quest": "balmora__guild_of_fighters",
     "join-hlaalu": "balmora__hlaalu_council_manor",
     "hlaalu-quest": "balmora__hlaalu_council_manor",
+    "hlaalu-formulas": "balmora__hlaalu_council_manor (requires out/full package)",
     "hlaalu-advancement": "balmora__hlaalu_council_manor",
     "redoran-quest": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "join-imperial-legion": "gnisis__madach_tradehouse (requires out/full package)",
