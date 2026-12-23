@@ -3723,6 +3723,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal HH_WinCamonna = 10", r"frames/s \d+;"],
     ),
+    "hlaalu-literacystart": (
+        [("setup", "JOIN:hlaalu:0\n")],
+        "600\ntalk ilmeni dren\n1000\ntopic people cannot read\n1200\njournal HH_LiteracyCampaign\n1000\n30000\n",
+        [r"psp runtime: setup joined hlaalu at rank 0",
+         r"autoinput: talk to ilmeni dren",
+         r"dialogue: \[people cannot read\] There are teachers in the Mages Guilds, but they often do not have enough books to teach f",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal HH_LiteracyCampaign = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4374,6 +4383,7 @@ LOCATION_SCENARIOS = {
     "hlaalu-curio": "vivec__curio_manor (requires out/full package)",
     "hlaalu-books": "ald_ruhn__guild_of_mages (requires out/full package)",
     "hlaalu-literacy": "vivec__st__delyn_canal_south_one (requires out/full package)",
+    "hlaalu-literacystart": "vivec__st__delyn_canal_south_one (requires out/full package)",
     "hlaalu-replacedocs": "caldera__governor_s_hall (requires out/full package)",
     "hlaalu-replstart": "caldera__governor_s_hall (requires out/full package)",
     "hlaalu-disguise": "balmora__hlaalu_council_manor (requires out/full package)",
