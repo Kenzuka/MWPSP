@@ -2013,6 +2013,20 @@ SCENARIOS = {
          r"notify: 3 Potion of Cure Common Disease has been added to your inventory\.",
          r"autoinput: journal TT_MinistryHeathen = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-crosier": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_LlothisCrosier:10\nGIVE:CrosierStLlothis\n")],
+        "600\ntalk uvoo llaren\n1000\ntopic Crosier of St. Llothis\n800\nchoice 1\n1200\n"
+        "journal TT_LlothisCrosier\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_LlothisCrosier = 10",
+         r"psp runtime: setup gave crosierstllothis x1 \(equipped\)",
+         r"autoinput: talk to uvoo llaren",
+         r"dialogue: \[Crosier of St\. Llothis\] Have you retrieved the Crosier of St\. Llothis\?",
+         r"autoinput: choice value 1 \(Yes, here it is\.\)",
+         r"dialogue: \[\] Yes, this is the Crosier of St\. Llothis\. I can feel his undefeated spirit within\.",
+         r"notify: Crosier of St. Llothis has been removed from your inventory\.",
+         r"autoinput: journal TT_LlothisCrosier = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2309,6 +2323,7 @@ LOCATION_SCENARIOS = {
     "temple-maargan": "ald_ruhn__temple (requires out/full package)",
     "temple-compassion": "ald_ruhn__temple (requires out/full package)",
     "temple-heathen": "ghostgate__temple (requires out/full package)",
+    "temple-crosier": "ghostgate__temple (requires out/full package)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
