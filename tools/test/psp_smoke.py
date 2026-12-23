@@ -3808,6 +3808,15 @@ SCENARIOS = {
          r"notify: Amulet of Divine Intervention has been added to your inventory\.",
          r"autoinput: journal MG_ReturnBook = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "thieves-nadsstart": (
+        [("setup", "JOIN:thieves guild:0\n")],
+        "600\ntalk stacey\n1000\ntopic Nads Tharen\n1200\njournal TG_BrotherThief\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"autoinput: talk to stacey",
+         r"dialogue: \[Nads Tharen\] He used to hang out at the Elven Nations Cornerclub here in Vivec's Hlaalu Compound\. He wa",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TG_BrotherThief = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4602,6 +4611,7 @@ LOCATION_SCENARIOS = {
     "thieves-bitterdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterfail": "vivec__simine_fralinie__bookseller (requires out/full package)",
+    "thieves-nadsstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-gobletdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-gobletstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-corruptfail": "vivec__simine_fralinie__bookseller (requires out/full package)",
