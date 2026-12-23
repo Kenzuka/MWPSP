@@ -2935,6 +2935,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TT_MaarGan = 10", r"frames/s \d+;"],
     ),
+    "temple-compassionstart": (
+        [("setup", "JOIN:temple:0\n")],
+        "600\ntalk tuls valen\n1000\ntopic compassion\n1200\njournal TT_Compassion\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"autoinput: talk to tuls valen",
+         r"dialogue: \[compassion\] Vivec often showed compassion to his enemies\. You must show compassion by curing Bulfim gr",
+         r"notify: Potion of Cure Blight Disease has been added to your inventory\.",
+         r"autoinput: journal TT_Compassion = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3633,6 +3642,7 @@ LOCATION_SCENARIOS = {
     "temple-shoes": "vivec__high_fane (requires out/full package)",
     "temple-heathenstart": "ghostgate__temple (requires out/full package)",
     "temple-maarganstart": "ald_ruhn__temple (requires out/full package)",
+    "temple-compassionstart": "ald_ruhn__temple (requires out/full package)",
     "temple-lette": "molag_mar__temple (requires out/full package)",
     "temple-lettestart": "molag_mar__temple (requires out/full package)",
     "temple-kand": "molag_mar__temple (requires out/full package)",
