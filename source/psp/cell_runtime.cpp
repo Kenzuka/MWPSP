@@ -10954,6 +10954,18 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 						s_session.persuadeRoll = std::atoi(first.c_str());
 						logf("psp runtime: setup roll %d", s_session.persuadeRoll);
 					}
+					else if (cmd == "kill")
+					{
+						const int ref = world.findRefAnywhere(first);
+						if (ref < 0)
+						{
+							logf("psp runtime: setup no reference %s", first.c_str());
+							continue;
+						}
+						if (!world.refs[ref].dead)
+							s_session.killNpc(ref, false);
+						logf("psp runtime: setup killed %s ref %d", first.c_str(), ref);
+					}
 					else if (cmd == "aim")
 					{
 						const int ref = world.findRefAnywhere(first);

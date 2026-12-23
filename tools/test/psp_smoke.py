@@ -2153,6 +2153,18 @@ SCENARIOS = {
          r"faction: temple rank 9",
          r"autoinput: journal TT_Assarnibibi = 110 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-galomdeus": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_GalomDeus:10\nKILL:raxle berne\n")],
+        "600\ntalk tharer rotheloth\n1000\ntopic Galom Daeus\n1200\njournal TT_GalomDeus\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_GalomDeus = 10",
+         r"combat: raxle berne died \(Death1\)",
+         r"psp runtime: setup killed raxle berne ref \d+",
+         r"autoinput: talk to tharer rotheloth",
+         r"dialogue: \[Galom Daeus\] Raxle Berne is dead\. He shall no longer plague the lands of Vvardenfell\.",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TT_GalomDeus = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2459,6 +2471,7 @@ LOCATION_SCENARIOS = {
     "temple-disease": "vivec__high_fane (requires out/full package)",
     "temple-sanctus": "vivec__high_fane (requires out/full package)",
     "temple-ebonymail": "vivec__high_fane (requires out/full package)",
+    "temple-galomdeus": "molag_mar__temple (requires out/full package; setup KILL)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
