@@ -2027,6 +2027,20 @@ SCENARIOS = {
          r"notify: Crosier of St. Llothis has been removed from your inventory\.",
          r"autoinput: journal TT_LlothisCrosier = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-cleaver": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_FelmsCleaver:10\nGIVE:CleaverStFelms\n")],
+        "600\ntalk uvoo llaren\n1000\ntopic Cleaver of St. Felms\n800\nchoice 1\n1200\n"
+        "journal TT_FelmsCleaver\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_FelmsCleaver = 10",
+         r"psp runtime: setup gave cleaverstfelms x1 \(equipped\)",
+         r"autoinput: talk to uvoo llaren",
+         r"dialogue: \[Cleaver of St\. Felms\] Is that truly the Cleaver of St\. Felms the Bold\? Will you return it",
+         r"autoinput: choice value 1 \(Give her the Cleaver\.\)",
+         r"dialogue: \[\] Good\. I assure you I will be most careful with it\.",
+         r"notify: Cleaver of St. Felms has been removed from your inventory\.",
+         r"autoinput: journal TT_FelmsCleaver = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2324,6 +2338,7 @@ LOCATION_SCENARIOS = {
     "temple-compassion": "ald_ruhn__temple (requires out/full package)",
     "temple-heathen": "ghostgate__temple (requires out/full package)",
     "temple-crosier": "ghostgate__temple (requires out/full package)",
+    "temple-cleaver": "ghostgate__temple (requires out/full package)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
