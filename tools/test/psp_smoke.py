@@ -200,6 +200,17 @@ SCENARIOS = {
          r"security: pick_master on chest_small_01_ingredie \(level 15\), chance \d+%, done",
          r"notify: Lock pick success!", r"frames/s \d+;"],
     ),
+    "probe-trap": (
+        [("setup", "SKILL:security:100\nGIVE:probe_grandmaster\nTP:-189:-239:64:0\n"
+                   "AIM:de_p_chest_02_Caius\n")],
+        "1200\n1000 cross\n1200\n30000\n",
+        [r"psp runtime: setup skill Security = 100",
+         r"psp runtime: setup gave probe_grandmaster x1 \(equipped\)",
+         r"psp runtime: setup tp -189 -239 64 yaw 0",
+         r"psp runtime: setup aim de_p_chest_02_Caius ref \d+",
+         r"security: probe_grandmaster on de_p_chest_02_Caius \(level 75\), chance \d+%, done",
+         r"notify: Trap disarmed!", r"frames/s \d+;"],
+    ),
     "alchemy-brew": (
         [("setup", "SKILL:alchemy:100\nGIVE:apparatus_m_mortar_01\nGIVE:ingred_russula_01\n"
                    "GIVE:ingred_coprinus_01\n"), ("screen", "inventory")],
@@ -1641,6 +1652,7 @@ LOCATION_SCENARIOS = {
     "scroll-cast": "ext_m2_m10 (requires out/full package; setup + force magic screen)",
     "enchanted-item-cast": "balmora__guild_of_mages (requires out/full package; setup + force magic screen)",
     "lockpick-chest": "balmora__guild_of_mages (requires out/full package; setup TP + AIM)",
+    "probe-trap": "balmora__caius_cosades__house (requires out/full package; setup TP + AIM)",
     "training": "balmora__caius_cosades__house",
     "full-balmora": "ext_m2_m2 (requires out/full package)",
     "full-sadrith-mora": "ext_17_4 (requires out/full package)",
