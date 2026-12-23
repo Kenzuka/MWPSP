@@ -2112,6 +2112,20 @@ SCENARIOS = {
          r"notify: 2 Potion of Cure Blight Disease has been added to your inventory\.",
          r"autoinput: journal TT_DiseaseCarrier = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-sanctus": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_SanctusShrine:50\n")],
+        "600\ntalk endryn llethan\n1000\ntopic Sanctus Shrine\n1200\njournal TT_SanctusShrine\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_SanctusShrine = 50",
+         r"autoinput: talk to endryn llethan",
+         r"dialogue: \[Sanctus Shrine\] You made the Pilgrimage to the Sanctus Shrine, and you have proven your piety\.",
+         r"notify: Your journal has been updated\.",
+         r"notify: Silence has been added to your inventory\.",
+         r"notify: 36 Lessons of Vivec, Sermon 9 has been added to your inventory\.",
+         r"notify: The Four Suitors of Benitah has been added to your inventory\.",
+         r"notify: 36 Lessons of Vivec, Sermon 27 has been added to your inventory\.",
+         r"autoinput: journal TT_SanctusShrine = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2415,6 +2429,7 @@ LOCATION_SCENARIOS = {
     "temple-lette": "molag_mar__temple (requires out/full package)",
     "temple-kand": "molag_mar__temple (requires out/full package)",
     "temple-disease": "vivec__high_fane (requires out/full package)",
+    "temple-sanctus": "vivec__high_fane (requires out/full package)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
