@@ -3879,6 +3879,20 @@ SCENARIOS = {
          r"notify: 250 Gold has been added to your inventory\.",
          r"autoinput: journal MG_NchuleftBook = 10", r"frames/s \d+;"],
     ),
+    "mages-nchudone": (
+        [("setup", "JOIN:mages guild:0\nJOURNAL:MG_NchuleftBook:10\nGIVE:bk_ChroniclesNchuleft\n")],
+        "600\ntalk edwinna elbert\n1000\ntopic Chronicles of Nchuleft\n800\nchoice 3\n1200\n"
+        "journal MG_NchuleftBook\n1000\n30000\n",
+        [r"psp runtime: setup joined mages guild at rank 0",
+         r"psp runtime: setup journal MG_NchuleftBook = 10",
+         r"psp runtime: setup gave bk_ChroniclesNchuleft x1",
+         r"autoinput: talk to edwinna elbert",
+         r"dialogue: \[Chronicles of Nchuleft\] You actually found a copy\? Excellent, now give the book to me\.",
+         r"autoinput: choice value 3 \(Give her the book\.\)",
+         r"dialogue: \[\] I'm impressed, Associate\. I hope you are always this efficient\.",
+         r"notify: Chronicles of Nchuleft has been removed from your inventory\.",
+         r"autoinput: journal MG_NchuleftBook = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4394,6 +4408,7 @@ LOCATION_SCENARIOS = {
     "mages-excavstart": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-retbookdone": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-excavdone": "ald_ruhn__guild_of_mages (requires out/full package)",
+    "mages-nchudone": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-nchustart": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-retbookstart": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-flowers": "balmora__guild_of_mages (requires out/full package)",
