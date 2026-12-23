@@ -11117,6 +11117,26 @@ extern "C" int pspAutoInputJournal(const char* quest)
 	return stage;
 }
 
+extern "C" int pspAutoInputChoice(int value)
+{
+	if (!s_loaded)
+		return 0;
+	if (!s_session.dlg.open)
+	{
+		logf("autoinput: choice value %d: no dialogue open", value);
+		return 0;
+	}
+	for (const auto& choice : s_session.dlg.choices)
+		if (choice.second == value)
+		{
+			logf("autoinput: choice value %d (%s)", value, choice.first.c_str());
+			dialogueChoose(s_session.dlg, s_session.w, s_session, choice.second);
+			return 1;
+		}
+	logf("autoinput: choice value %d not offered (%d choices)", value, static_cast<int>(s_session.dlg.choices.size()));
+	return 0;
+}
+
 extern "C" int pspCellRuntimeDraw(void)
 {
 	if (!s_loaded)

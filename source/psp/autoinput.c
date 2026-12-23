@@ -32,6 +32,8 @@ typedef struct
 	int talk_step;
 	int topic_step;         // (`topic <name>`: choose a dialogue topic in the open dialogue)
 	int journal_step;       // (`journal <quest>`: log the current quest stage for the test driving the run)
+	int choice_step;        // (`choice <value>`: pick a dialogue choice by its script value)
+	int choice_value;
 	char target[64];        // (`goto npc <id>` / `face npc <id>`: resolved from the live actor each frame)
 	float goto_x, goto_y;
 } Step;
@@ -94,7 +96,7 @@ int pspAutoInputLoad(const char *path)
 	while (s_step_count < MAX_STEPS && fgets(line, (int)sizeof(line), input))
 	{
 		// (a step lasts 400 ms unless it gives its own length)
-		Step step = { 400000, 0, 0.0f, 0.0f, 0, 0, 0, 0, 0, { 0 }, 0.0f, 0.0f };
+		Step step = { 400000, 0, 0.0f, 0.0f, 0, 0, 0, 0, 0, 0, 0, { 0 }, 0.0f, 0.0f };
 		bool has_length = false;
 		bool has_stick = false;
 		int field = 0;
@@ -158,6 +160,20 @@ int pspAutoInputLoad(const char *path)
 						cursor = scan;
 					}
 				}
+				continue;
+			}
+			if (strcmp(token, "choice") == 0)
+			{
+				char *end = NULL;
+				long value = strtol(cursor, &end, 10);
+				if (end != cursor)
+				{
+					step.choice_step = 1;
+					step.choice_value = (int)value;
+					cursor = end;
+				}
+				step.duration_us = 400000;
+				has_length = true;
 				continue;
 			}
 			if (strcmp(token, "talk") == 0 || strcmp(token, "topic") == 0 || strcmp(token, "journal") == 0)
@@ -459,6 +475,16 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 		}
 		if (!step->journal_step && journaled == s_index)
 			journaled = -1;
+	}
+	{
+		static int chosen = -1;
+		if (step->choice_step && !s_finished && chosen != s_index)
+		{
+			chosen = s_index;
+			pspAutoInputChoice(step->choice_value);
+		}
+		if (!step->choice_step && chosen == s_index)
+			chosen = -1;
 	}
 	unsigned int held = s_finished ? 0 : step->held;
 	if (gotoMove)

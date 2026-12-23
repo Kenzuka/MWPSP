@@ -34,6 +34,8 @@ int pspAutoInputTalk(const char *id);
 int pspAutoInputTopic(const char *topic);
 // Log the current stage of one quest (the harness's `journal <quest>` step; mirrors testdrive EXPECT:journal)
 int pspAutoInputJournal(const char *quest);
+// Pick one dialogue choice by script value (the harness's `choice <value>` step; mirrors testdrive CHOICE:value)
+int pspAutoInputChoice(int value);
 
 #ifdef __cplusplus
 }
