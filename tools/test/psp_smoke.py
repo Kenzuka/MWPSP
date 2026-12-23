@@ -2238,6 +2238,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TT_BalUr = 10", r"frames/s \d+;"],
     ),
+    "temple-fourstart": (
+        [("setup", "JOIN:temple:0\n")],
+        "600\ntalk tholer saryoni\n1000\ntopic Four Corners\n1200\njournal TT_DagonFel\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"autoinput: talk to tholer saryoni",
+         r"dialogue: \[Four Corners\] The First Corner of the House of Troubles is Malacath, the Daedric patron of the Orcs",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TT_DagonFel = 10", r"frames/s \d+;"],
+    ),
     "temple-false": (
         [("setup", "JOIN:temple:0\nJOURNAL:TT_FalseIncarnate:50\n")],
         "600\ntalk tuls valen\n1000\ntopic False Incarnate\n1200\njournal TT_FalseIncarnate\n1000\n30000\n",
@@ -2755,6 +2764,7 @@ LOCATION_SCENARIOS = {
     "temple-graces": "balmora__temple (requires out/full package)",
     "temple-graces-complete": "balmora__temple (requires out/full package)",
     "temple-fourcorners": "vivec__high_fane (requires out/full package)",
+    "temple-fourstart": "vivec__high_fane (requires out/full package)",
     "temple-false": "ald_ruhn__temple (requires out/full package)",
     "temple-maargan": "ald_ruhn__temple (requires out/full package)",
     "temple-compassion": "ald_ruhn__temple (requires out/full package)",
