@@ -521,10 +521,10 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   1,522,336,081 bytes, record-store streaming manifest; all sizes and SHA-256 checks verified) and the EBOOTs from
   `335090b` (`a42e15…` / `286b04…`, `MEMSIZE=1`), installed on 2026-12-22 after `4e47d0…` / `23461738…` and
   `e9f8af…` / `008660…`; existing `saves/` (`save_001.json` + `.meta`), `logs/` (including the 58,167-byte hardware
-  crash log from the `4e47d0…` run) and card caches are preserved. The Azura-ending/endgame EBOOTs `065e4c…` /
-  `4331fe…` are staged in `/tmp/mwpsp-psp-import/` for the next card mount (the card reader showed `/dev/sdb` 0 B /
-  absent when this build finished, so the install copy could not be re-verified; copy via `install-to-psp.sh` when
-  mounted). PPSSPP release-EBOOT boot from the full package on `ms0:` reaches `PSP original main menu ready for
+  crash log from the `4e47d0…` run) and card caches are preserved. On 2026-12-23 the Azura-ending/endgame EBOOTs
+  `065e4c…` / `4331fe…` (release/profile) were installed via `install-to-psp.sh` with `data/tex.pak` verified to
+  `6a901df…`; hashes re-verified after `sync`, then the card was unmounted. The same files remain staged in
+  `/tmp/mwpsp-psp-import/`. PPSSPP release-EBOOT boot from the full package on `ms0:` reaches `PSP original main menu ready for
   ms0:/PSP/GAME/MWPSP/data; no cell loaded yet`, `title music: playing`,
   `audio: music music_special_morrowind_title.snd`. Physical PSP L4/L5 remains pending user hardware testing.
 

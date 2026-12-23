@@ -258,7 +258,7 @@ Copy to `ms0:/PSP/GAME/MWPSP/`:
 
 Current local package is `out/world/` (616 MiB); the Memory Stick (when mounted at
 `/run/media/kenzuka/disk/PSP/GAME/MWPSP/`) carries the full `out/full/` package (24,231 files, ~1.42 GiB payload) and
-the EBOOTs installed on 2026-12-22 (`MEMSIZE=1`, release `a42e15…` / profile `286b04…`; saves/logs preserved); the newer Azura-ending/endgame EBOOTs (`065e4c…` / `4331fe…`, also `MEMSIZE=1`) are staged for the next mount.
+the EBOOTs installed on 2026-12-23 (`MEMSIZE=1`, release `065e4c…` / profile `4331fe…`; saves/logs preserved); the same EBOOTs and full `tex.pak` are also staged in `/tmp/mwpsp-psp-import/`.
 The same EBOOTs and full `tex.pak` are staged in `/tmp/mwpsp-psp-import/`; the card is unmounted between runs.
 The physical Memory Stick mounts at `/run/media/kenzuka/disk/`. Hardware diagnostics from a run include
 `open-file probe ms0:.../manifest.json: opened N more, next error ...` (actual limit), `title music: playing`, and

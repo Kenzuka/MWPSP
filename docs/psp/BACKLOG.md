@@ -278,7 +278,7 @@ next error 0x80020320`, title/game music, viewmodel and ship-door landing, then 
 24 MB fallback (under 1 MiB free): `preloadRacePreview` now builds preview-only (6 meshes, not full 27), and PSP
 `openPendingMenu` drops non-current exterior neighbours + idle caches when opening the race menu under 2 MiB free
 (PPSSPP 24 MB fallback: 2 cells dropped, heap free 175 KB -> 4,167 KB, race screen renders; 64 MB `full-ship-race` PASS).
-Azura-ending/endgame EBOOTs (`065e4c…` / `4331fe…`) are staged in `/tmp/mwpsp-psp-import/`; the card still carries the `a42e15…` / `286b04…` build until the next mount. Physical PSP retest remains pending. On hardware, the
+Azura-ending/endgame EBOOTs (`065e4c…` / `4331fe…`) are staged in `/tmp/mwpsp-psp-import/` and were installed on the Memory Stick on 2026-12-23 (saves/logs preserved; card unmounted after sync). Physical PSP retest remains pending. On hardware, the
 firmware log still shows `64 MB mode not granted` for the 24 MB fallback; enabling the CFW extra-memory setting should
 grant `MEMSIZE=1` (64 MB mode) and remove the pressure altogether.
 
