@@ -2889,6 +2889,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal FG_VerethiGang = 10", r"frames/s \d+;"],
     ),
+    "fighters-hungerstart": (
+        [("setup", "JOIN:fighters guild:0\n")],
+        "600\ntalk eydis fire-eye\n1000\ntopic Sarano Tomb\n1200\njournal FG_HungerLoose\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"autoinput: talk to eydis fire-eye",
+         r"dialogue: \[Sarano Tomb\] A Hunger has violated the Sarano Tomb\. Go to this tomb, which is over the hills southeast",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal FG_HungerLoose = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3508,6 +3517,7 @@ LOCATION_SCENARIOS = {
     "fighters-agentsstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-hunger": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-verethi": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
+    "fighters-hungerstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-verethistart": "balmora__guild_of_fighters (requires out/full package)",
     "join-hlaalu": "balmora__hlaalu_council_manor",
     "hlaalu-quest": "balmora__hlaalu_council_manor",
