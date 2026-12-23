@@ -160,6 +160,16 @@ SCENARIOS = {
          r"combat: player hits mudcrab for [0-9.]+",
          r"combat: mudcrab hits the player for [0-9.]+", r"frames/s \d+;"],
     ),
+    "combat-ranged": (
+        [("setup", "GIVE:long bow\nGIVE:iron arrow\n")],
+        "600\ngoto npc mudcrab\n800\nface npc mudcrab\n300\n1000 cross\n500\n1000 cross\n500\n"
+        "1000 cross\n500\n1000 cross\n15000\n",
+        [r"psp runtime: setup gave long bow x1 \(equipped\)",
+         r"psp runtime: setup gave iron arrow x50 \(equipped\)",
+         r"autoinput: facing", r"combat: player fires iron arrow \(\d+%\)",
+         r"combat: iron arrow at mudcrab, chance \d+%, (hit|glance|crit)",
+         r"combat: player hits mudcrab for [0-9.]+", r"frames/s \d+;"],
+    ),
     "message-long": (
         [("message", "")],
         None,
@@ -1560,6 +1570,7 @@ LOCATION_SCENARIOS = {
     "spell-shop": "balmora__guild_of_mages",
     "silt-strider": "ext_m2_m9",
     "combat-exchange": "ext_m2_m10",
+    "combat-ranged": "ext_m2_m10 (requires out/full package)",
     "training": "balmora__caius_cosades__house",
     "full-balmora": "ext_m2_m2 (requires out/full package)",
     "full-sadrith-mora": "ext_17_4 (requires out/full package)",
