@@ -1312,6 +1312,15 @@ SCENARIOS = {
          r"You are now .* Associate in the Fighters Guild", r"faction: fighters guild rank 0",
          r"frames/s \d+;"],
     ),
+    "fighters-ratsstart": (
+        [("setup", "JOIN:fighters guild:0\n")],
+        "600\ntalk eydis fire-eye\n1000\ntopic cave rat\n1200\njournal FG_RatHunt\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"autoinput: talk to eydis fire-eye",
+         r"dialogue: \[cave rat\] Go to Drarayne Thelas' house\. It's here in Balmora, along the river on the east side",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal FG_RatHunt = 10", r"frames/s \d+;"],
+    ),
     "fighters-rats": (
         [("setup", "JOIN:fighters guild:0\nJOURNAL:FG_RatHunt:10\n")],
         "600\ntalk drarayne thelas\n1000\ntopic cave rat\n1000\njournal FG_RatHunt\n1000\n30000\n",
@@ -2896,6 +2905,7 @@ LOCATION_SCENARIOS = {
     "join-fighters": "balmora__guild_of_fighters",
     "fighters-quest": "balmora__guild_of_fighters",
     "fighters-rats": "balmora__drarayne_thelas__house (requires out/full package)",
+    "fighters-ratsstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-debt": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-codebook": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-orcs": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
