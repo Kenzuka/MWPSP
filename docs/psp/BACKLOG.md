@@ -328,7 +328,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - ADR 0001 streaming now loads the full package on PSP/PPSSPP: full-package scenarios `full-balmora`,
   `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load` and
   `morag-join-vivec`, `stream-trim` are in the smoke matrix; broader quest/escort/pathfinding coverage remains open.
-  New full-package faction scenarios: `redoran-quest` (join House Redoran, duties + hostile mudcrabs journal entry),
+  New full-package faction scenarios: `redoran-quest` (join House Redoran, duties + hostile mudcrabs journal entry), `redoran-courier` (Neminda Cure Disease potion turn-in -> `HR_Courier` 100 finished),
   `join-imperial-legion` (General Darius, chain cuirass), `join-imperial-cult` (Lalatia Varian, 50-gold pledge +
   journal/For my Gods and Emperor) and `join-telvanni` (Raven Omayn, two-step confirmation). The AUTOINPUT setup hook
   (`mwpsp-force-setup.txt`) adds main-quest scenario coverage: `caius-chain` (report -> Blades join -> 200 gold orders
