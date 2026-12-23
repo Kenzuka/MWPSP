@@ -1833,6 +1833,24 @@ SCENARIOS = {
          r"notify: Ceramic Bowl has been removed from your inventory\.",
          r"autoinput: journal MG_Bowl = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "mages-flowers": (
+        [("setup", "JOIN:mages guild:0\nJOURNAL:MG_Flowers:10\n"
+                   "GIVE:ingred_gold_kanet_01\nGIVE:ingred_stoneflower_petals_01\n"
+                   "GIVE:ingred_willow_anther_01\nGIVE:ingred_heather_01\n")],
+        "600\ntalk ajira\n1000\ntopic flowers\n800\nchoice 1\n1000\njournal MG_Flowers\n1000\n30000\n",
+        [r"psp runtime: setup joined mages guild at rank 0",
+         r"psp runtime: setup journal MG_Flowers = 10",
+         r"autoinput: talk to ajira",
+         r"dialogue: \[flowers\] Do you have the flowers that Ajira wants\?",
+         r"autoinput: choice value 1 \(Yes, here they are\.\)",
+         r"dialogue: \[\] Yes, these are the flowers that Ajira needs\. Ajira has made more potions for you\.",
+         r"notify: Gold Kanet has been removed from your inventory\.",
+         r"notify: Stoneflower Petals has been removed from your inventory\.",
+         r"notify: Willow Anther has been removed from your inventory\.",
+         r"notify: Heather has been removed from your inventory\.",
+         r"notify: 6 Cheap Restore Magicka has been added to your inventory\.",
+         r"autoinput: journal MG_Flowers = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "fighters-quest": (
         [],
         "600\ntalk eydis fire-eye\n1000\ntopic join the Fighters Guild\n1000\n80 cross\n1000\n80 circle\n800\n"
@@ -2081,6 +2099,7 @@ LOCATION_SCENARIOS = {
     "mages-mushrooms": "balmora__guild_of_mages (requires out/full package)",
     "mages-reports": "balmora__guild_of_mages (requires out/full package)",
     "mages-bowl": "balmora__guild_of_mages (requires out/full package)",
+    "mages-flowers": "balmora__guild_of_mages (requires out/full package)",
     "spell-cast": "balmora__guild_of_mages",
     "spell-shop": "balmora__guild_of_mages",
     "silt-strider": "ext_m2_m9",
