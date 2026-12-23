@@ -302,12 +302,12 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - AUTOINPUT supports `<ms> [buttons...]`, `nub`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`,
   `topic <name>`, `journal <quest>`, `choice <value>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
   from the old nub-move axis) and logs `autoinput: arrived`.
-- `tools/test/psp_smoke.py` has 68 default scenarios plus 59 location-specific ones (127 total; definitions checked by
+- `tools/test/psp_smoke.py` has 68 default scenarios plus 60 location-specific ones (128 total; definitions checked by
   `psp_smoke_test.py` in CI, 3 tests):
   - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
     dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, message-short, hudfx,
     quick-keys, quick-key-assign, quick-key-empty, quick-key-use, menu-pause, race, birth, classcreate, classlist, method, quiz, review, spellmake, enchant;
-  - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, werewolf, nighteye, light, opening-duties,
+  - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, combat-exchange (Seyda Neen mudcrab melee hit/damage both sides), werewolf, nighteye, light, opening-duties,
     theft-crime (guard witness/bounty/crime greeting), persuasion, door-travel, save-load (real save + reload),
     weather-rain, weather-ash, sky-noon, walkto (L-trigger goto steering -> arrival);
   - services: spellmake/enchant screens, location-specific barter (Arrille deal), spell-shop (Masalinie Merian spell purchase + learned spell + cast-without-selection notice),
@@ -339,7 +339,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   NPC `AiTravel` pathfinding across the Library of Vivec (`ai: mehra milo package 1 done`), with the player stepping
   aside so the NPC path is not blocked, and asserts stages 10 -> 20 -> 30 -> 50 finished. The Ald-ruhn informant
   Hassour Zainsubani is covered by `zainsubani-form` (stage 20) and `zainsubani-gift` (book hand-in stage 31 ->
-  Ashlanders notes stage 50 finished). Do not weaken assertions when adding cases.
+  Ashlanders notes stage 50 finished). Also `combat-exchange` covers a real melee exchange (player and mudcrab both deal damage). Do not weaken assertions when adding cases.
 
 ### P3-C CI and reproducible release — PARTIAL
 - CI builds strict release/profile PSP EBOOTs and the 3DS target; container images are pinned to index digests

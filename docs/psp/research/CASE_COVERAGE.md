@@ -9,8 +9,8 @@ cover the same semantics without weakening assertions.
 
 - `tools/test/psp_runner.py`: private-root PPSSPP launcher with hook files, AUTOINPUT scripts, regex log expectations,
   log capture and process-group cleanup. Host-tested by `psp_runner_test.py`.
-- `tools/test/psp_smoke.py`: 68 default scenarios for the Census-office verification EBOOT plus 59 location-specific
-  scenarios (127 total), covering:
+- `tools/test/psp_smoke.py`: 68 default scenarios for the Census-office verification EBOOT plus 60 location-specific
+  scenarios (128 total), covering:
   - screens/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls + key rebinding, rebound use and reset),
     map, map-zoom, detect, detect-hud, dialogue, dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest,
     rest-wait / rest-wait-hours (one/two-hour wait advances world time), rest-cancel (Circle returns to play), arrest, death, end, message-long, message-short, hudfx, quick-keys,
@@ -19,7 +19,7 @@ cover the same semantics without weakening assertions.
   - services: persuasion (Admire roll), persuasion-intimidate (Intimidate roll), persuasion-bribe (Bribe roll), persuasion-taunt (Taunt roll), spellmake, enchant, options tabs (+ key-binding change), location-specific
     barter (Arrille deal) and barter-sell, spell-shop (Masalinie Merian spell purchase), spell-cast (buy a spell, select it on the Magic screen, cast it via Circle), training (Caius training),
     silt-strider (Darvame Hleran travel), repair (Meldor), enchanting (Galbedir), spellmaking (Estirdalin);
-  - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, combat-hit (swing at guard, crime report), werewolf, nighteye, light, opening-duties,
+  - gameplay/world: worlditem (dropped dagger/arrow/bolt), combat-swing, combat-hit (swing at guard, crime report), combat-exchange (Seyda Neen mudcrab melee exchange: player hit/damage and creature hit/damage), werewolf, nighteye, light, opening-duties,
     theft-crime (guard witness/bounty/crime greeting), door-travel, save-load (real save + reload), weather-rain,
     sky-noon;
   - location-specific quest/faction dialogue: caius-orders, join-mages, mages-quest, join-fighters, fighters-quest,
@@ -38,7 +38,7 @@ cover the same semantics without weakening assertions.
 
 ## Gaps and adapter direction
 
-- Not yet translated: escort/follow chains, broader engine pathfinding/escort routes (Mehra Milo's Library of Vivec AiTravel is now covered), main-quest chapters beyond Nibani Maesa/Raesa Pullia and faction quest chains beyond the opening/Vivec informant branches, complete spell-casting/combat-hit exchanges,
+- Not yet translated: escort/follow chains, broader engine pathfinding/escort routes (Mehra Milo's Library of Vivec AiTravel is now covered), main-quest chapters beyond Nibani Maesa/Raesa Pullia and faction quest chains beyond the opening/Vivec informant branches, complete ranged/spell combat exchanges (melee player/creature exchange is now covered by `combat-exchange`),
   and save/load through the in-game menu (the `save-load` scenario exercises the real save writer and reload path through a verification hook).
   Current combat coverage proves attack input/empty swing; crime/theft proves witness/report behavior; Mages Guild
   proves join + duties dialogue; services cover persuasion, barter, spell buying, training and silt-strider travel.

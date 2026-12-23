@@ -152,6 +152,14 @@ SCENARIOS = {
         [r"autoinput: facing 74 191", r"combat: swing at chargen door guard, chance \d+%, (hit|miss)",
          r"notify: Crime reported\. Your bounty is 40 gold\.", r"frames/s \d+;"],
     ),
+    "combat-exchange": (
+        [("setup", "GIVE:iron_longsword\n")],
+        "600\ngoto npc mudcrab\n600\nface npc mudcrab\n200\n1000 cross\n500\n1000 cross\n500\n1000 cross\n500\n1000 cross\n500\n1000 cross\n500\n1000 cross\n500\n1000 cross\n500\n10000\n",
+        [r"psp runtime: setup gave iron longsword x1 \(equipped\)",
+         r"autoinput: facing", r"combat: swing at mudcrab, chance \d+%, (hit|glance|crit)",
+         r"combat: player hits mudcrab for [0-9.]+",
+         r"combat: mudcrab hits the player for [0-9.]+", r"frames/s \d+;"],
+    ),
     "message-long": (
         [("message", "")],
         None,
@@ -884,6 +892,7 @@ LOCATION_SCENARIOS = {
     "spell-cast": "balmora__guild_of_mages",
     "spell-shop": "balmora__guild_of_mages",
     "silt-strider": "ext_m2_m9",
+    "combat-exchange": "ext_m2_m10",
     "training": "balmora__caius_cosades__house",
     "full-balmora": "ext_m2_m2 (requires out/full package)",
     "full-sadrith-mora": "ext_17_4 (requires out/full package)",
