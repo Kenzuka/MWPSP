@@ -1358,6 +1358,16 @@ SCENARIOS = {
          r"dialogue: \[duties\] Before I give you any other duties, you should prove your faith",
          r"autoinput: topic duties -> response", r"frames/s \d+;"],
     ),
+    "temple-graces": (
+        [("setup", "JOIN:temple:0\n")],
+        "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"autoinput: talk to feldrelo sadri",
+         r"dialogue: \[Seven Graces\] Take this book, \"The Pilgrim's Path\.\"",
+         r"notify: Your journal has been updated\.",
+         r"notify: The Pilgrim's Path has been added to your inventory\.",
+         r"autoinput: journal TT_SevenGraces = 10", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -1602,6 +1612,7 @@ LOCATION_SCENARIOS = {
     "join-telvanni": "sadrith_mora__telvanni_council_house (requires out/full package)",
     "join-temple": "balmora__temple",
     "temple-quest": "balmora__temple",
+    "temple-graces": "balmora__temple (requires out/full package)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
