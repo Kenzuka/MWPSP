@@ -3732,6 +3732,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal HH_LiteracyCampaign = 10", r"frames/s \d+;"],
     ),
+    "hlaalu-strongstart": (
+        [("setup", "JOIN:hlaalu:4\n")],
+        "600\ntalk dondos driler\n1000\ntopic stronghold\n1200\njournal HH_Stronghold\n1000\n30000\n",
+        [r"psp runtime: setup joined hlaalu at rank 4",
+         r"autoinput: talk to dondos driler",
+         r"dialogue: \[stronghold\] If you want to build a stronghold, I must have a construction contract and a land deed\. Ba",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal HH_Stronghold = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4393,6 +4402,7 @@ LOCATION_SCENARIOS = {
     "hlaalu-bero-support": "vivec__curio_manor (requires out/full package)",
     "hlaalu-berostart": "vivec__curio_manor (requires out/full package)",
     "hlaalu-papers": "balmora__hlaalu_council_manor (requires out/full package)",
+    "hlaalu-strongstart": "balmora__hlaalu_council_manor (requires out/full package)",
     "hlaalu-camonna": "ebonheart__grand_council_chambers (requires out/full package)",
     "hlaalu-camonnastart": "ebonheart__grand_council_chambers (requires out/full package)",
     "hlaalu-rent": "caldera__governor_s_hall (requires out/full package)",
