@@ -1976,6 +1976,18 @@ SCENARIOS = {
          r"notify: The Pilgrim's Path has been added to your inventory\.",
          r"autoinput: journal TT_SevenGraces = 10", r"frames/s \d+;"],
     ),
+    "temple-graces-complete": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_SevenGraces:10\nJOURNAL:TT_FieldsKummu:100\n"
+                   "JOURNAL:TT_Ghostgate:100\nJOURNAL:TT_MaskVivec:100\nJOURNAL:TT_PalaceVivec:100\n"
+                   "JOURNAL:TT_PuzzleCanal:100\nJOURNAL:TT_RuddyMan:100\nJOURNAL:TT_StopMoon:100\n")],
+        "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_SevenGraces = 10",
+         r"autoinput: talk to feldrelo sadri",
+         r"dialogue: \[Seven Graces\] Yes, you have finished the Pilgrimages of the Seven Graces\.",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TT_SevenGraces = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-false": (
         [("setup", "JOIN:temple:0\nJOURNAL:TT_FalseIncarnate:50\n")],
         "600\ntalk tuls valen\n1000\ntopic False Incarnate\n1200\njournal TT_FalseIncarnate\n1000\n30000\n",
@@ -2433,6 +2445,7 @@ LOCATION_SCENARIOS = {
     "join-temple": "balmora__temple",
     "temple-quest": "balmora__temple",
     "temple-graces": "balmora__temple (requires out/full package)",
+    "temple-graces-complete": "balmora__temple (requires out/full package)",
     "temple-false": "ald_ruhn__temple (requires out/full package)",
     "temple-maargan": "ald_ruhn__temple (requires out/full package)",
     "temple-compassion": "ald_ruhn__temple (requires out/full package)",
