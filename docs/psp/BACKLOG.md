@@ -302,7 +302,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - AUTOINPUT supports `<ms> [buttons...]`, `nub`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`,
   `topic <name>`, `journal <quest>`, `choice <value>`, `persuade <kind>`, `setjournal <quest>:<index>`, `equip <id>`, `global <name>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
   from the old nub-move axis) and logs `autoinput: arrived`.
-- `tools/test/psp_smoke.py` has 68 default scenarios plus 132 location-specific ones (200 total; definitions checked by
+- `tools/test/psp_smoke.py` has 68 default scenarios plus 133 location-specific ones (201 total; definitions checked by
   `psp_smoke_test.py` in CI, 3 tests):
   - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
     dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, message-short, hudfx,
@@ -328,7 +328,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - ADR 0001 streaming now loads the full package on PSP/PPSSPP: full-package scenarios `full-balmora`,
   `full-sadrith-mora`, `full-vivec-exterior`, `full-ald-ruhn`, `full-seyda-neen`, `full-ship-door`, `full-ship-race`, `full-ship-save-load`, `full-exterior-save-load` and
   `morag-join-vivec`, `stream-trim` are in the smoke matrix; broader quest/escort/pathfinding coverage remains open.
-  New full-package faction scenarios: `redoran-helm` (Neminda Founder's Helm turn-in -> `HR_FoundersHelm` 100 finished), `redoran-guard` (Neminda Athyn Sarethi guard report -> `HR_GuardSarethi` 100 finished + 200 gold), `redoran-dalobar` (Neminda Mathis Dalobar report -> `HR_FindDalobar` 100 finished), `redoran-quest` (join House Redoran, duties + hostile mudcrabs journal entry), `redoran-courier` (Neminda Cure Disease potion turn-in -> `HR_Courier` 100 finished),
+  New full-package faction scenarios: `redoran-helm` (Neminda Founder's Helm turn-in -> `HR_FoundersHelm` 100 finished), `redoran-guard` (Neminda Athyn Sarethi guard report -> `HR_GuardSarethi` 100 finished + 200 gold), `redoran-dalobar` (Neminda Mathis Dalobar report -> `HR_FindDalobar` 100 finished), `redoran-madmilk` (Athyn Sarethi Arethan Mandas cure report -> `HR_MadMilk` 110 finished), `redoran-quest` (join House Redoran, duties + hostile mudcrabs journal entry), `redoran-courier` (Neminda Cure Disease potion turn-in -> `HR_Courier` 100 finished),
   `join-imperial-legion` (General Darius, chain cuirass), `join-imperial-cult` (Lalatia Varian, 50-gold pledge +
   journal/For my Gods and Emperor) and `join-telvanni` (Raven Omayn, two-step confirmation). The AUTOINPUT setup hook
   (`mwpsp-force-setup.txt`) adds main-quest scenario coverage: `caius-chain` (report -> Blades join -> 200 gold orders
