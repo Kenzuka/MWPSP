@@ -2842,6 +2842,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TG_Diamonds = 10", r"frames/s \d+;"],
     ),
+    "mages-bowlstart": (
+        [("setup", "JOIN:mages guild:0\n")],
+        "600\ntalk ajira\n1000\ntopic ceramic bowl\n1200\njournal MG_Bowl\n1000\n30000\n",
+        [r"psp runtime: setup joined mages guild at rank 0",
+         r"autoinput: talk to ajira",
+         r"dialogue: \[ceramic bowl\] Yes, take these 10 drakes and go find Ajira a ceramic bowl\. Ajira thinks Ra'Virr the trade",
+         r"notify: 10 Gold has been added to your inventory\.",
+         r"autoinput: journal MG_Bowl = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3346,6 +3355,7 @@ LOCATION_SCENARIOS = {
     "mages-mushrooms": "balmora__guild_of_mages (requires out/full package)",
     "mages-reports": "balmora__guild_of_mages (requires out/full package)",
     "mages-bowl": "balmora__guild_of_mages (requires out/full package)",
+    "mages-bowlstart": "balmora__guild_of_mages (requires out/full package)",
     "mages-flowers": "balmora__guild_of_mages (requires out/full package)",
     "mages-staff": "balmora__guild_of_mages (requires out/full package)",
     "mages-staffstart": "balmora__guild_of_mages (requires out/full package)",
