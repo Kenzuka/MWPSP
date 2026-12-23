@@ -3427,6 +3427,19 @@ SCENARIOS = {
          r"notify: 1000 Gold has been added to your inventory\.",
          r"autoinput: journal HH_Retaliation = 120 \(finished\)", r"frames/s \d+;"],
     ),
+    "hlaalu-rentrefuse": (
+        [("setup", "JOIN:hlaalu:0\nJOURNAL:HH_RentCollector:10\nGIVE:Gold_001:100\n")],
+        "600\ntalk odral helvi\n1000\ntopic rent and taxes\n800\nchoice 2\n1200\n"
+        "journal HH_RentCollector\n1000\n30000\n",
+        [r"psp runtime: setup joined hlaalu at rank 0",
+         r"psp runtime: setup journal HH_RentCollector = 10",
+         r"psp runtime: setup gave Gold_001 x100",
+         r"autoinput: talk to odral helvi",
+         r"dialogue: \[rent and taxes\] Do you have the hundred drakes from  Manat Varnan-Adda and Llovyn Andus\?",
+         r"autoinput: choice value 2 \(No, not yet\.\)",
+         r"dialogue: \[\] Then go get it\. I'm tired of waiting\.",
+         r"autoinput: journal HH_RentCollector = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4073,6 +4086,7 @@ LOCATION_SCENARIOS = {
     "hlaalu-papers": "balmora__hlaalu_council_manor (requires out/full package)",
     "hlaalu-camonna": "ebonheart__grand_council_chambers (requires out/full package)",
     "hlaalu-rent": "caldera__governor_s_hall (requires out/full package)",
+    "hlaalu-rentrefuse": "caldera__governor_s_hall (requires out/full package)",
     "hlaalu-rentkill": "caldera__governor_s_hall (requires out/full package)",
     "hlaalu-build1": "balmora__hlaalu_council_manor (requires out/full package)",
     "hlaalu-build2": "balmora__hlaalu_council_manor (requires out/full package)",
