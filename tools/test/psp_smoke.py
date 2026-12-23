@@ -2290,6 +2290,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TG_VintageBrandy = 10", r"frames/s \d+;"],
     ),
+    "thieves-overduestart": (
+        [("setup", "JOIN:thieves guild:0\n")],
+        "600\ntalk habasi\n1000\ntopic Dwemer artifacts\n1200\njournal TG_OverduePayments\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"autoinput: talk to habasi",
+         r"dialogue: \[Dwemer artifacts\] Go to Fatleg's Drop Off in Hla Oad\. If Ra'Zhid won't give you the Dwemer artifacts",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TG_OverduePayments = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -2961,6 +2970,7 @@ LOCATION_SCENARIOS = {
     "thieves-nerano": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-neranostart": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-overdue": "balmora__south_wall_cornerclub (requires out/full package)",
+    "thieves-overduestart": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-bragor": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-southwall": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-bitter": "balmora__guild_of_fighters (requires out/full package)",
