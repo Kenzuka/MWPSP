@@ -38,6 +38,9 @@ int pspAutoInputJournal(const char *quest);
 int pspAutoInputChoice(int value);
 // Run one persuasion action in the open dialogue (0 admire, 1 intimidate, 2 taunt, 3..5 bribe 10/100/1000)
 int pspAutoInputPersuade(int kind);
+// Equip a carried inventory item by id, and log one world global (verification helpers)
+int pspAutoInputEquip(const char *id);
+int pspAutoInputGlobal(const char *name);
 
 #ifdef __cplusplus
 }

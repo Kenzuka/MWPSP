@@ -10904,7 +10904,12 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 						p.landedFall = 0.0f;
 						logf("psp runtime: setup tp %.0f %.0f %.0f yaw %.0f", x, y, z, yawDeg);
 					}
-					else if (cmd == "enable")
+					else if (cmd == "god")
+					{
+						const bool on = s_session.toggleGodMode();
+						logf("psp runtime: setup god %s", on ? "on" : "off");
+					}
+					else if (cmd == "enable" || cmd == "disable")
 					{
 						const int ref = world.findRefAnywhere(first);
 						if (ref < 0)
@@ -10912,8 +10917,9 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 							logf("psp runtime: setup no reference %s", first.c_str());
 							continue;
 						}
-						world.setEnabled(ref, true);
-						logf("psp runtime: setup enabled %s ref %d", first.c_str(), ref);
+						const bool enabled = cmd == "enable";
+						world.setEnabled(ref, enabled);
+						logf("psp runtime: setup %s %s ref %d", enabled ? "enabled" : "disabled", first.c_str(), ref);
 					}
 					else
 						logf("psp runtime: setup ignoring directive %s", cmd.c_str());
@@ -11159,6 +11165,33 @@ extern "C" int pspAutoInputPersuade(int kind)
 	s_session.persuade(kind);
 	logf("autoinput: persuade %d -> disposition %d", kind, s_session.w.refs[s_session.dlg.ref].disposition);
 	return 1;
+}
+
+extern "C" int pspAutoInputEquip(const char* id)
+{
+	if (!s_loaded || !id || !*id)
+		return 0;
+	const std::string want = lower(id);
+	for (size_t k = 0; k < s_session.w.inventory.size(); ++k)
+		if (lower(s_session.w.inventory[k].id) == want)
+		{
+			const bool ok = s_session.equipItem(static_cast<int>(k), true);
+			logf("autoinput: equip %s -> inventory %zu (%s)", id, k, ok ? "ok" : "refused");
+			return ok ? 1 : 0;
+		}
+	logf("autoinput: equip %s: not carried", id);
+	return 0;
+}
+
+extern "C" int pspAutoInputGlobal(const char* name)
+{
+	if (!s_loaded || !name || !*name)
+		return 0;
+	const std::string key = lower(name);
+	auto it = s_session.w.globals.find(key);
+	const float value = it != s_session.w.globals.end() ? it->second : 0.0f;
+	logf("autoinput: global %s = %g", name, (double)value);
+	return static_cast<int>(value);
 }
 
 extern "C" int pspAutoInputChoice(int value)

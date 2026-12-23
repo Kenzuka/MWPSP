@@ -36,6 +36,8 @@ typedef struct
 	int choice_value;
 	int persuade_step;      // (`persuade <kind>`: 0 admire, 1 intimidate, 2 taunt, 3..5 bribe)
 	int persuade_kind;
+	int equip_step;         // (`equip <id>`: equip a carried item)
+	int global_step;        // (`global <name>`: log a world global)
 	char target[64];        // (`goto npc <id>` / `face npc <id>`: resolved from the live actor each frame)
 	float goto_x, goto_y;
 } Step;
@@ -98,7 +100,7 @@ int pspAutoInputLoad(const char *path)
 	while (s_step_count < MAX_STEPS && fgets(line, (int)sizeof(line), input))
 	{
 		// (a step lasts 400 ms unless it gives its own length)
-		Step step = { 400000, 0, 0.0f, 0.0f, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 }, 0.0f, 0.0f };
+		Step step = { 400000, 0, 0.0f, 0.0f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 }, 0.0f, 0.0f };
 		bool has_length = false;
 		bool has_stick = false;
 		int field = 0;
@@ -192,13 +194,16 @@ int pspAutoInputLoad(const char *path)
 				has_length = true;
 				continue;
 			}
-			if (strcmp(token, "talk") == 0 || strcmp(token, "topic") == 0 || strcmp(token, "journal") == 0)
+			if (strcmp(token, "talk") == 0 || strcmp(token, "topic") == 0 || strcmp(token, "journal") == 0
+				|| strcmp(token, "equip") == 0 || strcmp(token, "global") == 0)
 			{
 				// (`talk <id>`: Use on that person, wherever they stand; `topic <name>`: pick a topic in the open
-				// dialogue; `journal <quest>`: log the current quest stage; dev harness steps, not player input).
-				// The rest of the line is the id/name, spaces kept (NPC ids and topic names can contain spaces).
+				// dialogue; `journal <quest>`: log the current quest stage; `equip <id>` / `global <name>`: dev
+				// harness helpers, not player input). The rest of the line is the id/name, spaces kept.
 				const bool topic = strcmp(token, "topic") == 0;
 				const bool journal = strcmp(token, "journal") == 0;
+				const bool equip = strcmp(token, "equip") == 0;
+				const bool global = strcmp(token, "global") == 0;
 				char *scan = cursor;
 				while (*scan == ' ' || *scan == '\t')
 					++scan;
@@ -212,6 +217,10 @@ int pspAutoInputLoad(const char *path)
 					step.journal_step = n > 0;
 				else if (topic)
 					step.topic_step = n > 0;
+				else if (equip)
+					step.equip_step = n > 0;
+				else if (global)
+					step.global_step = n > 0;
 				else
 					step.talk_step = n > 0;
 				step.duration_us = 400000;
@@ -511,6 +520,26 @@ int pspAutoInputApply(PspInputSnapshot *snapshot, uint32_t now_us)
 		}
 		if (!step->persuade_step && persuaded == s_index)
 			persuaded = -1;
+	}
+	{
+		static int equipped = -1;
+		if (step->equip_step && !s_finished && equipped != s_index)
+		{
+			equipped = s_index;
+			pspAutoInputEquip(step->target);
+		}
+		if (!step->equip_step && equipped == s_index)
+			equipped = -1;
+	}
+	{
+		static int globaled = -1;
+		if (step->global_step && !s_finished && globaled != s_index)
+		{
+			globaled = s_index;
+			pspAutoInputGlobal(step->target);
+		}
+		if (!step->global_step && globaled == s_index)
+			globaled = -1;
 	}
 	unsigned int held = s_finished ? 0 : step->held;
 	if (gotoMove)
