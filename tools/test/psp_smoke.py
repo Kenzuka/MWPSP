@@ -2735,6 +2735,18 @@ SCENARIOS = {
          r"notify: Glove of Sanguine Swiftblade has been removed from your inventory\.",
          r"autoinput: journal MT_S_Swiftblade = 100", r"frames/s \d+;"],
     ),
+    "morag-fleetnessstart": (
+        [("setup", "JOIN:morag tong:0\nJOURNAL:MT_DB_Contact:100\nTP:-1400:1300:0:180\n")],
+        "600\ntalk eno hlaalu\n1000\ntopic Sanguine Fleetness\n1200\n"
+        "journal MT_S_Fleetness\n1000\n30000\n",
+        [r"psp runtime: setup joined morag tong at rank 0",
+         r"psp runtime: setup journal MT_DB_Contact = 100",
+         r"psp runtime: setup tp -1400 1300 0 yaw 180",
+         r"autoinput: talk to eno hlaalu",
+         r"dialogue: \[Sanguine Fleetness\] Over the years, the Threads of the Webspinner have found the way into the hands of our ene",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal MT_S_Fleetness = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3465,6 +3477,7 @@ LOCATION_SCENARIOS = {
     "morag-carecalmo": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-darys": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-fleetness": "vivec__arena_hidden_area (requires out/full package; setup TP)",
+    "morag-fleetnessstart": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-grandmaster": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-hornyfist": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-redwisdom": "vivec__arena_hidden_area (requires out/full package; setup TP)",
