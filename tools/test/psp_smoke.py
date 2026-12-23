@@ -2112,6 +2112,16 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal MG_WarlocksRing = 10", r"frames/s \d+;"],
     ),
+    "mages-staffstart": (
+        [("setup", "JOIN:mages guild:6\nJOURNAL:MG_StolenReport:100\n")],
+        "600\ntalk ajira\n1000\ntopic Staff of Magnus\n1200\njournal MG_StaffMagnus\n1000\n30000\n",
+        [r"psp runtime: setup joined mages guild at rank 6",
+         r"psp runtime: setup journal MG_StolenReport = 100",
+         r"autoinput: talk to ajira",
+         r"dialogue: \[Staff of Magnus\] Ajira knows the Staff of Magnus is in Assu\. It is a cave on the slopes of Mount Kand",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal MG_StaffMagnus = 10", r"frames/s \d+;"],
+    ),
     "fighters-quest": (
         [],
         "600\ntalk eydis fire-eye\n1000\ntopic join the Fighters Guild\n1000\n80 cross\n1000\n80 circle\n800\n"
@@ -2744,6 +2754,7 @@ LOCATION_SCENARIOS = {
     "mages-bowl": "balmora__guild_of_mages (requires out/full package)",
     "mages-flowers": "balmora__guild_of_mages (requires out/full package)",
     "mages-staff": "balmora__guild_of_mages (requires out/full package)",
+    "mages-staffstart": "balmora__guild_of_mages (requires out/full package)",
     "mages-warlock": "balmora__guild_of_mages (requires out/full package)",
     "mages-warlockstart": "balmora__guild_of_mages (requires out/full package)",
     "spell-cast": "balmora__guild_of_mages",
