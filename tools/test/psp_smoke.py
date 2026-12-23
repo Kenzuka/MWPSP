@@ -3064,6 +3064,19 @@ SCENARIOS = {
          r"dialogue: \[Hlervu Locket\] Good\. Justice has been done\. And if you kept a little something for yourself, I can certai",
          r"autoinput: journal TG_SS_Generosity1 = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "thieves-hlervukill": (
+        [("setup", "JOIN:thieves guild:0\nKILL:braynas hlervu\nJOURNAL:TG_SS_Generosity1:1\n"
+                   "GIVE:Common_Glove_R_BalMolagmer\nGIVE:Common_Glove_L_BalMolagmer\n")],
+        "600\ntalk stacey\n1000\ntopic Hlervu Locket\n1200\njournal TG_SS_Generosity1\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"psp runtime: setup killed braynas hlervu ref \d+",
+         r"psp runtime: setup journal TG_SS_Generosity1 = 1",
+         r"psp runtime: setup gave common_glove_r_balmolagmer x1 \(equipped\)",
+         r"psp runtime: setup gave common_glove_l_balmolagmer x1 \(equipped\)",
+         r"autoinput: talk to stacey",
+         r"dialogue: \[Hlervu Locket\] You say Braynas Hlervu is dead\? That's terrible to hear\. I'm sure you had nothing to do wi",
+         r"autoinput: journal TG_SS_Generosity1 = 110 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3800,6 +3813,7 @@ LOCATION_SCENARIOS = {
     "thieves-bitterdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterfail": "vivec__simine_fralinie__bookseller (requires out/full package)",
+    "thieves-hlervukill": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-hlervudone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-hlervustart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-balstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
