@@ -3531,6 +3531,19 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal HR_FoundersHelm = 10", r"frames/s \d+;"],
     ),
+    "redoran-helmkeep": (
+        [("setup", "JOIN:redoran:0\nJOURNAL:HR_FoundersHelm:10\nGIVE:Bonemold_Founders_Helm\n")],
+        "600\ntalk neminda\n1000\ntopic Founder's Helm\n800\nchoice 2\n1200\n"
+        "journal HR_FoundersHelm\n1000\n30000\n",
+        [r"psp runtime: setup joined redoran at rank 0",
+         r"psp runtime: setup journal HR_FoundersHelm = 10",
+         r"psp runtime: setup gave bonemold_founders_helm x1 \(equipped\)",
+         r"autoinput: talk to neminda",
+         r"dialogue: \[Founder's Helm\] Good work, Stranger\. You have recovered the Founder's Helm and have not brought shame upon",
+         r"autoinput: choice value 2 \(No\)",
+         r"dialogue: \[\] I had higher expectations of you, Stranger\. The Founder's Helm does not belong to you\.",
+         r"autoinput: journal HR_FoundersHelm = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4196,6 +4209,7 @@ LOCATION_SCENARIOS = {
     "redoran-courier": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "redoran-courierstart": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "redoran-helm": "ald_ruhn__redoran_council_entrance (requires out/full package)",
+    "redoran-helmkeep": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "redoran-helmstart": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "redoran-guard": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "redoran-guardstart": "ald_ruhn__redoran_council_entrance (requires out/full package)",
