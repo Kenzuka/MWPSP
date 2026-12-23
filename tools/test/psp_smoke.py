@@ -2248,6 +2248,19 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TT_AldSotha = 10", r"frames/s \d+;"],
     ),
+    "temple-fourfourth": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_DagonFel:100\nJOURNAL:TT_AldSotha:100\n"
+                   "JOURNAL:TT_BalUr:100\n")],
+        "600\ntalk tholer saryoni\n1000\ntopic Four Corners\n800\ntopic Gambolpuddy\n1200\n"
+        "journal TT_AldDaedroth\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_BalUr = 100",
+         r"autoinput: talk to tholer saryoni",
+         r"dialogue: \[Four Corners\] The Fourth Corner of the House of Troubles is Sheogorath, the Mad Star",
+         r"dialogue: \[Gambolpuddy\] Yes, I know it is a strange name, but all Sheogorath's creations have the touch of madness",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TT_AldDaedroth = 10", r"frames/s \d+;"],
+    ),
     "temple-fourstart": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk tholer saryoni\n1000\ntopic Four Corners\n1200\njournal TT_DagonFel\n1000\n30000\n",
@@ -2775,6 +2788,7 @@ LOCATION_SCENARIOS = {
     "temple-graces-complete": "balmora__temple (requires out/full package)",
     "temple-fourcorners": "vivec__high_fane (requires out/full package)",
     "temple-foursecond": "vivec__high_fane (requires out/full package)",
+    "temple-fourfourth": "vivec__high_fane (requires out/full package)",
     "temple-fourstart": "vivec__high_fane (requires out/full package)",
     "temple-false": "ald_ruhn__temple (requires out/full package)",
     "temple-maargan": "ald_ruhn__temple (requires out/full package)",
