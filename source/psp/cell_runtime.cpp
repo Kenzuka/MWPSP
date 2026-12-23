@@ -10850,6 +10850,28 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 								s_session.equipItem(static_cast<int>(k), true);
 						logf("psp runtime: setup gave %s x%d%s", obj->id.c_str(), want, wearable ? " (equipped)" : "");
 					}
+					else if (cmd == "skill")
+					{
+						int index = -1;
+						bool numeric = !first.empty();
+						for (char ch : first)
+							if (ch < '0' || ch > '9')
+								numeric = false;
+						if (numeric)
+							index = std::atoi(first.c_str());
+						else
+							for (int k = 0; k < 27; k++)
+								if (lower(skillName(world, k)) == lower(first))
+									index = k;
+						if (index < 0 || index >= 27)
+						{
+							logf("psp runtime: setup no skill %s", first.c_str());
+							continue;
+						}
+						const int value = std::atoi(second.c_str());
+						world.stats.skills[index] = value;
+						logf("psp runtime: setup skill %s = %d", skillName(world, index).c_str(), value);
+					}
 					else if (cmd == "spell")
 					{
 						auto it = world.game.spells.find(lower(first));

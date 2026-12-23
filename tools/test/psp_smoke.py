@@ -170,6 +170,19 @@ SCENARIOS = {
          r"combat: iron arrow at mudcrab, chance \d+%, (hit|glance|crit)",
          r"combat: player hits mudcrab for [0-9.]+", r"frames/s \d+;"],
     ),
+    "alchemy-brew": (
+        [("setup", "SKILL:alchemy:100\nGIVE:apparatus_m_mortar_01\nGIVE:ingred_russula_01\n"
+                   "GIVE:ingred_coprinus_01\n"), ("screen", "inventory")],
+        "1400\n80 down\n500\n80 cross\n1000\n80 cross\n400\n80 down\n400\n80 cross\n400\n"
+        "80 triangle\n1500\n30000\n",
+        [r"psp runtime: setup skill Alchemy = 100",
+         r"psp runtime: setup gave apparatus_m_mortar_01 x1",
+         r"psp runtime: setup gave ingred_russula_01 x1",
+         r"psp runtime: setup gave ingred_coprinus_01 x1",
+         r"psp runtime: force-screen inventory",
+         r"alchemy: made mw3ds_potion_\d+ \(Drain Fatigue Potion, 2 effects",
+         r"notify: You made a Drain Fatigue Potion\.", r"frames/s \d+;"],
+    ),
     "spell-damage": (
         [("setup", "SPELL:vampire touch\n")],
         "600\ngoto npc mudcrab\n800\nface npc mudcrab\n300\n80 circle\n800\n80 circle\n800\n"
@@ -1594,6 +1607,7 @@ LOCATION_SCENARIOS = {
     "combat-exchange": "ext_m2_m10",
     "combat-ranged": "ext_m2_m10 (requires out/full package)",
     "spell-damage": "ext_m2_m10 (requires out/full package)",
+    "alchemy-brew": "balmora__guild_of_mages (requires out/full package; setup + force inventory screen)",
     "training": "balmora__caius_cosades__house",
     "full-balmora": "ext_m2_m2 (requires out/full package)",
     "full-sadrith-mora": "ext_17_4 (requires out/full package)",
