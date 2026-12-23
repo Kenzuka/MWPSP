@@ -1336,6 +1336,19 @@ SCENARIOS = {
          r"notify: 100 Gold has been added to your inventory\.",
          r"autoinput: journal FG_DeseleDebt = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "fighters-codebook": (
+        [("setup", "JOIN:fighters guild:0\nJOURNAL:FG_Sottilde:10\nGIVE:bk_SottildesCodeBook\n")],
+        "600\ntalk eydis fire-eye\n1000\ntopic code book\n800\nchoice 1\n1000\n"
+        "journal FG_Sottilde\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"autoinput: talk to eydis fire-eye",
+         r"dialogue: \[code book\] I'm glad to see that code book, Stranger\. Hand it over and I'll get your payment\.",
+         r"autoinput: choice value 1 \(Give Code Book\)",
+         r"dialogue: \[\] Here's your 50 Septims, Stranger\. The guild needs more like you",
+         r"notify: Sottilde's Code Book has been removed from your inventory\.",
+         r"notify: 50 Gold has been added to your inventory\.",
+         r"autoinput: journal FG_Sottilde = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "join-hlaalu": (
         [],
         "600\ntalk nileno dorvayn\n1000\ntopic join House Hlaalu\n1000\n80 cross\n1000\n30000\n",
@@ -1812,6 +1825,7 @@ LOCATION_SCENARIOS = {
     "fighters-quest": "balmora__guild_of_fighters",
     "fighters-rats": "balmora__drarayne_thelas__house (requires out/full package)",
     "fighters-debt": "balmora__guild_of_fighters (requires out/full package)",
+    "fighters-codebook": "balmora__guild_of_fighters (requires out/full package)",
     "join-hlaalu": "balmora__hlaalu_council_manor",
     "hlaalu-quest": "balmora__hlaalu_council_manor",
     "hlaalu-formulas": "balmora__hlaalu_council_manor (requires out/full package)",
