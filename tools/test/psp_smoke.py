@@ -244,6 +244,15 @@ SCENARIOS = {
          r"alchemy: made mw3ds_potion_\d+ \(Drain Fatigue Potion, 2 effects",
          r"notify: You made a Drain Fatigue Potion\.", r"frames/s \d+;"],
     ),
+    "alchemy-fail": (
+        [("setup", "GIVE:apparatus_m_mortar_01\nGIVE:ingred_russula_01\nGIVE:ingred_coprinus_01\n"),
+         ("screen", "inventory")],
+        "1400\n80 down\n500\n80 cross\n1000\n80 cross\n400\n80 down\n400\n80 cross\n400\n"
+        "80 triangle\n1500\n30000\n",
+        [r"psp runtime: force-screen inventory",
+         r"alchemy: failed \(2 shared effects, factor 13\)",
+         r"notify: Your potion failed\.", r"frames/s \d+;"],
+    ),
     "spell-damage": (
         [("setup", "SPELL:vampire touch\n")],
         "600\ngoto npc mudcrab\n800\nface npc mudcrab\n300\n80 circle\n800\n80 circle\n800\n"
@@ -4045,6 +4054,7 @@ LOCATION_SCENARIOS = {
     "join-mages": "balmora__guild_of_mages",
     "sharn-chain": "balmora__guild_of_mages",
     "mages-quest": "balmora__guild_of_mages",
+    "alchemy-fail": "balmora__guild_of_mages (requires out/full package)",
     "mages-huleendone": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-huleenscamp": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-reportsstart": "balmora__guild_of_mages (requires out/full package)",
