@@ -2002,6 +2002,17 @@ SCENARIOS = {
          r"notify: Potion of Cure Blight Disease has been removed from your inventory\.",
          r"autoinput: journal TT_Compassion = 110", r"frames/s \d+;"],
     ),
+    "temple-heathen": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_MinistryHeathen:50\n")],
+        "600\ntalk uvoo llaren\n1000\ntopic Assantus Hansar\n1200\njournal TT_MinistryHeathen\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_MinistryHeathen = 50",
+         r"autoinput: talk to uvoo llaren",
+         r"dialogue: \[Assantus Hansar\] So Assantus Hansar has been cured\? Good work, Stranger\.",
+         r"notify: Your journal has been updated\.",
+         r"notify: 3 Potion of Cure Common Disease has been added to your inventory\.",
+         r"autoinput: journal TT_MinistryHeathen = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2297,6 +2308,7 @@ LOCATION_SCENARIOS = {
     "temple-false": "ald_ruhn__temple (requires out/full package)",
     "temple-maargan": "ald_ruhn__temple (requires out/full package)",
     "temple-compassion": "ald_ruhn__temple (requires out/full package)",
+    "temple-heathen": "ghostgate__temple (requires out/full package)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
