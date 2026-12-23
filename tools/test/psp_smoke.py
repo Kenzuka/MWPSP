@@ -2101,6 +2101,17 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TT_MountKand = 110 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-disease": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_DiseaseCarrier:50\n")],
+        "600\ntalk endryn llethan\n1000\ntopic leave Vivec City\n1200\njournal TT_DiseaseCarrier\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_DiseaseCarrier = 50",
+         r"autoinput: talk to endryn llethan",
+         r"dialogue: \[leave Vivec City\] I am glad you were able to convince Tanusea Veloth to leave\. She will be cared for",
+         r"notify: Your journal has been updated\.",
+         r"notify: 2 Potion of Cure Blight Disease has been added to your inventory\.",
+         r"autoinput: journal TT_DiseaseCarrier = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2403,6 +2414,7 @@ LOCATION_SCENARIOS = {
     "temple-shoes": "vivec__high_fane (requires out/full package)",
     "temple-lette": "molag_mar__temple (requires out/full package)",
     "temple-kand": "molag_mar__temple (requires out/full package)",
+    "temple-disease": "vivec__high_fane (requires out/full package)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
