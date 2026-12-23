@@ -1321,6 +1321,25 @@ SCENARIOS = {
          r"notify: 4 Cheap Restore Health has been added to your inventory\.",
          r"autoinput: journal MG_BCShrooms = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "mages-reports": (
+        [("setup", "JOIN:mages guild:0\nJOURNAL:MG_StolenReport:10\nGIVE:bk_Ajira1\nGIVE:bk_Ajira2\n")],
+        "600\ntalk ajira\n1000\ntopic stolen reports\n800\nchoice 1\n1200\n"
+        "journal MG_StolenReport\n1000\n30000\n",
+        [r"psp runtime: setup joined mages guild at rank 0",
+         r"psp runtime: setup journal MG_StolenReport = 10",
+         r"autoinput: talk to ajira",
+         r"dialogue: \[stolen reports\] Have you found Ajira's reports\?",
+         r"autoinput: choice value 1 \(Yes, here they are\.\)",
+         r"dialogue: \[\] Yes, these are the reports Ajira needs\. Ajira thanks you",
+         r"notify: Your journal has been updated\.",
+         r"notify: Ajira's Mushroom Report has been removed from your inventory\.",
+         r"notify: Ajira's Flower Report has been removed from your inventory\.",
+         r"notify: Exclusive Potion of Fire Shield has been added to your inventory\.",
+         r"notify: Exclusive Frost Shield has been added to your inventory\.",
+         r"notify: Exclusive Lightning Shield has been added to your inventory\.",
+         r"notify: 2 Exclusive Spell Absorption has been added to your inventory\.",
+         r"autoinput: journal MG_StolenReport = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "fighters-quest": (
         [],
         "600\ntalk eydis fire-eye\n1000\ntopic join the Fighters Guild\n1000\n80 cross\n1000\n80 circle\n800\n"
@@ -1536,6 +1555,7 @@ LOCATION_SCENARIOS = {
     "sharn-chain": "balmora__guild_of_mages",
     "mages-quest": "balmora__guild_of_mages",
     "mages-mushrooms": "balmora__guild_of_mages (requires out/full package)",
+    "mages-reports": "balmora__guild_of_mages (requires out/full package)",
     "spell-cast": "balmora__guild_of_mages",
     "spell-shop": "balmora__guild_of_mages",
     "silt-strider": "ext_m2_m9",
