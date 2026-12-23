@@ -180,6 +180,15 @@ SCENARIOS = {
          r"autoinput: facing", r"magic: sc_hellfire_en cast from sc_hellfire",
          r"combat: mudcrab died \(Death2\)", r"frames/s \d+;"],
     ),
+    "enchanted-item-cast": (
+        [("setup", "GIVE:feather belt\n"), ("screen", "magic")],
+        "1400\n80 down\n200\n80 down\n200\n80 cross\n1000\n80 circle\n1200\n80 circle\n1200\n15000\n",
+        [r"psp runtime: setup gave feather belt x1 \(equipped\)",
+         r"psp runtime: force-screen magic",
+         r"notify: Feather Belt is ready",
+         r"magic: feather_en cast from feather belt[\s\S]*magic: feather_en cast from feather belt",
+         r"frames/s \d+;"],
+    ),
     "alchemy-brew": (
         [("setup", "SKILL:alchemy:100\nGIVE:apparatus_m_mortar_01\nGIVE:ingred_russula_01\n"
                    "GIVE:ingred_coprinus_01\n"), ("screen", "inventory")],
@@ -1619,6 +1628,7 @@ LOCATION_SCENARIOS = {
     "spell-damage": "ext_m2_m10 (requires out/full package)",
     "alchemy-brew": "balmora__guild_of_mages (requires out/full package; setup + force inventory screen)",
     "scroll-cast": "ext_m2_m10 (requires out/full package; setup + force magic screen)",
+    "enchanted-item-cast": "balmora__guild_of_mages (requires out/full package; setup + force magic screen)",
     "training": "balmora__caius_cosades__house",
     "full-balmora": "ext_m2_m2 (requires out/full package)",
     "full-sadrith-mora": "ext_17_4 (requires out/full package)",
