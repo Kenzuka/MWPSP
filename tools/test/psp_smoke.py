@@ -200,6 +200,15 @@ SCENARIOS = {
          r"security: pick_master on chest_small_01_ingredie \(level 15\), chance \d+%, done",
          r"notify: Lock pick success!", r"frames/s \d+;"],
     ),
+    "lockpick-fail": (
+        [("setup", "GIVE:pick_master\nTP:-296:-119:-128:0\nAIM:chest_small_01_ingredie\nROLL:99\n")],
+        "1200\n1000 cross\n1200\n30000\n",
+        [r"psp runtime: setup gave pick_master x1 \(equipped\)",
+         r"psp runtime: setup aim chest_small_01_ingredie ref \d+",
+         r"psp runtime: setup roll 99",
+         r"security: pick_master on chest_small_01_ingredie \(level 15\), chance 9%, failed",
+         r"notify: Lock pick failed\.", r"frames/s \d+;"],
+    ),
     "probe-trap": (
         [("setup", "SKILL:security:100\nGIVE:probe_grandmaster\nTP:-189:-239:64:0\n"
                    "AIM:de_p_chest_02_Caius\n")],
@@ -4054,6 +4063,7 @@ LOCATION_SCENARIOS = {
     "join-mages": "balmora__guild_of_mages",
     "sharn-chain": "balmora__guild_of_mages",
     "mages-quest": "balmora__guild_of_mages",
+    "lockpick-fail": "balmora__guild_of_mages (requires out/full package)",
     "alchemy-fail": "balmora__guild_of_mages (requires out/full package)",
     "mages-huleendone": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-huleenscamp": "ald_ruhn__guild_of_mages (requires out/full package)",
