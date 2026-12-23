@@ -2239,6 +2239,19 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TG_BitterBribe = 10", r"frames/s \d+;"],
     ),
+    "thieves-bitterfail": (
+        [("setup", "JOIN:thieves guild:0\nJOURNAL:TG_BitterBribe:30\n")],
+        "600\ntalk stacey\n1000\ntopic Bitter Cup\n800\nchoice 2\n1200\n"
+        "journal TG_BitterBribe\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"psp runtime: setup journal TG_BitterBribe = 30",
+         r"autoinput: talk to stacey",
+         r"dialogue: \[Bitter Cup\] Where's the Bitter Cup\? You didn't succumb to its power, did you\?",
+         r"autoinput: choice value 2 \(Yeah\. I blew it\.\)",
+         r"dialogue: \[\] Fool! You used it\?! Well, I can't say as I blame you\. Scratch one bribery attempt, though\.",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TG_BitterBribe = 110 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -2882,6 +2895,7 @@ LOCATION_SCENARIOS = {
     "thieves-bitter": "balmora__guild_of_fighters (requires out/full package)",
     "thieves-bitterdone": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
+    "thieves-bitterfail": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "morag-join": "balmora__morag_tong_guild",
     "walkto": "ext_m2_m3",
     "repair-service": "balmora__meldor__armorer",
