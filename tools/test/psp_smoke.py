@@ -2851,6 +2851,15 @@ SCENARIOS = {
          r"notify: 10 Gold has been added to your inventory\.",
          r"autoinput: journal MG_Bowl = 10", r"frames/s \d+;"],
     ),
+    "mages-mushroomsstart": (
+        [("setup", "JOIN:mages guild:0\n")],
+        "600\ntalk ajira\n1000\ntopic mushrooms\n1200\njournal MG_BCShrooms\n1000\n30000\n",
+        [r"psp runtime: setup joined mages guild at rank 0",
+         r"autoinput: talk to ajira",
+         r"dialogue: \[mushrooms\] To finish Ajira's report, Ajira needs samples of Luminous Russula, Violet Coprinus, Bungle",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal MG_BCShrooms = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3352,6 +3361,7 @@ LOCATION_SCENARIOS = {
     "join-mages": "balmora__guild_of_mages",
     "sharn-chain": "balmora__guild_of_mages",
     "mages-quest": "balmora__guild_of_mages",
+    "mages-mushroomsstart": "balmora__guild_of_mages (requires out/full package)",
     "mages-mushrooms": "balmora__guild_of_mages (requires out/full package)",
     "mages-reports": "balmora__guild_of_mages (requires out/full package)",
     "mages-bowl": "balmora__guild_of_mages (requires out/full package)",
