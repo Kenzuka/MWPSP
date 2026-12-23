@@ -2799,6 +2799,15 @@ SCENARIOS = {
          r"notify: 500 Gold has been added to your inventory\.",
          r"autoinput: journal TG_EnemyParley = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "thieves-enemystart": (
+        [("setup", "JOIN:thieves guild:0\n")],
+        "600\ntalk stacey\n1000\ntopic help us fight\n1200\njournal TG_EnemyParley\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"autoinput: talk to stacey",
+         r"dialogue: \[help us fight\] Percius Mercius is the Steward of the Guild of Fighters in Ald'ruhn\. He used to be the Mas",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TG_EnemyParley = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3513,6 +3522,7 @@ LOCATION_SCENARIOS = {
     "thieves-bitterstart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-bitterfail": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "thieves-enemyparley": "vivec__simine_fralinie__bookseller (requires out/full package)",
+    "thieves-enemystart": "vivec__simine_fralinie__bookseller (requires out/full package)",
     "morag-join": "balmora__morag_tong_guild",
     "morag-dbstart": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-writ": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
