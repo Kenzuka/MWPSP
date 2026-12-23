@@ -1851,6 +1851,17 @@ SCENARIOS = {
          r"notify: 6 Cheap Restore Magicka has been added to your inventory\.",
          r"autoinput: journal MG_Flowers = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "mages-staff": (
+        [("setup", "JOIN:mages guild:6\nJOURNAL:MG_StaffMagnus:10\nGIVE:staff_magnus_unique\n")],
+        "600\ntalk ajira\n1000\ntopic Staff of Magnus\n1200\njournal MG_StaffMagnus\n1000\n30000\n",
+        [r"psp runtime: setup joined mages guild at rank 6",
+         r"psp runtime: setup journal MG_StaffMagnus = 10",
+         r"psp runtime: setup gave staff_magnus_unique x1 \(equipped\)",
+         r"autoinput: talk to ajira",
+         r"dialogue: \[Staff of Magnus\] Ajira knows you have found the Staff of Magnus\. Now Ajira might tell you her other secret\.",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal MG_StaffMagnus = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "fighters-quest": (
         [],
         "600\ntalk eydis fire-eye\n1000\ntopic join the Fighters Guild\n1000\n80 cross\n1000\n80 circle\n800\n"
@@ -2100,6 +2111,7 @@ LOCATION_SCENARIOS = {
     "mages-reports": "balmora__guild_of_mages (requires out/full package)",
     "mages-bowl": "balmora__guild_of_mages (requires out/full package)",
     "mages-flowers": "balmora__guild_of_mages (requires out/full package)",
+    "mages-staff": "balmora__guild_of_mages (requires out/full package)",
     "spell-cast": "balmora__guild_of_mages",
     "spell-shop": "balmora__guild_of_mages",
     "silt-strider": "ext_m2_m9",
