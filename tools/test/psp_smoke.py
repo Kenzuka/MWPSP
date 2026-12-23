@@ -2662,6 +2662,23 @@ SCENARIOS = {
          r"notify: Honorable Writ of Execution has been added to your inventory\.",
          r"autoinput: journal MT_WritSaren = 10", r"frames/s \d+;"],
     ),
+    "morag-fleetness": (
+        [("setup", "JOIN:morag tong:0\nJOURNAL:MT_DB_Contact:100\nJOURNAL:MT_S_Fleetness:10\n"
+                   "GIVE:SanguineBeltFleetness\nTP:-1400:1300:0:180\n")],
+        "600\ntalk eno hlaalu\n1000\ntopic Sanguine Fleetness\n800\nchoice 1\n1200\n"
+        "journal MT_S_Fleetness\n1000\n30000\n",
+        [r"psp runtime: setup joined morag tong at rank 0",
+         r"psp runtime: setup journal MT_DB_Contact = 100",
+         r"psp runtime: setup journal MT_S_Fleetness = 10",
+         r"psp runtime: setup gave sanguinebeltfleetness x1 \(equipped\)",
+         r"psp runtime: setup tp -1400 1300 0 yaw 180",
+         r"autoinput: talk to eno hlaalu",
+         r"dialogue: \[Sanguine Fleetness\] You have the Belt of Sanguine Fleetness, one of the Threads of the Webspinner\. Now then, r",
+         r"autoinput: choice value 1 \(Here it is\)",
+         r"dialogue: \[\] The Belt of Sanguine Fleetness will take its place with the rest of the Threads of the Web",
+         r"notify: Belt of Sanguine Fleetness has been removed from your inventory\.",
+         r"autoinput: journal MT_S_Fleetness = 100", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3391,6 +3408,7 @@ LOCATION_SCENARIOS = {
     "morag-aldsotha": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + MT_DB_Assernerairan)",
     "morag-carecalmo": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-darys": "vivec__arena_hidden_area (requires out/full package; setup TP)",
+    "morag-fleetness": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-grandmaster": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-ienith": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "morag-baladas": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + C3_DestroyDagoth)",
