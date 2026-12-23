@@ -3315,6 +3315,18 @@ SCENARIOS = {
          r"dialogue: \[\] Unfortunate\. But its use promoted a virtuous act\. Well done, Stranger\. Are you ready for f",
          r"autoinput: journal TT_Compassion = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-crosierkeep": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_LlothisCrosier:10\n")],
+        "600\ntalk uvoo llaren\n1000\ntopic Crosier of St. Llothis\n800\nchoice 2\n1200\n"
+        "journal TT_LlothisCrosier\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_LlothisCrosier = 10",
+         r"autoinput: talk to uvoo llaren",
+         r"dialogue: \[Crosier of St\. Llothis\] Have you retrieved the Crosier of St\. Llothis\?",
+         r"autoinput: choice value 2 \(No, not yet\.\)",
+         r"dialogue: \[\] I am disappointed, but if you do not believe that you can retrieve it, I will not force yo",
+         r"autoinput: journal TT_LlothisCrosier = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4023,6 +4035,7 @@ LOCATION_SCENARIOS = {
     "temple-sanctusstart": "vivec__high_fane (requires out/full package)",
     "temple-shoesstart": "vivec__high_fane (requires out/full package)",
     "temple-crosierstart": "ghostgate__temple (requires out/full package)",
+    "temple-crosierkeep": "ghostgate__temple (requires out/full package)",
     "temple-cleaverstart": "ghostgate__temple (requires out/full package)",
     "temple-hairshirtstart": "ghostgate__temple (requires out/full package)",
     "temple-ihinistart": "vivec__high_fane (requires out/full package)",
