@@ -2126,6 +2126,21 @@ SCENARIOS = {
          r"notify: 36 Lessons of Vivec, Sermon 27 has been added to your inventory\.",
          r"autoinput: journal TT_SanctusShrine = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-ebonymail": (
+        [("setup", "JOIN:temple:8\nJOURNAL:TT_Assarnibibi:100\nGIVE:ebon_plate_cuirass_unique\n")],
+        "600\ntalk tholer saryoni\n1000\ntopic Ebony Mail\n800\nchoice 1\n1200\n"
+        "journal TT_Assarnibibi\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 8",
+         r"psp runtime: setup journal TT_Assarnibibi = 100",
+         r"psp runtime: setup gave ebon_plate_cuirass_unique x1 \(equipped\)",
+         r"autoinput: talk to tholer saryoni",
+         r"dialogue: \[Ebony Mail\] Have you found the Ebony Mail, Stranger\?",
+         r"autoinput: choice value 1 \(Yes, here it is\.\)",
+         r"dialogue: \[\] Ah, keep the Ebony Mail, Stranger\. Treat it well and do good deeds when you wear it\.",
+         r"notify: Your journal has been updated\.",
+         r"faction: temple rank 9",
+         r"autoinput: journal TT_Assarnibibi = 110 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2430,6 +2445,7 @@ LOCATION_SCENARIOS = {
     "temple-kand": "molag_mar__temple (requires out/full package)",
     "temple-disease": "vivec__high_fane (requires out/full package)",
     "temple-sanctus": "vivec__high_fane (requires out/full package)",
+    "temple-ebonymail": "vivec__high_fane (requires out/full package)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
