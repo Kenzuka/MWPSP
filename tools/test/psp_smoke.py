@@ -3751,6 +3751,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal FG_BeneranBounty = 10", r"frames/s \d+;"],
     ),
+    "fighters-vasstart": (
+        [("setup", "JOIN:fighters guild:0\n")],
+        "600\ntalk persius mercius\n1000\ntopic Vas\n1200\njournal FG_Vas\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"autoinput: talk to persius mercius",
+         r"dialogue: \[Vas\] Go to Vas and meet with the Buoyant Armiger Ulyne Henim\. Help her clear the Necromancers o",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal FG_Vas = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4375,6 +4384,7 @@ LOCATION_SCENARIOS = {
     "fighters-agentsstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-hunger": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-verethi": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
+    "fighters-vasstart": "ald_ruhn__guild_of_fighters (requires out/full package)",
     "fighters-beneranstart": "ald_ruhn__guild_of_fighters (requires out/full package)",
     "fighters-hungerstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-verethistart": "balmora__guild_of_fighters (requires out/full package)",
