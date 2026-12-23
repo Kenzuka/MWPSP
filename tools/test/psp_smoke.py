@@ -1394,6 +1394,19 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal HR_Courier = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "redoran-helm": (
+        [("setup", "JOIN:redoran:0\nJOURNAL:HR_FoundersHelm:10\nGIVE:Bonemold_Founders_Helm\n")],
+        "600\ntalk neminda\n1000\ntopic Founder's Helm\n800\nchoice 1\n1000\n"
+        "journal HR_FoundersHelm\n1000\n30000\n",
+        [r"psp runtime: setup joined redoran at rank 0",
+         r"psp runtime: setup gave bonemold_founders_helm x1 \(equipped\)",
+         r"autoinput: talk to neminda",
+         r"dialogue: \[Founder's Helm\] Good work, Stranger\. You have recovered the Founder's Helm",
+         r"autoinput: choice value 1 \(Yes\)",
+         r"dialogue: \[\] Thank you, Stranger\. You handled Alvis Teri well and did not shame House Redoran\.",
+         r"notify: Redoran Founder's Helm has been removed from your inventory\.",
+         r"autoinput: journal HR_FoundersHelm = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "join-imperial-legion": (
         [],
         "600\ntalk general darius\n1000\ntopic join the Imperial Legion\n1000\n80 cross\n1000\n30000\n",
@@ -1842,6 +1855,7 @@ LOCATION_SCENARIOS = {
     "hlaalu-advancement": "balmora__hlaalu_council_manor",
     "redoran-quest": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "redoran-courier": "ald_ruhn__redoran_council_entrance (requires out/full package)",
+    "redoran-helm": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "join-imperial-legion": "gnisis__madach_tradehouse (requires out/full package)",
     "join-imperial-cult": "ebonheart__imperial_chapels (requires out/full package)",
     "join-telvanni": "sadrith_mora__telvanni_council_house (requires out/full package)",
