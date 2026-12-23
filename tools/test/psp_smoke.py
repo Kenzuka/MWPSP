@@ -1497,6 +1497,20 @@ SCENARIOS = {
          r"notify: 1000 Gold has been added to your inventory\.",
          r"autoinput: journal TG_VintageBrandy = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "thieves-nerano": (
+        [("setup", "JOIN:thieves guild:0\nJOURNAL:TG_ManorKey:10\nGIVE:key_neranomanor\n")],
+        "600\ntalk habasi\n1000\ntopic Nerano Manor\n800\nchoice 1\n1000\n"
+        "journal TG_ManorKey\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"autoinput: talk to habasi",
+         r"dialogue: \[Nerano Manor\] You have a key for Habasi\?",
+         r"autoinput: choice value 1 \(Yes, here it is\.\)",
+         r"dialogue: \[\] Yes, Habasi likes this key very much",
+         r"notify: Your journal has been updated\.",
+         r"notify: Key to Nerano Manor has been removed from your inventory\.",
+         r"notify: 500 Gold has been added to your inventory\.",
+         r"autoinput: journal TG_ManorKey = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -1767,6 +1781,7 @@ LOCATION_SCENARIOS = {
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-vintage": "balmora__south_wall_cornerclub (requires out/full package)",
+    "thieves-nerano": "balmora__south_wall_cornerclub (requires out/full package)",
     "morag-join": "balmora__morag_tong_guild",
     "walkto": "ext_m2_m3",
     "repair-service": "balmora__meldor__armorer",

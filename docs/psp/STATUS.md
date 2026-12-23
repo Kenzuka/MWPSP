@@ -298,8 +298,8 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
 - Reading-font/art reclamation: `pspFreeBookArt` now runs when closing dialogue or journal, and when opening the
   paused game menu (in addition to closing a book), returning the cached Century Gothic font and book pictures/buttons
   to the heap during play; they reload lazily the next time a reading screen needs them.
-- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 123 location-specific ones
-  (191 total) through `psp_runner` (including
+- PSP smoke matrix: `tools/test/psp_smoke.py` runs 68 default hook/screen scenarios plus 124 location-specific ones
+  (192 total) through `psp_runner` (including
   book/scroll, level-up, rest/wait, arrest/death/end and magic/skill tooltip SELECT holds) and asserts
   force-screen/art/detection/marker/tooltip/frame log lines; 10/10 and the newly added 7/7 scenarios passed on fresh
   verification EBOOTs. Later `dialogue-topic` (opens dialogue, selects a real topic and checks the second response and
@@ -317,7 +317,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (Eydis Fire-Eye -> `faction: fighters guild rank 0`), `fighters-quest` (Eydis orders contract), `join-hlaalu` (Nileno Dorvayn ->
   `faction: joined hlaalu`), `join-temple` (Feldrelo Sadri -> `faction: temple rank 0`), `temple-quest` (Pilgrimages duties),
    `join-thieves` (Habasi -> `faction: joined
-  thieves guild`), `temple-graces` (Feldrelo Seven Graces topic -> `TT_SevenGraces` 10 + The Pilgrim's Path), `fighters-rats` (Drarayne Thelas cave rat topic -> `FG_RatHunt` stage 50 + Storage Key), `thieves-quest` (Habasi `jobs` diamond request), `thieves-diamond` (Habasi diamond hand-in choice -> `TG_Diamonds` 100 finished + Exclusive Invisibility), `thieves-vintage` (Habasi Vintage Brandy hand-in -> `TG_VintageBrandy` 100 finished + 1000 gold), `morag-join` (Ethasi Rilvayn redirect dialogue), `walkto` (L-trigger autoinput `goto` walk -> arrival), `repair-service` (Meldor repair screen), `enchant-service` (Galbedir enchanting screen), `spellmake-service` (Estirdalin spellmaking screen), `mages-quest` (join
+  thieves guild`), `temple-graces` (Feldrelo Seven Graces topic -> `TT_SevenGraces` 10 + The Pilgrim's Path), `fighters-rats` (Drarayne Thelas cave rat topic -> `FG_RatHunt` stage 50 + Storage Key), `thieves-quest` (Habasi `jobs` diamond request), `thieves-diamond` (Habasi diamond hand-in choice -> `TG_Diamonds` 100 finished + Exclusive Invisibility), `thieves-vintage` (Habasi Vintage Brandy hand-in -> `TG_VintageBrandy` 100 finished + 1000 gold), `thieves-nerano` (Habasi Nerano Manor key hand-in -> `TG_ManorKey` 100 finished + 500 gold), `morag-join` (Ethasi Rilvayn redirect dialogue), `walkto` (L-trigger autoinput `goto` walk -> arrival), `repair-service` (Meldor repair screen), `enchant-service` (Galbedir enchanting screen), `spellmake-service` (Estirdalin spellmaking screen), `mages-quest` (join
   then Ajira `duties` response), `save-load` (real save write + `save: loaded` reload) and `spell-shop` (Masalinie
   Merian spell purchase -> learned Bound Dagger, `spells: bought ... for ...`, cast-without-selection notice), `silt-strider` (Darvame Hleran travel to Balmora) and
   `training` (Caius Cosades training -> `training: skill ... for ... gold`) were added; all passed through
@@ -501,7 +501,7 @@ Full build, conversion, test and PPSSPP launch commands are in [BUILD.md](BUILD.
   (unwitnessed and witnessed/confiscation) without emulator crash.
 
 - Inherited-case mapping: [research/CASE_COVERAGE.md](research/CASE_COVERAGE.md) records the 1,237 `tools/test/cases/`
-  suite composition, the 191 current PSP smoke scenarios, and remaining semantic gaps (escort/pathfinding, full
+  suite composition, the 192 current PSP smoke scenarios, and remaining semantic gaps (escort/pathfinding, full
   quest chapters, ranged/spell combat exchanges (melee exchange now covered), menu save/load round-trips, emulator smoke in CI).
 
 ## Current build artifacts (staged in `/tmp/mwpsp-psp-import/`)
