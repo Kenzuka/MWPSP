@@ -2041,6 +2041,20 @@ SCENARIOS = {
          r"notify: Cleaver of St. Felms has been removed from your inventory\.",
          r"autoinput: journal TT_FelmsCleaver = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-hairshirt": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_HairShirt:10\nGIVE:Expensive_Shirt_Hair\n")],
+        "600\ntalk uvoo llaren\n1000\ntopic Lost Kogoruhn\n800\nchoice 1\n1200\n"
+        "journal TT_HairShirt\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_HairShirt = 10",
+         r"psp runtime: setup gave expensive_shirt_hair x1 \(equipped\)",
+         r"autoinput: talk to uvoo llaren",
+         r"dialogue: \[Lost Kogoruhn\] Yes, that is the Hair Shirt of St\. Aralor\. Will you hand it over to the Temple\?",
+         r"autoinput: choice value 1 \(Yes, here it is\.\)",
+         r"dialogue: \[\] Good\. I suppose this means that Feril Salmyn is dead\? It is unfortunate, but at least the",
+         r"notify: Hair Shirt of Saint Aralor has been removed from your inventory\.",
+         r"autoinput: journal TT_HairShirt = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2339,6 +2353,7 @@ LOCATION_SCENARIOS = {
     "temple-heathen": "ghostgate__temple (requires out/full package)",
     "temple-crosier": "ghostgate__temple (requires out/full package)",
     "temple-cleaver": "ghostgate__temple (requires out/full package)",
+    "temple-hairshirt": "ghostgate__temple (requires out/full package)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
