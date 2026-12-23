@@ -3327,6 +3327,19 @@ SCENARIOS = {
          r"dialogue: \[\] I am disappointed, but if you do not believe that you can retrieve it, I will not force yo",
          r"autoinput: journal TT_LlothisCrosier = 10", r"frames/s \d+;"],
     ),
+    "temple-cleaverkeep": (
+        [("setup", "JOIN:temple:5\nJOURNAL:TT_FelmsCleaver:10\nGIVE:CleaverStFelms\n")],
+        "600\ntalk uvoo llaren\n1000\ntopic Cleaver of St. Felms\n800\nchoice 2\n1200\n"
+        "journal TT_FelmsCleaver\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 5",
+         r"psp runtime: setup journal TT_FelmsCleaver = 10",
+         r"psp runtime: setup gave cleaverstfelms x1 \(equipped\)",
+         r"autoinput: talk to uvoo llaren",
+         r"dialogue: \[Cleaver of St\. Felms\] Is that truly the Cleaver of St\. Felms the Bold\? Will you return it to the care of the Tem",
+         r"autoinput: choice value 2 \(Keep the Cleaver\.\)",
+         r"dialogue: \[\] I am disappointed by your loyalty\. And by your lack of faith\.",
+         r"autoinput: journal TT_FelmsCleaver = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4037,6 +4050,7 @@ LOCATION_SCENARIOS = {
     "temple-crosierstart": "ghostgate__temple (requires out/full package)",
     "temple-crosierkeep": "ghostgate__temple (requires out/full package)",
     "temple-cleaverstart": "ghostgate__temple (requires out/full package)",
+    "temple-cleaverkeep": "ghostgate__temple (requires out/full package)",
     "temple-hairshirtstart": "ghostgate__temple (requires out/full package)",
     "temple-ihinistart": "vivec__high_fane (requires out/full package)",
     "temple-ihinikill": "vivec__high_fane (requires out/full package)",
