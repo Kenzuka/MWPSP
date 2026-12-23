@@ -302,7 +302,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
 - AUTOINPUT supports `<ms> [buttons...]`, `nub`, `goto <x> <y>`, `goto npc <id>`, `face <x> <y>`, `talk <id>`,
   `topic <name>`, `journal <quest>`, `choice <value>`, `tap`; multi-word ids/names are kept, `goto` uses the gameplay layout's L forward button (fixed
   from the old nub-move axis) and logs `autoinput: arrived`.
-- `tools/test/psp_smoke.py` has 68 default scenarios plus 69 location-specific ones (137 total; definitions checked by
+- `tools/test/psp_smoke.py` has 68 default scenarios plus 72 location-specific ones (140 total; definitions checked by
   `psp_smoke_test.py` in CI, 3 tests):
   - UI/HUD: inventory, stats, journal, options (+ prefs/audio/video/controls), map, map-zoom, detect, dialogue,
     dialogue-topic, magic/skill tooltips, book/scroll, level-up, rest, arrest, death, end, message-long, message-short, hudfx,
@@ -339,7 +339,7 @@ stress shot. Common dropped/ammo item meshes (`iron dagger`, `iron arrow`) are n
   NPC `AiTravel` pathfinding across the Library of Vivec (`ai: mehra milo package 1 done`), with the player stepping
   aside so the NPC path is not blocked, and asserts stages 10 -> 20 -> 30 -> 50 finished. The Ald-ruhn informant
   Hassour Zainsubani is covered by `zainsubani-form` (stage 20) and `zainsubani-gift` (book hand-in stage 31 ->
-  Ashlanders notes stage 50 finished). Also `combat-exchange` covers a real melee exchange (player and mudcrab both deal damage), and `dagoth-gares-dialogue` uses the setup `TP`/`ENABLE` directives to cover Dagoth Gares's dialogue (stages 40/48/49). `caius-corprus-orders` and `divayth-fyr-corprus` cover the start of the corprus cure (Caius Tel Fyr stage 5; Divayth Fyr artifact gift and choices, stages 15/20/25); `yagrum-boots` (stage 40), `divayth-fyr-potion` (boots hand-in, choices 1/4/5, stage 50 finished) and `caius-promotion` (`A2_4_MiloCaiusGone` stage 5, Blades rank 4, `A2_4_MiloGone` stage 1) complete the cure arc; `milo-note`, `mehra-escape-scroll` and `holamayan-prophecy` cover the Milo escape/lost-prophecies stages 10/20/50. Do not weaken assertions when adding cases.
+  Ashlanders notes stage 50 finished). Also `combat-exchange` covers a real melee exchange (player and mudcrab both deal damage), and `dagoth-gares-dialogue` uses the setup `TP`/`ENABLE` directives to cover Dagoth Gares's dialogue (stages 40/48/49). `caius-corprus-orders` and `divayth-fyr-corprus` cover the start of the corprus cure (Caius Tel Fyr stage 5; Divayth Fyr artifact gift and choices, stages 15/20/25); `yagrum-boots` (stage 40), `divayth-fyr-potion` (boots hand-in, choices 1/4/5, stage 50 finished) and `caius-promotion` (`A2_4_MiloCaiusGone` stage 5, Blades rank 4, `A2_4_MiloGone` stage 1) complete the cure arc; `milo-note`, `mehra-escape-scroll` and `holamayan-prophecy` cover the Milo escape/lost-prophecies stages 10/20/50; `nibani-incarnate`, `sulmatuul-third-trial` and `sulmatuul-third-trial-tokens` cover the start of the Incarnate chapter (stages 1/10/15). Do not weaken assertions when adding cases.
 
 ### P3-C CI and reproducible release — PARTIAL
 - CI builds strict release/profile PSP EBOOTs and the 3DS target; container images are pinned to index digests
