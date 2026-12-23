@@ -2974,6 +2974,15 @@ SCENARIOS = {
          r"notify: Belt of Balyna's Soothing Balm has been added to your inventory\.",
          r"autoinput: journal TT_GalomDeus = 10", r"frames/s \d+;"],
     ),
+    "temple-sanctusstart": (
+        [("setup", "JOIN:temple:0\n")],
+        "600\ntalk endryn llethan\n1000\ntopic Sanctus Shrine\n1200\njournal TT_SanctusShrine\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"autoinput: talk to endryn llethan",
+         r"dialogue: \[Sanctus Shrine\] To make the Pilgrimage, I must swear you to silence\. If you speak with anyone before reach",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TT_SanctusShrine = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3675,6 +3684,7 @@ LOCATION_SCENARIOS = {
     "temple-compassionstart": "ald_ruhn__temple (requires out/full package)",
     "temple-falsestart": "ald_ruhn__temple (requires out/full package)",
     "temple-hassourstart": "ald_ruhn__temple (requires out/full package)",
+    "temple-sanctusstart": "vivec__high_fane (requires out/full package)",
     "temple-lette": "molag_mar__temple (requires out/full package)",
     "temple-galomsstart": "molag_mar__temple (requires out/full package)",
     "temple-lettestart": "molag_mar__temple (requires out/full package)",
