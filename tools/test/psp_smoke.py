@@ -2188,6 +2188,17 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal MG_StaffMagnus = 10", r"frames/s \d+;"],
     ),
+    "mages-sabotagestart": (
+        [("setup", "JOIN:mages guild:0\nJOURNAL:MG_BCShrooms:100\n")],
+        "600\ntalk ajira\n1000\ntopic fake soul gem\n1200\njournal MG_Sabotage\n1000\n30000\n",
+        [r"psp runtime: setup joined mages guild at rank 0",
+         r"psp runtime: setup journal MG_BCShrooms = 100",
+         r"autoinput: talk to ajira",
+         r"dialogue: \[fake soul gem\] Ajira has made a fake soul gem\. Take it and put it in Galbedir's desk upstairs\.",
+         r"notify: Your journal has been updated\.",
+         r"notify: Fake Soul Gem has been added to your inventory\.",
+         r"autoinput: journal MG_Sabotage = 10", r"frames/s \d+;"],
+    ),
     "fighters-quest": (
         [],
         "600\ntalk eydis fire-eye\n1000\ntopic join the Fighters Guild\n1000\n80 cross\n1000\n80 circle\n800\n"
@@ -2872,6 +2883,7 @@ LOCATION_SCENARIOS = {
     "mages-staffstart": "balmora__guild_of_mages (requires out/full package)",
     "mages-warlock": "balmora__guild_of_mages (requires out/full package)",
     "mages-warlockstart": "balmora__guild_of_mages (requires out/full package)",
+    "mages-sabotagestart": "balmora__guild_of_mages (requires out/full package)",
     "spell-cast": "balmora__guild_of_mages",
     "spell-shop": "balmora__guild_of_mages",
     "silt-strider": "ext_m2_m9",
