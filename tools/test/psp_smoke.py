@@ -278,6 +278,18 @@ SCENARIOS = {
          r"alchemy: failed \(2 shared effects, factor 13\)",
          r"notify: Your potion failed\.", r"frames/s \d+;"],
     ),
+    "mages-stopcompdone": (
+        [("setup", "JOIN:mages guild:2\nJOURNAL:MG_StopCompetition:50\n")],
+        "600\ntalk ranis athrys\n1000\ntopic unsanctioned training\n800\nchoice 1\n1200\n"
+        "journal MG_StopCompetition\n1000\n30000\n",
+        [r"psp runtime: setup joined mages guild at rank 2",
+         r"psp runtime: setup journal MG_StopCompetition = 50",
+         r"autoinput: talk to ranis athrys",
+         r"dialogue: \[unsanctioned training\] Have you taken care of that Argonian\?",
+         r"autoinput: choice value 1 \(Yes\.\)",
+         r"dialogue: \[\] Good\. We can't allow just anyone to offer training in magic\.",
+         r"autoinput: journal MG_StopCompetition = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-damage": (
         [("setup", "SPELL:vampire touch\n")],
         "600\ngoto npc mudcrab\n800\nface npc mudcrab\n300\n80 circle\n800\n80 circle\n800\n"
@@ -4418,6 +4430,7 @@ LOCATION_SCENARIOS = {
     "join-mages": "balmora__guild_of_mages",
     "sharn-chain": "balmora__guild_of_mages",
     "mages-quest": "balmora__guild_of_mages",
+    "mages-stopcompdone": "balmora__guild_of_mages (requires out/full package)",
     "mages-stopcompstart": "balmora__guild_of_mages (requires out/full package)",
     "lockpick-fail": "balmora__guild_of_mages (requires out/full package)",
     "alchemy-fail": "balmora__guild_of_mages (requires out/full package)",
