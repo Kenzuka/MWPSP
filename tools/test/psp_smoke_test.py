@@ -1,4 +1,5 @@
 """Host checks for the PSP smoke scenario matrix definitions (no emulator or game data needed)."""
+import ast
 import re
 import sys
 import unittest
@@ -49,6 +50,24 @@ class PspSmokeDefinitionTest(unittest.TestCase):
                     self.assertTrue(input_text.endswith("\n"))
                 for pattern in expectations:
                     re.compile(pattern)
+
+    def test_no_duplicate_scenario_keys(self):
+        source = (ROOT / "tools" / "test" / "psp_smoke.py").read_text()
+        tree = ast.parse(source)
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Assign):
+                continue
+            names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+            if not any(n in ("SCENARIOS", "LOCATION_SCENARIOS") for n in names):
+                continue
+            value = node.value
+            if isinstance(value, ast.Subscript) and isinstance(value.value, ast.Name) and value.value.id == "LOCATION_SCENARIOS":
+                continue
+            if not isinstance(value, ast.Dict):
+                continue
+            keys = [k.value for k in value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+            with self.subTest(name=names[0]):
+                self.assertEqual(len(keys), len(set(keys)), "duplicate scenario keys in " + names[0])
 
     def test_location_scenarios_are_marked(self):
         for name, requirement in psp_smoke.LOCATION_SCENARIOS.items():
