@@ -2833,6 +2833,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TG_BalmoraDefenses = 5", r"frames/s \d+;"],
     ),
+    "thieves-diamondstart": (
+        [("setup", "JOIN:thieves guild:0\n")],
+        "600\ntalk habasi\n1000\ntopic diamond\n1200\njournal TG_Diamonds\n1000\n30000\n",
+        [r"psp runtime: setup joined thieves guild at rank 0",
+         r"autoinput: talk to habasi",
+         r"dialogue: \[diamond\] A friend wants a diamond from Habasi\. Nalcarya of White Haven had diamonds last time Habas",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal TG_Diamonds = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3534,6 +3543,7 @@ LOCATION_SCENARIOS = {
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
+    "thieves-diamondstart": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-vintage": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-vintagestart": "balmora__south_wall_cornerclub (requires out/full package)",
     "thieves-nerano": "balmora__south_wall_cornerclub (requires out/full package)",
