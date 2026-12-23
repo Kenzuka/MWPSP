@@ -3612,6 +3612,15 @@ SCENARIOS = {
          r"notify: Orders for Bivale Teneran has been added to your inventory\.",
          r"autoinput: journal HH_IndEsp3 = 10", r"frames/s \d+;"],
     ),
+    "hlaalu-bankstart": (
+        [("setup", "JOIN:hlaalu:0\n")],
+        "600\ntalk edryno arethi\n1000\ntopic sealed report\n1200\njournal HH_BankCourier\n1000\n30000\n",
+        [r"psp runtime: setup joined hlaalu at rank 0",
+         r"autoinput: talk to edryno arethi",
+         r"dialogue: \[sealed report\] Take this sealed report to Baren Alen, the clerk of the Hlaalu Treasury in Vivec\.",
+         r"notify: Treasury Report has been added to your inventory\.",
+         r"autoinput: journal HH_BankCourier = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4250,6 +4259,7 @@ LOCATION_SCENARIOS = {
     "hlaalu-ebony-delivery": "caldera__governor_s_hall (requires out/full package)",
     "hlaalu-rentstart": "caldera__governor_s_hall (requires out/full package)",
     "hlaalu-bank": "vivec__hlaalu_edryno_arethi_s_house (requires out/full package)",
+    "hlaalu-bankstart": "vivec__hlaalu_edryno_arethi_s_house (requires out/full package)",
     "hlaalu-wakizashi": "vivec__hlaalu_edryno_arethi_s_house (requires out/full package)",
     "hlaalu-escort": "vivec__hlaalu_edryno_arethi_s_house (requires out/full package)",
     "hlaalu-ashebony": "vivec__hlaalu_edryno_arethi_s_house (requires out/full package)",
