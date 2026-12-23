@@ -1489,6 +1489,19 @@ SCENARIOS = {
          r"notify: Eye-Maze Ring has been added to your inventory\.",
          r"autoinput: journal HH_EbonyDelivery = 110 \(finished\)", r"frames/s \d+;"],
     ),
+    "hlaalu-books": (
+        [("setup", "JOIN:hlaalu:0\nJOURNAL:HH_LiteracyCampaign:10\nGIVE:bk_ABCs\nGIVE:bk_ChildrensAnuad\n")],
+        "600\ntalk vala catraso\n1000\ntopic people cannot read\n800\nchoice 1\n1000\n"
+        "journal HH_LiteracyCampaign\n1000\n30000\n",
+        [r"psp runtime: setup joined hlaalu at rank 0",
+         r"psp runtime: setup journal HH_LiteracyCampaign = 10",
+         r"autoinput: talk to vala catraso",
+         r"dialogue: \[people cannot read\] Have you brought me books for my students\?",
+         r"autoinput: choice value 1 \(Yes, here they are\)",
+         r"dialogue: \[\] These will be of more help than you know, Stranger\. I am grateful\.",
+         r"notify: ABCs for Barbarians has been removed from your inventory\.",
+         r"autoinput: journal HH_LiteracyCampaign = 50", r"frames/s \d+;"],
+    ),
     "redoran-quest": (
         [],
         "600\ntalk neminda\n1000\ntopic join House Redoran\n1000\n80 cross\n1500\ntopic duties\n1500\ntopic hostile mudcrabs\n1500\n30000\n",
@@ -2037,6 +2050,7 @@ LOCATION_SCENARIOS = {
     "hlaalu-ashebony": "vivec__hlaalu_edryno_arethi_s_house (requires out/full package)",
     "hlaalu-bankfraud": "caldera__governor_s_hall (requires out/full package)",
     "hlaalu-curio": "vivec__curio_manor (requires out/full package)",
+    "hlaalu-books": "ald_ruhn__guild_of_mages (requires out/full package)",
     "hlaalu-advancement": "balmora__hlaalu_council_manor",
     "redoran-quest": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "redoran-courier": "ald_ruhn__redoran_council_entrance (requires out/full package)",
