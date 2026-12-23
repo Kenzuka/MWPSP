@@ -4292,6 +4292,15 @@ SCENARIOS = {
          r"notify: 250 Gold has been added to your inventory\.",
          r"autoinput: journal FG_DissaplaMine = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "fighters-tonguestart": (
+        [("setup", "JOIN:fighters guild:0\n")],
+        "600\ntalk lorbumol gro-aglakh\n1000\ntopic Tongue-Toad\n1200\njournal FG_TongueToad\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"autoinput: talk to lorbumol gro-aglakh",
+         r"dialogue: \[Tongue-Toad\] Go find Tongue-Toad at The Rat in the Pot in Ald'ruhn\. Silence him and I'll give you 500 s",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal FG_TongueToad = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4927,6 +4936,7 @@ LOCATION_SCENARIOS = {
     "fighters-agentsstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-hunger": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-verethi": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
+    "fighters-tonguestart": "vivec__guild_of_fighters (requires out/full package)",
     "fighters-tenimstart": "sadrith_mora__wolverine_hall (requires out/full package)",
     "fighters-dissapladone": "sadrith_mora__wolverine_hall (requires out/full package)",
     "fighters-dissaplastart": "sadrith_mora__wolverine_hall (requires out/full package)",
