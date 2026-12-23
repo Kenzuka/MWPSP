@@ -2179,6 +2179,19 @@ SCENARIOS = {
          r"notify: 2 Potion of Cure Blight Disease has been added to your inventory\.",
          r"autoinput: journal TT_Hassour = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-ihini": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_StAralor:10\nKILL:bjadmund\n")],
+        "600\ntalk endryn llethan\n1000\ntopic Ihinipalit\n1200\njournal TT_StAralor\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_StAralor = 10",
+         r"combat: bjadmund died \(Death1\)",
+         r"psp runtime: setup killed bjadmund ref \d+",
+         r"autoinput: talk to endryn llethan",
+         r"dialogue: \[Ihinipalit\] Yes, I heard Bjadmund is dead and the dark cult has been cleansed from the shrine of Ihini",
+         r"notify: Your journal has been updated\.",
+         r"notify: Ancestral Wisdom Staff has been added to your inventory\.",
+         r"autoinput: journal TT_StAralor = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2487,6 +2500,7 @@ LOCATION_SCENARIOS = {
     "temple-ebonymail": "vivec__high_fane (requires out/full package)",
     "temple-galomdeus": "molag_mar__temple (requires out/full package; setup KILL)",
     "temple-hassour": "ald_ruhn__temple (requires out/full package; setup KILL)",
+    "temple-ihini": "vivec__high_fane (requires out/full package; setup KILL)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
