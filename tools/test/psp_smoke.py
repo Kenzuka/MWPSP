@@ -2563,6 +2563,19 @@ SCENARIOS = {
          r"notify: 5 Scrib Jelly has been removed from your inventory\.",
          r"autoinput: journal IC4_scrib = 50 \(finished\)", r"frames/s \d+;"],
     ),
+    "cult-alms": (
+        [("setup", "JOIN:imperial cult:0\nJOURNAL:IC_8_Nord_alms:1\nGIVE:gold_001:200\n")],
+        "600\ntalk iulus truptor\n800\nchoice 4\n1200\njournal IC_8_Nord_alms\n1000\n30000\n",
+        [r"psp runtime: setup joined imperial cult at rank 0",
+         r"psp runtime: setup journal IC_8_Nord_alms = 1",
+         r"psp runtime: setup gave Gold_001 x200",
+         r"autoinput: talk to iulus truptor",
+         r"autoinput: choice value 4 \(I have DOUBLED our goal!\)",
+         r"dialogue: \[\] Excellent! You've far exceeded our expectations\. Surely you have a touch of Zenithar in yo",
+         r"notify: 200 Gold has been removed from your inventory\.",
+         r"notify: Shoes of Conviction has been added to your inventory\.",
+         r"autoinput: journal IC_8_Nord_alms = 60 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2871,6 +2884,7 @@ LOCATION_SCENARIOS = {
     "join-imperial-legion": "gnisis__madach_tradehouse (requires out/full package)",
     "join-imperial-cult": "ebonheart__imperial_chapels (requires out/full package)",
     "cult-scrib": "ebonheart__imperial_chapels (requires out/full package)",
+    "cult-alms": "ebonheart__imperial_chapels (requires out/full package)",
     "join-telvanni": "sadrith_mora__telvanni_council_house (requires out/full package)",
     "join-temple": "balmora__temple",
     "temple-quest": "balmora__temple",
