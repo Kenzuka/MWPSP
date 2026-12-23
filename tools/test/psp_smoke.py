@@ -3853,6 +3853,20 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal MG_Excavation = 10", r"frames/s \d+;"],
     ),
+    "mages-excavdone": (
+        [("setup", "JOIN:mages guild:0\nJOURNAL:MG_Excavation:50\nGIVE:bk_SeniliasReport\n")],
+        "600\ntalk edwinna elbert\n1000\ntopic excavation report\n800\nchoice 1\n1200\n"
+        "journal MG_Excavation\n1000\n30000\n",
+        [r"psp runtime: setup joined mages guild at rank 0",
+         r"psp runtime: setup journal MG_Excavation = 50",
+         r"psp runtime: setup gave bk_seniliasreport x1",
+         r"autoinput: talk to edwinna elbert",
+         r"dialogue: \[excavation report\] Did you get the excavation report\? Do you have it with you\?",
+         r"autoinput: choice value 1 \(Yes, here it is\.\)",
+         r"dialogue: \[\] Thank you, Stranger\. This report will be helpful, I'm sure\.",
+         r"notify: Senilius' Report has been removed from your inventory\.",
+         r"autoinput: journal MG_Excavation = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4367,6 +4381,7 @@ LOCATION_SCENARIOS = {
     "mages-bowlstart": "balmora__guild_of_mages (requires out/full package)",
     "mages-excavstart": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-retbookdone": "ald_ruhn__guild_of_mages (requires out/full package)",
+    "mages-excavdone": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-retbookstart": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-flowers": "balmora__guild_of_mages (requires out/full package)",
     "mages-staff": "balmora__guild_of_mages (requires out/full package)",
