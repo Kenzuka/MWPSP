@@ -2549,6 +2549,20 @@ SCENARIOS = {
          r"notify: Ancestral Wisdom Staff has been added to your inventory\.",
          r"autoinput: journal TT_StAralor = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "cult-scrib": (
+        [("setup", "JOIN:imperial cult:0\nJOURNAL:IC4_scrib:1\nGIVE:ingred_scrib_jelly_01:5\n")],
+        "600\ntalk synnolian tunifus\n1200\njournal IC4_scrib\n1000\n30000\n",
+        [r"psp runtime: setup joined imperial cult at rank 0",
+         r"psp runtime: setup journal IC4_scrib = 1",
+         r"psp runtime: setup gave ingred_scrib_jelly_01 x5",
+         r"autoinput: talk to synnolian tunifus",
+         r"dialogue: \[\] I see you have brought me five units of scrib jelly\. Here are a Cure Poison potion and a C",
+         r"notify: Potion of Cure Poison has been added to your inventory\.",
+         r"notify: Potion of Cure Blight Disease has been added to your inventory\.",
+         r"notify: Apprentice's Alembic has been added to your inventory\.",
+         r"notify: 5 Scrib Jelly has been removed from your inventory\.",
+         r"autoinput: journal IC4_scrib = 50 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2856,6 +2870,7 @@ LOCATION_SCENARIOS = {
     "redoran-clear": "ald_ruhn__sarethi_manor (requires out/full package)",
     "join-imperial-legion": "gnisis__madach_tradehouse (requires out/full package)",
     "join-imperial-cult": "ebonheart__imperial_chapels (requires out/full package)",
+    "cult-scrib": "ebonheart__imperial_chapels (requires out/full package)",
     "join-telvanni": "sadrith_mora__telvanni_council_house (requires out/full package)",
     "join-temple": "balmora__temple",
     "temple-quest": "balmora__temple",
