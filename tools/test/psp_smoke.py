@@ -1296,6 +1296,21 @@ SCENARIOS = {
          r"dialogue: \[duties\] Yes, Ajira has duties for you",
          r"autoinput: topic duties -> response", r"frames/s \d+;"],
     ),
+    "mages-mushrooms": (
+        [("setup", "JOIN:mages guild:0\nJOURNAL:MG_BCShrooms:10\n"
+                   "GIVE:ingred_bc_hypha_facia\nGIVE:ingred_coprinus_01\n"
+                   "GIVE:ingred_russula_01\nGIVE:ingred_bc_bungler's_bane\n")],
+        "600\ntalk ajira\n1000\ntopic mushrooms\n800\nchoice 1\n1000\njournal MG_BCShrooms\n1000\n30000\n",
+        [r"psp runtime: setup joined mages guild at rank 0",
+         r"psp runtime: setup journal MG_BCShrooms = 10",
+         r"autoinput: talk to ajira",
+         r"dialogue: \[mushrooms\] Do you have samples of all the mushrooms\?",
+         r"autoinput: choice value 1 \(Yes, here they are\.\)",
+         r"dialogue: \[\] Yes, these are all good samples\. Now Ajira can write the report",
+         r"notify: Bungler's Bane has been removed from your inventory\.",
+         r"notify: 4 Cheap Restore Health has been added to your inventory\.",
+         r"autoinput: journal MG_BCShrooms = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "fighters-quest": (
         [],
         "600\ntalk eydis fire-eye\n1000\ntopic join the Fighters Guild\n1000\n80 cross\n1000\n80 circle\n800\n"
@@ -1473,6 +1488,7 @@ LOCATION_SCENARIOS = {
     "join-mages": "balmora__guild_of_mages",
     "sharn-chain": "balmora__guild_of_mages",
     "mages-quest": "balmora__guild_of_mages",
+    "mages-mushrooms": "balmora__guild_of_mages (requires out/full package)",
     "spell-cast": "balmora__guild_of_mages",
     "spell-shop": "balmora__guild_of_mages",
     "silt-strider": "ext_m2_m9",
