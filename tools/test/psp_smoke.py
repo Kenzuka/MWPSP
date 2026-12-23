@@ -211,6 +211,16 @@ SCENARIOS = {
          r"security: probe_grandmaster on de_p_chest_02_Caius \(level 75\), chance \d+%, done",
          r"notify: Trap disarmed!", r"frames/s \d+;"],
     ),
+    "pickpocket-take": (
+        [("setup", "SKILL:sneak:100\nROLL:0\nTP:3575:6643:224:180\n")],
+        "600\n1000 circle\n500\ntalk baladas demnevanni\n1000\n80 cross\n1200\n80 circle\n1000\n30000\n",
+        [r"psp runtime: setup skill Sneak = 100",
+         r"psp runtime: setup roll 0",
+         r"psp runtime: setup tp 3575 6643 224 yaw 180",
+         r"autoinput: talk to baladas demnevanni",
+         r"pickpocket: took expensive_robe_03 x1 from baladas demnevanni",
+         r"frames/s \d+;"],
+    ),
     "alchemy-brew": (
         [("setup", "SKILL:alchemy:100\nGIVE:apparatus_m_mortar_01\nGIVE:ingred_russula_01\n"
                    "GIVE:ingred_coprinus_01\n"), ("screen", "inventory")],
@@ -1653,6 +1663,7 @@ LOCATION_SCENARIOS = {
     "enchanted-item-cast": "balmora__guild_of_mages (requires out/full package; setup + force magic screen)",
     "lockpick-chest": "balmora__guild_of_mages (requires out/full package; setup TP + AIM)",
     "probe-trap": "balmora__caius_cosades__house (requires out/full package; setup TP + AIM)",
+    "pickpocket-take": "gnisis__arvs_drelen (requires out/full package; setup TP + ROLL)",
     "training": "balmora__caius_cosades__house",
     "full-balmora": "ext_m2_m2 (requires out/full package)",
     "full-sadrith-mora": "ext_17_4 (requires out/full package)",

@@ -10949,6 +10949,11 @@ extern "C" int pspCellRuntimeUpdate(const PspInputSnapshot* pad, float dt)
 						p.landedFall = 0.0f;
 						logf("psp runtime: setup tp %.0f %.0f %.0f yaw %.0f", x, y, z, yawDeg);
 					}
+					else if (cmd == "roll")
+					{
+						s_session.persuadeRoll = std::atoi(first.c_str());
+						logf("psp runtime: setup roll %d", s_session.persuadeRoll);
+					}
 					else if (cmd == "aim")
 					{
 						const int ref = world.findRefAnywhere(first);
