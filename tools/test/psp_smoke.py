@@ -1565,6 +1565,23 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal HH_BeroSupport = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "hlaalu-papers": (
+        [("setup", "JOIN:hlaalu:4\nJOURNAL:HH_Stronghold:10\nGIVE:bk_stronghold_c_hlaalu\n"
+                   "GIVE:bk_stronghold_ld_hlaalu\n")],
+        "600\ntalk dondos driler\n1000\ntopic stronghold\n800\nchoice 1\n1000\n"
+        "journal HH_Stronghold\n1000\n30000\n",
+        [r"psp runtime: setup joined hlaalu at rank 4",
+         r"psp runtime: setup journal HH_Stronghold = 10",
+         r"psp runtime: setup gave bk_stronghold_c_hlaalu x1",
+         r"psp runtime: setup gave bk_stronghold_ld_hlaalu x1",
+         r"autoinput: talk to dondos driler",
+         r"dialogue: \[stronghold\] Do you have the proper papers\?",
+         r"autoinput: choice value 1 \(Yes, here it is\.\)",
+         r"dialogue: \[\] Yes, everything seems to be in order\. I will give the orders to being construction\.",
+         r"notify: Rethan Manor Land Deed has been removed from your inventory\.",
+         r"notify: Construction Contract has been removed from your inventory\.",
+         r"autoinput: journal HH_Stronghold = 50", r"frames/s \d+;"],
+    ),
     "redoran-quest": (
         [],
         "600\ntalk neminda\n1000\ntopic join House Redoran\n1000\n80 cross\n1500\ntopic duties\n1500\ntopic hostile mudcrabs\n1500\n30000\n",
@@ -2119,6 +2136,7 @@ LOCATION_SCENARIOS = {
     "hlaalu-disguise": "balmora__hlaalu_council_manor (requires out/full package)",
     "hlaalu-velfred": "vivec__curio_manor (requires out/full package)",
     "hlaalu-bero": "vivec__curio_manor (requires out/full package)",
+    "hlaalu-papers": "balmora__hlaalu_council_manor (requires out/full package)",
     "hlaalu-advancement": "balmora__hlaalu_council_manor",
     "redoran-quest": "ald_ruhn__redoran_council_entrance (requires out/full package)",
     "redoran-courier": "ald_ruhn__redoran_council_entrance (requires out/full package)",
