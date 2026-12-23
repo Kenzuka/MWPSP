@@ -1987,6 +1987,21 @@ SCENARIOS = {
          r"notify: Death Blow of Abernanit has been added to your inventory\.",
          r"autoinput: journal TT_MaarGan = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-compassion": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_Compassion:50\nGIVE:p_cure_blight_s\n")],
+        "600\ntalk tuls valen\n1000\ntopic compassion\n800\nchoice 1\n1200\n"
+        "journal TT_Compassion\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_Compassion = 50",
+         r"psp runtime: setup gave p_cure_blight_s x1",
+         r"autoinput: talk to tuls valen",
+         r"dialogue: \[compassion\] You cured Bulfim gra-Shugharz and have proven your compassion\.",
+         r"notify: The Four Suitors of Benitah has been added to your inventory\.",
+         r"autoinput: choice value 1 \(Yes, I have it right here\.\)",
+         r"dialogue: \[\] You have performed beyond my expectations, Stranger\. You are indeed resourceful as well as",
+         r"notify: Potion of Cure Blight Disease has been removed from your inventory\.",
+         r"autoinput: journal TT_Compassion = 110", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2281,6 +2296,7 @@ LOCATION_SCENARIOS = {
     "temple-graces": "balmora__temple (requires out/full package)",
     "temple-false": "ald_ruhn__temple (requires out/full package)",
     "temple-maargan": "ald_ruhn__temple (requires out/full package)",
+    "temple-compassion": "ald_ruhn__temple (requires out/full package)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
