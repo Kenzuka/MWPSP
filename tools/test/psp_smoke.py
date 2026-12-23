@@ -2165,6 +2165,20 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal TT_GalomDeus = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-hassour": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_Hassour:10\nKILL:dagoth fovon\n")],
+        "600\ntalk tuls valen\n1000\ntopic Hassour\n1200\njournal TT_Hassour\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_Hassour = 10",
+         r"combat: dagoth fovon died \(Death1\)",
+         r"psp runtime: setup killed dagoth fovon ref \d+",
+         r"autoinput: talk to tuls valen",
+         r"dialogue: \[Hassour\] You have slain Dagoth Fovon and cleansed the dark cult from Hassour\.",
+         r"notify: Your journal has been updated\.",
+         r"notify: 2 Scroll of Daerir's Blessing has been added to your inventory\.",
+         r"notify: 2 Potion of Cure Blight Disease has been added to your inventory\.",
+         r"autoinput: journal TT_Hassour = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2472,6 +2486,7 @@ LOCATION_SCENARIOS = {
     "temple-sanctus": "vivec__high_fane (requires out/full package)",
     "temple-ebonymail": "vivec__high_fane (requires out/full package)",
     "temple-galomdeus": "molag_mar__temple (requires out/full package; setup KILL)",
+    "temple-hassour": "ald_ruhn__temple (requires out/full package; setup KILL)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
