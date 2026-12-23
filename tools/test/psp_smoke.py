@@ -2693,6 +2693,20 @@ SCENARIOS = {
          r"notify: Glove of Sanguine Horny Fist has been removed from your inventory\.",
          r"autoinput: journal MT_S_HornyFist = 100", r"frames/s \d+;"],
     ),
+    "morag-redwisdom": (
+        [("setup", "JOIN:morag tong:0\nGIVE:SanguineRingRedW\nTP:-1400:1300:0:180\n")],
+        "600\ntalk eno hlaalu\n1000\ntopic Sanguine Red Wisdom\n800\nchoice 1\n1200\n"
+        "journal MT_S_Red\n1000\n30000\n",
+        [r"psp runtime: setup joined morag tong at rank 0",
+         r"psp runtime: setup gave sanguineringredw x1 \(equipped\)",
+         r"psp runtime: setup tp -1400 1300 0 yaw 180",
+         r"autoinput: talk to eno hlaalu",
+         r"dialogue: \[Sanguine Red Wisdom\] You have in your possession the Ring of Sanguine Red Wisdom, one of Mephala's Threads\. Wil",
+         r"autoinput: choice value 1 \(Yes, here it is\)",
+         r"dialogue: \[\] The Threads of the Webspinner return to us one by one\.",
+         r"notify: Ring of Sanguine Red Wisdom has been removed from your inventory\.",
+         r"autoinput: journal MT_S_Red = 100", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -3425,6 +3439,7 @@ LOCATION_SCENARIOS = {
     "morag-fleetness": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-grandmaster": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-hornyfist": "vivec__arena_hidden_area (requires out/full package; setup TP)",
+    "morag-redwisdom": "vivec__arena_hidden_area (requires out/full package; setup TP)",
     "morag-ienith": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP)",
     "morag-baladas": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + C3_DestroyDagoth)",
     "morag-therana": "vivec__arena_hidden_area (requires out/full package; setup KILL + TP + C3_DestroyDagoth)",
