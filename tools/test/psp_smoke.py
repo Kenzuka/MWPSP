@@ -1450,6 +1450,15 @@ SCENARIOS = {
          r"notify: Your journal has been updated\.",
          r"autoinput: journal FG_Sottilde = 10", r"frames/s \d+;"],
     ),
+    "fighters-orcsstart": (
+        [("setup", "JOIN:fighters guild:0\n")],
+        "600\ntalk eydis fire-eye\n1000\ntopic Orcs at a Daedric ruin\n1200\njournal FG_AlofsFarm\n1000\n30000\n",
+        [r"psp runtime: setup joined fighters guild at rank 0",
+         r"autoinput: talk to eydis fire-eye",
+         r"dialogue: \[Orcs at a Daedric ruin\] Duke Vedam Dren himself gave us a contract to take care of the problem\.",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal FG_AlofsFarm = 10", r"frames/s \d+;"],
+    ),
     "join-hlaalu": (
         [],
         "600\ntalk nileno dorvayn\n1000\ntopic join House Hlaalu\n1000\n80 cross\n1000\n30000\n",
@@ -2920,6 +2929,7 @@ LOCATION_SCENARIOS = {
     "fighters-codebook": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-codebookstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-orcs": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
+    "fighters-orcsstart": "balmora__guild_of_fighters (requires out/full package)",
     "fighters-dura": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-poachers": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
     "fighters-agents": "balmora__guild_of_fighters (requires out/full package; setup KILL)",
