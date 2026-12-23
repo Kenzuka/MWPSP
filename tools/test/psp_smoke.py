@@ -3459,6 +3459,15 @@ SCENARIOS = {
          r"dialogue: \[Shurinbaal\] Oh, you already took care of their smuggling operation\? Good\. You'll do well in House Redo",
          r"autoinput: journal HR_Shurinbaal = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "redoran-varvurstart": (
+        [("setup", "JOIN:redoran:0\n")],
+        "600\ntalk athyn sarethi\n1000\ntopic Varvur Sarethi\n1200\njournal HR_RescueSarethi\n1000\n30000\n",
+        [r"psp runtime: setup joined redoran at rank 0",
+         r"autoinput: talk to athyn sarethi",
+         r"dialogue: \[Varvur Sarethi\] My son is being held in Venim Manor, which is the first manor to your right when you enter",
+         r"notify: Your journal has been updated\.",
+         r"autoinput: journal HR_RescueSarethi = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4140,6 +4149,7 @@ LOCATION_SCENARIOS = {
     "redoran-shurinstart": "ald_ruhn__sarethi_manor (requires out/full package)",
     "redoran-slander": "ald_ruhn__sarethi_manor (requires out/full package)",
     "redoran-varvur": "ald_ruhn__sarethi_manor (requires out/full package)",
+    "redoran-varvurstart": "ald_ruhn__sarethi_manor (requires out/full package)",
     "redoran-clear": "ald_ruhn__sarethi_manor (requires out/full package)",
     "join-imperial-legion": "gnisis__madach_tradehouse (requires out/full package)",
     "join-imperial-cult": "ebonheart__imperial_chapels (requires out/full package)",
