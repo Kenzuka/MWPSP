@@ -3867,6 +3867,18 @@ SCENARIOS = {
          r"notify: Senilius' Report has been removed from your inventory\.",
          r"autoinput: journal MG_Excavation = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "mages-nchustart": (
+        [("setup", "JOIN:mages guild:0\n")],
+        "600\ntalk edwinna elbert\n1000\ntopic Chronicles of Nchuleft\n800\nchoice 1\n1200\n"
+        "journal MG_NchuleftBook\n1000\n30000\n",
+        [r"psp runtime: setup joined mages guild at rank 0",
+         r"autoinput: talk to edwinna elbert",
+         r"dialogue: \[Chronicles of Nchuleft\] It is a rare Dwarven tome\. None of the Mages Guild branches have a copy, and it is simply",
+         r"autoinput: choice value 1 \(Yes\.\)",
+         r"dialogue: \[\] Excellent\. Here's 250 septims to cover your expenses\. Time is of the essence\.",
+         r"notify: 250 Gold has been added to your inventory\.",
+         r"autoinput: journal MG_NchuleftBook = 10", r"frames/s \d+;"],
+    ),
     "temple-graces": (
         [("setup", "JOIN:temple:0\n")],
         "600\ntalk feldrelo sadri\n1000\ntopic Seven Graces\n1200\njournal TT_SevenGraces\n1000\n30000\n",
@@ -4382,6 +4394,7 @@ LOCATION_SCENARIOS = {
     "mages-excavstart": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-retbookdone": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-excavdone": "ald_ruhn__guild_of_mages (requires out/full package)",
+    "mages-nchustart": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-retbookstart": "ald_ruhn__guild_of_mages (requires out/full package)",
     "mages-flowers": "balmora__guild_of_mages (requires out/full package)",
     "mages-staff": "balmora__guild_of_mages (requires out/full package)",
