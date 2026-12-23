@@ -2066,6 +2066,20 @@ SCENARIOS = {
          r"notify: Hair Shirt of Saint Aralor has been removed from your inventory\.",
          r"autoinput: journal TT_HairShirt = 100 \(finished\)", r"frames/s \d+;"],
     ),
+    "temple-shoes": (
+        [("setup", "JOIN:temple:0\nJOURNAL:TT_RilmsShoes:10\nGIVE:Shoes of St. Rilms\n")],
+        "600\ntalk endryn llethan\n1000\ntopic Shoes of St. Rilms\n800\nchoice 1\n1200\n"
+        "journal TT_RilmsShoes\n1000\n30000\n",
+        [r"psp runtime: setup joined temple at rank 0",
+         r"psp runtime: setup journal TT_RilmsShoes = 10",
+         r"psp runtime: setup gave shoes of st\. rilms x1 \(equipped\)",
+         r"autoinput: talk to endryn llethan",
+         r"dialogue: \[Shoes of St\. Rilms\] Yes, these are the Shoes of St\. Rilms\. Will you return them to their proper place",
+         r"autoinput: choice value 1 \(Give shoes\)",
+         r"dialogue: \[\] Good\. I will make sure they are cared for\.",
+         r"notify: Shoes of St. Rilms has been removed from your inventory\.",
+         r"autoinput: journal TT_RilmsShoes = 100 \(finished\)", r"frames/s \d+;"],
+    ),
     "spell-cast": (
         [],
         "600\ntalk masalinie merian\n800\n80 down\n150\n80 cross\n1000\n80 cross\n1000\n80 circle\n800\n80 circle\n800\n80 circle\n1500\n"
@@ -2365,6 +2379,7 @@ LOCATION_SCENARIOS = {
     "temple-crosier": "ghostgate__temple (requires out/full package)",
     "temple-cleaver": "ghostgate__temple (requires out/full package)",
     "temple-hairshirt": "ghostgate__temple (requires out/full package)",
+    "temple-shoes": "vivec__high_fane (requires out/full package)",
     "join-thieves": "balmora__south_wall_cornerclub",
     "thieves-quest": "balmora__south_wall_cornerclub",
     "thieves-diamond": "balmora__south_wall_cornerclub (requires out/full package)",
